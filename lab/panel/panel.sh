@@ -46,6 +46,8 @@ foots() { sw -t get_tree -r | jq '[.. | objects | select(.app_id? == "foot")] | 
 ws_rect() { sw -t get_workspaces -r | jq -r --arg o "$1" '.[] | select(.output == $o and .visible) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"'; }
 out_rect() { sw -t get_outputs -r | jq -r --arg o "$1" '.[] | select(.name == $o) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"'; }
 shot() { sleep 1; S grim -o "${2:-HEADLESS-1}" "/tmp/panel-$1.png" && cp "/tmp/panel-$1.png" /out/; }
+# Every output (the Settings window stays on the output it opened on).
+shot_all() { sleep 1; S grim -s 1 "/tmp/panel-$1.png" && cp "/tmp/panel-$1.png" /out/; }
 # (environ is read as basalt: root in the container may not read it)
 qs_pids() { for p in $(pgrep -u $uid -x quickshell; pgrep -u $uid -x qs); do U cat "/proc/$p/environ" 2>/dev/null | tr '\0' '\n' | grep -qx "WAYLAND_DISPLAY=${1:-wayland-1}" && echo "$p"; done; }
 cgroup_of() { sed -n 's/^0:://p' "/proc/$1/cgroup" 2>/dev/null; }
@@ -289,7 +291,7 @@ say "      names: displays page $(ctl displays.state | jq -c '[.displays[] | .la
 check '[ "$(ctl displays.state | jq -c "[.displays[] | .label]")" = "$(ctl panel.state | jq -c "[.choices[] | .label]")" ] && [ "$(ctl panel.state | jq -c "[.choices[] | .label]")" = "$(ctl desktop | jq -c "[.outputs[] | .label]")" ]' "the Displays page, the panel's choice and the dock's displays use the same names"
 check '! ctl panel.set "{\"display\":\"HEADLESS-2\"}" >/dev/null' "an agent cannot move the panel"
 ui settingsPage appearance >/dev/null; sleep 2
-shot 05-appearance-panel-choice
+shot_all 05-appearance-panel-choice
 ui setPanelDisplay HEADLESS-2 >/dev/null
 check '[[ $(ui panels) == "panels=HEADLESS-2 "* ]]' "the panel only on HEADLESS-2: $(ui panels)"
 check 'jq -e ".display == \"HEADLESS-2\"" /home/basalt/.config/basalt/panel.json >/dev/null' "panel.json keeps HEADLESS-2"
@@ -307,9 +309,9 @@ check "on HEADLESS-1 commandbar" "Super+A: the command bar on the focused displa
 shot 07-commandbar-focused-display HEADLESS-1
 ui close >/dev/null
 ui settingsPage dock >/dev/null; sleep 2
-shot 08-dock-page-names HEADLESS-1
+shot_all 08-dock-page-names
 ui settingsPage displays >/dev/null; sleep 2
-shot 09-displays-page-names HEADLESS-1
+shot_all 09-displays-page-names
 ui close >/dev/null
 echo "== Two displays, the panel on HEADLESS-2: a closed notification, then its clock"
 uip=$(mainpid basalt-shell-ui.service)
@@ -326,7 +328,7 @@ check '[ "$(ws_rect HEADLESS-1 | cut -d" " -f2)" -gt 0 ]' "HEADLESS-1 reserves t
 check 'active basalt-shell-ui.service && [ "$(foots)" = 2 ]' "nothing lost: the UI runs, the windows are open"
 shot 10-after-unplug
 ui settingsPage appearance >/dev/null; sleep 2
-shot 11-appearance-fallback-note
+shot_all 11-appearance-fallback-note
 ui close >/dev/null
 
 echo
