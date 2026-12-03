@@ -65,6 +65,12 @@ func (a *Adapter) EndGridKeys(_ context.Context) error {
 	return nil
 }
 
+// RefreshPointer records a pointer refresh.
+func (a *Adapter) RefreshPointer(_ context.Context) error {
+	a.rec("pointer refresh")
+	return nil
+}
+
 // SetVoiceKeys records the voice key mode (sway's "basalt-voice").
 func (a *Adapter) SetVoiceKeys(_ context.Context, on bool) error {
 	a.rec(fmt.Sprintf("voicekeys %v", on))

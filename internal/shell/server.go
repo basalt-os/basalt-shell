@@ -18,6 +18,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/apps"
 	"github.com/basalt-os/basalt-shell/internal/assistant"
 	"github.com/basalt-os/basalt-shell/internal/audit"
+	"github.com/basalt-os/basalt-shell/internal/compositor"
 	"github.com/basalt-os/basalt-shell/internal/display"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/keyboard"
@@ -940,6 +941,17 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return c.GridKey(ctx, a.Key)
 	case "grid.state":
 		return c.GridShown(), nil
+	case "pointer.refresh":
+		// The window menu opened at the pointer (WindowMenu.qml): the
+		// compositor sends the pointer's position to its surface.
+		if err := ss.requireUI(); err != nil {
+			return nil, err
+		}
+		pr, ok := c.Comp.(compositor.PointerRefresher)
+		if !ok {
+			return false, nil
+		}
+		return true, pr.RefreshPointer(ctx)
 	case "toplevels":
 		d := c.Refresh(ctx)
 		return d.Windows, nil

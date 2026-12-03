@@ -224,6 +224,16 @@ type GridKeys interface {
 	EndGridKeys(ctx context.Context) error
 }
 
+// PointerRefresher is implemented by backends that can send the
+// pointer's position again to the surface under it without moving it
+// (sway: "seat - cursor move 0 0"). A shell surface that maps under a
+// still pointer gets no pointer event otherwise; the window menu opened
+// by a right click on a sway title bar learns where the pointer is from
+// it.
+type PointerRefresher interface {
+	RefreshPointer(ctx context.Context) error
+}
+
 // KeyboardConfig is the keyboard of the session, in XKB names already
 // checked against the system's registry (internal/keyboard). Zero repeat
 // values leave the compositor's defaults.

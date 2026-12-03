@@ -5,6 +5,11 @@
 // do that: it gives every key a keymap of its own. Lab only; not
 // installed.
 //
+// wlroots does not derive a virtual keyboard's modifiers from its keys,
+// so vkeys sends them as a keyboard's XKB state would be: Super, Ctrl,
+// Alt and Shift while held, Mod2 locked after Num Lock is pressed (and
+// unlocked by the next press).
+//
 //	vkeys STEP...
 //
 // A STEP is a key code (pressed and released), +CODE (pressed), -CODE
@@ -41,6 +46,32 @@ func main() {
 	// The compositor takes the new keyboard first.
 	time.Sleep(150 * time.Millisecond)
 	pause := func() { time.Sleep(60 * time.Millisecond) }
+	// XKB modifier masks of the evdev keymap.
+	mods := map[uint32]uint32{125: 0x40, 126: 0x40, 29: 0x4, 97: 0x4, 56: 0x8, 100: 0x8, 42: 0x1, 54: 0x1}
+	var depressed, locked uint32
+	key := func(code uint32, down bool) {
+		if err := d.Key(code, down); err != nil {
+			fail(err)
+		}
+		changed := false
+		if m, ok := mods[code]; ok {
+			if down {
+				depressed |= m
+			} else {
+				depressed &^= m
+			}
+			changed = true
+		}
+		if code == 69 && down {
+			locked ^= 0x10 // Num Lock: Mod2
+			changed = true
+		}
+		if changed {
+			if err := d.Modifiers(depressed, 0, locked, 0); err != nil {
+				fail(err)
+			}
+		}
+	}
 	for _, a := range os.Args[1:] {
 		switch {
 		case strings.HasPrefix(a, "s"):
@@ -50,26 +81,30 @@ func main() {
 			}
 			time.Sleep(time.Duration(ms) * time.Millisecond)
 			continue
+		case strings.HasPrefix(a, "L"):
+			// LNN: set the locked modifiers to the mask NN (debugging).
+			m, err := strconv.ParseUint(a[1:], 0, 32)
+			if err != nil {
+				fail(err)
+			}
+			locked = uint32(m)
+			if err := d.Modifiers(depressed, 0, locked, 0); err != nil {
+				fail(err)
+			}
 		case strings.HasPrefix(a, "+"), strings.HasPrefix(a, "-"):
 			code, err := strconv.Atoi(a[1:])
 			if err != nil {
 				fail(err)
 			}
-			if err := d.Key(uint32(code), a[0] == '+'); err != nil {
-				fail(err)
-			}
+			key(uint32(code), a[0] == '+')
 		default:
 			code, err := strconv.Atoi(a)
 			if err != nil {
 				fail(err)
 			}
-			if err := d.Key(uint32(code), true); err != nil {
-				fail(err)
-			}
+			key(uint32(code), true)
 			pause()
-			if err := d.Key(uint32(code), false); err != nil {
-				fail(err)
-			}
+			key(uint32(code), false)
 		}
 		pause()
 	}

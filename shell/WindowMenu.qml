@@ -46,14 +46,29 @@ PanelWindow {
     onVisibleChanged: if (visible) Qt.callLater(() => Nav.initial(list, ""))
 
     // Where the menu opens, in this surface's coordinates. A right click on
-    // a sway title bar ("wait") does not say where the pointer is: the
-    // pointer entering this full screen surface does (sway sends the
-    // pointer's position when the surface maps under it), else the title
-    // bar after a moment.
+    // a sway title bar ("wait") does not say where the pointer is, and sway
+    // sends no pointer event to a surface that maps under a still pointer:
+    // the daemon asks sway to send the position again (pointer.refresh,
+    // sway's "seat - cursor move 0 0") until the pointer "enters" this full
+    // screen surface; without it, the title bar after 400 ms.
     property point pointerAt: Qt.point(-1, -1)
     property bool waited: false
-    onMenuChanged: { pointerAt = Qt.point(-1, -1); waited = false; if (menu && menu.mode === "wait") waitTimer.restart(); }
-    Timer { id: waitTimer; interval: 300; onTriggered: win.waited = true }
+    property int asks: 0
+    onMenuChanged: {
+        pointerAt = Qt.point(-1, -1); waited = false; asks = 0;
+        if (menu && menu.mode === "wait") { waitTimer.restart(); askTimer.restart(); }
+    }
+    Timer { id: waitTimer; interval: 400; onTriggered: win.waited = true }
+    Timer {
+        id: askTimer
+        interval: 60
+        repeat: true
+        onTriggered: {
+            if (!win.menu || win.menu.mode !== "wait" || win.pointerAt.x >= 0 || win.waited || win.asks >= 5) { stop(); return; }
+            win.asks++;
+            Bus.call("pointer.refresh", {});
+        }
+    }
     readonly property bool placed: menu !== null && (menu.mode !== "wait" || pointerAt.x >= 0 || waited)
     readonly property point at: {
         if (!menu || !output) return Qt.point(0, 0);

@@ -163,11 +163,31 @@ placed "Super+9, release, Super+1 within the timeout" HEADLESS-1 0 2 1 1
 check '[ "$(hint)" = "HEADLESS-1 0,2,1,1" ]' "the hint shows only the new cell ($(hint))"
 sleep 1.6
 
-echo "== Num Lock on: the same keys give KP_7, KP_9 with Mod2 locked"
+echo "== Num Lock: each keysym form on its own"
+# sway matches a binding on the key's first level too (KP_Up whatever Num
+# Lock says) and leaves locked modifiers out of bindings, so to see each
+# form work alone the other one is unbound for a moment (in the default
+# mode, where the first digit is pressed).
+nbinds() { wc -l </tmp/binds.log; }
+vk +$SUPER $KP0 -$SUPER
+swaymsg -q 'unbindsym Mod4+KP_Up'
+n=$(nbinds)
+vk +$SUPER $KP8 -$SUPER
+check '[ "$(nbinds)" = "$n" ] && near "$(win_rect $win)" "$orig"' "KP_Up unbound, Num Lock off: Super+8 does nothing (the key is KP_Up)"
+vk $NUMLOCK +$SUPER $KP8 -$SUPER
+placed "KP_Up unbound, Num Lock on: Super+8 (KP_8, Mod2 locked) still places" HEADLESS-1 1 0 1 1
+check '[[ "$(lastbind)" == "KP_8 Mod4" ]]' "sway matched KP_8 ($(lastbind))"
+swaymsg -q 'bindsym Mod4+KP_Up mode "basalt-grid", exec basalt-shell-ui ipc call shell grid 8'
+sleep 1.6
+vk +$SUPER $KP0 -$SUPER
+swaymsg -q 'unbindsym Mod4+KP_8'
+vk +$SUPER $KP8 -$SUPER
+placed "KP_8 unbound, Num Lock off: Super+8 (KP_Up) places" HEADLESS-1 1 0 1 1
+check '[[ "$(lastbind)" == "KP_Up Mod4" ]]' "sway matched KP_Up ($(lastbind))"
+swaymsg -q 'bindsym Mod4+KP_8 mode "basalt-grid", exec basalt-shell-ui ipc call shell grid 8'
+sleep 1.6
 vk $NUMLOCK +$SUPER $KP8 s150 $KP2 -$SUPER
-placed "Num Lock on, 8 then 2: the middle column" HEADLESS-1 1 0 1 3
-check 'grep -q "\"symbol\": *\"KP_8\"" /tmp/binds.log' "sway matched KP_8 (Num Lock on)"
-check '[[ "$(lastbind)" == "KP_2 Mod2+Mod4" || "$(lastbind)" == "KP_2 Mod4+Mod2" ]]' "with Mod2 (Num Lock) and Super ($(lastbind))"
+placed "Num Lock on, both forms bound, 8 then 2: the middle column" HEADLESS-1 1 0 1 3
 sleep 1.6
 ended "Num Lock on"
 

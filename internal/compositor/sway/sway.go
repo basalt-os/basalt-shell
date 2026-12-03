@@ -696,6 +696,12 @@ func (a *Adapter) EndGridKeys(_ context.Context) error {
 	return a.run("mode default")
 }
 
+// RefreshPointer has sway send the pointer's position again to the
+// surface under it (a relative move by nothing; sway rebases the cursor).
+func (a *Adapter) RefreshPointer(_ context.Context) error {
+	return a.run("seat - cursor move 0 0")
+}
+
 // Minimize hides a window in sway's scratchpad.
 func (a *Adapter) Minimize(_ context.Context, id string) error {
 	c, err := conID(id)
