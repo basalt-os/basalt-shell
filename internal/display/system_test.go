@@ -8,12 +8,12 @@ import (
 	"testing"
 )
 
-// The owner's kind of desk: a 16-inch 2560x1600 laptop panel at 150% on
+// A desk like many: a 16-inch 2560x1600 laptop panel at 150% on
 // the left, a 34-inch 2560x1080 monitor at 100% on its right.
 func deskLayout() Layout {
 	return Layout{Displays: []Saved{
 		{Key: "BOE 0x0A1B Unknown", Enabled: true, Width: 2560, Height: 1600, Refresh: 165000, Scale: 1.5, Transform: "normal", X: 0, Y: 0},
-		{Key: "LG Electronics LG ULTRAWIDE 0x0001", Enabled: true, Width: 2560, Height: 1080, Refresh: 60000, Scale: 1, Transform: "normal", X: 1706, Y: 0},
+		{Key: "Example UW34 0x0001", Enabled: true, Width: 2560, Height: 1080, Refresh: 60000, Scale: 1, Transform: "normal", X: 1706, Y: 0},
 	}}
 }
 
@@ -26,12 +26,12 @@ func TestMainDisplay(t *testing.T) {
 		}
 		return 798, 334
 	}
-	if got := MainDisplay(l, phys, internal); got != "LG Electronics LG ULTRAWIDE 0x0001" {
+	if got := MainDisplay(l, phys, internal); got != "Example UW34 0x0001" {
 		t.Fatalf("main %q", got)
 	}
 	// Sizes unknown: the external monitor still wins over the panel.
 	none := func(string) (int, int) { return 0, 0 }
-	if got := MainDisplay(l, none, internal); got != "LG Electronics LG ULTRAWIDE 0x0001" {
+	if got := MainDisplay(l, none, internal); got != "Example UW34 0x0001" {
 		t.Fatalf("main without sizes %q", got)
 	}
 	// The monitor turned off: the panel.
@@ -55,7 +55,7 @@ func TestMainDisplay(t *testing.T) {
 }
 
 func TestCheckSystem(t *testing.T) {
-	ok := SystemRequest{Layout: deskLayout(), Main: "LG Electronics LG ULTRAWIDE 0x0001"}
+	ok := SystemRequest{Layout: deskLayout(), Main: "Example UW34 0x0001"}
 	if err := CheckSystem(ok); err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestSystemFile(t *testing.T) {
 	if err != nil || len(f.Layouts) != 0 {
 		t.Fatalf("missing file: %v %v", f, err)
 	}
-	r := SystemRequest{Layout: deskLayout(), Main: "LG Electronics LG ULTRAWIDE 0x0001"}
+	r := SystemRequest{Layout: deskLayout(), Main: "Example UW34 0x0001"}
 	f.Put(r)
 	if !f.Has(r) {
 		t.Fatal("Has after Put")
@@ -159,7 +159,7 @@ func TestHelper(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Skipf("cannot build the helper here: %v %s", err, out)
 	}
-	req := `{"layout":{"displays":[{"key":"BOE 0x0A1B Unknown","enabled":true,"width":2560,"height":1600,"refresh":165000,"scale":1.5,"transform":"normal","x":0,"y":0},{"key":"LG Electronics LG ULTRAWIDE 0x0001","enabled":true,"width":2560,"height":1080,"refresh":60000,"scale":1,"transform":"normal","x":1706,"y":0}]},"main":"LG Electronics LG ULTRAWIDE 0x0001"}`
+	req := `{"layout":{"displays":[{"key":"BOE 0x0A1B Unknown","enabled":true,"width":2560,"height":1600,"refresh":165000,"scale":1.5,"transform":"normal","x":0,"y":0},{"key":"Example UW34 0x0001","enabled":true,"width":2560,"height":1080,"refresh":60000,"scale":1,"transform":"normal","x":1706,"y":0}]},"main":"Example UW34 0x0001"}`
 	// Not root, no test path: refused, nothing written.
 	cmd := exec.Command(bin)
 	cmd.Env = []string{"PATH=/usr/bin"}
@@ -185,7 +185,7 @@ func TestHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	f, err := LoadSystem(path)
-	if err != nil || len(f.Layouts) != 1 || f.Layouts[0].Main != "LG Electronics LG ULTRAWIDE 0x0001" {
+	if err != nil || len(f.Layouts) != 1 || f.Layouts[0].Main != "Example UW34 0x0001" {
 		t.Fatalf("written: %+v %v", f, err)
 	}
 	if err := run(`{"layout":{"displays":[{"key":"A","enabled":false,"scale":1,"transform":"normal"}]},"main":"A"}`); err == nil {

@@ -230,22 +230,22 @@ test("scaleCommand scales the displays sway started at 1, and nothing else", () 
   assert.equal(L.scaleCommand(outputs, {}), "");
 });
 
-// The owner's kind of desk: the laptop's panel on the left at 150%, an
+// A desk like many: the laptop's panel on the left at 150%, an
 // ultrawide monitor on its right, the login card on the monitor.
 const deskOutputs = JSON.stringify([
   { name: "eDP-1", make: "BOE", model: "0x0A1B", serial: "", active: true, scale: 1, current_mode: { width: 2560, height: 1600 } },
-  { name: "HDMI-A-1", make: "LG Electronics", model: "LG ULTRAWIDE", serial: "0x0001", active: true, scale: 1, current_mode: { width: 2560, height: 1080 } },
+  { name: "HDMI-A-1", make: "Example", model: "UW34", serial: "0x0001", active: true, scale: 1, current_mode: { width: 2560, height: 1080 } },
 ]);
 const deskCopy = JSON.stringify({ version: 1, layouts: [
   { displays: [{ key: "Other Monitor 1", enabled: true, scale: 1, transform: "normal", x: 0, y: 0 }], main: "Other Monitor 1" },
   { displays: [
     { key: "BOE 0x0A1B Unknown", enabled: true, width: 2560, height: 1600, refresh: 165000, scale: 1.5, transform: "normal", x: 0, y: 0 },
-    { key: "LG Electronics LG ULTRAWIDE 0x0001", enabled: true, width: 2560, height: 1080, refresh: 60000, scale: 1, transform: "normal", x: 1706, y: 0 },
-  ], main: "LG Electronics LG ULTRAWIDE 0x0001" },
+    { key: "Example UW34 0x0001", enabled: true, width: 2560, height: 1080, refresh: 60000, scale: 1, transform: "normal", x: 1706, y: 0 },
+  ], main: "Example UW34 0x0001" },
 ] });
 
 test("monitorKeys names monitors as the shell keeps them", () => {
-  same(L.monitorKeys(JSON.parse(deskOutputs)), ["BOE 0x0A1B Unknown", "LG Electronics LG ULTRAWIDE 0x0001"]);
+  same(L.monitorKeys(JSON.parse(deskOutputs)), ["BOE 0x0A1B Unknown", "Example UW34 0x0001"]);
   same(L.monitorKeys([{ name: "DP-1", make: "Dell", model: "U27", serial: "" }, { name: "DP-2", make: "Dell", model: "U27", serial: "" }, { name: "HEADLESS-1" }]),
        ["Dell U27 Unknown @DP-1", "Dell U27 Unknown @DP-2", "Unknown Unknown Unknown @HEADLESS-1"]);
 });
