@@ -252,6 +252,14 @@ func TestSequence(t *testing.T) {
 	if a, b := q.Key("w2", 8, t0.Add(2700*time.Millisecond)); a != 8 || b != 0 || q.Window() != "w2" {
 		t.Fatalf("other window: %d %d %s", a, b, q.Window())
 	}
+	// Plus or minus keep the hint up; a digit after them starts over.
+	q.Touch("w2", t0.Add(2800*time.Millisecond))
+	if !q.Active(t0.Add(2900 * time.Millisecond)) {
+		t.Fatal("touch did not keep the sequence")
+	}
+	if a, b := q.Key("w2", 9, t0.Add(2900*time.Millisecond)); a != 9 || b != 0 {
+		t.Fatalf("digit after touch: %d %d", a, b)
+	}
 	var d Sequence
 	d.Key("w", 1, t0)
 	if !d.Active(t0.Add(DefaultTimeout-time.Millisecond)) || d.Active(t0.Add(DefaultTimeout)) {

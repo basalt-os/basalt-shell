@@ -23,6 +23,7 @@ const (
 	msgGetOutputs    = 3
 	msgGetTree       = 4
 	msgGetVersion    = 7
+	msgGetBindState  = 12
 )
 
 var magic = []byte("i3-ipc")

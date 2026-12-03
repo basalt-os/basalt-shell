@@ -14,6 +14,7 @@ import (
 // snap place the window on the usable area and "normal" puts it back.
 func TestWindowSetState(t *testing.T) {
 	c, fk, _ := newCore(t)
+	noDock(c)
 	ctx := context.Background()
 	exec := func(state string) {
 		t.Helper()
@@ -89,6 +90,7 @@ func TestWindowSetState(t *testing.T) {
 // never touched.
 func TestMaximizeUnframes(t *testing.T) {
 	c, fk, _ := newCore(t)
+	noDock(c)
 	ctx := context.Background()
 	fk.Wins[0].Decoration = "server"
 	fk.Wins[1].Decoration = "client"

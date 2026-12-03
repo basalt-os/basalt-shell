@@ -674,6 +674,28 @@ func (a *Adapter) SetVoiceKeys(_ context.Context, on bool) error {
 	return a.run("mode default")
 }
 
+// GridKeysMode is the binding mode of the window grid's key sequence
+// (the shell's sway config): the first Super+keypad digit enters it, a
+// second digit extends the span, and releasing Super, pressing Super
+// again or Escape leave it from sway itself.
+const GridKeysMode = "basalt-grid"
+
+// EndGridKeys leaves the window grid's binding mode when sway is still in
+// it (the sequence timed out before Super was released). Any other mode
+// (the voice mode) is left alone.
+func (a *Adapter) EndGridKeys(_ context.Context) error {
+	var st struct {
+		Name string `json:"name"`
+	}
+	if err := a.do(msgGetBindState, nil, &st); err != nil {
+		return err
+	}
+	if st.Name != GridKeysMode {
+		return nil
+	}
+	return a.run("mode default")
+}
+
 // Minimize hides a window in sway's scratchpad.
 func (a *Adapter) Minimize(_ context.Context, id string) error {
 	c, err := conID(id)

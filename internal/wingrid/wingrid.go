@@ -228,12 +228,19 @@ type Sequence struct {
 // for one that goes on. A digit for another window, or after the
 // timeout, starts a new sequence.
 func (q *Sequence) Key(window string, digit int, now time.Time) (a, b int) {
-	if q.Active(now) && q.window == window {
+	if q.Active(now) && q.window == window && q.anchor != 0 {
 		q.last = now
 		return q.anchor, digit
 	}
 	q.active, q.window, q.anchor, q.last = true, window, digit, now
 	return digit, 0
+}
+
+// Touch keeps a sequence going for a window without a digit (Super and
+// the keypad's plus or minus): the hint stays up, and the next digit
+// starts a new span.
+func (q *Sequence) Touch(window string, now time.Time) {
+	q.active, q.window, q.anchor, q.last = true, window, 0, now
 }
 
 // Active reports whether a sequence is going on at now (started and

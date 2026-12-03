@@ -925,6 +925,21 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "dock.state", "dock.set", "dock.pin", "dock.unpin", "dock.move", "dock.activate", "dock.launch", "dock.close":
 		// The dock (dock.go): anyone reads it; only the shell UI changes it.
 		return c.dockOp(ctx, req.Op, ss.role == RoleUI, ss.actor(), req.Args)
+	case "grid.key":
+		// The window grid's keys (grid.go): only the shell UI sends them,
+		// from the person's key bindings.
+		if err := ss.requireUI(); err != nil {
+			return nil, err
+		}
+		var a struct {
+			Key string `json:"key"`
+		}
+		if err := decode(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return c.GridKey(ctx, a.Key)
+	case "grid.state":
+		return c.GridShown(), nil
 	case "toplevels":
 		d := c.Refresh(ctx)
 		return d.Windows, nil
