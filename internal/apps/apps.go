@@ -34,6 +34,21 @@ type App struct {
 	Terminal bool     `json:"terminal,omitempty"`
 	Path     string   `json:"path"`
 	Flatpak  bool     `json:"flatpak,omitempty"`
+	// WMClass is the entry's StartupWMClass: the X11 class (or the Wayland
+	// app id) its windows carry when that is not the desktop id. The dock
+	// and the window list match windows to applications with it.
+	WMClass string `json:"wm_class,omitempty"`
+	// Actions are the entry's desktop actions ("New Private Window"), in
+	// the order of its Actions key, names in the session's language.
+	Actions []Action `json:"actions,omitempty"`
+}
+
+// Action is one [Desktop Action] of an entry.
+type Action struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Icon string `json:"icon,omitempty"`
+	Exec string `json:"exec"`
 }
 
 // Dirs returns the application directories in priority order.
@@ -112,7 +127,9 @@ func parse(path string) (App, bool, error) {
 	defer f.Close()
 	a := App{Path: path}
 	kv := map[string]string{}
-	in := false
+	// The [Desktop Action <id>] groups, by id.
+	groups := map[string]map[string]string{}
+	var cur map[string]string
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
@@ -120,17 +137,27 @@ func parse(path string) (App, bool, error) {
 			continue
 		}
 		if strings.HasPrefix(line, "[") {
-			in = line == "[Desktop Entry]"
+			cur = nil
+			switch {
+			case line == "[Desktop Entry]":
+				cur = kv
+			case strings.HasPrefix(line, "[Desktop Action ") && strings.HasSuffix(line, "]"):
+				id := strings.TrimSuffix(strings.TrimPrefix(line, "[Desktop Action "), "]")
+				if groups[id] == nil {
+					groups[id] = map[string]string{}
+				}
+				cur = groups[id]
+			}
 			continue
 		}
-		if !in {
+		if cur == nil {
 			continue
 		}
 		k, v, ok := strings.Cut(line, "=")
 		if !ok {
 			continue
 		}
-		kv[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		cur[strings.TrimSpace(k)] = strings.TrimSpace(v)
 	}
 	if kv["Type"] != "Application" || kv["Exec"] == "" {
 		return a, false, nil
@@ -183,6 +210,20 @@ func parse(path string) (App, bool, error) {
 	}
 	a.Categories = list(kv["Categories"])
 	a.Kinds = kindsOf(a.Categories)
+	a.WMClass = kv["StartupWMClass"]
+	// Desktop actions: only those the Actions key lists, with a name and a
+	// command (the spec says the others are ignored).
+	for _, id := range list(kv["Actions"]) {
+		g := groups[id]
+		if g == nil || g["Exec"] == "" {
+			continue
+		}
+		name := localized(g, "Name", locs)
+		if name == "" {
+			continue
+		}
+		a.Actions = append(a.Actions, Action{ID: id, Name: name, Icon: g["Icon"], Exec: g["Exec"]})
+	}
 	return a, a.Name != "", nil
 }
 
@@ -266,6 +307,22 @@ func (a App) Argv() ([]string, error) {
 		out = append([]string{"foot", "--"}, out...)
 	}
 	return out, nil
+}
+
+// ActionArgv is the argument vector of one of the entry's desktop
+// actions, built like Argv (field codes removed, Terminal honored).
+func (a App) ActionArgv(id string) ([]string, error) {
+	for _, act := range a.Actions {
+		if act.ID == id {
+			b := a
+			b.Exec = act.Exec
+			if act.Icon != "" {
+				b.Icon = act.Icon
+			}
+			return b.Argv()
+		}
+	}
+	return nil, errors.New("no desktop action " + id)
 }
 
 func splitExec(s string) ([]string, error) {

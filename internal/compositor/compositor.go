@@ -30,7 +30,11 @@ type Window struct {
 	Focused   bool   `json:"focused"`
 	Floating  bool   `json:"floating"`
 	XWayland  bool   `json:"xwayland,omitempty"`
-	Rect      Rect   `json:"rect"`
+	// Instance is an X11 window's WM_CLASS instance (AppID holds its
+	// class), when the compositor reports it; desktop entries may name
+	// either in StartupWMClass.
+	Instance string `json:"instance,omitempty"`
+	Rect     Rect   `json:"rect"`
 	// ForeignID is the window's ext-foreign-toplevel-list identifier, when
 	// the compositor reports it (sway 1.11+): screen capture of exactly
 	// this window (grim -T), without the windows on top of it.

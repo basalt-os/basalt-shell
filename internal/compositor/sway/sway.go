@@ -271,6 +271,7 @@ func (a *Adapter) Windows(context.Context) ([]compositor.Window, error) {
 				w.AppID = *n.AppID
 			} else if n.WindowProperties != nil {
 				w.AppID = n.WindowProperties.Class
+				w.Instance = n.WindowProperties.Instance
 			}
 			out = append(out, w)
 		}
