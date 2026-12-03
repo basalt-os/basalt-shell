@@ -272,6 +272,8 @@ if [ "$(bindmode)" = basalt-grid ]; then
 else
   bad "Super+KP_Home did not enter the grid mode before the kill"
 fi
+# The UI connects to the new daemon again within its 1.5 s retry.
+sleep 4
 S wtype -k Print
 check '[ "$(shotphase)" = select ]' "and Print works again without pressing Super" 40
 sleep 1.5

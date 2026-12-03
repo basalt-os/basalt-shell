@@ -109,6 +109,18 @@ Singleton {
         sock.flush();
     }
 
+    // The daemon went away (a restart, a crash its user unit brings back):
+    // the calls it had not answered never will be. Their callers hear so
+    // at once, or a surface waiting on an answer (the screenshot tool
+    // between Print and its frozen frame) would wait forever.
+    function _failPending() {
+        const cbs = bus._callbacks;
+        bus._callbacks = ({});
+        for (const k of Object.keys(cbs)) {
+            try { cbs[k](false, Tr.t("The shell's daemon restarted. Try again.")); } catch (e) { console.warn("basalt-shell:", e); }
+        }
+    }
+
     // Direct actions started by the person in the UI (no proposal).
     function execute(calls, cb) { call("execute", { calls: calls }, cb); }
     function act(action, args, cb) { execute([{ action: action, args: args || {} }], cb); }
@@ -355,6 +367,7 @@ Singleton {
         onConnectedChanged: {
             bus.connected = connected;
             if (connected) bus._onConnected();
+            else bus._failPending();
         }
         parser: SplitParser {
             onRead: data => bus._handle(data)

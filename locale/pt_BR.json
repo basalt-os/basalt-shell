@@ -3258,6 +3258,9 @@
  "The server sent addresses that cannot be used.": [
   "O servidor mandou endereços que não podem ser usados."
  ],
+ "The shell's daemon restarted. Try again.": [
+  "O serviço do shell reiniciou. Tente de novo."
+ ],
  "The software sources could not be reached. Check the internet connection and try again.": [
   "Não foi possível acessar as fontes de software. Verifique a conexão com a internet e tente de novo."
  ],
