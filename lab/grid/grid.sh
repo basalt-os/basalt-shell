@@ -337,6 +337,40 @@ placed "Return on the top right cell of the picker" HEADLESS-2 2 0 1 1
 echo "   the shell sees it at $(basalt-shell ctl toplevels | jq -r --arg id "$win" '.[] | select(.id == $id) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height) \(.state // "")"')"
 ended "the picker"
 
+echo "== Settings, Keyboard, Shortcuts: the grid's and the dock's keys refuse while a shortcut records"
+# A key sway binds never reaches the recording page: the grid key tells
+# the page instead (Ui.keyRecorder), the sequence ends at once and the
+# Settings window is not moved; Super+Alt+1 does not start the dock's
+# first app.
+ui settingsPage keyboard >/dev/null
+sleep 2
+focused_con() { tree | jq -r '.. | objects | select(.focused? == true) | .id' | head -1; }
+setwin=$(focused_con)
+check '[ -n "$setwin" ] && [ -n "$(win_rect "$setwin")" ]' "the Settings window has the focus ($setwin at $(win_rect "$setwin"))"
+for _ in $(seq 1 60); do
+  [ "$(ui focused)" = shortcut-keys-screenshot.region ] && break
+  vk 15
+done
+check '[ "$(ui focused)" = shortcut-keys-screenshot.region ]' "Tab reaches the area shortcut's keys"
+before_rect=$(win_rect "$setwin")
+vk $RET
+vk +$SUPER $KP7 -$SUPER
+sleep 0.5
+shot 07-record-grid-refused HEADLESS-2
+check '[ "$(win_rect "$setwin")" = "$before_rect" ]' "Super+KP_7 while recording: the Settings window stays ($before_rect)"
+check '[ "$(hint)" = off ] && [ "$(mode)" = default ]' "the sequence ended at once: no hint, sway in the default mode"
+check '[ "$(ui focused)" = shortcut-keys-screenshot.region ]' "recording stopped, the focus is back on the row's keys"
+check '! grep -q KP ~/.config/basalt/shortcuts.conf 2>/dev/null' "nothing was saved"
+napps() { tree | jq '[.. | objects | select(.pid? != null and (.type? == "con" or .type? == "floating_con"))] | length'; }
+nwin=$(napps)
+vk $RET
+vk +$SUPER +56 2 -56 -$SUPER
+sleep 2
+check '[ "$(napps)" = "$nwin" ]' "Super+Alt+1 while recording: no dock app started ($nwin windows)"
+check '[ "$(ui focused)" = shortcut-keys-screenshot.region ]' "and the recording stopped"
+vk +$CTRL 17 -$CTRL
+sleep 0.5
+
 echo
 echo "passed $pass, failed $fail"
 [ "$fail" = 0 ]

@@ -175,6 +175,37 @@ grab /out/shot-07-window.png
 k Escape
 check '[ "$(st .phase)" = idle ] && [ -z "$(ls -A "$frames" 2>/dev/null)" ]' "Escape cancels and removes the frames"
 
+echo "== Under the frozen frame: the grid, the dock and the launcher keys wait"
+# sway runs key bindings under the tool's overlay: a grid key would move
+# the window under the frozen picture and draw its hint over the tool,
+# the dock's key would start an app, the launcher would open over it.
+swaymsg '[app_id="foot"] focus' >/dev/null
+sleep 0.5
+before=$(basalt-shell ctl desktop 2>/dev/null | jq -c '.windows[] | select(.focused) | .rect')
+nwin=$(basalt-shell ctl desktop 2>/dev/null | jq '.windows | length')
+P "key print"
+check '[ "$(st .phase)" = select ]' "Print opens the tool"
+P "key super+kp_home"
+sleep 1
+check '[ "$(basalt-shell ctl grid.state 2>/dev/null | jq -r .active)" != true ]' "Super+KP_Home: no grid hint over the tool"
+check '[ "$(swaymsg -t get_binding_state -r | jq -r .name)" = default ]' "sway is back in the default mode"
+check '[ "$(basalt-shell ctl desktop 2>/dev/null | jq -c ".windows[] | select(.focused) | .rect")" = "$before" ]' "the window under the frozen picture did not move ($before)"
+P "key super+space"
+P "key super+alt+1"
+sleep 1.5
+check '[[ "$(ui shell surfaces)" != *launcher* ]]' "Super+Space: no launcher over the tool"
+check '[ "$(basalt-shell ctl desktop 2>/dev/null | jq ".windows | length")" = "$nwin" ]' "Super+Alt+1: no dock app started"
+check '[ "$(st .phase)" = select ]' "the tool is still open"
+grab -o HEADLESS-1 /out/shot-10-keys-under-tool.png
+k Escape
+check '[ "$(st .phase)" = idle ]' "Escape closes it"
+P "key super+kp_home"
+check '[ "$(basalt-shell ctl desktop 2>/dev/null | jq -c ".windows[] | select(.focused) | .rect")" != "$before" ]' "with the tool closed, Super+KP_Home places the window again"
+sleep 1.6
+swaymsg -q '[app_id="foot"] focus'
+ui shell window normal >/dev/null
+sleep 0.5
+
 echo "== Agents"
 out=$(basalt-shell ctl shot.begin '{"mode":"region"}' 2>&1)
 check '[[ $out == *"only the shell UI"* ]]' "basalt-shell ctl shot.begin (an agent's connection) is refused"

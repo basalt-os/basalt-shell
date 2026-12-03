@@ -142,4 +142,7 @@ var keyCodes = map[string]uint32{
 	"esc": 1, "escape": 1, "return": 28, "enter": 28, "space": 57, "tab": 15,
 	"ctrl": 29, "shift": 42, "alt": 56, "super": 125, "print": 99,
 	"a": 30, "b": 48, "n": 49, "s": 31, "t": 20, "x": 45, "f1": 59,
+	// The keypad's 7 (KP_Home with Num Lock off) and the 1 above the
+	// letters: the window grid's and the dock's keys.
+	"kp_home": 71, "1": 2,
 }
