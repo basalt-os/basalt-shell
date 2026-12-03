@@ -249,6 +249,8 @@ bindmode() { sw -t get_binding_state -r | jq -r .name; }
 check '[ -s /home/basalt/.config/basalt-shell/shortcuts/sway.conf ] && grep -q "^bindsym Print " /home/basalt/.config/basalt-shell/shortcuts/sway.conf' "the shortcuts include is in place"
 S wtype -k Print
 check '[ "$(shotphase)" = select ]' "Print opens the screenshot tool"
+# The overlay takes the keyboard once its frozen frame is drawn.
+sleep 1.5
 S wtype -k Escape
 check '[ "$(shotphase)" = idle ]' "Escape closes it"
 sw -q '[app_id="foot"] focus'
@@ -267,6 +269,8 @@ else
 fi
 S wtype -k Print
 check '[ "$(shotphase)" = select ]' "and Print works again without pressing Super" 40
+# The overlay takes the keyboard once its frozen frame is drawn.
+sleep 1.5
 S wtype -k Escape
 check '[ "$(shotphase)" = idle ]' "Escape closes the tool"
 
