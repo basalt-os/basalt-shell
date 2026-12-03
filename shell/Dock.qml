@@ -95,12 +95,49 @@ PanelWindow {
         else { hideTimer.stop(); hidden = false; }
     }
     Timer { id: hideTimer; interval: 700; onTriggered: win.hidden = win.wantHidden }
-    Component.onCompleted: hidden = wantHidden
+    Component.onCompleted: {
+        hidden = wantHidden;
+        const m = Object.assign({}, Ui.dockWindows);
+        m[screen.name] = win;
+        Ui.dockWindows = m;
+    }
 
     // For the lab (ipc docks): shown or hidden, per screen.
     readonly property string stateName: !visible ? "" : (hidden ? "hidden" : "shown")
     onStateNameChanged: Ui.setDockState(screen.name, stateName)
-    Component.onDestruction: Ui.setDockState(screen.name, "")
+    Component.onDestruction: {
+        Ui.setDockState(screen.name, "");
+        const m = Object.assign({}, Ui.dockWindows);
+        if (m[screen.name] === win) delete m[screen.name];
+        Ui.dockWindows = m;
+    }
+
+    // For the lab (ipc dockIcons): "ID X Y" per icon, its center in the
+    // global layout. The surface sits on its edge, centered along it in
+    // what the panel leaves (as layer shell places it).
+    function iconCenters() {
+        const o = output;
+        if (!o) return [];
+        const r = o.rect;
+        let sx, sy;
+        if (pos === "bottom") {
+            sx = r.x + (r.width - width) / 2;
+            sy = r.y + r.height - reserved.bottom - height;
+        } else {
+            const h = r.height - reserved.top - reserved.bottom;
+            sy = r.y + reserved.top + (h - height) / 2;
+            sx = pos === "left" ? r.x : r.x + r.width - width;
+        }
+        const out = [];
+        const kids = group.children;
+        for (let i = 0; i < kids.length; i++) {
+            const c = kids[i];
+            if (!c || !c.visible || c.navigable !== true) continue;
+            const p = c.mapToItem(root, c.width / 2, c.height / 2);
+            out.push((c.it ? c.it.id : c.e2e) + " " + Math.round(sx + p.x) + " " + Math.round(sy + p.y));
+        }
+        return out;
+    }
 
     // Input only on the strip (and the gap to the screen edge), or on a
     // thin line at the edge while hidden.

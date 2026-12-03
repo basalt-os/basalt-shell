@@ -37,6 +37,8 @@ Singleton {
     property bool dockFocus: false
     property var dockMenu: null
     property var dockStates: ({})
+    // The dock windows by screen (ipc dockIcons).
+    property var dockWindows: ({})
 
     // Keyboard and focus (docs/design.md, Keyboard and focus).
     //
@@ -259,6 +261,17 @@ Singleton {
         function dockItem(n: int): void { if (ui.dockOn) Bus.call("dock.activate", { index: n }); }
         // For the lab: each screen's dock, "NAME:shown" or "NAME:hidden".
         function docks(): string { return Object.keys(ui.dockStates).sort().map(k => k + ":" + ui.dockStates[k]).join(" "); }
+        // For the lab: one line per icon of every shown dock, "SCREEN ID X Y",
+        // its center in the global layout (logical pixels), where a pointer
+        // click lands on it.
+        function dockIcons(): string {
+            const out = [];
+            for (const k of Object.keys(ui.dockWindows).sort()) {
+                const w = ui.dockWindows[k];
+                if (w && w.visible) for (const l of w.iconCenters()) out.push(k + " " + l);
+            }
+            return out.join("\n");
+        }
         // For the keyboard tests (lab/keyboard): the control with the
         // keyboard focus, and the surfaces that are open.
         function focused(): string { return ui.focusedControl; }
