@@ -18,6 +18,10 @@ PanelWindow {
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
+    // On the display whose panel or dock was clicked, else the focused
+    // display (Ui.workScreen).
+    screen: Ui.screenNamed(Ui.workScreen)
+    Component.onCompleted: Ui.registerSurface("launcher", win, card)
     WlrLayershell.namespace: "basalt-launcher"
     WlrLayershell.keyboardFocus: Ui.launcher && !Ui.modal ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

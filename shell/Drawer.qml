@@ -12,9 +12,11 @@ import Quickshell.Widgets
 // closes it and returns to where it was opened.
 PanelWindow {
     id: win
-    // Hangs from the panel: on the focused display when it has a panel,
-    // else under the panel of another display (Ui.panelScreen).
-    screen: Ui.screenNamed(Ui.panelScreen)
+    // Hangs from the panel: on the display whose panel was clicked, else
+    // the focused display when it has a panel, else under the panel of
+    // another display (Ui.anchorScreen).
+    screen: Ui.screenNamed(Ui.anchorScreen)
+    Component.onCompleted: Ui.registerSurface("drawer", win, card)
     visible: Ui.drawer || card.opacity > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"

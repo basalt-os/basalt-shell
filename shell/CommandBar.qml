@@ -14,10 +14,11 @@ import Quickshell.Wayland
 // so a second Return declines and never applies anything.
 PanelWindow {
     id: win
-    // On the focused display (where the person works), under its panel
-    // when it has one.
-    screen: Ui.screenNamed(Ui.focusedScreen)
-    readonly property real zone: Ui.hasPanel(Ui.focusedScreen) ? Theme.panelZone : 0
+    // On the display whose panel was clicked, else the focused display
+    // (Ui.workScreen), under its panel when it has one.
+    screen: Ui.screenNamed(Ui.workScreen)
+    readonly property real zone: Ui.hasPanel(Ui.workScreen) ? Theme.panelZone : 0
+    Component.onCompleted: Ui.registerSurface("commandbar", win, card)
     visible: Ui.commandBar || card.opacity > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"

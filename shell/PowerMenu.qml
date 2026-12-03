@@ -26,9 +26,11 @@ import "apps.js" as A
 // system's polkit rules). An agent can never run or propose it.
 PanelWindow {
     id: win
-    // Hangs from the panel: on the focused display when it has a panel,
-    // else under the panel of another display (Ui.panelScreen).
-    screen: Ui.screenNamed(Ui.panelScreen)
+    // Hangs from the panel: on the display whose panel was clicked, else
+    // the focused display when it has a panel, else under the panel of
+    // another display (Ui.anchorScreen).
+    screen: Ui.screenNamed(Ui.anchorScreen)
+    Component.onCompleted: Ui.registerSurface("power", win, card)
     visible: Ui.powerMenu && !Ui.modal
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"

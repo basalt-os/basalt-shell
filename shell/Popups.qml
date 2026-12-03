@@ -7,9 +7,10 @@ import Quickshell.Wayland
 // critical.
 PanelWindow {
     id: win
-    // Hangs from the panel: on the focused display when it has a panel,
-    // else under the panel of another display (Ui.panelScreen).
-    screen: Ui.screenNamed(Ui.panelScreen)
+    // Hangs from the panel: on the display whose panel was clicked, else
+    // the focused display when it has a panel, else under the panel of
+    // another display (Ui.anchorScreen).
+    screen: Ui.screenNamed(Ui.anchorScreen)
     visible: Notifs.popups.length > 0
     anchors.top: Theme.panelPosition !== "bottom"
     anchors.bottom: Theme.panelPosition === "bottom"

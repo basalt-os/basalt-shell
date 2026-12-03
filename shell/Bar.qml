@@ -47,7 +47,10 @@ PanelWindow {
 
     // Open a surface from a panel button: Escape comes back to the button
     // when the panel had the keyboard.
+    // A click (or Return while the panel has the keyboard) on this
+    // panel: the surface opens on this panel's display.
     function openSurface(surface, key) {
+        Ui.clickedOn(bar.screen.name);
         if (Ui.panelFocus) Ui.toggleFrom(surface, "panel", key);
         else Ui.toggle(surface);
     }

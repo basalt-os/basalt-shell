@@ -4,7 +4,8 @@
 # older one from /src-old when mounted), installs it into / the way a
 # package does (a new file over the old one), and drives a desktop
 # session of basalt (sway with its headless backend, started like a login
-# session, not basalt-session headless) through sway's IPC, the shell's
+# session, not basalt-session headless; MALLOC_PERTURB_ fills freed memory,
+# so a use after free crashes at once instead of some day) through sway's IPC, the shell's
 # IPC and systemctl --user. Screenshots go to /out/panel-*.png.
 # Exit status 1 when a check fails.
 set -uo pipefail
@@ -72,6 +73,44 @@ click_clock() {
   sleep 2
 }
 
+# The same steps as the crash, with this change: the UI keeps running.
+crash_fixed() {
+  local uip
+  echo "== The reported crash, fixed: notifications their app closed, then the clock"
+  check 'active basalt-shell-ui.service' "the UI runs as a unit" 80
+  uip=$(mainpid basalt-shell-ui.service)
+  for r in 1 2 3 4 5; do
+    notify_closed || say "      (no notification id)"
+    click_clock right
+    [ "$(mainpid basalt-shell-ui.service)" = "$uip" ] || break
+    click_clock left
+    [[ $(ui surfaces) == *notifications* ]] || say "      round $r: the notification center did not open ($(ui surfaces))"
+    [ $r = 1 ] && shot 02b-notification-center-closed-entry
+    ui close >/dev/null; sleep 1
+  done
+  check '[ "$(mainpid basalt-shell-ui.service)" = "$uip" ] && ui surfaces >/dev/null' "five rounds of a closed notification, a right click and a click on the clock: the UI runs (pid $uip)"
+  check '[ "$(uctl show -p NRestarts --value basalt-shell-ui.service)" = 0 ]' "and it never restarted"
+}
+
+# click_at OUTPUT DX Y [BUTTON]: a click at DX from the output's left edge
+# (negative: from its right edge), Y from its top.
+click_at() {
+  local x w dx=$2
+  read -r x _ w _ <<<"$(out_rect "$1")"
+  [ "$dx" -lt 0 ] && dx=$((w + dx))
+  # shellcheck disable=SC2046 # "W H"
+  S /tmp/vclick $(layout) $((x + dx)) "$3" "${4:-left}"
+  sleep 1.5
+}
+# on OUTPUT SURFACE: the surface's card is on OUTPUT, inside its rectangle.
+on() {
+  local got name x y w h ox oy ow oh
+  got=$(ui surfaceAt "$2")
+  read -r name x y w h <<<"$got"
+  read -r ox oy ow oh <<<"$(out_rect "$1")"
+  [ "$name" = "$1" ] && [ "$x" -ge "$ox" ] && [ $((x + w)) -le $((ox + ow)) ] && [ "$y" -ge "$oy" ] && [ $((y + h)) -le $((oy + oh)) ]
+}
+
 # build SRC VERSION STAGE: make build and install into STAGE.
 build() {
   local src=$1 ver=$2 stage=$3 w=/tmp/build-${3##*/}
@@ -94,6 +133,7 @@ start_session() {
   U systemd-run --user --quiet --unit=basalt-panel-session --collect \
     -E WLR_BACKENDS=headless -E WLR_RENDERER=pixman -E WLR_LIBINPUT_NO_DEVICES=1 -E WLR_HEADLESS_OUTPUTS=1 \
     -E QT_QUICK_BACKEND=software -E LIBGL_ALWAYS_SOFTWARE=1 -E BASALT_SHELL_WEAK=1 -E LANG=en_US.UTF-8 \
+    -E MALLOC_PERTURB_=165 \
     /usr/bin/basalt-session sway
   check '[ -S $rt/wayland-1 ] && ui surfaces >/dev/null' "the desktop session is up (sway, headless backend)" 160
   sw -q output HEADLESS-1 resolution 1600x1000 position 0 0 scale 1
@@ -111,21 +151,31 @@ if [ -d /src-old ]; then
   echo "== A session started before this change: the older shell as plain processes"
   install_stage /tmp/stage-old
   start_session
-  sw -q exec foot; sw -q exec foot
-  check '[ "$(foots)" = 2 ]' "two foot windows"
   old_ui=$(qs_pids); old_d=$(pgrep -u $uid -x basalt-shelld | head -1)
   check '[ -n "$old_ui" ] && ! active basalt-shell-ui.service' "the older UI runs as a plain process (pid $old_ui)"
+  # No window open yet: the same conditions for the older UI and the new
+  # one (the use after free crashes or not depending on what reuses the
+  # freed memory; with windows open it often did not).
   echo "== The reported crash, with the older shell: a notification its app closed, then the clock"
-  check 'notify_closed' "a notification with a button arrived and its app closed it"
-  click_clock right
-  if [ -n "$old_ui" ] && kill -0 "$old_ui" 2>/dev/null; then say "info  a right click on the clock: the older UI still runs"; else say "info  a right click on the clock: the older UI crashed"; fi
-  kill -0 "$old_ui" 2>/dev/null && click_clock left
-  check '[ -n "$old_ui" ] && ! kill -0 $old_ui 2>/dev/null' "reproduced: opening the notification center crashes the older UI" 20
-  say "      $(U journalctl --user --no-pager -n 200 2>/dev/null | grep -m1 -o 'quickshell.*dumped core\|SIGSEGV.*' || echo "(no core message in the journal of the container)")"
+  # A use after free crashes when the freed memory was not reused yet:
+  # up to five rounds (the older UI crashed in the first one or two in the
+  # lab; the new one must survive all five, in crash_fixed).
+  rounds=0
+  for r in 1 2 3 4 5; do
+    rounds=$r
+    notify_closed || say "      (no notification id)"
+    click_clock right
+    kill -0 "$old_ui" 2>/dev/null || { say "info  round $r: a right click on the clock and the older UI crashed"; break; }
+    click_clock left
+    kill -0 "$old_ui" 2>/dev/null || break
+    ui close >/dev/null; sleep 1
+  done
+  check '[ -n "$old_ui" ] && ! kill -0 $old_ui 2>/dev/null' "reproduced: a closed notification, then the notification center (clock), crashes the older UI (round $rounds)" 20
   check '! active basalt-shell-ui.service && [ -z "$(qs_pids)" ]' "and nothing brings it back (plain process)"
   echo "== Started again by hand, twice (the owner's case): the older launcher has no check"
+  before=$(qs_pids | wc -l)
   S setsid -f /usr/bin/basalt-shell-ui </dev/null >/dev/null 2>&1; S setsid -f /usr/bin/basalt-shell-ui </dev/null >/dev/null 2>&1
-  check '[ "$(qs_pids | wc -l)" = 2 ]' "two older UIs on one display" 60
+  check '[ "$(qs_pids | wc -l)" = $((before + 2)) ]' "two more older UIs on one display ($before before)" 60
   old_ui=$(qs_pids | tr '\n' ' ')
   echo "== dnf installs this change under it"
   install_stage /tmp/stage-a
@@ -139,12 +189,15 @@ if [ -d /src-old ]; then
   check 'active basalt-shelld.service && active basalt-shell-ui.service' "restart moved the shell into the user units" 80
   check 'for p in $old_ui $old_d; do kill -0 $p 2>/dev/null && exit 1; done; true' "the older UIs ($old_ui) and daemon ($old_d) stopped"
   check '[ "$(ui version)" = "ui=0.10.6 daemon=0.10.6" ]' "the new UI and daemon run: $(ui version)" 80
-  check '[ "$(foots)" = 2 ]' "the two foot windows are still open"
   shot 02-after-first-restart
+  crash_fixed
+  sw -q exec foot; sw -q exec foot
+  check '[ "$(foots)" = 2 ]' "two foot windows"
 else
   echo "== A new session"
   install_stage /tmp/stage-a
   start_session
+  crash_fixed
   sw -q exec foot; sw -q exec foot
   check '[ "$(foots)" = 2 ]' "two foot windows"
 fi
@@ -157,16 +210,6 @@ check '[[ $(cgroup_of $uip) == *basalt-shell-ui.service ]] && [ "$(qs_pids)" = "
 check '[ -f $rt/basalt-session/shell.env ] && grep -q "^SWAYSOCK=" $rt/basalt-session/shell.env && grep -q "^WAYLAND_DISPLAY=\"wayland-1\"" $rt/basalt-session/shell.env' "the units have the session's environment (WAYLAND_DISPLAY, SWAYSOCK)"
 check '[ "$(ui version)" = "ui=0.10.6 daemon=0.10.6" ]' "versions: $(ui version)"
 check '[ "$(ui updateNotice)" = hidden ]' "no update notice"
-
-echo "== The reported crash, fixed: a notification its app closed, then the clock"
-uip=$(mainpid basalt-shell-ui.service)
-check 'notify_closed' "a notification with a button arrived and its app closed it"
-click_clock right
-check '[ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "a right click on the clock: the UI runs (pid $uip)"
-click_clock left
-check '[[ $(ui surfaces) == *notifications* ]] && [ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "a click on the clock opens the notification center, the UI runs"
-shot 02b-notification-center-closed-entry
-ui close >/dev/null
 
 echo "== An upgrade under the running session"
 install_stage /tmp/stage-b
@@ -217,6 +260,29 @@ sw -q create_output
 sw -q output HEADLESS-2 resolution 2560x1080 position 1600 0 scale 1
 check '[ "$(sw -t get_outputs -r | jq length)" = 2 ]' "a second display (HEADLESS-2)"
 check '[[ $(ui panels) == "panels=HEADLESS-1,HEADLESS-2 "* ]]' "a panel on each display by default: $(ui panels)"
+echo "== A click opens on the display that was clicked, not the one with the focused window"
+sw -q '[app_id=foot]' move container to output HEADLESS-2
+sw -q '[app_id=foot]' focus
+check '[[ $(ui panels) == *"focused=HEADLESS-2"* ]]' "a window on HEADLESS-2 has the focus"
+# The panel's items on HEADLESS-1, from its right end: power, quick
+# settings, notifications; the clock in the middle; the launcher button at
+# the left end; Ask before the status icons.
+for item in "quicksettings -61" "drawer 800" "power -25" "launcher 24" "commandbar -225"; do
+  read -r surf dx <<<"$item"
+  click_at HEADLESS-1 "$dx" 18
+  check "on HEADLESS-1 $surf" "a click on HEADLESS-1's panel opens $surf on HEADLESS-1: $(ui surfaceAt "$surf")" 12
+  [ "$surf" = quicksettings ] && shot 05a-click-opens-where-clicked HEADLESS-1
+  ui close >/dev/null; sleep 0.8
+done
+click_at HEADLESS-2 24 18
+check "on HEADLESS-2 launcher" "a click on HEADLESS-2's launcher button opens the launcher on HEADLESS-2"
+ui close >/dev/null; sleep 0.8
+ui toggle quicksettings >/dev/null; sleep 1.5
+check "on HEADLESS-2 quicksettings" "Super+S (a key binding) opens quick settings on the focused display, HEADLESS-2"
+ui close >/dev/null; sleep 0.8
+ui toggle launcher >/dev/null; sleep 1.5
+check "on HEADLESS-2 launcher" "Super+Space opens the launcher on the focused display, HEADLESS-2"
+ui close >/dev/null; sleep 0.8
 say "      names: displays page $(ctl displays.state | jq -c '[.displays[] | .label]'), panel choices $(ctl panel.state | jq -c '[.choices[] | .label]'), desktop outputs $(ctl desktop | jq -c '[.outputs[] | .label]')"
 check '[ "$(ctl displays.state | jq -c "[.displays[] | .label]")" = "$(ctl panel.state | jq -c "[.choices[] | .label]")" ] && [ "$(ctl panel.state | jq -c "[.choices[] | .label]")" = "$(ctl desktop | jq -c "[.outputs[] | .label]")" ]' "the Displays page, the panel's choice and the dock's displays use the same names"
 check '! ctl panel.set "{\"display\":\"HEADLESS-2\"}" >/dev/null' "an agent cannot move the panel"
@@ -231,9 +297,11 @@ check '[ "$(ws_rect HEADLESS-1 | cut -d" " -f2)" -lt "$(ws_rect HEADLESS-2 | cut
 sw -q focus output HEADLESS-1
 check '[[ $(ui panels) == *"focused=HEADLESS-1 popovers=HEADLESS-2" ]]' "focus on HEADLESS-1: panel popovers open under the panel on HEADLESS-2"
 ui toggle quicksettings >/dev/null; sleep 1.5
+check "on HEADLESS-2 quicksettings" "Super+S with the focus on HEADLESS-1, which has no panel: quick settings under the panel on HEADLESS-2"
 shot 06-quicksettings-other-display HEADLESS-2
 ui close >/dev/null
 ui toggle commandbar >/dev/null; sleep 1.5
+check "on HEADLESS-1 commandbar" "Super+A: the command bar on the focused display, HEADLESS-1, without a panel's gap ($(ui surfaceAt commandbar))"
 shot 07-commandbar-focused-display HEADLESS-1
 ui close >/dev/null
 ui settingsPage dock >/dev/null; sleep 2

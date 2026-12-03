@@ -12,7 +12,7 @@ import Quickshell.Wayland
 PanelWindow {
     id: win
     // Under the panel, like notification popups (Ui.panelScreen).
-    screen: Ui.screenNamed(Ui.panelScreen)
+    screen: Ui.screenNamed(Ui.anchorScreen)
     visible: Bus.restartNeeded && !Ui.updateLater && !Ui.locked
     anchors.top: Theme.panelPosition !== "bottom"
     anchors.bottom: Theme.panelPosition === "bottom"

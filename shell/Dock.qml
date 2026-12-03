@@ -256,8 +256,8 @@ PanelWindow {
                     color: Ui.launcher ? Theme.accentSoft : (hovered ? Theme.hover : "transparent")
                     onClicked: {
                         if (Ui.launcher) Ui.closeAll();
-                        else if (Ui.dockFocus) Ui.openFrom("launcher", "", "dock", "dock-apps");
-                        else Ui.open("launcher", "");
+                        else if (Ui.dockFocus) { Ui.clickedOn(win.screen.name); Ui.openFrom("launcher", "", "dock", "dock-apps"); }
+                        else { Ui.clickedOn(win.screen.name); Ui.open("launcher", ""); }
                     }
                     onHoveredChanged: win.tipFor = hovered ? appsBtn : (win.tipFor === appsBtn ? null : win.tipFor)
                     onActiveFocusChanged: if (activeFocus) win.tipFor = appsBtn
