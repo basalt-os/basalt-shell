@@ -28,8 +28,16 @@ Singleton {
     // with the text and runs it in the daemon's narrow mode for apps
     // (internal/shell/appask.go) unless the person changes the text.
     property var commandAsk: null
-    // The window menu: { win: window id, x, y: global position } or null.
+    // The window menu: { win: window id, x, y: global position, mode } or
+    // null. mode "pointer": x, y is where a right click was (the menu
+    // opens there, flipped to stay on the display); "anchor": a point to
+    // open at (keyboard); "wait": a right click on a sway title bar, whose
+    // position sway does not tell, so the menu takes it from the pointer
+    // entering its surface, and opens at x, y only if none comes.
     property var windowMenu: null
+    // Where the window menu's card is: "x y width height" in the global
+    // layout (logical pixels), "" when closed (ipc windowMenuRect, the lab).
+    property string windowMenuRect: ""
     // The dock (Dock.qml). dockFocus: the dock of the screen with the
     // focused workspace holds the keyboard (Ctrl+Alt+Tab from the panel).
     // dockMenu: an icon's menu, { app, screen, offset: the icon's center
@@ -190,14 +198,17 @@ Singleton {
         case "normal": set("normal"); break;
         case "close": Bus.act("window.close", { window: w.id }); break;
         case "float": Bus.act("window.set_floating", { window: w.id, floating: !w.floating }); break;
-        case "menu": {
-            // Under the window's title bar (sway's mouse bindings and keys
-            // do not say where the pointer is). The rectangle comes fresh
-            // from the compositor: sway sends no event when a floating
-            // window is dragged, so the last known one may be old.
+        case "menu":
+        case "pointermenu": {
+            // From the keyboard: under the window's title bar. From a right
+            // click on a sway title bar: at the pointer (mode "wait"), with
+            // the title bar as the fallback. The rectangle comes fresh from
+            // the compositor: sway sends no event when a floating window is
+            // dragged, so the last known one may be old.
+            const mode = op === "pointermenu" ? "wait" : "anchor";
             const at = win => {
                 const r = win.rect || { x: 0, y: 0, width: 0, height: 0 };
-                openWindowMenu(win.id, r.x + Theme.s2, r.y + Theme.s6 + Theme.s2);
+                openWindowMenu(win.id, r.x + Theme.s2, r.y + Theme.s6 + Theme.s2, "", "", mode);
             };
             Bus.call("desktop", {}, (ok, d) => {
                 const fresh = ok && d ? (d.windows || []).find(x => x.id === w.id) : null;
@@ -209,11 +220,12 @@ Singleton {
     }
     // from, key: the panel's window list entry it was opened from (Escape
     // goes back there), or nothing.
-    function openWindowMenu(id, x, y, from, key) {
+    // mode: "anchor" (default), "pointer" or "wait" (see windowMenu).
+    function openWindowMenu(id, x, y, from, key, mode) {
         launcher = false; commandBar = false; quickSettings = false; drawer = false; powerMenu = false;
         panelFocus = false; dockFocus = false; dockMenu = null;
         returnTo = from ? { surface: from, key: key || "" } : null;
-        windowMenu = { win: id, x: Math.round(x), y: Math.round(y) };
+        windowMenu = { win: id, x: Math.round(x), y: Math.round(y), mode: mode || "anchor" };
     }
     function open(surface, page) {
         closeAll();
@@ -295,8 +307,20 @@ Singleton {
                 .concat(ui.dockFocus ? ["dock"] : []).concat(ui.dockMenu ? ["dockmenu"] : [])
                 .concat(ui.settings ? ["page:" + ui.settingsPage] : []).join(" ");
         }
-        // minimize, maximize, left, right, restore, close, float, menu
-        function window(op: string): void { if (op === "menu") ui.focusVisible = true; ui.windowOp(op, ""); }
+        // minimize, maximize, left, right, restore, close, float, menu;
+        // pointerMenu: the window menu at the pointer (a right click on a
+        // sway title bar).
+        function window(op: string): void {
+            if (op === "menu") ui.focusVisible = true;
+            if (op === "pointerMenu") { ui.focusVisible = false; ui.windowOp("pointermenu", ""); return; }
+            ui.windowOp(op, "");
+        }
+        // The window grid's keys (docs/design.md, Window grid): "1" to "9",
+        // "0", "enter", "add", "sub", "end"; the daemon keeps the sequence.
+        function grid(key: string): void { Bus.call("grid.key", { key: key }); }
+        // For the lab: where the window menu's card is, "x y width height"
+        // in the global layout, or "" when it is closed.
+        function windowMenuRect(): string { return ui.windowMenu ? ui.windowMenuRect : ""; }
         // Push to talk from the key binding: press, release, cancel.
         // "toggle" is a press with no release to follow (niri has no
         // key-release bindings): the same path as press, and the daemon

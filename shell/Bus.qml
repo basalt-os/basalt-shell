@@ -49,6 +49,8 @@ Singleton {
     // use ("BR", "US") and the active one (keyboard.indicator).
     property var keyboard: ({ labels: [], current: 0, live: false, names: [] })
     // The dock (Dock.qml): settings, pins and items, from the daemon.
+    // The window grid's hint while a keypad sequence goes on (GridOverlay.qml).
+    property var grid: ({ active: false })
     property var dock: ({ visibility: "off", position: "bottom", icon_size: 48, display: "", items: [], pins: [], frequent: [] })
 
     signal notify(var data)           // notification.show from an agent
@@ -267,6 +269,7 @@ Singleton {
             case "translator": bus.translatorAvailable = !!(m.data && m.data.available); break;
             case "keyboard": bus.keyboard = m.data || ({ labels: [], current: 0, live: false, names: [] }); break;
             case "dock": if (m.data) bus.dock = m.data; break;
+            case "grid": bus.grid = m.data || ({ active: false }); break;
             }
             return;
         }

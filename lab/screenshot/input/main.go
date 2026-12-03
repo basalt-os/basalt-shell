@@ -105,7 +105,7 @@ func main() {
 				}
 				if m := modMasks[c]; m != 0 {
 					mods |= m
-					if err := d.Modifiers(mods); err != nil {
+					if err := d.Modifiers(mods, 0, 0, 0); err != nil {
 						log.Fatal(err)
 					}
 				}
@@ -117,7 +117,7 @@ func main() {
 				}
 				if m := modMasks[codes[i]]; m != 0 {
 					mods &^= m
-					if err := d.Modifiers(mods); err != nil {
+					if err := d.Modifiers(mods, 0, 0, 0); err != nil {
 						log.Fatal(err)
 					}
 				}

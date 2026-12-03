@@ -40,7 +40,8 @@ type Window struct {
 	// this window (grim -T), without the windows on top of it.
 	ForeignID string `json:"foreign_id,omitempty"`
 	// State is "" (normal), "minimized" (hidden; the panel's window list
-	// restores it), "maximized", "left" or "right" (snapped halves).
+	// restores it), "maximized", "left" or "right" (snapped halves) or
+	// "grid" (on cells of the window grid).
 	State string `json:"state,omitempty"`
 	// Decoration is who draws the title bar: "client" (the app's own
 	// headerbar), "server" (the compositor's themed title bar) or "".
@@ -212,6 +213,25 @@ type Minimizer interface {
 // shell's sway config); niri cannot change its bindings at run time.
 type VoiceKeys interface {
 	SetVoiceKeys(ctx context.Context, on bool) error
+}
+
+// GridKeys is implemented by backends that hold a binding mode while a
+// window grid key sequence goes on (sway: "basalt-grid", entered by the
+// key binding itself and left by sway on Super's release). EndGridKeys
+// leaves that mode when the sequence ends by its timeout; it does nothing
+// when the compositor is in another mode.
+type GridKeys interface {
+	EndGridKeys(ctx context.Context) error
+}
+
+// PointerRefresher is implemented by backends that can send the
+// pointer's position again to the surface under it without moving it
+// (sway: "seat - cursor move 0 0"). A shell surface that maps under a
+// still pointer gets no pointer event otherwise; the window menu opened
+// by a right click on a sway title bar learns where the pointer is from
+// it.
+type PointerRefresher interface {
+	RefreshPointer(ctx context.Context) error
 }
 
 // KeyboardConfig is the keyboard of the session, in XKB names already

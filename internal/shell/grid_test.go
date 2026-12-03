@@ -1,0 +1,302 @@
+package shell
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/compositor/fake"
+	"github.com/basalt-os/basalt-shell/internal/dock"
+)
+
+// noDock turns the dock off, for tests of placements on a compositor
+// without workspace areas (the fake, like niri) that predate the dock.
+func noDock(c *Core) {
+	c.dock.mu.Lock()
+	c.dock.settings, c.dock.loaded = dock.Settings{Version: 1, Position: dock.Bottom, IconSize: dock.DefaultIcon, Visibility: dock.Off}, true
+	c.dock.mu.Unlock()
+}
+
+func setDock(c *Core, pos, vis, display string) {
+	c.dock.mu.Lock()
+	c.dock.settings, c.dock.loaded = dock.Settings{Version: 1, Position: pos, IconSize: dock.DefaultIcon, Visibility: vis, Display: display}, true
+	c.dock.mu.Unlock()
+}
+
+// lastMove is the last placement the fake compositor was asked for.
+func lastMove(t *testing.T, fk *fake.Adapter) string {
+	t.Helper()
+	for i := len(fk.Calls) - 1; i >= 0; i-- {
+		if strings.HasPrefix(fk.Calls[i], "move ") {
+			return fk.Calls[i]
+		}
+	}
+	t.Fatalf("no placement: %v", fk.Calls)
+	return ""
+}
+
+// A fake clock for the sequence.
+func fakeGridClock(t *testing.T) func(time.Duration) {
+	t.Helper()
+	now := time.Unix(5000, 0)
+	old := gridNow
+	gridNow = func() time.Time { return now }
+	t.Cleanup(func() { gridNow = old })
+	return func(d time.Duration) { now = now.Add(d) }
+}
+
+func stateOfWin(c *Core, id string) string {
+	for _, w := range c.DesktopState().Windows {
+		if w.ID == id {
+			return w.State
+		}
+	}
+	return "gone"
+}
+
+// The keypad keys on the default 3x3 grid of a 1920x1080 display, panel
+// at the top (40), no dock: cells, spans with a second digit, restore.
+func TestGridKeys(t *testing.T) {
+	c, fk, _ := newCore(t)
+	noDock(c)
+	advance := fakeGridClock(t)
+	ctx := context.Background()
+	c.Refresh(ctx)
+	key := func(k string) GridState {
+		t.Helper()
+		st, err := c.GridKey(ctx, k)
+		if err != nil {
+			t.Fatalf("key %s: %v", k, err)
+		}
+		c.Refresh(ctx)
+		return st
+	}
+	// Columns 0, 642, 1284 (636 wide); rows 40, 388, 737 (342, 343, 343).
+	st := key("7")
+	if got := lastMove(t, fk); got != "move 1 0 40 636 342" {
+		t.Errorf("7: %s", got)
+	}
+	if !st.Active || st.Cols != 3 || st.Rows != 3 || st.Output != "Virtual-1" || st.Cells.String() != "0,0,1,1" {
+		t.Errorf("hint after 7: %+v", st)
+	}
+	if s := stateOfWin(c, "1"); s != "grid" {
+		t.Errorf("state %q", s)
+	}
+	advance(300 * time.Millisecond)
+	key("9")
+	if got := lastMove(t, fk); got != "move 1 0 40 1920 342" {
+		t.Errorf("7 then 9: %s", got)
+	}
+	// Super released: the next digit is a new sequence.
+	key("end")
+	if c.GridShown().Active {
+		t.Error("hint still shown after Super was released")
+	}
+	if !strings.Contains(strings.Join(fk.Calls, ","), "gridkeys end") {
+		t.Error("the key mode was not left")
+	}
+	for _, k := range []struct{ a, b, want string }{
+		{"4", "6", "move 1 0 388 1920 343"},
+		{"7", "1", "move 1 0 40 636 1040"},
+		{"1", "9", "move 1 0 40 1920 1040"},
+		{"7", "5", "move 1 0 40 1278 691"},
+	} {
+		key(k.a)
+		advance(200 * time.Millisecond)
+		key(k.b)
+		if got := lastMove(t, fk); got != k.want {
+			t.Errorf("%s then %s: %s, want %s", k.a, k.b, got, k.want)
+		}
+		key("end")
+	}
+	// The timeout: a digit after it is a cell of its own.
+	key("3")
+	advance(2 * time.Second)
+	key("9")
+	if got := lastMove(t, fk); got != "move 1 1284 40 636 342" {
+		t.Errorf("9 after the timeout: %s", got)
+	}
+	// Restore brings back the geometry from before the first placement.
+	key("end")
+	key("0")
+	if got := lastMove(t, fk); got != "move 1 100 100 800 500" {
+		t.Errorf("restore: %s", got)
+	}
+	if s := stateOfWin(c, "1"); s != "" {
+		t.Errorf("state after restore %q", s)
+	}
+	// Enter maximizes and restores.
+	key("enter")
+	if got := lastMove(t, fk); got != "move 1 0 40 1920 1040" {
+		t.Errorf("enter: %s", got)
+	}
+	key("enter")
+	if got := lastMove(t, fk); got != "move 1 100 100 800 500" {
+		t.Errorf("enter again: %s", got)
+	}
+}
+
+// The sequence ends by itself: the hint goes away and the key mode is
+// left even when no Super release comes.
+func TestGridTimeoutNeverSticks(t *testing.T) {
+	c, fk, _ := newCore(t)
+	noDock(c)
+	ctx := context.Background()
+	c.Refresh(ctx)
+	var shown []bool
+	c.grid.mu.Lock()
+	c.grid.seq.Timeout = 50 * time.Millisecond
+	c.grid.mu.Unlock()
+	if _, err := c.GridKey(ctx, "5"); err != nil {
+		t.Fatal(err)
+	}
+	shown = append(shown, c.GridShown().Active)
+	deadline := time.Now().Add(2 * time.Second)
+	for c.GridShown().Active && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !shown[0] || c.GridShown().Active {
+		t.Fatalf("hint before %v, after %v", shown[0], c.GridShown().Active)
+	}
+	if !strings.Contains(strings.Join(fk.Calls, ","), "gridkeys end") {
+		t.Errorf("the key mode was not left: %v", fk.Calls)
+	}
+}
+
+// Plus and minus: one column wider or narrower, against the edge.
+func TestGridWiden(t *testing.T) {
+	c, fk, _ := newCore(t)
+	noDock(c)
+	fakeGridClock(t)
+	ctx := context.Background()
+	c.Refresh(ctx)
+	for _, k := range []struct{ key, want string }{
+		{"9", "move 1 1284 40 636 342"},
+		{"add", "move 1 642 40 1278 342"},
+		{"add", "move 1 0 40 1920 342"},
+		{"sub", "move 1 0 40 1278 342"},
+	} {
+		if _, err := c.GridKey(ctx, k.key); err != nil {
+			t.Fatal(err)
+		}
+		c.Refresh(ctx)
+		if got := lastMove(t, fk); got != k.want {
+			t.Errorf("%s: %s, want %s", k.key, got, k.want)
+		}
+	}
+	// A window not on the grid widens from the cell under its center
+	// (foot at 100,100 800x500: center 500,350, the top left cell).
+	c2, fk2, _ := newCore(t)
+	noDock(c2)
+	c2.Refresh(ctx)
+	if _, err := c2.GridKey(ctx, "add"); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastMove(t, fk2); got != "move 1 0 40 1278 342" {
+		t.Errorf("add from a free window: %s", got)
+	}
+}
+
+// The work area leaves out the panel (top or bottom) and an always shown
+// dock at each edge; an auto hidden dock reserves nothing.
+func TestGridWorkAreaWithDock(t *testing.T) {
+	for _, c := range []struct {
+		pos, vis string
+		panel    string
+		want     string
+	}{
+		// Dock zone at 48 px icons: 8 + 64 + 8 = 80.
+		{dock.Bottom, dock.Always, "top", "move 1 0 40 1920 960"},
+		{dock.Left, dock.Always, "top", "move 1 80 40 1840 1040"},
+		{dock.Right, dock.Always, "top", "move 1 0 40 1840 1040"},
+		{dock.Bottom, dock.AutoHide, "top", "move 1 0 40 1920 1040"},
+		{dock.Bottom, dock.Always, "bottom", "move 1 0 0 1920 960"},
+		{dock.Left, dock.Always, "bottom", "move 1 80 0 1840 1040"},
+	} {
+		core, fk, _ := newCore(t)
+		setDock(core, c.pos, c.vis, "")
+		ctx := context.Background()
+		if c.panel == "bottom" {
+			if _, err := core.Execute(ctx, "ui", []Call{{Action: "theme.set_tokens", Args: map[string]any{"tokens": map[string]any{"panel.position": "bottom"}}}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		core.Refresh(ctx)
+		if _, err := core.Execute(ctx, "ui", []Call{{Action: "window.set_state", Args: map[string]any{"window": "foot", "state": "grid", "cells": "0,0,3,3"}}}); err != nil {
+			t.Fatal(err)
+		}
+		if got := lastMove(t, fk); got != c.want {
+			t.Errorf("dock %s %s, panel %s: %s, want %s", c.pos, c.vis, c.panel, got, c.want)
+		}
+	}
+}
+
+// Two displays at different scales side by side (a 2560x1600 panel at
+// 150 percent is 1707x1067 logical; an ultrawide 2560x1080 at 100 next
+// to it): each window is placed on its own display's grid, in logical
+// pixels, and the ultrawide may have its own column count.
+func TestGridMixedScalesAndWide(t *testing.T) {
+	c, fk, _ := newCore(t)
+	setDock(c, dock.Bottom, dock.Always, "eDP-1")
+	fk.Outs = []compositor.Output{
+		{Name: "eDP-1", Rect: compositor.Rect{X: 0, Y: 0, W: 1707, H: 1067}, Scale: 1.5, Focused: true},
+		{Name: "DP-1", Rect: compositor.Rect{X: 1707, Y: 0, W: 2560, H: 1080}, Scale: 1},
+	}
+	fk.Spaces[1].Output = "DP-1"
+	fk.Wins[1].Workspace = "11"
+	fk.Wins[1].Rect = compositor.Rect{X: 2000, Y: 200, W: 900, H: 600}
+	ctx := context.Background()
+	if _, err := c.Execute(ctx, "ui", []Call{{Action: "theme.set_tokens", Args: map[string]any{"tokens": map[string]any{"window.gridWideColumns": 4.0}}}}); err != nil {
+		t.Fatal(err)
+	}
+	c.Refresh(ctx)
+	place := func(win, cells string) string {
+		t.Helper()
+		if _, err := c.Execute(ctx, "ui", []Call{{Action: "window.set_state", Args: map[string]any{"window": win, "state": "grid", "cells": cells}}}); err != nil {
+			t.Fatalf("%s %s: %v", win, cells, err)
+		}
+		return lastMove(t, fk)
+	}
+	// Laptop: 1707 wide, panel 40, dock 80 at the bottom: 947 high.
+	// (1707+6)/3 = 571: the right column starts at 1142 and ends at 1707.
+	if got := place("1", "2,0"); got != "move 1 1142 40 565 311" {
+		t.Errorf("laptop top right: %s", got)
+	}
+	if got := place("1", "0,0,3,3"); got != "move 1 0 40 1707 947" {
+		t.Errorf("laptop whole: %s", got)
+	}
+	// Ultrawide, 4 columns, no dock there: (2560+6)/4 = 641.5.
+	if got := place("2", "0,0"); got != "move 2 1707 40 635 342" {
+		t.Errorf("ultrawide first cell: %s", got)
+	}
+	if got := place("2", "3,0,1,3"); got != "move 2 3631 40 636 1040" {
+		t.Errorf("ultrawide last column: %s", got)
+	}
+	if _, err := c.Execute(ctx, "ui", []Call{{Action: "window.set_state", Args: map[string]any{"window": "2", "state": "grid", "cells": "4,0"}}}); err == nil {
+		t.Error("a cell outside the 4 column grid was accepted")
+	}
+}
+
+// The grid off: the keys and the action refuse, nothing moves.
+func TestGridOff(t *testing.T) {
+	c, fk, _ := newCore(t)
+	ctx := context.Background()
+	if _, err := c.Execute(ctx, "ui", []Call{{Action: "theme.set_tokens", Args: map[string]any{"tokens": map[string]any{"window.grid": false}}}}); err != nil {
+		t.Fatal(err)
+	}
+	c.Refresh(ctx)
+	n := len(fk.Calls)
+	if _, err := c.GridKey(ctx, "7"); err == nil {
+		t.Error("key accepted with the grid off")
+	}
+	for _, call := range fk.Calls[n:] {
+		if strings.HasPrefix(call, "move ") {
+			t.Errorf("moved with the grid off: %v", fk.Calls[n:])
+		}
+	}
+	if c.GridShown().Active {
+		t.Error("hint shown with the grid off")
+	}
+}

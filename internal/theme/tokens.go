@@ -100,6 +100,14 @@ var Specs = []Spec{
 	{Key: "window.shadows", Kind: Bool, Group: "windows", Label: "Window shadows"},
 	{Key: "window.blur", Kind: Bool, Group: "windows", Label: "Blur behind translucent surfaces"},
 	{Key: "window.dimInactive", Kind: Number, Group: "windows", Label: "Dim inactive windows", Min: 0, Max: 0.5, Step: 0.05},
+	// The window grid (internal/wingrid): Super and a keypad digit place
+	// the focused window in a cell of its display's work area. Behavior,
+	// not looks, but kept with the window tokens so Settings, Windows and
+	// the typed actions reach it like the gaps it follows.
+	{Key: "window.grid", Kind: Bool, Group: "windows", Label: "Window grid (Super and the keypad)", Default: true},
+	{Key: "window.gridColumns", Kind: Number, Group: "windows", Label: "Grid columns", Min: 1, Max: 8, Step: 1, Default: 3.0},
+	{Key: "window.gridRows", Kind: Number, Group: "windows", Label: "Grid rows", Min: 1, Max: 4, Step: 1, Default: 3.0},
+	{Key: "window.gridWideColumns", Kind: Number, Group: "windows", Label: "Grid columns on wide displays (21:9)", Min: 1, Max: 8, Step: 1, Default: 3.0},
 
 	// Application appearance.
 	{Key: "apps.iconTheme", Kind: Text, Group: "apps", Label: "Icon theme"},

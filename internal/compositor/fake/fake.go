@@ -59,6 +59,18 @@ func New() *Adapter {
 
 func (a *Adapter) rec(s string) { a.mu.Lock(); a.Calls = append(a.Calls, s); a.mu.Unlock() }
 
+// EndGridKeys records the end of the window grid's key mode.
+func (a *Adapter) EndGridKeys(_ context.Context) error {
+	a.rec("gridkeys end")
+	return nil
+}
+
+// RefreshPointer records a pointer refresh.
+func (a *Adapter) RefreshPointer(_ context.Context) error {
+	a.rec("pointer refresh")
+	return nil
+}
+
 // SetVoiceKeys records the voice key mode (sway's "basalt-voice").
 func (a *Adapter) SetVoiceKeys(_ context.Context, on bool) error {
 	a.rec(fmt.Sprintf("voicekeys %v", on))

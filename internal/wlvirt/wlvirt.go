@@ -238,10 +238,12 @@ const (
 	ModSuper uint32 = 64
 )
 
-// Modifiers sets the virtual keyboard's modifier state (the compositor
-// does not derive it from the keys of a virtual keyboard).
-func (d *Device) Modifiers(depressed uint32) error {
-	d.send(d.kb, 2, cat(u32(depressed), u32(0), u32(0), u32(0)), nil)
+// Modifiers sets the keyboard's modifier state (XKB masks: depressed,
+// latched, locked, and the layout group). The compositor does not derive
+// it from the keys of a virtual keyboard (wlroots), so a client that
+// holds Super or locks Num Lock says so here.
+func (d *Device) Modifiers(depressed, latched, locked, group uint32) error {
+	d.send(d.kb, 2, cat(u32(depressed), u32(latched), u32(locked), u32(group)), nil)
 	return d.Err()
 }
 

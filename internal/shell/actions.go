@@ -14,6 +14,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/compositor"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/theme"
+	"github.com/basalt-os/basalt-shell/internal/wingrid"
 )
 
 // Param describes one action parameter (rendered as JSON Schema for MCP).
@@ -188,7 +189,7 @@ func oneOf(v string, opts ...string) bool {
 	return false
 }
 
-var windowStates = []string{"normal", "minimized", "maximized", "left", "right"}
+var windowStates = []string{"normal", "minimized", "maximized", "left", "right", "grid"}
 
 var layouts = []string{"grid", "columns", "rows", "cascade", "center", "tile", "float"}
 var surfaces = []string{"launcher", "commandbar", "quicksettings", "activity", "notifications", "settings"}
@@ -288,10 +289,11 @@ var Actions = []*ActionDef{
 	},
 	{
 		Name: "window.set_state", Title: "Minimize, maximize, snap or restore a window",
-		Description: "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, or restore it (normal: back from minimized, or to its size before maximize or snap).",
+		Description: "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, place it on cells of its display's window grid (grid, with cells), or restore it (normal: back from minimized, or to its size before maximize, snap or grid).",
 		Params: []Param{
 			{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""},
-			{Name: "state", Type: "string", Required: true, Enum: windowStates, Description: "normal, minimized, maximized, left or right"},
+			{Name: "state", Type: "string", Required: true, Enum: windowStates, Description: "normal, minimized, maximized, left, right or grid"},
+			{Name: "cells", Type: "string", Description: "grid only: \"column,row\" or \"column,row,width,height\" in cells of the display's grid (3x3 unless Settings say otherwise), from the top left cell 0,0"},
 		},
 		plan: planSetState,
 	},
@@ -749,7 +751,8 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 			return nil, p.c.Comp.Focus(ctx, w.ID)
 		}}, nil
 	}
-	// maximized, left, right: a floating placement on the usable area.
+	// maximized, left, right, grid: a floating placement on the usable
+	// area.
 	if !p.c.Comp.Caps().MoveResize {
 		return step{}, fmt.Errorf("%s cannot place windows", p.c.Comp.Name())
 	}
@@ -762,12 +765,22 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 		gap = int(tok.Num("window.gaps"))
 	}
 	r := area
+	var cells wingrid.Span
 	switch state {
 	case "left":
 		r.W = (area.W - gap) / 2
 	case "right":
 		r.W = (area.W - gap) / 2
 		r.X = area.X + area.W - r.W
+	case "grid":
+		g, err := p.gridOf(area)
+		if err != nil {
+			return step{}, err
+		}
+		if cells, err = wingrid.Parse(argStr(a, "cells"), g.Cols, g.Rows); err != nil {
+			return step{}, err
+		}
+		r = g.place(cells)
 	}
 	// A maximized window with the compositor's title bar loses the bar and
 	// the frame while maximized: the panel entry carries its title and
@@ -781,6 +794,8 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 		sum = i18n.G("Snap to the left half: %s", label(w))
 	case "right":
 		sum = i18n.G("Snap to the right half: %s", label(w))
+	case "grid":
+		sum = i18n.G("Place %s on the window grid", label(w))
 	}
 	return step{Summary: sum, run: func(ctx context.Context) (any, error) {
 		p.c.mu.Lock()
@@ -790,7 +805,7 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 			before = old.Before // keep the size from before the first placement
 		}
 		unframed := unframe || (had && old.Unframed && state == "maximized")
-		p.c.placed[w.ID] = placement{State: state, Before: before, At: r, Since: time.Now(), Unframed: unframed}
+		p.c.placed[w.ID] = placement{State: state, Before: before, At: r, Since: time.Now(), Unframed: unframed, Cells: cells}
 		p.c.mu.Unlock()
 		if w.State == "minimized" {
 			if canMin {
@@ -820,7 +835,7 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 
 // windowArea is the usable area (output minus panels) where a window is:
 // its workspace's area when the compositor reports one, else its output
-// minus the panel. It is not inset by the gaps: a maximized window
+// minus the panel and the dock when it is always shown there. It is not inset by the gaps: a maximized window
 // reaches the screen edges and the panel, and snapped halves keep the
 // gap only between them.
 func (p *planner) windowArea(w compositor.Window) (compositor.Rect, error) {
@@ -866,7 +881,7 @@ func (p *planner) windowArea(w compositor.Window) (compositor.Rect, error) {
 	if out.Rect.W == 0 {
 		return compositor.Rect{}, errors.New("no output to place the window on")
 	}
-	return p.usable(out, tok), nil
+	return p.workArea(out, tok), nil
 }
 
 // intersect is the overlap of two rectangles (empty when they do not

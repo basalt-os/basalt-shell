@@ -165,7 +165,10 @@ Keys: Super+Space launcher, Super+A command bar, Super+S quick settings,
 Super+N notifications, Super+Comma settings, Super+Return terminal,
 Super+T float or tile, Super+Q close, Super+Up maximize, Super+Left and
 Super+Right snap, Super+Down restore, Super+H minimize (the panel's window
-list brings it back), Super+Alt+Space window menu, Super+1..5 workspaces,
+list brings it back), Super and a keypad digit the window grid (3x3:
+7 8 9 the top row, a second digit while Super is held spans both cells;
+Super+Ctrl with 7 8 9 / U I O / J K L without a keypad), Super+Alt+Space
+window menu, Super+1..5 workspaces,
 Super+Shift+Escape stop an agent's control session, Super+Shift+Space
 next keyboard layout, Super+L lock,
 Super+Shift+E the power menu (lock, log out, suspend, restart, power off;

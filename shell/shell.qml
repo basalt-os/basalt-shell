@@ -33,6 +33,7 @@ ShellRoot {
     NetworkPopover {}
     SecretDialog {}
     WindowMenu {}
+    GridOverlay {}
     DockMenu {}
     PowerMenu {}
     AgentFrame {}

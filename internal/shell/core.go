@@ -32,6 +32,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/skills"
 	"github.com/basalt-os/basalt-shell/internal/theme"
 	"github.com/basalt-os/basalt-shell/internal/voice"
+	"github.com/basalt-os/basalt-shell/internal/wingrid"
 	"github.com/basalt-os/basalt-shell/internal/wlime"
 	"github.com/basalt-os/basalt-shell/internal/wlvirt"
 )
@@ -211,11 +212,13 @@ type Core struct {
 	// ShotDirOverride replaces its frames' directory (tests).
 	shot            shotState
 	ShotDirOverride string
+	// grid is the window grid's key sequence (grid.go).
+	grid gridState
 }
 
 // placement is a window the shell maximized or snapped.
 type placement struct {
-	State  string          // maximized, left, right
+	State  string          // maximized, left, right, grid
 	Before compositor.Rect // geometry to restore
 	At     compositor.Rect // geometry given
 	Since  time.Time       // when; a window is given a moment to get there
@@ -223,6 +226,8 @@ type placement struct {
 	// while the window is maximized; they come back on restore, or when
 	// the window leaves the placement (dragged or resized by the person).
 	Unframed bool
+	// Cells: the grid cells of a grid placement.
+	Cells wingrid.Span
 }
 
 // Event goes to UI subscribers.
