@@ -186,8 +186,12 @@ func Compose(outs []Output, frames map[string]*image.NRGBA, p Plan) *image.NRGBA
 			continue
 		}
 		fx, fy := o.factors()
-		i0, i1 := span(float64(o.Rect.X), float64(o.Rect.X+o.Rect.W), p.X0, p.Scale, p.Width)
-		j0, j1 := span(float64(o.Rect.Y), float64(o.Rect.Y+o.Rect.H), p.Y0, p.ScaleY, p.Height)
+		// The frame may reach a little past the logical size the
+		// compositor reports (2560 pixels at 1.5 are 1706.67 logical
+		// pixels, reported as 1706): its last pixels are used too.
+		ew, eh := math.Max(float64(o.Rect.W), float64(o.Width)/fx), math.Max(float64(o.Rect.H), float64(o.Height)/fy)
+		i0, i1 := span(float64(o.Rect.X), float64(o.Rect.X)+ew, p.X0, p.Scale, p.Width)
+		j0, j1 := span(float64(o.Rect.Y), float64(o.Rect.Y)+eh, p.Y0, p.ScaleY, p.Height)
 		if i0 >= i1 || j0 >= j1 {
 			continue
 		}
@@ -210,7 +214,50 @@ func Compose(outs []Output, frames map[string]*image.NRGBA, p Plan) *image.NRGBA
 			}
 		}
 	}
+	fillSeams(dst, int(math.Ceil(2*p.Scale)))
 	return dst
+}
+
+// fillSeams closes the seams of at most max pixels between two displays
+// (fractional scales leave a logical pixel or less between them in the
+// layout): a run of transparent pixels with a display's pixels on both
+// sides, along a row or a column, takes its neighbor's color. Real gaps
+// (beside a shorter display) stay transparent.
+func fillSeams(img *image.NRGBA, max int) {
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	alpha := func(x, y int) uint8 { return img.Pix[y*img.Stride+x*4+3] }
+	fill := func(n int, at func(i int) (int, int)) {
+		for i := 0; i < n; {
+			x, y := at(i)
+			if alpha(x, y) != 0 {
+				i++
+				continue
+			}
+			j := i
+			for j < n {
+				xx, yy := at(j)
+				if alpha(xx, yy) != 0 {
+					break
+				}
+				j++
+			}
+			if i > 0 && j < n && j-i <= max {
+				px, py := at(i - 1)
+				src := img.Pix[py*img.Stride+px*4 : py*img.Stride+px*4+4]
+				for k := i; k < j; k++ {
+					xx, yy := at(k)
+					copy(img.Pix[yy*img.Stride+xx*4:yy*img.Stride+xx*4+4], src)
+				}
+			}
+			i = j
+		}
+	}
+	for y := 0; y < h; y++ {
+		fill(w, func(i int) (int, int) { return i, y })
+	}
+	for x := 0; x < w; x++ {
+		fill(h, func(i int) (int, int) { return x, i })
+	}
 }
 
 func clampInt(v, lo, hi int) int {

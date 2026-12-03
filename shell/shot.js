@@ -53,11 +53,20 @@ function intersects(a, b) {
     return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
+// A display's whole area in the layout: its frame may reach a little
+// past the logical size the compositor reports (2560 pixels at 150% are
+// 1706.67 logical pixels, reported as 1706).
+function extent(o) {
+    var f = factor(o), r = o.rect;
+    if (!o.width || !o.height) return { x: r.x, y: r.y, width: r.width, height: r.height };
+    return { x: r.x, y: r.y, width: Math.max(r.width, o.width / f), height: Math.max(r.height, o.height / f) };
+}
+
 // The bounding box of all displays.
 function bounds(outputs) {
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (var i = 0; i < outputs.length; i++) {
-        var r = outputs[i].rect;
+        var r = extent(outputs[i]);
         x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y);
         x1 = Math.max(x1, r.x + r.width); y1 = Math.max(y1, r.y + r.height);
     }

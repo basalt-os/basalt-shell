@@ -228,6 +228,7 @@ func (c *Core) ShotDone(ctx context.Context, r ShotFinish) (map[string]any, erro
 	if err != nil {
 		return nil, err
 	}
+	layerSize := ""
 	frames, err := f.Images(r.Selection)
 	if err != nil {
 		return nil, err
@@ -245,6 +246,7 @@ func (c *Core) ShotDone(ctx context.Context, r ShotFinish) (map[string]any, erro
 		if err != nil {
 			return nil, err
 		}
+		layerSize = fmt.Sprintf("%dx%d", layer.Bounds().Dx(), layer.Bounds().Dy())
 		shot.Over(img, layer)
 	}
 	data, err := shot.EncodePNG(img)
@@ -252,7 +254,9 @@ func (c *Core) ShotDone(ctx context.Context, r ShotFinish) (map[string]any, erro
 		return nil, err
 	}
 	out := map[string]any{"width": p.Width, "height": p.Height, "bytes": len(data)}
-	logData := map[string]any{"width": p.Width, "height": p.Height, "hidden": len(r.Hides), "kind": r.Kind}
+	// The drawings layer's size says whether the UI drew it on the
+	// image's own pixel grid (the plan's size, or a pixel more).
+	logData := map[string]any{"width": p.Width, "height": p.Height, "hidden": len(r.Hides), "kind": r.Kind, "layer": layerSize}
 	var errs []string
 	if r.Save {
 		path, err := shot.Save(c.shotFolder(), c.shotNow(), data)

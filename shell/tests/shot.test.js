@@ -43,6 +43,9 @@ test("handles and dragging keep the selection on the displays", () => {
   assert.equal(S.handleAt(sel, 50, 50, 6), "");
   const box = S.bounds(desk);
   assert.deepEqual(plain(box), { x: 0, y: 0, width: 4267, height: 1080 });
+  // sway's rounding: 2560 pixels at 150% reported as 1706 logical pixels.
+  assert.deepEqual(plain(S.extent({ rect: { x: 0, y: 0, width: 1706, height: 1066 }, scale: 1.5, width: 2560, height: 1599 })),
+    { x: 0, y: 0, width: 2560 / 1.5, height: 1066 });
   assert.deepEqual(plain(S.dragSel(sel, "inside", -500, 0, box)), { x: 0, y: 100, width: 200, height: 100 });
   assert.deepEqual(plain(S.dragSel(sel, "se", 50, 20, box)), { x: 100, y: 100, width: 250, height: 120 });
   // Past the opposite edge: the rectangle flips, never negative.

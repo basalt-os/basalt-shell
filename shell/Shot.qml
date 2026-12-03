@@ -61,6 +61,9 @@ Singleton {
     // The pointer, in layout coordinates (Space or Return picks the
     // display under it).
     property var pointer: null
+    // Each display's overlay: whether its frame is drawn (the lab reads it).
+    property var overlays: ({})
+    function noteOverlay(name, info) { const o = Object.assign({}, shot.overlays); o[name] = info; shot.overlays = o; }
     // The finished image's plan while its drawings layer is painted
     // (ShotOverlay's export canvas), and what to do with the layer.
     property var exportPlan: null
@@ -104,7 +107,7 @@ Singleton {
             const focused = shot.output(shot.kbdOutput) || res.outputs[0];
             let preset = null;
             if (m === "window" && res.focused_window) preset = shot.clip(res.focused_window);
-            if (!preset && m !== "region" && focused) preset = Object.assign({}, focused.rect);
+            if (!preset && m !== "region" && focused) preset = S.extent(focused);
             shot.sel = preset;
             shot.phase = preset ? "edit" : "select";
             // Shell surfaces that were open are in the picture; they give
@@ -307,7 +310,7 @@ Singleton {
     function chooseDisplay() {
         const p = shot.pointer;
         const o = (p ? S.outputAt(shot.outputs, p.x, p.y) : null) || shot.output(shot.kbdOutput) || shot.outputs[0];
-        if (o) shot.choose(o.rect);
+        if (o) shot.choose(S.extent(o));
     }
 
     // The screen locks, or a dialog takes over: the frozen picture goes.
@@ -329,7 +332,7 @@ Singleton {
         function state(): string {
             return JSON.stringify({ phase: shot.phase, tool: shot.tool, sel: shot.sel, items: shot.items.length,
                                     kinds: shot.items.map(i => i.kind), editing: shot.editing !== null,
-                                    plan: shot.plan, kbd: shot.kbdOutput, help: shot.help });
+                                    plan: shot.plan, kbd: shot.kbdOutput, help: shot.help, overlays: shot.overlays });
         }
     }
 }

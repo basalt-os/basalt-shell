@@ -324,3 +324,30 @@ func TestDecodeLayer(t *testing.T) {
 		t.Fatal("garbage accepted")
 	}
 }
+
+// sway reports a 2560-pixel display at 150% as 1706 logical pixels wide;
+// the next display placed at 1707 leaves a seam that must not show as a
+// transparent line in the image.
+func TestComposeClosesSeam(t *testing.T) {
+	outs := []Output{
+		{Name: "A", Rect: compositor.Rect{X: 0, Y: 0, W: 1706, H: 1066}, Scale: 1.5, Width: 2560, Height: 1599},
+		{Name: "B", Rect: compositor.Rect{X: 1707, Y: 0, W: 2560, H: 1080}, Scale: 1, Width: 2560, Height: 1080},
+	}
+	frames := map[string]*image.NRGBA{"A": coded(2560, 1599, 1), "B": coded(2560, 1080, 2)}
+	p, err := PlanFor(outs, RectF{X: 1500, Y: 300, W: 400, H: 300})
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := Compose(outs, frames, p)
+	for i := 0; i < p.Width; i++ {
+		if a := img.NRGBAAt(i, 100).A; a != 255 {
+			t.Fatalf("column %d is transparent", i)
+		}
+	}
+	// A real gap stays: under the shorter display.
+	p, _ = PlanFor(outs, RectF{X: 1500, Y: 1000, W: 400, H: 75})
+	img = Compose(outs, frames, p)
+	if img.NRGBAAt(5, p.Height-1).A != 0 {
+		t.Fatal("the gap under the shorter display was filled")
+	}
+}

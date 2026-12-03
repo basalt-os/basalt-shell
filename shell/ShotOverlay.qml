@@ -37,9 +37,10 @@ PanelWindow {
         height: win.out ? win.out.height / win.k : 0
         smooth: false
         cache: false
-        asynchronous: true
         fillMode: Image.Stretch
+        onStatusChanged: win.note()
     }
+    function note() { Shot.noteOverlay(win.name, { status: frameImg.status, visible: win.visible, width: win.width, height: win.height, url: frameImg.source.toString() !== "" }); }
 
     // The layer of drawings the daemon lays over the image, painted at
     // exactly its size (pixel for pixel) when this display holds the
@@ -310,7 +311,7 @@ PanelWindow {
                         // A click: the window under it, else its display.
                         const w = S.windowAt(Bus.desktop.windows, Bus.desktop.workspaces, p.x, p.y);
                         const o = S.outputAt(Shot.outputs, p.x, p.y);
-                        if (w || o) { Shot.choose(w || o.rect); }
+                        if (w || o) { Shot.choose(w || S.extent(o)); }
                     } else if (Shot.sel && Shot.sel.width >= 2 && Shot.sel.height >= 2) {
                         if (before.sel) Shot.pushUndo(before);
                         Shot.phase = "edit";
@@ -372,10 +373,14 @@ PanelWindow {
     // All the keys, with F1 or ?.
     ShotHelp {
         visible: Shot.help && Shot.phase !== "idle" && (Shot.toolbarOutput ? Shot.toolbarOutput.name === win.name : Shot.kbdOutput === win.name)
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Theme.s6 * 2
     }
 
-    onVisibleChanged: if (visible && Shot.kbdOutput === win.name) Qt.callLater(() => root.forceActiveFocus())
+    onVisibleChanged: {
+        win.note();
+        if (visible && Shot.kbdOutput === win.name) Qt.callLater(() => root.forceActiveFocus());
+    }
     Connections {
         target: Shot
         function onKbdOutputChanged() { if (win.visible && Shot.kbdOutput === win.name && !textEdit.here) root.forceActiveFocus(); }
