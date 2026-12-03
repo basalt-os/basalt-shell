@@ -333,8 +333,11 @@ func TestDisplaysGreeterCopy(t *testing.T) {
 		}
 		f, _ := display.LoadSystem(copyPath)
 		f.Put(req)
+		// Written before the test hears of it: the test may end right
+		// after, and its directory is removed then.
+		err = display.SaveSystem(copyPath, f)
 		runs <- req
-		return display.SaveSystem(copyPath, f)
+		return err
 	}
 	admin := false
 	greeterAdmin = func() bool { return admin }
@@ -371,6 +374,7 @@ func TestDisplaysGreeterCopy(t *testing.T) {
 		if r.Main != "Dell Inc. DELL U2720Q ABC123" || len(r.Layout.Displays) != 2 {
 			t.Fatalf("copied: %+v", r)
 		}
+		greeterCopyDone(c)
 	case <-time.After(3 * time.Second):
 		t.Fatal("the layout was not copied")
 	}
@@ -394,7 +398,16 @@ func TestDisplaysGreeterCopy(t *testing.T) {
 	c3.ApplyDisplays(ctx)
 	select {
 	case <-runs:
+		greeterCopyDone(c3)
 	case <-time.After(3 * time.Second):
 		t.Fatal("a kept layout missing from the copy was not copied at start")
 	}
+}
+
+// greeterCopyDone waits for a core's copy for the login screen to finish:
+// the daemon writes the activity log after the helper returns, and the
+// test's directories are removed when it ends.
+func greeterCopyDone(c *Core) {
+	c.disp.greeterMu.Lock()
+	defer c.disp.greeterMu.Unlock()
 }
