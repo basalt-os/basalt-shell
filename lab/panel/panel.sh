@@ -41,8 +41,9 @@ active() { [ "$(uctl is-active "$1" 2>/dev/null)" = active ]; }
 foots() { sw -t get_tree -r | jq '[.. | objects | select(.app_id? == "foot")] | length'; }
 ws_rect() { sw -t get_workspaces -r | jq -r --arg o "$1" '.[] | select(.output == $o and .visible) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"'; }
 out_rect() { sw -t get_outputs -r | jq -r --arg o "$1" '.[] | select(.name == $o) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"'; }
-shot() { sleep 1; S grim -o "${2:-HEADLESS-1}" "/out/panel-$1.png" && chown "$(stat -c %u /out)" "/out/panel-$1.png" 2>/dev/null; }
-qs_pids() { for p in $(pgrep -u $uid -x quickshell; pgrep -u $uid -x qs); do tr '\0' '\n' <"/proc/$p/environ" | grep -qx "WAYLAND_DISPLAY=${1:-wayland-1}" && echo "$p"; done; }
+shot() { sleep 1; S grim -o "${2:-HEADLESS-1}" "/tmp/panel-$1.png" && cp "/tmp/panel-$1.png" /out/; }
+# (environ is read as basalt: root in the container may not read it)
+qs_pids() { for p in $(pgrep -u $uid -x quickshell; pgrep -u $uid -x qs); do U cat "/proc/$p/environ" 2>/dev/null | tr '\0' '\n' | grep -qx "WAYLAND_DISPLAY=${1:-wayland-1}" && echo "$p"; done; }
 cgroup_of() { sed -n 's/^0:://p' "/proc/$1/cgroup" 2>/dev/null; }
 
 # An app's notification with a button, which the app then closes (as a
@@ -60,13 +61,15 @@ notify_closed() {
   [ -n "$id" ]
 }
 # click_clock BUTTON [OUTPUT]: the panel's clock (the middle of the panel
-# at the top of the output), with sway's seat cursor.
+# at the top of the output), with a virtual pointer (vclick: the headless
+# backend has no pointer device for sway's seat cursor).
+layout() { sw -t get_outputs -r | jq -r '[.[] | select(.active)] | "\(map(.rect.x + .rect.width) | max) \(map(.rect.y + .rect.height) | max)"'; }
 click_clock() {
   local x w
   read -r x _ w _ <<<"$(out_rect "${2:-HEADLESS-1}")"
-  sw -q "seat - cursor set $((x + w / 2)) 18"; sleep 0.3
-  sw -q "seat - cursor press $1"; sleep 0.1
-  sw -q "seat - cursor release $1"; sleep 2
+  # shellcheck disable=SC2046 # "W H"
+  S /tmp/vclick $(layout) $((x + w / 2)) 18 "$1"
+  sleep 2
 }
 
 # build SRC VERSION STAGE: make build and install into STAGE.
@@ -100,7 +103,9 @@ echo "== Build"
 [ -d /src-old ] && { build /src-old 0.10.6 /tmp/stage-old || { bad "build of the older shell"; exit 1; }; }
 build /src 0.10.6 /tmp/stage-a || { bad "build 0.10.6"; exit 1; }
 build /src 0.10.7 /tmp/stage-b || { bad "build 0.10.7"; exit 1; }
-ok "built 0.10.6 and 0.10.7 of this checkout${OLD:+ and the older shell}"
+(cd /tmp/build-stage-a && go build -o /tmp/vclick ./lab/panel/vclick) || { bad "vclick"; exit 1; }
+chmod 755 /tmp/vclick
+ok "built 0.10.6 and 0.10.7 of this checkout"
 
 if [ -d /src-old ]; then
   echo "== A session started before this change: the older shell as plain processes"
@@ -112,10 +117,10 @@ if [ -d /src-old ]; then
   check '[ -n "$old_ui" ] && ! active basalt-shell-ui.service' "the older UI runs as a plain process (pid $old_ui)"
   echo "== The reported crash, with the older shell: a notification its app closed, then the clock"
   check 'notify_closed' "a notification with a button arrived and its app closed it"
-  click_clock button3
-  if kill -0 "$old_ui" 2>/dev/null; then say "info  a right click on the clock: the older UI still runs"; else say "info  a right click on the clock: the older UI crashed"; fi
-  kill -0 "$old_ui" 2>/dev/null && click_clock button1
-  check '! kill -0 $old_ui 2>/dev/null' "reproduced: opening the notification center crashes the older UI" 20
+  click_clock right
+  if [ -n "$old_ui" ] && kill -0 "$old_ui" 2>/dev/null; then say "info  a right click on the clock: the older UI still runs"; else say "info  a right click on the clock: the older UI crashed"; fi
+  kill -0 "$old_ui" 2>/dev/null && click_clock left
+  check '[ -n "$old_ui" ] && ! kill -0 $old_ui 2>/dev/null' "reproduced: opening the notification center crashes the older UI" 20
   say "      $(U journalctl --user --no-pager -n 200 2>/dev/null | grep -m1 -o 'quickshell.*dumped core\|SIGSEGV.*' || echo "(no core message in the journal of the container)")"
   check '! active basalt-shell-ui.service && [ -z "$(qs_pids)" ]' "and nothing brings it back (plain process)"
   echo "== Started again by hand, twice (the owner's case): the older launcher has no check"
@@ -144,6 +149,7 @@ else
   check '[ "$(foots)" = 2 ]' "two foot windows"
 fi
 
+[ "${PANEL_SETUP_ONLY:-0}" = 1 ] && { echo "setup only"; exit 0; }
 echo "== The shell runs as user units"
 check 'active basalt-shelld.service && active basalt-shell-ui.service' "basalt-shelld.service and basalt-shell-ui.service active" 80
 uip=$(mainpid basalt-shell-ui.service); dp=$(mainpid basalt-shelld.service)
@@ -155,9 +161,9 @@ check '[ "$(ui updateNotice)" = hidden ]' "no update notice"
 echo "== The reported crash, fixed: a notification its app closed, then the clock"
 uip=$(mainpid basalt-shell-ui.service)
 check 'notify_closed' "a notification with a button arrived and its app closed it"
-click_clock button3
+click_clock right
 check '[ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "a right click on the clock: the UI runs (pid $uip)"
-click_clock button1
+click_clock left
 check '[[ $(ui surfaces) == *notifications* ]] && [ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "a click on the clock opens the notification center, the UI runs"
 shot 02b-notification-center-closed-entry
 ui close >/dev/null
@@ -238,8 +244,8 @@ ui close >/dev/null
 echo "== Two displays, the panel on HEADLESS-2: a closed notification, then its clock"
 uip=$(mainpid basalt-shell-ui.service)
 check 'notify_closed' "another closed notification"
-click_clock button3 HEADLESS-2
-click_clock button1 HEADLESS-2
+click_clock right HEADLESS-2
+click_clock left HEADLESS-2
 check '[[ $(ui surfaces) == *notifications* ]] && [ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "the notification center opens from HEADLESS-2's clock, the UI runs"
 ui close >/dev/null
 echo "== The chosen display is removed"
