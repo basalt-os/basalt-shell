@@ -167,16 +167,20 @@ check 'jq -e ".pins | index(\"org.gnome.TextEditor\")" "$conf" >/dev/null' "dock
 check 'activity | grep -q "dock: pin org.gnome.TextEditor"' "the activity log: the pin"
 
 echo "== Drag Text Editor before the terminal"
+# A real pointer drag (a virtual pointer): sway's seat cursor commands
+# send no motion while a button is held.
+(cd /tmp/src && go build -o /tmp/vpointer ./lab/dock/vpointer) || echo "   (vpointer did not build)"
 first=$(pins | awk '{print $1}')
-xy=$(icon HEADLESS-1 org.gnome.TextEditor)
-n=$(state | jq '.pins | length')
-# shellcheck disable=SC2086
-pointer $xy
-swaymsg -q "seat - cursor press button1"; sleep 0.15
-for _ in $(seq 1 $(( (n - 1) * 5 ))); do swaymsg -q "seat - cursor move -16 0"; sleep 0.05; done
+read -r tx ty <<<"$(icon HEADLESS-1 org.gnome.TextEditor)"
+read -r fx _ <<<"$(icon HEADLESS-1 "$first")"
+/tmp/vpointer 1600 1000 "$tx" "$ty" "$((fx - 10))" "$ty" 16 &
+vp=$!
+sleep 0.75
 shot 05-dragging
-swaymsg -q "seat - cursor release button1"; sleep 1
+wait "$vp"
+sleep 1
 check '[ "$(pins | awk "{print \$1}")" = org.gnome.TextEditor ]' "dropped first: pins $(pins) (was $first first)"
+check 'activity | grep -q "dock: move org.gnome.TextEditor"' "the activity log: the move"
 shot 05-dragged
 
 echo "== Super+Alt+1: the first icon"
