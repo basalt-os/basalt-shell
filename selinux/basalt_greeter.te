@@ -1,4 +1,4 @@
-policy_module(basalt_greeter, 0.1.0)
+policy_module(basalt_greeter, 0.2.0)
 
 ########################################
 #
@@ -187,6 +187,67 @@ optional_policy(`
 
 ########################################
 #
+# The login screen's display layouts (0.10): /var/lib/basalt-greeter,
+# root's, written only by basalt-greeter-displays, which the desktop
+# shell's daemon runs through pkexec when an administrator keeps a layout
+# (polkit decides who). The greeter reads it. The helper reads one checked
+# layout on its standard input and may write nothing else: no home
+# directories, no network, no other program.
+#
+
+type basalt_greeter_layout_t;
+files_type(basalt_greeter_layout_t)
+
+type basalt_greeter_displays_t;
+type basalt_greeter_displays_exec_t;
+application_domain(basalt_greeter_displays_t, basalt_greeter_displays_exec_t)
+role system_r types basalt_greeter_displays_t;
+
+# The greeter reads the copy.
+list_dirs_pattern(basalt_greeter_t, basalt_greeter_layout_t, basalt_greeter_layout_t)
+read_files_pattern(basalt_greeter_t, basalt_greeter_layout_t, basalt_greeter_layout_t)
+
+# The helper writes it (a new file, then renamed over the old one).
+files_search_var_lib(basalt_greeter_displays_t)
+allow basalt_greeter_displays_t basalt_greeter_layout_t:dir { getattr search open read write add_name remove_name };
+manage_files_pattern(basalt_greeter_displays_t, basalt_greeter_layout_t, basalt_greeter_layout_t)
+allow basalt_greeter_displays_t self:fifo_file rw_fifo_file_perms;
+kernel_read_system_state(basalt_greeter_displays_t)
+kernel_read_kernel_sysctls(basalt_greeter_displays_t)
+dev_read_sysfs(basalt_greeter_displays_t)
+files_read_etc_files(basalt_greeter_displays_t)
+libs_use_ld_so(basalt_greeter_displays_t)
+libs_use_shared_libs(basalt_greeter_displays_t)
+miscfiles_read_localization(basalt_greeter_displays_t)
+dontaudit basalt_greeter_displays_t self:capability { dac_override dac_read_search };
+
+optional_policy(`
+	# The desktop shell's daemon runs it through pkexec (pkexec keeps the
+	# caller's domain): the request on a pipe, the answer on another.
+	gen_require(`
+		type basalt_shell_t;
+	')
+	domtrans_pattern(basalt_shell_t, basalt_greeter_displays_exec_t, basalt_greeter_displays_t)
+	allow basalt_greeter_displays_t basalt_shell_t:fd use;
+	allow basalt_greeter_displays_t basalt_shell_t:fifo_file rw_inherited_fifo_file_perms;
+	allow basalt_greeter_displays_t basalt_shell_t:process sigchld;
+')
+optional_policy(`
+	# An administrator may run it by hand (and the session's role may
+	# enter the domain: the daemon runs in it).
+	unconfined_run_to(basalt_greeter_displays_t, basalt_greeter_displays_exec_t)
+	gen_require(`
+		type unconfined_t;
+	')
+	allow basalt_greeter_displays_t unconfined_t:fd use;
+	allow basalt_greeter_displays_t unconfined_t:fifo_file rw_inherited_fifo_file_perms;
+')
+optional_policy(`
+	userdom_use_user_terminals(basalt_greeter_displays_t)
+')
+
+########################################
+#
 # What the login screen never gets: no password database, no one's home.
 # (Fedora does not check neverallow at install; these document the intent
 # and the policy above grants none of it.)
@@ -194,3 +255,7 @@ optional_policy(`
 
 neverallow basalt_greeter_t shadow_t:file ~getattr;
 neverallow basalt_greeter_t { user_home_dir_t user_home_t }:file { read write open };
+# The greeter reads the layout copy, never writes it; its helper touches
+# nothing of people or passwords.
+neverallow basalt_greeter_t basalt_greeter_layout_t:file { write append create unlink rename };
+neverallow basalt_greeter_displays_t { shadow_t user_home_dir_t user_home_t }:file { read write open };
