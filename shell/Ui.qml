@@ -28,6 +28,15 @@ Singleton {
     property var commandAsk: null
     // The window menu: { win: window id, x, y: global position } or null.
     property var windowMenu: null
+    // The dock (Dock.qml). dockFocus: the dock of the screen with the
+    // focused workspace holds the keyboard (Ctrl+Alt+Tab from the panel).
+    // dockMenu: an icon's menu, { app, screen, offset: the icon's center
+    // from the dock's center along its edge, key: the icon's navKey } or
+    // null. dockStates: each screen's dock, "shown", "hidden" or "off"
+    // (ipc docks, for the lab).
+    property bool dockFocus: false
+    property var dockMenu: null
+    property var dockStates: ({})
 
     // Keyboard and focus (docs/design.md, Keyboard and focus).
     //
@@ -72,10 +81,11 @@ Singleton {
     // something on their own (a model download offer) wait for it to close
     // before they take the keyboard.
     readonly property bool surfaceOpen: launcher || commandBar || quickSettings || drawer || powerMenu || windowMenu !== null || panelFocus
+                                        || dockFocus || dockMenu !== null
 
     function closeAll() {
         launcher = false; commandBar = false; quickSettings = false; drawer = false; windowMenu = null; powerMenu = false;
-        panelFocus = false;
+        panelFocus = false; dockFocus = false; dockMenu = null;
     }
 
     // The panel takes the keyboard (on the screen with the focused
@@ -104,7 +114,32 @@ Singleton {
         if (!back) return;
         focusKey = back.key || "";
         if (back.surface === "panel") panelFocus = true;
+        else if (back.surface === "dock") dockFocus = true;
         else open(back.surface, "");
+    }
+    // The dock takes the keyboard (on the screen with the focused
+    // workspace); focus starts on its first icon, or on key.
+    readonly property bool dockOn: Bus.ready && (Bus.dock.visibility || "off") !== "off"
+    function focusDock(key) {
+        closeAll();
+        returnTo = null;
+        focusKey = key || "";
+        focusVisible = true;
+        dockFocus = true;
+    }
+    // An icon's menu (right click, Menu or Shift+F10 on the icon).
+    function openDockMenu(app, screen, offset, key) {
+        const fromDock = dockFocus;
+        launcher = false; commandBar = false; quickSettings = false; drawer = false; powerMenu = false;
+        windowMenu = null; panelFocus = false; dockFocus = false;
+        returnTo = fromDock ? { surface: "dock", key: key || "" } : null;
+        dockMenu = { app: app, screen: screen, offset: Math.round(offset), key: key || "" };
+    }
+    function setDockState(screen, state) {
+        if (dockStates[screen] === state) return;
+        const m = Object.assign({}, dockStates);
+        if (state === "") delete m[screen]; else m[screen] = state;
+        dockStates = m;
     }
     function isOpen(surface) {
         return ({ launcher: launcher, commandbar: commandBar, quicksettings: quickSettings,
@@ -169,7 +204,7 @@ Singleton {
     // goes back there), or nothing.
     function openWindowMenu(id, x, y, from, key) {
         launcher = false; commandBar = false; quickSettings = false; drawer = false; powerMenu = false;
-        panelFocus = false;
+        panelFocus = false; dockFocus = false; dockMenu = null;
         returnTo = from ? { surface: from, key: key || "" } : null;
         windowMenu = { win: id, x: Math.round(x), y: Math.round(y) };
     }
@@ -208,8 +243,22 @@ Singleton {
         function ask(text: string): void { ui.commandText = text; ui.focusVisible = true; ui.open("commandbar", ""); }
         function settingsPage(page: string): void { ui.focusVisible = true; ui.open("settings", page); }
         function dismissPopups(): void { Notifs.popups = []; }
-        // The panel takes the keyboard (Ctrl+Alt+Tab, Super+B).
-        function focusPanel(): void { ui.focusPanel(""); }
+        // The panel takes the keyboard (Ctrl+Alt+Tab, Super+B). Pressed
+        // again while the panel has it, the dock takes it (as GNOME's
+        // Ctrl+Alt+Tab goes from the top bar to the dash); once more, the
+        // keyboard goes back to the window.
+        function focusPanel(): void {
+            if (ui.panelFocus && ui.dockOn) ui.focusDock("");
+            else if (ui.dockFocus) ui.closeAll();
+            else ui.focusPanel("");
+        }
+        // The dock takes the keyboard.
+        function focusDock(): void { if (ui.dockOn) ui.focusDock(""); }
+        // Super+Alt+1 to 9: the dock's Nth icon, as a click on it (start
+        // the app, or focus, cycle or minimize its windows).
+        function dockItem(n: int): void { if (ui.dockOn) Bus.call("dock.activate", { index: n }); }
+        // For the lab: each screen's dock, "NAME:shown" or "NAME:hidden".
+        function docks(): string { return Object.keys(ui.dockStates).sort().map(k => k + ":" + ui.dockStates[k]).join(" "); }
         // For the keyboard tests (lab/keyboard): the control with the
         // keyboard focus, and the surfaces that are open.
         function focused(): string { return ui.focusedControl; }
@@ -224,6 +273,7 @@ Singleton {
         function surfaces(): string {
             return ["launcher", "commandbar", "quicksettings", "activity", "notifications", "settings", "power"]
                 .filter(s => ui.isOpen(s)).concat(ui.windowMenu ? ["windowmenu"] : []).concat(ui.panelFocus ? ["panel"] : [])
+                .concat(ui.dockFocus ? ["dock"] : []).concat(ui.dockMenu ? ["dockmenu"] : [])
                 .concat(ui.settings ? ["page:" + ui.settingsPage] : []).join(" ");
         }
         // minimize, maximize, left, right, restore, close, float, menu

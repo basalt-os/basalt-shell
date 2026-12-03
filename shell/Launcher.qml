@@ -7,7 +7,10 @@ import "apps.js" as A
 // Application launcher: desktop entries from the daemon (same list the
 // app.launch action and the MCP apps_list tool use), fuzzy search,
 // keyboard first: type, Up and Down (Page Up, Page Down, and Home and End
-// with Ctrl) move the selection, Return starts it, Escape closes.
+// with Ctrl) move the selection, Return starts it, Escape closes. Before
+// anything is typed it lists the apps used most (launch counts kept by
+// the daemon, then the dock's pins), then every app under its first
+// letter (A.firstScreen).
 PanelWindow {
     id: win
     visible: Ui.launcher || card.opacity > 0
@@ -31,7 +34,8 @@ PanelWindow {
     function update() {
         const q = query();
         win.queryText = q;
-        win.results = A.rank(win.apps, q).slice(0, 40);
+        win.results = q === "" ? A.firstScreen(win.apps, Bus.dock.frequent || [], Bus.dock.pins || [], 6, Tr.t("Frequently used"))
+                               : A.rank(win.apps, q).slice(0, 40);
         // With an empty query nothing is chosen yet: Return does not start
         // the first app of the alphabet; Down picks it.
         win.sel = q === "" ? -1 : 0;
@@ -113,27 +117,50 @@ PanelWindow {
                 currentIndex: win.sel
                 spacing: 2
                 highlightMoveDuration: Theme.fast
-                // The selection is where Return goes: the accent tint and
-                // the focus ring's 2 px edge, so it is seen without color.
-                highlight: Rectangle { radius: Theme.radiusMd; color: Theme.accentSoft; border.width: Theme.focusWidth; border.color: Theme.focusRing }
                 Accessible.role: Accessible.List
                 Accessible.name: Tr.t("Applications")
                 delegate: Item {
                     id: row
                     required property var modelData
                     required property int index
+                    // The first app of a group carries its heading
+                    // (Frequently used, a letter) above it.
+                    readonly property string heading: modelData.section && (index === 0 || win.results[index - 1].section !== modelData.section) ? modelData.section : ""
+                    readonly property real headingHeight: heading !== "" ? Theme.fontSize * 2.4 : 0
                     width: list.width
-                    height: win.rowHeight
+                    height: win.rowHeight + headingHeight
                     Accessible.role: Accessible.ListItem
                     Accessible.name: modelData.name
                     Accessible.selected: index === win.sel
-                    Rectangle { anchors.fill: parent; radius: Theme.radiusMd; color: rowMa.containsMouse && win.sel !== index ? Theme.hover : "transparent" }
+                    Txt {
+                        visible: row.heading !== ""
+                        x: Theme.s3
+                        height: row.headingHeight
+                        verticalAlignment: Text.AlignBottom
+                        bottomPadding: Theme.s1
+                        text: row.heading
+                        role: "small"
+                        font.weight: Font.DemiBold
+                        color: Theme.textMuted
+                    }
+                    // The selection is where Return goes: the accent tint
+                    // and the focus ring's 2 px edge, so it is seen without
+                    // color.
+                    Rectangle {
+                        y: row.headingHeight
+                        width: parent.width
+                        height: win.rowHeight
+                        radius: Theme.radiusMd
+                        color: win.sel === row.index ? Theme.accentSoft : (rowMa.containsMouse ? Theme.hover : "transparent")
+                        border.width: win.sel === row.index ? Theme.focusWidth : 0
+                        border.color: Theme.focusRing
+                    }
                     IconImage {
                         id: appIcon
                         anchors.left: parent.left
                         anchors.leftMargin: Theme.s3
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitSize: parent.height * 0.62
+                        y: row.headingHeight + (win.rowHeight - height) / 2
+                        implicitSize: win.rowHeight * 0.62
                         source: Quickshell.iconPath(modelData.icon || "", "application-x-executable")
                     }
                     Column {
@@ -141,13 +168,14 @@ PanelWindow {
                         anchors.leftMargin: Theme.s3
                         anchors.right: parent.right
                         anchors.rightMargin: Theme.s3
-                        anchors.verticalCenter: parent.verticalCenter
+                        y: row.headingHeight + (win.rowHeight - height) / 2
                         Txt { width: parent.width; text: modelData.name; font.weight: Font.Medium }
                         Txt { width: parent.width; text: modelData.comment || modelData.generic || modelData.id; role: "small"; color: Theme.textMuted; visible: text !== "" }
                     }
                     MouseArea {
                         id: rowMa
                         anchors.fill: parent
+                        anchors.topMargin: row.headingHeight
                         hoverEnabled: true
                         onClicked: win.launch(modelData)
                         onEntered: win.sel = index

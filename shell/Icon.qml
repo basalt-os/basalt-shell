@@ -37,6 +37,7 @@ Item {
         "restart": '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>',
         "palette": '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-0.9 2-1.9 0-1-1-1.6-1-2.6 0-1 0.9-1.5 1.9-1.5h2.1a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="0.9"/><circle cx="10" cy="7" r="0.9"/><circle cx="14.5" cy="7" r="0.9"/>',
         "motion": '<path d="M3 12c3-6 6-6 9 0s6 6 9 0"/>',
+        "dock": '<rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="6.5" y="14.5" width="11" height="3" rx="1.2"/>',
         "window": '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9.5h18"/>',
         "shield": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
         "undo": '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',

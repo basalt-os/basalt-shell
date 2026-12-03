@@ -121,3 +121,30 @@ function appLabel(appId, entryName, title) {
     if (p !== "") return p;
     return String(title || "");
 }
+
+// firstScreen: what the launcher lists before anything is typed. First
+// the apps used most (frequent: desktop ids, most launched first; the
+// pins fill the group up to n, so a new account sees its dock's apps),
+// under the heading "top"; then every app by name under its first
+// letter ("#" for a name that starts with no letter). Each entry is the
+// app with a "section".
+function firstScreen(apps, frequent, pins, n, top) {
+    const list = Array.from(apps || []);
+    const byId = {};
+    for (const a of list) byId[a.id] = a;
+    const out = [];
+    const taken = {};
+    for (const id of Array.from(frequent || []).concat(Array.from(pins || []))) {
+        if (out.length >= n) break;
+        const a = byId[id];
+        if (!a || taken[id]) continue;
+        taken[id] = true;
+        out.push(Object.assign({}, a, { section: top }));
+    }
+    const all = list.slice().sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    for (const a of all) {
+        const c = fold(a.name).charAt(0).toUpperCase();
+        out.push(Object.assign({}, a, { section: /[A-Z]/.test(c) ? c : (c >= "0" && c <= "9" ? "#" : (c || "#")) }));
+    }
+    return out;
+}

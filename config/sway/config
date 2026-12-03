@@ -163,6 +163,18 @@ bindsym $mod+Shift+3 move container to workspace number 3
 bindsym $mod+Shift+4 move container to workspace number 4
 bindsym $mod+Shift+5 move container to workspace number 5
 
+# The dock's first nine icons (Super+1 to 5 are the workspaces): start
+# the app, or go to its window, as a click on the icon.
+bindsym $mod+Alt+1 exec $ui dockItem 1
+bindsym $mod+Alt+2 exec $ui dockItem 2
+bindsym $mod+Alt+3 exec $ui dockItem 3
+bindsym $mod+Alt+4 exec $ui dockItem 4
+bindsym $mod+Alt+5 exec $ui dockItem 5
+bindsym $mod+Alt+6 exec $ui dockItem 6
+bindsym $mod+Alt+7 exec $ui dockItem 7
+bindsym $mod+Alt+8 exec $ui dockItem 8
+bindsym $mod+Alt+9 exec $ui dockItem 9
+
 # Media keys.
 bindsym XF86AudioRaiseVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+
 bindsym XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-

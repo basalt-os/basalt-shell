@@ -4,7 +4,7 @@
 import QtQuick
 import Quickshell
 
-// Basalt shell: panel, launcher, command bar, notifications, quick
+// Basalt shell: panel, dock, launcher, command bar, notifications, quick
 // settings, activity, settings, confirmation sheets and the lock screen,
 // all drawn from the design tokens served by the basalt-shell daemon.
 ShellRoot {
@@ -16,6 +16,11 @@ ShellRoot {
         model: Quickshell.screens
         delegate: Bar {}
     }
+    // After the panels: the dock takes its space inside what they leave.
+    Variants {
+        model: Quickshell.screens
+        delegate: Dock {}
+    }
     Launcher {}
     CommandBar {}
     QuickSettings {}
@@ -26,6 +31,7 @@ ShellRoot {
     Settings {}
     PolkitDialog {}
     WindowMenu {}
+    DockMenu {}
     PowerMenu {}
     AgentFrame {}
     VoiceHud {}
