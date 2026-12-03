@@ -71,9 +71,9 @@ input type:touchpad {
 # the session target (autostart), clipboard history and the idle lock.
 exec basalt-session-init
 
-# The shell.
-exec basalt-shelld
-exec basalt-shell-ui
+# The shell: the daemon and the UI, as user units in a desktop session
+# (basalt-shell-ui restart restarts them, a crash brings them back).
+exec basalt-shell-ui start
 
 # Shell surfaces.
 bindsym $mod+space exec $ui toggle launcher

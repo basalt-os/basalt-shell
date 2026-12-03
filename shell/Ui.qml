@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "panel.js" as P
 
 // Which shell surfaces are open. Keybindings reach it through
 // `qs ipc call shell <function>` (see the compositor configs).
@@ -39,6 +40,62 @@ Singleton {
     property var dockStates: ({})
     // The dock windows by screen (ipc dockIcons).
     property var dockWindows: ({})
+
+    // The panel's displays (Settings, Appearance; panel.js): the screens
+    // that show it, the focused screen, and where a surface that hangs
+    // from the panel opens (the focused screen when it has a panel, else
+    // the first one that has).
+    readonly property var screenNames: {
+        const list = Quickshell.screens, out = [];
+        for (let i = 0; i < list.length; i++) out.push(list[i].name);
+        return out;
+    }
+    readonly property var panelScreens: P.showOn(screenNames, Bus.panel.outputs)
+    readonly property string focusedScreen: P.focusedScreen(screenNames, Bus.desktop.workspaces)
+    readonly property string panelScreen: P.panelScreen(screenNames, panelScreens, focusedScreen)
+    function hasPanel(name) { return panelScreens.indexOf(name) >= 0; }
+    // Where a surface opens. A pointer click on the panel or the dock
+    // names its screen (clickedOn, just before Ui.open): the surface opens
+    // there, on the display that was clicked, not on the one that holds
+    // the focused window. Anything else (a key binding, ipc, another
+    // surface) opens on the focused display (anchorScreen: the one with a
+    // panel when the focused display has none). originScreen is the
+    // clicked screen of the surface open now ("" when not opened by a click).
+    property string originScreen: ""
+    property string _pendingOrigin: ""
+    function clickedOn(name) { _pendingOrigin = name || ""; }
+    // Surfaces that hang from the panel (quick settings, the notification
+    // center, the power menu, popups, the update notice).
+    readonly property string anchorScreen: originScreen !== "" && screenNames.indexOf(originScreen) >= 0 ? originScreen : panelScreen
+    // Surfaces where the person works (the launcher, the command bar).
+    readonly property string workScreen: originScreen !== "" && screenNames.indexOf(originScreen) >= 0 ? originScreen : focusedScreen
+    // The surface windows by name, for the lab (ipc surfaceAt).
+    property var surfaceWindows: ({})
+    function registerSurface(name, win, card) { const m = surfaceWindows; m[name] = { win: win, card: card }; }
+    function screenNamed(name) {
+        const list = Quickshell.screens;
+        for (let i = 0; i < list.length; i++) if (list[i].name === name) return list[i];
+        return list.length > 0 ? list[0] : null;
+    }
+    // A display's name for people, the same on every page ("LG
+    // ULTRAWIDE", "Built-in display"; the daemon's display.Labels).
+    function screenLabel(name) {
+        const o = (Bus.desktop.outputs || []).find(o => o.name === name);
+        return o && o.label ? o.label : name;
+    }
+    // The update notice (UpdateNotice.qml): hidden with Later until the
+    // next change of what the daemon reports.
+    property bool updateLater: false
+    Connections {
+        target: Bus
+        function onUpdateChanged() { ui.updateLater = false; }
+    }
+    // Restart the shell (daemon and UI) without logging out: the new
+    // ones start, windows stay. basalt-shell-ui restart runs outside this
+    // UI (it stops it).
+    function restartShell() {
+        Quickshell.execDetached(["basalt-shell-ui", "restart"]);
+    }
 
     // Keyboard and focus (docs/design.md, Keyboard and focus).
     //
@@ -106,6 +163,7 @@ Singleton {
     // The restart into the staged offline update: the power menu's 60
     // second countdown, focused on Cancel (which keeps it staged).
     function restartForUpdate() {
+        originScreen = "";
         powerStart = "update";
         powerMenu = true;
     }
@@ -213,6 +271,8 @@ Singleton {
     function open(surface, page) {
         closeAll();
         returnTo = null;
+        originScreen = _pendingOrigin;
+        _pendingOrigin = "";
         switch (surface) {
         case "launcher": launcher = true; break;
         case "commandbar": commandBar = true; break;
@@ -260,6 +320,26 @@ Singleton {
         // the app, or focus, cycle or minimize its windows).
         function dockItem(n: int): void { if (ui.dockOn) Bus.call("dock.activate", { index: n }); }
         // For the lab: each screen's dock, "NAME:shown" or "NAME:hidden".
+        // For the lab: where the panels are and where the surfaces open
+        // ("panels=A,B focused=A popovers=A"), the panel's display as the
+        // Settings button sets it, this UI's and the daemon's versions,
+        // the update notice, and its Restart button.
+        function panels(): string {
+            return "panels=" + ui.panelScreens.join(",") + " focused=" + ui.focusedScreen + " popovers=" + ui.panelScreen;
+        }
+        function setPanelDisplay(name: string): void { Bus.call("panel.set", { display: name }, (ok, res) => { if (ok && res) Bus.panel = res; }); }
+        function version(): string { return "ui=" + Bus.uiVersion + " daemon=" + Bus.version; }
+        // Where an open surface is: "SCREEN X Y W H", its card in the
+        // global layout (logical pixels).
+        function surfaceAt(name: string): string {
+            const s = ui.surfaceWindows[name];
+            if (!s || !s.win || !s.win.visible || !s.win.screen) return "";
+            const o = (Bus.desktop.outputs || []).find(o => o.name === s.win.screen.name);
+            const p = s.card.mapToItem(null, 0, 0);
+            return [s.win.screen.name].concat([(o ? o.rect.x : 0) + p.x, (o ? o.rect.y : 0) + p.y, s.card.width, s.card.height].map(v => Math.round(v))).join(" ");
+        }
+        function updateNotice(): string { return Bus.restartNeeded && !ui.updateLater ? "shown" : "hidden"; }
+        function restartShell(): void { ui.restartShell(); }
         function docks(): string { return Object.keys(ui.dockStates).sort().map(k => k + ":" + ui.dockStates[k]).join(" "); }
         // For the lab: one line per icon of every shown dock, "SCREEN ID X Y",
         // its center in the global layout (logical pixels), where a pointer

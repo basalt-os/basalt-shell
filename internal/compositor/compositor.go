@@ -67,6 +67,17 @@ type Output struct {
 	Rect    Rect    `json:"rect"`
 	Scale   float64 `json:"scale"`
 	Focused bool    `json:"focused"`
+	// Make, Model and Serial are what the monitor reports (its EDID), as
+	// the compositor's IPC gives them; the shell names displays from them
+	// (internal/display Labels). Clients see Label instead.
+	Make   string `json:"-"`
+	Model  string `json:"-"`
+	Serial string `json:"-"`
+	// Label is the display's human name, the same on every page
+	// ("LG ULTRAWIDE", "Built-in display"), set by the daemon.
+	Label string `json:"label,omitempty"`
+	// Internal is a laptop's built-in panel (eDP, LVDS, DSI).
+	Internal bool `json:"internal,omitempty"`
 }
 
 // Caps says what a backend can do, so tools can be honest about it.

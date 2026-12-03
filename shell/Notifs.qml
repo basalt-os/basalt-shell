@@ -10,30 +10,66 @@ import Quickshell.Services.Notifications
 // same way.
 Singleton {
     id: n
-    property var list: []     // newest first: {key, appName, appIcon, summary, body, urgency, time, ref, actions}
+    // The models (the notification center's list and the popups) hold
+    // plain data only: {key, appName, appIcon, image, summary, body,
+    // urgency, time, agent, actions: [{id, text, page}]}. Never a QObject:
+    // Qt keeps a JavaScript array given to a ListView or Repeater as
+    // variants with plain QObject pointers, and a notification the app
+    // closed (Quickshell deletes it and its actions) left a dangling
+    // pointer that crashed the UI when the notification center created
+    // its delegates (SIGSEGV in QV4::QObjectWrapper::wrap).
+    property var list: []     // newest first
     property var popups: []
+    // The live Notification objects by key, for invoking an action and
+    // dismissing; an entry leaves when its notification closes.
+    property var _live: ({})
     property int unread: 0
     property bool dnd: false
     property int _key: 1
 
     function _push(entry) {
         entry.key = n._key++;
+        if (!entry.actions) entry.actions = [];
         entry.time = new Date();
         n.list = [entry].concat(n.list).slice(0, 100);
         if (!Ui.drawer) n.unread++;
         if (!n.dnd || entry.urgency === "critical") {
             n.popups = [entry].concat(n.popups).slice(0, 4);
         }
+        return entry.key;
+    }
+    // The app closed its notification (or it expired): the object and its
+    // actions are gone, so the entry keeps its text without buttons.
+    function _closed(key) {
+        delete n._live[key];
+        const strip = e => e.key === key && e.actions.length > 0 && !e.agent ? Object.assign({}, e, { actions: [] }) : e;
+        n.list = n.list.map(strip);
+        n.popups = n.popups.map(strip);
+    }
+    function _dismissLive(key) {
+        const o = n._live[key];
+        delete n._live[key];
+        if (o) { try { o.dismiss(); } catch (err) {} }
+    }
+    // An action button: a settings page (the daemon's notifications), or
+    // the app's action, looked up on the live notification by its id.
+    function invoke(key, action) {
+        if (!action) return;
+        if (action.page) { Ui.open("settings", action.page); return; }
+        const o = n._live[key];
+        if (!o) return;
+        for (const a of o.actions) {
+            if (a && a.identifier === action.id) { a.invoke(); return; }
+        }
     }
     function dismissPopup(key) { n.popups = n.popups.filter(p => p.key !== key); }
     function remove(key) {
-        const e = n.list.find(p => p.key === key);
-        if (e && e.ref) { try { e.ref.dismiss(); } catch (err) {} }
+        n._dismissLive(key);
         n.list = n.list.filter(p => p.key !== key);
         dismissPopup(key);
     }
     function clear() {
-        for (const e of n.list) if (e.ref) { try { e.ref.dismiss(); } catch (err) {} }
+        for (const k of Object.keys(n._live)) n._dismissLive(k);
         n.list = []; n.popups = []; n.unread = 0;
     }
 
@@ -49,9 +85,12 @@ Singleton {
             notif.tracked = true;
             const urg = notif.urgency === NotificationUrgency.Critical ? "critical" : (notif.urgency === NotificationUrgency.Low ? "low" : "normal");
             const acts = [];
-            for (const a of notif.actions) acts.push({ id: a.identifier, text: a.text, ref: a });
-            n._push({ appName: notif.appName || "App", appIcon: notif.appIcon || notif.desktopEntry || "", image: notif.image || "",
-                      summary: notif.summary, body: notif.body, urgency: urg, ref: notif, actions: acts, agent: false });
+            for (const a of notif.actions) acts.push({ id: String(a.identifier), text: String(a.text), page: "" });
+            const key = n._push({ appName: String(notif.appName || "App"), appIcon: String(notif.appIcon || notif.desktopEntry || ""),
+                                  image: String(notif.image || ""), summary: String(notif.summary), body: String(notif.body),
+                                  urgency: urg, actions: acts, agent: false });
+            n._live[key] = notif;
+            notif.closed.connect(() => n._closed(key));
         }
     }
 
@@ -60,9 +99,9 @@ Singleton {
         function onNotify(d) {
             // A notification of the daemon may name a settings page to open
             // (Additional drivers after a fallback).
-            const acts = d.page ? [{ id: "open", text: Tr.t("Open"), ref: { invoke: () => Ui.open("settings", d.page) } }] : [];
+            const acts = d.page ? [{ id: "open", text: Tr.t("Open"), page: String(d.page) }] : [];
             n._push({ appName: d.app || "Basalt assistant", appIcon: "", image: "", summary: d.summary, body: d.body || "",
-                      urgency: d.urgency || "normal", ref: null, actions: acts, agent: true });
+                      urgency: d.urgency || "normal", actions: acts, agent: true });
         }
     }
     Connections {

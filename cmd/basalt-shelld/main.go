@@ -138,6 +138,7 @@ func run(ctx context.Context) error {
 	core.ApplyDisplays(ctx)
 	go core.Watch(ctx)
 	go core.WatchVoice(ctx)
+	go core.WatchUpdate(ctx)
 	if os.Getenv("BASALT_HEADLESS") != "1" {
 		// Additional drivers: tell the person when the NVIDIA driver fell
 		// back to nouveau, or a kernel waits for its module.

@@ -83,6 +83,10 @@ install:
 	install -Dm755 bin/basalt-session-init $(DESTDIR)$(PREFIX)/bin/basalt-session-init
 	install -d $(DESTDIR)$(PREFIX)/share/basalt-shell/qml/wallpapers $(DESTDIR)$(PREFIX)/share/basalt-shell/themes
 	install -m644 shell/*.qml shell/*.js $(DESTDIR)$(PREFIX)/share/basalt-shell/qml/
+	# The version of what is installed: the UI's (build.js) and the
+	# daemon's check for an upgrade under a running session.
+	printf 'var version = "%s";\n' '$(VERSION)' >$(DESTDIR)$(PREFIX)/share/basalt-shell/qml/build.js
+	printf '%s\n' '$(VERSION)' >$(DESTDIR)$(PREFIX)/share/basalt-shell/version
 	install -m644 shell/wallpapers/* $(DESTDIR)$(PREFIX)/share/basalt-shell/qml/wallpapers/
 	install -m644 themes/*.json $(DESTDIR)$(PREFIX)/share/basalt-shell/themes/
 	install -d $(DESTDIR)$(PREFIX)/share/basalt-shell/locale
@@ -99,6 +103,12 @@ install:
 	install -Dm644 config/portals/niri-portals.conf $(DESTDIR)$(SYSCONFDIR)/xdg/xdg-desktop-portal/niri-portals.conf
 	install -Dm644 config/systemd/basalt-session.target $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-session.target
 	install -Dm644 config/systemd/basalt-headless.service $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-headless.service
+	# The daemon and the UI of a desktop session (basalt-shell-ui start,
+	# restart), with the programs of this prefix.
+	for u in basalt-shelld basalt-shell-ui; do \
+		sed 's|=/usr/|=$(PREFIX)/|' config/systemd/$$u.service >$(BUILD)/$$u.service && \
+		install -Dm644 $(BUILD)/$$u.service $(DESTDIR)$(PREFIX)/lib/systemd/user/$$u.service || exit 1; \
+	done
 	install -Dm755 libexec/assistant-read $(DESTDIR)$(LIBEXECDIR)/basalt-shell/assistant-read
 	install -Dm644 config/polkit/org.openbasalt.shell.policy $(DESTDIR)$(POLKITDIR)/actions/org.openbasalt.shell.policy
 	install -Dm644 config/polkit/50-basalt-shell.rules $(DESTDIR)$(POLKITDIR)/rules.d/50-basalt-shell.rules

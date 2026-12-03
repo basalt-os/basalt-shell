@@ -100,6 +100,12 @@ func main() {
 		screenshot(ctx, os.Args[2:])
 	case "version":
 		fmt.Println("basalt-shell", version)
+	case "restart", "start":
+		// This program runs confined as the agents' client (SELinux
+		// basalt_agent_mcp_t): it never starts or stops the shell. The
+		// session's command does.
+		fmt.Fprintf(os.Stderr, "basalt-shell: to %s the shell, run: basalt-shell-ui %s\n", os.Args[1], os.Args[1])
+		os.Exit(2)
 	default:
 		usage()
 	}
