@@ -1063,6 +1063,18 @@
  "Grid": [
   "Grade"
  ],
+ "Grid cell, column %1, row %2": [
+  "Célula da grade, coluna %1, linha %2"
+ ],
+ "Grid columns": [
+  "Colunas da grade"
+ ],
+ "Grid columns on wide displays (21:9)": [
+  "Colunas da grade em telas largas (21:9)"
+ ],
+ "Grid rows": [
+  "Linhas da grade"
+ ],
  "Hardware can animate smoothly": [
   "O hardware dá conta de animar com fluidez"
  ],
@@ -1492,8 +1504,8 @@
  "Minimize %s": [
   "Minimizar %s"
  ],
- "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, or restore it (normal: back from minimized, or to its size before maximize or snap).": [
-  "Minimiza uma janela (oculta; a lista de janelas do painel a traz de volta), maximiza na área útil, encaixa na metade esquerda ou direita, ou restaura (normal: volta de minimizada, ou ao tamanho de antes de maximizar ou encaixar)."
+ "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, place it on cells of its display's window grid (grid, with cells), or restore it (normal: back from minimized, or to its size before maximize, snap or grid).": [
+  "Minimiza uma janela (oculta; a lista de janelas do painel a traz de volta), maximiza na área útil, encaixa na metade esquerda ou direita, coloca em células da grade de janelas da sua tela (grid, com cells), ou restaura (normal: volta de minimizada, ou ao tamanho de antes de maximizar, encaixar ou usar a grade)."
  ],
  "Minimize, maximize, snap or restore a window": [
   "Minimizar, maximizar, encaixar ou restaurar uma janela"
@@ -1928,6 +1940,9 @@
  ],
  "Pinned to the dock": [
   "Fixado no dock"
+ ],
+ "Place %s on the window grid": [
+  "Colocar %s na grade de janelas"
  ],
  "Plain text, no attachment. You can change the subject and the text; exactly this is sent, and only when you press Send.": [
   "Texto simples, sem anexo. Você pode mudar o assunto e o texto; é enviado exatamente isto, e só quando você toca em Enviar."
@@ -2477,6 +2492,12 @@
  "Suggestions": [
   "Sugestões"
  ],
+ "Super and a keypad digit: the focused window on that cell of its display (7 8 9 the top row, 1 2 3 the bottom). Another digit while Super is held: the block from the first cell to that one (Super+7 then 9: the top row).": [
+  "Super e um dígito do teclado numérico: a janela em foco vai para aquela célula da sua tela (7 8 9 a linha de cima, 1 2 3 a de baixo). Outro dígito com Super ainda pressionado: o bloco da primeira célula até essa (Super+7 e depois 9: a linha de cima)."
+ ],
+ "Super and the keypad's 0 restores the window, Enter maximizes it, plus and minus make it a column wider or narrower.": [
+  "Super e o 0 do teclado numérico restauram a janela, Enter maximiza, mais e menos a deixam uma coluna mais larga ou mais estreita."
+ ],
  "Super+Shift+Space always switches, and so does the layout shown in the panel. You can add one more key combination:": [
   "Super+Shift+Espaço sempre troca, assim como o layout mostrado no painel. Você pode adicionar mais uma combinação de teclas:"
  ],
@@ -2689,6 +2710,9 @@
  ],
  "The focused field is for a password or code: it gets no dictation.": [
   "O campo em foco é de senha ou código: não recebe ditado."
+ ],
+ "The gap between cells is the window gap. On wide displays (21:9) the keypad reaches the first, middle and last columns.": [
+  "O espaço entre as células é o espaço entre janelas. Em telas largas (21:9) o teclado numérico alcança a primeira, as do meio e a última coluna."
  ],
  "The key file %s cannot be read.": [
   "Não é possível ler o arquivo de chave %s."
@@ -3220,6 +3244,12 @@
  "Window corners": [
   "Cantos das janelas"
  ],
+ "Window grid": [
+  "Grade de janelas"
+ ],
+ "Window grid (Super and the keypad)": [
+  "Grade de janelas (Super e o teclado numérico)"
+ ],
  "Window menu": [
   "Menu da janela"
  ],
@@ -3237,6 +3267,9 @@
  ],
  "Wired network": [
   "Rede cabeada"
+ ],
+ "Without a keypad: Super+Ctrl with 7 8 9, U I O, J K L (the keypad printed on many laptop keys); Super+Ctrl+M restores. The window menu has the grid too.": [
+  "Sem teclado numérico: Super+Ctrl com 7 8 9, U I O, J K L (o teclado numérico impresso nas teclas de muitos notebooks); Super+Ctrl+M restaura. O menu da janela também tem a grade."
  ],
  "Working on it": [
   "Trabalhando nisso"

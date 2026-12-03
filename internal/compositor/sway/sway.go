@@ -47,6 +47,11 @@ type Adapter struct {
 	// unframed are windows the shell took the frame from (maximized):
 	// a style change must not give it back.
 	unframed map[int64]bool
+	// placed are windows the shell placed itself (maximize, snap, grid,
+	// arrange): the first seconds' fit check leaves them alone, since a
+	// placement reaches the work area's edges, outside sway's workspace
+	// rectangle inset by the gaps.
+	placed map[int64]bool
 	// WantCSD decides whether a new window should be asked to draw its
 	// own decorations (default: decor.WantClientSide).
 	WantCSD func(pid int) (bool, string)
@@ -54,7 +59,7 @@ type Adapter struct {
 
 // New returns an adapter for the socket at path.
 func New(path string) *Adapter {
-	return &Adapter{path: path, csd: map[int64]bool{}, unframed: map[int64]bool{}, border: -1,
+	return &Adapter{path: path, csd: map[int64]bool{}, unframed: map[int64]bool{}, placed: map[int64]bool{}, border: -1,
 		WantCSD: func(pid int) (bool, string) { return decor.WantClientSide("/", pid) }}
 }
 
@@ -398,6 +403,17 @@ func (a *Adapter) SetFloating(_ context.Context, id string, on bool) error {
 
 // MoveResize floats a window and places it.
 func (a *Adapter) MoveResize(_ context.Context, id string, r compositor.Rect) error {
+	if n, err := strconv.ParseInt(id, 10, 64); err == nil {
+		a.mu.Lock()
+		a.placed[n] = true
+		a.mu.Unlock()
+	}
+	return a.moveResize(id, r)
+}
+
+// moveResize places a floating window (the shell's MoveResize and the
+// fit check).
+func (a *Adapter) moveResize(id string, r compositor.Rect) error {
 	c, err := conID(id)
 	if err != nil {
 		return err
@@ -674,6 +690,34 @@ func (a *Adapter) SetVoiceKeys(_ context.Context, on bool) error {
 	return a.run("mode default")
 }
 
+// GridKeysMode is the binding mode of the window grid's key sequence
+// (the shell's sway config): the first Super+keypad digit enters it, a
+// second digit extends the span, and releasing Super, pressing Super
+// again or Escape leave it from sway itself.
+const GridKeysMode = "basalt-grid"
+
+// EndGridKeys leaves the window grid's binding mode when sway is still in
+// it (the sequence timed out before Super was released). Any other mode
+// (the voice mode) is left alone.
+func (a *Adapter) EndGridKeys(_ context.Context) error {
+	var st struct {
+		Name string `json:"name"`
+	}
+	if err := a.do(msgGetBindState, nil, &st); err != nil {
+		return err
+	}
+	if st.Name != GridKeysMode {
+		return nil
+	}
+	return a.run("mode default")
+}
+
+// RefreshPointer has sway send the pointer's position again to the
+// surface under it (a relative move by nothing; sway rebases the cursor).
+func (a *Adapter) RefreshPointer(_ context.Context) error {
+	return a.run("seat - cursor move 0 0")
+}
+
 // Minimize hides a window in sway's scratchpad.
 func (a *Adapter) Minimize(_ context.Context, id string) error {
 	c, err := conID(id)
@@ -856,6 +900,7 @@ func (a *Adapter) windowEvent(body []byte) {
 		a.mu.Lock()
 		delete(a.csd, ev.Container.ID)
 		delete(a.unframed, ev.Container.ID)
+		delete(a.placed, ev.Container.ID)
 		a.mu.Unlock()
 	}
 }
@@ -873,10 +918,18 @@ var fitDelays = []time.Duration{0, 400 * time.Millisecond, 1500 * time.Milliseco
 // window as tall as the screen (IntelliJ IDEA restoring its size, an
 // X11 app asking for position 0,0) had its toolbar hidden behind the
 // shell's top bar. Only windows that do not fit are touched, and only
-// in their first seconds; fullscreen windows are left alone.
+// in their first seconds; fullscreen windows, and windows the shell
+// placed in the meantime (a key pressed right after the window opened),
+// are left alone.
 func (a *Adapter) keepInside(id int64) {
 	for _, d := range fitDelays {
 		time.Sleep(d)
+		a.mu.Lock()
+		placed := a.placed[id]
+		a.mu.Unlock()
+		if placed {
+			return
+		}
 		win, area, ok := a.floatingPlace(id)
 		if !ok {
 			return
@@ -885,7 +938,7 @@ func (a *Adapter) keepInside(id int64) {
 		if !changed {
 			continue
 		}
-		_ = a.MoveResize(context.Background(), strconv.FormatInt(id, 10), r)
+		_ = a.moveResize(strconv.FormatInt(id, 10), r)
 	}
 }
 

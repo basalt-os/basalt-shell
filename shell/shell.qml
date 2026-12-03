@@ -31,6 +31,7 @@ ShellRoot {
     Settings {}
     PolkitDialog {}
     WindowMenu {}
+    GridOverlay {}
     DockMenu {}
     PowerMenu {}
     AgentFrame {}
