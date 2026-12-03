@@ -252,11 +252,18 @@ PanelWindow {
                                 color: modelData.focused ? Theme.alpha(Theme.text, 0.08) : (task.hot ? Theme.hover : "transparent")
                                 onMiddleClicked: Bus.act("window.close", { window: modelData.id })
                                 onMenuRequested: {
+                                    // A right click: at the pointer. The Menu key:
+                                    // under the entry (above it on a bottom panel;
+                                    // the menu flips up when it does not fit).
                                     const w = task.modelData;
-                                    const p = task.mapToItem(bar.contentItem, 0, bar.top ? task.height + Theme.s2 : -Theme.s2);
+                                    const mouse = task.menuPoint.x >= 0;
+                                    const p = mouse ? task.mapToItem(bar.contentItem, task.menuPoint.x, task.menuPoint.y)
+                                                    : task.mapToItem(bar.contentItem, 0, bar.top ? task.height + Theme.s2 : -Theme.s2);
                                     const o = (Bus.desktop.outputs || []).find(o => o.name === bar.screen.name);
-                                    Ui.openWindowMenu(w.id, (o ? o.rect.x : 0) + p.x, (o ? o.rect.y : 0) + (bar.top ? p.y : bar.screen.height - 320),
-                                                      Ui.panelFocus ? "panel" : "", task.navKey);
+                                    // The panel's own top on its screen (bottom panel: the screen minus its height).
+                                    const top = bar.top ? 0 : bar.screen.height - bar.height;
+                                    Ui.openWindowMenu(w.id, (o ? o.rect.x : 0) + p.x, (o ? o.rect.y : 0) + top + p.y,
+                                                      Ui.panelFocus ? "panel" : "", task.navKey, mouse ? "pointer" : "anchor");
                                 }
                                 onClicked: {
                                     const w = task.modelData;
