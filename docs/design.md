@@ -536,6 +536,113 @@ or a computer installed with US, is fixed from the page: the person's own
 layouts at once, and "Use my layouts there too" for the login screen,
 which also writes the X11 keymap, so the mapping is no longer needed.
 
+## Displays
+
+Settings, Displays (pt-BR "Telas") is the person's displays, modelled on
+GNOME Settings, Displays. For each connected display:
+
+- Scale, the main item: quarter steps from 100% to 300% that leave at
+  least 800 by 480 logical pixels (GNOME's limit), plus a scale of the
+  person's own from `sway.d` when there is one. The readable default
+  (below) is marked "recommended".
+- Resolution and refresh rate, from the modes the display reports (the
+  largest first, the native one marked; six at first, "More resolutions"
+  lists all), and the refresh rates of the chosen resolution.
+- Orientation: landscape, portrait turned right (`transform 90`), portrait
+  turned left (`transform 270`), landscape upside down (`transform 180`).
+- With two displays or more, whether each one is in use (the last one in
+  use cannot be turned off) and their arrangement: next to each other
+  (left to right, tops aligned) or one above the other (top to bottom,
+  centered), in an order the person changes with Move left and Move right
+  (or up and down), with a drawing of the result. Positions always follow
+  from the arrangement and the sizes the displays have after the change,
+  so a new scale or resolution never leaves a gap or an overlap.
+  Dragging the displays is not offered. Mirroring is not offered either:
+  neither sway nor niri can show one output's picture on another (that
+  takes a separate client such as wl-mirror), so displays always join
+  into one desktop, and the page says so.
+
+Choices are collected on the page and applied together with Apply
+(`displays.apply`, the shell UI only, refused right after agent input).
+The daemon checks them against what the displays report (a mode a
+display does not offer, a scale outside 0.5 to 4 or not a multiple of
+1/120, an orientation it does not know, every display off, an
+arrangement that leaves out a display in use: refused, nothing changes),
+applies what each display uses, reads back the logical sizes, then
+places them. A change that can leave a screen dark or unreadable (a
+display turned on or off, a new mode, scale or orientation) then waits
+on a sheet, "Keep these display settings?", that opens on Revert and
+counts down: Keep changes (`displays.keep`) saves it, Revert or Escape
+(`displays.revert`) puts the previous configuration back, and without an
+answer the daemon puts it back by itself after 20 seconds, whatever
+happens to the page or the screen. A change of arrangement alone is
+saved at once. If the compositor refuses a step, what was already
+applied is undone. Every step goes to the activity log.
+
+Where it is kept. `~/.config/basalt/displays.json` (next to
+keyboard.conf, only the daemon writes it) holds one layout per set of
+monitors connected together, the way GNOME keeps monitors.xml: for each
+monitor whether it is on, its mode, scale, orientation and position, at
+most 32 sets (the oldest forgotten first). A monitor is named by its
+identity, "Make Model Serial" as the display reports it (sway's own
+name for it in an output block), not by its connector, so a monitor
+gets its settings back on any port. Two monitors with the same identity
+(same model, no serial), and outputs with no identity at all (virtual and
+headless outputs), are named by identity and connector.
+
+When it comes back. When the session starts, and whenever the set of
+monitors connected changes (sway's output events; on niri, the
+workspaces moving), the daemon applies the layout kept for exactly that
+set. A set never seen together gets, for each monitor, its most recent
+settings (turned on; the compositor places it), and a change still
+waiting to be kept is undone first. If that would leave every display
+off, they are all turned on. On sway the daemon also writes a managed
+include, `~/.config/basalt-shell/displays/sway.conf`, which the shipped
+config includes before the person's own additions in `sway.d/` (whose
+output blocks win): each monitor's latest mode, scale and orientation by
+identity, so the first frame of a session, and a monitor plugged in
+again, already use them. Whether a monitor is on and where it is
+depends on the other monitors, so that part is only applied by the
+daemon. niri keeps changes made over IPC until its own configuration for
+that output changes; the daemon applies the kept layout when the session
+starts and when monitors change, and niri's own output blocks stay the
+person's.
+
+The readable default scale. A monitor with nothing kept that the
+compositor runs at scale 1 gets a default scale, applied but not saved
+(the page marks it, and it follows any later change of this rule):
+
+    density = pixels along the diagonal / inches of diagonal
+    scale   = density / 135 for a laptop's panel (eDP, LVDS, DSI),
+              density / 110 for a monitor (seen from further away),
+              rounded to the nearest quarter, between 1 and 3,
+              then lowered by quarters while the shorter side would
+              have fewer than 720 logical pixels
+
+The physical size comes from the display's EDID
+(`/sys/class/drm/card*-CONNECTOR/edid`: the first detailed timing
+descriptor in millimeters, else the basic size in centimeters; with two
+GPUs, the connected connector of that name); niri reports it itself.
+Sizes that are not one give scale 1: none, smaller than 100 by 50 mm,
+larger than 3 by 2 m, the aspect-ratio codes some EDIDs put in the size
+fields (16 by 9 or 16 by 10 in centimeters or tenths of a millimeter),
+or a shape far from the pixels' shape. Examples: a 16-inch 2560x1600
+laptop panel (189 ppi) gets 150%, a 14-inch 1920x1080 panel (157 ppi)
+125%, a 15.6-inch 1920x1080 panel (142 ppi) 100%, a 13.3-inch 2560x1600
+panel (227 ppi) 175%, a 15.6-inch 3840x2160 panel (284 ppi) 200%, a
+27-inch 3840x2160 monitor (163 ppi) 150%, a 27-inch 2560x1440 monitor
+(109 ppi) 100%, a 24-inch 1920x1080 monitor (92 ppi) 100%. sway's own
+rule only doubles a display of 192 ppi or more with at least 1200 rows,
+which is why a 16-inch 2560x1600 panel started at scale 1. A display the
+compositor already runs at another scale (sway's 2, niri's own
+fractional default, an output block in `sway.d/`) is left as it is.
+
+The login screen uses the same rule (greeter/logic.js, `defaultScale`,
+with the same test cases): when it starts, the greeter reads the EDIDs
+and `swaymsg -t get_outputs` and gives every display that its sway started at
+scale 1 the default scale. It cannot know a person's own choice, so it
+uses the default only.
+
 ## Design tokens
 
 One flat, closed set of tokens (`internal/theme/tokens.go`), each with a
