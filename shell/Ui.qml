@@ -299,9 +299,17 @@ Singleton {
         // the app, or focus, cycle or minimize its windows).
         function dockItem(n: int): void { if (ui.dockOn) Bus.call("dock.activate", { index: n }); }
         // For the lab: each screen's dock, "NAME:shown" or "NAME:hidden".
-        // For the lab: where the panels are, and the update notice.
-        function panels(): string { return ui.panelScreens.join(" "); }
+        // For the lab: where the panels are and where the surfaces open
+        // ("panels=A,B focused=A popovers=A"), the panel's display as the
+        // Settings button sets it, this UI's and the daemon's versions,
+        // the update notice, and its Restart button.
+        function panels(): string {
+            return "panels=" + ui.panelScreens.join(",") + " focused=" + ui.focusedScreen + " popovers=" + ui.panelScreen;
+        }
+        function setPanelDisplay(name: string): void { Bus.call("panel.set", { display: name }, (ok, res) => { if (ok && res) Bus.panel = res; }); }
+        function version(): string { return "ui=" + Bus.uiVersion + " daemon=" + Bus.version; }
         function updateNotice(): string { return Bus.restartNeeded && !ui.updateLater ? "shown" : "hidden"; }
+        function restartShell(): void { ui.restartShell(); }
         function docks(): string { return Object.keys(ui.dockStates).sort().map(k => k + ":" + ui.dockStates[k]).join(" "); }
         // For the lab: one line per icon of every shown dock, "SCREEN ID X Y",
         // its center in the global layout (logical pixels), where a pointer

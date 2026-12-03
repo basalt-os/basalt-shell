@@ -1,0 +1,259 @@
+#!/bin/bash
+# Inside the container of lab/panel/run.sh (systemd as init, the user
+# basalt's manager running). As root: builds the shell from /src (and the
+# older one from /src-old when mounted), installs it into / the way a
+# package does (a new file over the old one), and drives a desktop
+# session of basalt (sway with its headless backend, started like a login
+# session, not basalt-session headless) through sway's IPC, the shell's
+# IPC and systemctl --user. Screenshots go to /out/panel-*.png.
+# Exit status 1 when a check fails.
+set -uo pipefail
+export LANG=C.UTF-8 GOTOOLCHAIN=local GOCACHE=/tmp/gocache GOFLAGS=-mod=mod
+uid=1000
+rt=/run/user/$uid
+pass=0
+fail=0
+
+say() { printf '%s\n' "$*"; }
+ok() { pass=$((pass + 1)); say "ok    $*"; }
+bad() { fail=$((fail + 1)); say "FAIL  $*"; }
+check() {
+  local i
+  for i in $(seq 1 "${3:-40}"); do
+    if eval "$1"; then ok "$2"; return 0; fi
+    sleep 0.25
+  done
+  bad "$2"
+  return 1
+}
+
+# As basalt, with its manager and bus.
+U() { runuser -u basalt -- env XDG_RUNTIME_DIR=$rt DBUS_SESSION_BUS_ADDRESS=unix:path=$rt/bus HOME=/home/basalt LANG=en_US.UTF-8 "$@"; }
+swaysock() { find "$rt" -maxdepth 1 -name 'sway-ipc.*.sock' 2>/dev/null | sort | head -1; }
+# Inside the desktop session (its display and sway socket).
+S() { U env WAYLAND_DISPLAY=wayland-1 SWAYSOCK="$(swaysock)" "$@"; }
+ui() { S basalt-shell-ui ipc call shell "$@" 2>/dev/null; }
+sw() { S swaymsg "$@"; }
+ctl() { S basalt-shell ctl "$@" 2>/dev/null; }
+uctl() { U systemctl --user "$@"; }
+mainpid() { uctl show -p MainPID --value "$1" 2>/dev/null; }
+active() { [ "$(uctl is-active "$1" 2>/dev/null)" = active ]; }
+foots() { sw -t get_tree -r | jq '[.. | objects | select(.app_id? == "foot")] | length'; }
+ws_rect() { sw -t get_workspaces -r | jq -r --arg o "$1" '.[] | select(.output == $o and .visible) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"'; }
+out_rect() { sw -t get_outputs -r | jq -r --arg o "$1" '.[] | select(.name == $o) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"'; }
+shot() { sleep 1; S grim -o "${2:-HEADLESS-1}" "/out/panel-$1.png" && chown "$(stat -c %u /out)" "/out/panel-$1.png" 2>/dev/null; }
+qs_pids() { for p in $(pgrep -u $uid -x quickshell; pgrep -u $uid -x qs); do tr '\0' '\n' <"/proc/$p/environ" | grep -qx "WAYLAND_DISPLAY=${1:-wayland-1}" && echo "$p"; done; }
+cgroup_of() { sed -n 's/^0:://p' "/proc/$1/cgroup" 2>/dev/null; }
+
+# An app's notification with a button, which the app then closes (as a
+# mail client or a download does): Quickshell deletes the notification
+# and its action objects, the notification center keeps the entry.
+notify_closed() {
+  local id
+  id=$(S gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+    --method org.freedesktop.Notifications.Notify lab 0 "" "Build finished" "A notification with a button, closed by its app" \
+    '["open","Open"]' '{}' 0 2>/dev/null | grep -o '[0-9]\+' | tail -1)
+  sleep 1
+  S gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+    --method org.freedesktop.Notifications.CloseNotification "${id:-0}" >/dev/null 2>&1
+  sleep 1
+  [ -n "$id" ]
+}
+# click_clock BUTTON [OUTPUT]: the panel's clock (the middle of the panel
+# at the top of the output), with sway's seat cursor.
+click_clock() {
+  local x w
+  read -r x _ w _ <<<"$(out_rect "${2:-HEADLESS-1}")"
+  sw -q "seat - cursor set $((x + w / 2)) 18"; sleep 0.3
+  sw -q "seat - cursor press $1"; sleep 0.1
+  sw -q "seat - cursor release $1"; sleep 2
+}
+
+# build SRC VERSION STAGE: make build and install into STAGE.
+build() {
+  local src=$1 ver=$2 stage=$3 w=/tmp/build-${3##*/}
+  rm -rf "$w" "$stage"
+  cp -r "$src" "$w"
+  echo "$ver" >"$w/VERSION"
+  make -s -C "$w" build >/dev/null && make -s -C "$w" install DESTDIR="$stage" PREFIX=/usr SYSCONFDIR=/etc >/dev/null
+}
+# install STAGE: every file put in place as rpm does (a new file renamed
+# over the old one: a running program keeps its old, now deleted, file).
+install_stage() {
+  local stage=$1 f
+  (cd "$stage" && find . -type f -printf '%P\n') | while read -r f; do
+    install -D -m "$(stat -c %a "$stage/$f")" "$stage/$f" "/$f.basalt-new" && mv -f "/$f.basalt-new" "/$f"
+  done
+  ldconfig 2>/dev/null || true
+}
+
+start_session() {
+  U systemd-run --user --quiet --unit=basalt-panel-session --collect \
+    -E WLR_BACKENDS=headless -E WLR_RENDERER=pixman -E WLR_LIBINPUT_NO_DEVICES=1 -E WLR_HEADLESS_OUTPUTS=1 \
+    -E QT_QUICK_BACKEND=software -E LIBGL_ALWAYS_SOFTWARE=1 -E BASALT_SHELL_WEAK=1 -E LANG=en_US.UTF-8 \
+    /usr/bin/basalt-session sway
+  check '[ -S $rt/wayland-1 ] && ui surfaces >/dev/null' "the desktop session is up (sway, headless backend)" 160
+  sw -q output HEADLESS-1 resolution 1600x1000 position 0 0 scale 1
+}
+
+echo "== Build"
+[ -d /src-old ] && { build /src-old 0.10.6 /tmp/stage-old || { bad "build of the older shell"; exit 1; }; }
+build /src 0.10.6 /tmp/stage-a || { bad "build 0.10.6"; exit 1; }
+build /src 0.10.7 /tmp/stage-b || { bad "build 0.10.7"; exit 1; }
+ok "built 0.10.6 and 0.10.7 of this checkout${OLD:+ and the older shell}"
+
+if [ -d /src-old ]; then
+  echo "== A session started before this change: the older shell as plain processes"
+  install_stage /tmp/stage-old
+  start_session
+  sw -q exec foot; sw -q exec foot
+  check '[ "$(foots)" = 2 ]' "two foot windows"
+  old_ui=$(qs_pids); old_d=$(pgrep -u $uid -x basalt-shelld | head -1)
+  check '[ -n "$old_ui" ] && ! active basalt-shell-ui.service' "the older UI runs as a plain process (pid $old_ui)"
+  echo "== The reported crash, with the older shell: a notification its app closed, then the clock"
+  check 'notify_closed' "a notification with a button arrived and its app closed it"
+  click_clock button3
+  if kill -0 "$old_ui" 2>/dev/null; then say "info  a right click on the clock: the older UI still runs"; else say "info  a right click on the clock: the older UI crashed"; fi
+  kill -0 "$old_ui" 2>/dev/null && click_clock button1
+  check '! kill -0 $old_ui 2>/dev/null' "reproduced: opening the notification center crashes the older UI" 20
+  say "      $(U journalctl --user --no-pager -n 200 2>/dev/null | grep -m1 -o 'quickshell.*dumped core\|SIGSEGV.*' || echo "(no core message in the journal of the container)")"
+  check '! active basalt-shell-ui.service && [ -z "$(qs_pids)" ]' "and nothing brings it back (plain process)"
+  echo "== Started again by hand, twice (the owner's case): the older launcher has no check"
+  S setsid -f /usr/bin/basalt-shell-ui </dev/null >/dev/null 2>&1; S setsid -f /usr/bin/basalt-shell-ui </dev/null >/dev/null 2>&1
+  check '[ "$(qs_pids | wc -l)" = 2 ]' "two older UIs on one display" 60
+  old_ui=$(qs_pids | tr '\n' ' ')
+  echo "== dnf installs this change under it"
+  install_stage /tmp/stage-a
+  sleep 6
+  # The older UI watched its files: it loaded the new QML by itself (the
+  # reported bug); the new QML answers ipc version.
+  if [ -n "$(ui version)" ]; then say "info  the older UI reloaded the new QML by itself (the reported bug): $(ui version)"; else say "info  the older UI did not reload"; fi
+  shot 01-old-ui-after-upgrade
+  out=$(S basalt-shell-ui restart 2>&1)
+  say "      basalt-shell-ui restart: $out"
+  check 'active basalt-shelld.service && active basalt-shell-ui.service' "restart moved the shell into the user units" 80
+  check 'for p in $old_ui $old_d; do kill -0 $p 2>/dev/null && exit 1; done; true' "the older UIs ($old_ui) and daemon ($old_d) stopped"
+  check '[ "$(ui version)" = "ui=0.10.6 daemon=0.10.6" ]' "the new UI and daemon run: $(ui version)" 80
+  check '[ "$(foots)" = 2 ]' "the two foot windows are still open"
+  shot 02-after-first-restart
+else
+  echo "== A new session"
+  install_stage /tmp/stage-a
+  start_session
+  sw -q exec foot; sw -q exec foot
+  check '[ "$(foots)" = 2 ]' "two foot windows"
+fi
+
+echo "== The shell runs as user units"
+check 'active basalt-shelld.service && active basalt-shell-ui.service' "basalt-shelld.service and basalt-shell-ui.service active" 80
+uip=$(mainpid basalt-shell-ui.service); dp=$(mainpid basalt-shelld.service)
+check '[[ $(cgroup_of $uip) == *basalt-shell-ui.service ]] && [ "$(qs_pids)" = "$uip" ]' "the one UI on wayland-1 is the unit's (pid $uip)"
+check '[ -f $rt/basalt-session/shell.env ] && grep -q "^SWAYSOCK=" $rt/basalt-session/shell.env && grep -q "^WAYLAND_DISPLAY=\"wayland-1\"" $rt/basalt-session/shell.env' "the units have the session's environment (WAYLAND_DISPLAY, SWAYSOCK)"
+check '[ "$(ui version)" = "ui=0.10.6 daemon=0.10.6" ]' "versions: $(ui version)"
+check '[ "$(ui updateNotice)" = hidden ]' "no update notice"
+
+echo "== The reported crash, fixed: a notification its app closed, then the clock"
+uip=$(mainpid basalt-shell-ui.service)
+check 'notify_closed' "a notification with a button arrived and its app closed it"
+click_clock button3
+check '[ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "a right click on the clock: the UI runs (pid $uip)"
+click_clock button1
+check '[[ $(ui surfaces) == *notifications* ]] && [ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "a click on the clock opens the notification center, the UI runs"
+shot 02b-notification-center-closed-entry
+ui close >/dev/null
+
+echo "== An upgrade under the running session"
+install_stage /tmp/stage-b
+sleep 3
+check '[ "$(ui version)" = "ui=0.10.6 daemon=0.10.6" ] && [ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "no reload: the running UI keeps its QML and process ($(ui version))"
+check '[ "$(ctl update.state | jq -r ".pending, .reason, .installed" | tr "\n" " ")" = "true installed 0.10.7 " ]' "the daemon sees 0.10.7 installed: $(ctl update.state | jq -c .)" 80
+check '[ "$(ui updateNotice)" = shown ]' "the update notice is shown"
+shot 03-update-notice
+echo "== Restart from the notice's button (Ui.restartShell)"
+ui restartShell >/dev/null
+check '[ "$(ui version)" = "ui=0.10.7 daemon=0.10.7" ]' "the new pair runs: $(ui version)" 120
+check '[ "$(mainpid basalt-shell-ui.service)" != "$uip" ] && [ "$(mainpid basalt-shelld.service)" != "$dp" ]' "new UI and daemon processes"
+check '[ "$(ui updateNotice)" = hidden ]' "the notice is gone"
+check '[ "$(foots)" = 2 ]' "the two foot windows are still open"
+check '[ "$(qs_pids | wc -l)" = 1 ]' "one UI on the display"
+shot 04-after-restart
+
+echo "== The UI crashes (SIGSEGV)"
+uip=$(mainpid basalt-shell-ui.service)
+kill -SEGV "$uip"
+check '[ "$(mainpid basalt-shell-ui.service)" != "$uip" ] && [ "$(mainpid basalt-shell-ui.service)" != 0 ] && active basalt-shell-ui.service' "the UI came back (pid $uip, then $(mainpid basalt-shell-ui.service))" 80
+check 'ui surfaces >/dev/null' "and answers"
+check '[ "$(foots)" = 2 ]' "windows untouched"
+echo "== A crash loop stops"
+for n in 1 2 3 4 5 6 7; do
+  p=$(mainpid basalt-shell-ui.service)
+  [ -n "$p" ] && [ "$p" != 0 ] && kill -SEGV "$p" 2>/dev/null
+  for _ in $(seq 1 30); do q=$(mainpid basalt-shell-ui.service); { [ "$q" != "$p" ] && [ "$q" != 0 ]; } && break; [ "$(uctl is-failed basalt-shell-ui.service)" = failed ] && break; sleep 0.2; done
+done
+check '[ "$(uctl is-failed basalt-shell-ui.service)" = failed ]' "after 5 crashes in a minute the UI stays down ($(uctl show -p NRestarts --value basalt-shell-ui.service) restarts)"
+S basalt-shell-ui restart >/dev/null 2>&1
+check 'active basalt-shell-ui.service && ui surfaces >/dev/null' "basalt-shell-ui restart brings it back" 80
+
+echo "== One UI per display"
+before=$(qs_pids | wc -l)
+out=$(S timeout 20 /usr/bin/basalt-shell-ui 2>&1); st=$?
+say "      second start: status $st: $out"
+check '[ $st = 3 ] && [[ $out == *"already running on this display"* ]]' "a second basalt-shell-ui is refused with a plain message"
+check '[ "$(qs_pids | wc -l)" = "$before" ]' "still one UI on wayland-1"
+uctl start basalt-headless.service
+check '[ -S $rt/wayland-2 ] && U env WAYLAND_DISPLAY=wayland-2 basalt-shell-ui ipc call shell surfaces >/dev/null 2>&1' "a headless session of the same user starts its own UI next to it" 160
+check '[ "$(qs_pids wayland-2 | wc -l)" = 1 ] && [ "$(qs_pids wayland-1 | wc -l)" = 1 ]' "one UI on each display"
+check 'U env BASALT_SHELL_SOCKET=$rt/basalt-shell-headless/shell.sock basalt-shell ctl state >/dev/null 2>&1' "the headless daemon answers on its own socket"
+uctl stop basalt-headless.service
+
+echo "== The panel on chosen displays"
+sw -q create_output
+sw -q output HEADLESS-2 resolution 2560x1080 position 1600 0 scale 1
+check '[ "$(sw -t get_outputs -r | jq length)" = 2 ]' "a second display (HEADLESS-2)"
+check '[[ $(ui panels) == "panels=HEADLESS-1,HEADLESS-2 "* ]]' "a panel on each display by default: $(ui panels)"
+say "      names: displays page $(ctl displays.state | jq -c '[.displays[] | .label]'), panel choices $(ctl panel.state | jq -c '[.choices[] | .label]'), desktop outputs $(ctl desktop | jq -c '[.outputs[] | .label]')"
+check '[ "$(ctl displays.state | jq -c "[.displays[] | .label]")" = "$(ctl panel.state | jq -c "[.choices[] | .label]")" ] && [ "$(ctl panel.state | jq -c "[.choices[] | .label]")" = "$(ctl desktop | jq -c "[.outputs[] | .label]")" ]' "the Displays page, the panel's choice and the dock's displays use the same names"
+check '! ctl panel.set "{\"display\":\"HEADLESS-2\"}" >/dev/null' "an agent cannot move the panel"
+ui settingsPage appearance >/dev/null; sleep 2
+shot 05-appearance-panel-choice
+ui setPanelDisplay HEADLESS-2 >/dev/null
+check '[[ $(ui panels) == "panels=HEADLESS-2 "* ]]' "the panel only on HEADLESS-2: $(ui panels)"
+check 'jq -e ".display == \"HEADLESS-2\"" /home/basalt/.config/basalt/panel.json >/dev/null' "panel.json keeps HEADLESS-2"
+read -r _ y1 _ _ <<<"$(ws_rect HEADLESS-1)"
+read -r _ y2 _ _ <<<"$(ws_rect HEADLESS-2)"
+check '[ "$(ws_rect HEADLESS-1 | cut -d" " -f2)" -lt "$(ws_rect HEADLESS-2 | cut -d" " -f2)" ]' "windows on HEADLESS-1 use the top edge, HEADLESS-2 keeps the panel's space ($(ws_rect HEADLESS-1) / $(ws_rect HEADLESS-2))"
+sw -q focus output HEADLESS-1
+check '[[ $(ui panels) == *"focused=HEADLESS-1 popovers=HEADLESS-2" ]]' "focus on HEADLESS-1: panel popovers open under the panel on HEADLESS-2"
+ui toggle quicksettings >/dev/null; sleep 1.5
+shot 06-quicksettings-other-display HEADLESS-2
+ui close >/dev/null
+ui toggle commandbar >/dev/null; sleep 1.5
+shot 07-commandbar-focused-display HEADLESS-1
+ui close >/dev/null
+ui settingsPage dock >/dev/null; sleep 2
+shot 08-dock-page-names HEADLESS-1
+ui settingsPage displays >/dev/null; sleep 2
+shot 09-displays-page-names HEADLESS-1
+ui close >/dev/null
+echo "== Two displays, the panel on HEADLESS-2: a closed notification, then its clock"
+uip=$(mainpid basalt-shell-ui.service)
+check 'notify_closed' "another closed notification"
+click_clock button3 HEADLESS-2
+click_clock button1 HEADLESS-2
+check '[[ $(ui surfaces) == *notifications* ]] && [ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "the notification center opens from HEADLESS-2's clock, the UI runs"
+ui close >/dev/null
+echo "== The chosen display is removed"
+sw -q output HEADLESS-2 unplug
+check '[[ $(ui panels) == "panels=HEADLESS-1 "* ]]' "the panel moves to HEADLESS-1: $(ui panels)"
+check '[ "$(ctl panel.state | jq -r ".fallback, .display" | tr "\n" " ")" = "true HEADLESS-2 " ]' "the choice is kept (fallback to every display)"
+check '[ "$(ws_rect HEADLESS-1 | cut -d" " -f2)" -gt 0 ]' "HEADLESS-1 reserves the panel's space again: $(ws_rect HEADLESS-1)"
+check 'active basalt-shell-ui.service && [ "$(foots)" = 2 ]' "nothing lost: the UI runs, the windows are open"
+shot 10-after-unplug
+ui settingsPage appearance >/dev/null; sleep 2
+shot 11-appearance-fallback-note
+ui close >/dev/null
+
+echo
+echo "passed $pass, failed $fail"
+U journalctl --user -u basalt-shell-ui.service -u basalt-shelld.service --no-pager -o short-monotonic 2>/dev/null | tail -60 >/out/panel-units.log
+[ "$fail" = 0 ]

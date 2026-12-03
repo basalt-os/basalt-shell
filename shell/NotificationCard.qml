@@ -60,7 +60,7 @@ Rectangle {
                 topPadding: Theme.s1
                 Repeater {
                     model: c.entry ? c.entry.actions : []
-                    delegate: Btn { required property var modelData; text: modelData.text; variant: "outline"; onClicked: { modelData.ref.invoke(); Notifs.remove(c.entry.key); } }
+                    delegate: Btn { required property var modelData; text: modelData.text; variant: "outline"; onClicked: { Notifs.invoke(c.entry.key, modelData); Notifs.remove(c.entry.key); } }
                 }
             }
         }

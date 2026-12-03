@@ -90,8 +90,24 @@ func TestPlaceTwinMonitorsByConnector(t *testing.T) {
 	a := display.Monitor{Name: "DP-1", Make: "Dell Inc.", Model: "DELL P2419H"}
 	b := display.Monitor{Name: "DP-2", Make: "Dell Inc.", Model: "DELL P2419H"}
 	s, _ := Choose("DP-2", []display.Monitor{a, b})
+	if s.Monitor != "" {
+		t.Fatalf("twins keep an identity: %+v", s)
+	}
 	if p := Place(s, []display.Monitor{a, b}); !reflect.DeepEqual(p.Outputs, []string{"DP-2"}) {
 		t.Fatalf("twins: %+v", p)
+	}
+	// The chosen twin is unplugged and comes back on another connector:
+	// it cannot be told from the other one, so every display.
+	c := b
+	c.Name = "DP-3"
+	if p := Place(s, []display.Monitor{a, c}); !p.Fallback || len(p.Outputs) != 2 {
+		t.Fatalf("twin on another connector: %+v", p)
+	}
+	// A saved identity that two monitors now share: the connector decides,
+	// and without it every display.
+	s2 := Settings{Version: 1, Display: "DP-9", Monitor: display.IdentityOf(a)}
+	if p := Place(s2, []display.Monitor{a, b}); !p.Fallback {
+		t.Fatalf("ambiguous identity: %+v", p)
 	}
 }
 

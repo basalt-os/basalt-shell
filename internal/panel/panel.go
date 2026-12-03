@@ -96,9 +96,10 @@ func Choose(name string, connected []display.Monitor) (Settings, error) {
 	for _, m := range connected {
 		if m.Name == name {
 			s := Settings{Version: 1, Display: name}
-			// A monitor that reports no identity is known only by its
-			// connector.
-			if id := display.IdentityOf(m); id != unknownID {
+			// A monitor that reports no identity, or the same identity as
+			// another one connected (two of a model without a serial), is
+			// known only by its connector.
+			if id := display.IdentityOf(m); id != unknownID && twins(id, connected) == 1 {
 				s.Monitor = id
 			}
 			return s.Normalize(), nil
@@ -108,6 +109,17 @@ func Choose(name string, connected []display.Monitor) (Settings, error) {
 }
 
 const unknownID = "Unknown Unknown Unknown"
+
+// twins counts the connected monitors with this identity.
+func twins(id string, connected []display.Monitor) int {
+	n := 0
+	for _, m := range connected {
+		if display.IdentityOf(m) == id {
+			n++
+		}
+	}
+	return n
+}
 
 // Placement is where the panel goes now.
 type Placement struct {
@@ -148,8 +160,10 @@ func Place(s Settings, connected []display.Monitor) Placement {
 				return Placement{Outputs: []string{h}, Chosen: h}
 			}
 		}
-		if len(hits) > 0 {
-			return Placement{Outputs: []string{hits[0]}, Chosen: hits[0]}
+		// On another connector: only when it is the one monitor with
+		// that identity (twins elsewhere are not the chosen one).
+		if len(hits) == 1 {
+			return Placement{Outputs: hits, Chosen: hits[0]}
 		}
 	}
 	for _, m := range connected {
