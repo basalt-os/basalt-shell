@@ -141,6 +141,11 @@ placed "Super+KP_Home" HEADLESS-1 0 0 1 1
 check '[[ "$(lastbind)" == "KP_Home Mod4" ]]' "sway matched KP_Home with Super only ($(lastbind))"
 sleep 1.6
 ended "1.2 s later, Super released and nothing else pressed: the sequence ends by itself"
+# The daemon checks a new floating window in its first 4 s and moves it
+# inside sway's workspace area (inset by the gaps); a window the shell
+# placed must stay where it was put.
+sleep 2.5
+placed "still there after a new window's first seconds" HEADLESS-1 0 0 1 1
 
 echo "== Super held: a second digit extends (Num Lock off)"
 /tmp/vkeys +$SUPER $KP7 s300 $KP9 s2500 -$SUPER &
@@ -167,7 +172,8 @@ echo "== Num Lock: each keysym form on its own"
 # sway matches a binding on the key's first level too (KP_Up whatever Num
 # Lock says) and leaves locked modifiers out of bindings, so to see each
 # form work alone the other one is unbound for a moment (in the default
-# mode, where the first digit is pressed).
+# mode, where the first digit is pressed). Over IPC a binding's commands
+# are quoted, or sway would split them at the comma.
 nbinds() { wc -l </tmp/binds.log; }
 vk +$SUPER $KP0 -$SUPER
 swaymsg -q 'unbindsym Mod4+KP_Up'
@@ -177,14 +183,14 @@ check '[ "$(nbinds)" = "$n" ] && near "$(win_rect $win)" "$orig"' "KP_Up unbound
 vk $NUMLOCK +$SUPER $KP8 -$SUPER
 placed "KP_Up unbound, Num Lock on: Super+8 (KP_8, Mod2 locked) still places" HEADLESS-1 1 0 1 1
 check '[[ "$(lastbind)" == "KP_8 Mod4" ]]' "sway matched KP_8 ($(lastbind))"
-swaymsg -q 'bindsym Mod4+KP_Up mode "basalt-grid", exec basalt-shell-ui ipc call shell grid 8'
+swaymsg -q 'bindsym Mod4+KP_Up "mode basalt-grid, exec basalt-shell-ui ipc call shell grid 8"'
 sleep 1.6
 vk +$SUPER $KP0 -$SUPER
 swaymsg -q 'unbindsym Mod4+KP_8'
 vk +$SUPER $KP8 -$SUPER
 placed "KP_8 unbound, Num Lock off: Super+8 (KP_Up) places" HEADLESS-1 1 0 1 1
 check '[[ "$(lastbind)" == "KP_Up Mod4" ]]' "sway matched KP_Up ($(lastbind))"
-swaymsg -q 'bindsym Mod4+KP_8 mode "basalt-grid", exec basalt-shell-ui ipc call shell grid 8'
+swaymsg -q 'bindsym Mod4+KP_8 "mode basalt-grid, exec basalt-shell-ui ipc call shell grid 8"'
 sleep 1.6
 vk $NUMLOCK +$SUPER $KP8 s150 $KP2 -$SUPER
 placed "Num Lock on, both forms bound, 8 then 2: the middle column" HEADLESS-1 1 0 1 3
@@ -306,6 +312,9 @@ shot 05-menu-flipped HEADLESS-2
 ui close >/dev/null; sleep 0.5
 
 echo "== From the keyboard: under the title bar, and the grid picker"
+# Floating again, as windows are by default (it draws its own title bar).
+swaymsg -q "[con_id=$win] floating enable"
+sleep 1
 vk +$SUPER +56 57 -56 -$SUPER
 check '[[ $(ui surfaces) == *windowmenu* ]]' "Super+Alt+Space opens the window menu"
 read -r wx wy _ <<<"$(win_rect "$win")"
@@ -321,6 +330,7 @@ check '[[ $(ui focused) == window-menu-grid-2-0 ]]' "Right, Right: the top right
 shot 06-menu-picker HEADLESS-2
 vk $RET
 placed "Return on the top right cell of the picker" HEADLESS-2 2 0 1 1
+echo "   the shell sees it at $(basalt-shell ctl toplevels | jq -r --arg id "$win" '.[] | select(.id == $id) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height) \(.state // "")"')"
 ended "the picker"
 
 echo
