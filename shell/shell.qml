@@ -31,6 +31,12 @@ ShellRoot {
     VoiceHud {}
     ModelCard {}
     Lock {}
+    // The screenshot tool (Print): one frozen overlay per display (they
+    // also start the Shot singleton, whose IPC the key bindings call).
+    Variants {
+        model: Quickshell.screens
+        delegate: ShotOverlay {}
+    }
 
     // Make sure the singletons start with the shell.
     Component.onCompleted: { Bus.connected; Notifs.unread; Ui.launcher; }

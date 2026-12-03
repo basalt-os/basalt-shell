@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/i18n"
 )
 
 // FileName is the settings file in $XDG_CONFIG_HOME/basalt.
@@ -164,21 +165,21 @@ func Parse(s string) (Combo, error) {
 		return Combo{}, nil
 	}
 	if len(s) > 64 {
-		return Combo{}, errors.New("a shortcut is a few keys, like Shift+Print")
+		return Combo{}, errors.New(i18n.G("A shortcut is a few keys, like Shift+Print."))
 	}
 	parts := strings.Split(s, "+")
 	key, ok := keyCanon[strings.ToLower(strings.TrimSpace(parts[len(parts)-1]))]
 	if !ok {
-		return Combo{}, fmt.Errorf("%q is not a key a shortcut can use", strings.TrimSpace(parts[len(parts)-1]))
+		return Combo{}, errors.New(i18n.G("%s is not a key a shortcut can use.", strings.TrimSpace(parts[len(parts)-1])))
 	}
 	seen := map[string]bool{}
 	for _, p := range parts[:len(parts)-1] {
 		m, ok := modAliases[strings.ToLower(strings.TrimSpace(p))]
 		if !ok {
-			return Combo{}, fmt.Errorf("%q is not a modifier (Super, Ctrl, Alt, Shift)", strings.TrimSpace(p))
+			return Combo{}, errors.New(i18n.G("%s is not a modifier (Super, Ctrl, Alt, Shift).", strings.TrimSpace(p)))
 		}
 		if seen[m] {
-			return Combo{}, fmt.Errorf("%s is there twice", m)
+			return Combo{}, errors.New(i18n.G("%s is there twice.", m))
 		}
 		seen[m] = true
 	}
@@ -232,11 +233,11 @@ func Check(c Combo) error {
 		return nil
 	}
 	if reserved[c.String()] {
-		return fmt.Errorf("%s is already a key of the desktop", c.String())
+		return errors.New(i18n.G("%s is already a key of the desktop.", c.String()))
 	}
 	strong := c.has("Super") || c.has("Ctrl") || c.has("Alt")
 	if !strong && !bareKeys[c.Key] {
-		return fmt.Errorf("%s types text; add Super, Ctrl or Alt", c.String())
+		return errors.New(i18n.G("%s types text: add Super, Ctrl or Alt.", c.String()))
 	}
 	return nil
 }
@@ -264,7 +265,8 @@ func (s Settings) Validate() error {
 			continue
 		}
 		if other, ok := used[c.String()]; ok {
-			return fmt.Errorf("%s is used twice (%s and %s)", c.String(), other, id)
+			_ = other
+			return errors.New(i18n.G("%s is used by two shortcuts.", c.String()))
 		}
 		used[c.String()] = id
 	}
