@@ -21,6 +21,10 @@ import (
 var (
 	nvidiaStateFile = "/var/lib/basalt-nvidia/state"
 	nvidiaBootFile  = "/run/basalt-nvidia/boot"
+	// nvidiaTool is basalt-nvidia's command: its state file stays in
+	// /var/lib when the driver is removed, so without the command there
+	// is nothing to tell.
+	nvidiaTool = "/usr/bin/basalt-nvidia"
 	bootIDFile      = "/proc/sys/kernel/random/boot_id"
 )
 
@@ -48,6 +52,9 @@ func readKV(path string) map[string]string {
 
 // driverNotice reads basalt-nvidia's state; nil when there is nothing to say.
 func driverNotice() *DriverNotice {
+	if _, err := os.Stat(nvidiaTool); err != nil {
+		return nil
+	}
 	st := readKV(nvidiaStateFile)
 	boot := readKV(nvidiaBootFile)
 	switch {
@@ -82,7 +89,10 @@ var heldFile = func() string { return filepath.Join(paths.StateDir(), "driver-he
 // kernel.
 func driverNotices() []*DriverNotice {
 	var out []*DriverNotice
-	held := readKV(nvidiaStateFile)["held_kernel"]
+	held := ""
+	if _, err := os.Stat(nvidiaTool); err == nil {
+		held = readKV(nvidiaStateFile)["held_kernel"]
+	}
 	b, _ := os.ReadFile(heldFile())
 	before := strings.TrimSpace(string(b))
 	switch {
@@ -91,7 +101,7 @@ func driverNotices() []*DriverNotice {
 		_ = os.WriteFile(heldFile(), []byte(held+"\n"), 0o600)
 	case held == "" && before != "":
 		_ = os.Remove(heldFile())
-		if readKV(nvidiaStateFile)["mode"] != "" {
+		if _, err := os.Stat(nvidiaTool); err == nil && readKV(nvidiaStateFile)["mode"] != "" {
 			out = append(out, moduleArrived(before))
 		}
 	}
@@ -113,7 +123,9 @@ var driverWatchEvery = 15 * time.Minute
 // module arrives.
 func (c *Core) WatchDrivers(ctx context.Context) {
 	if _, err := os.Stat(nvidiaStateFile); err != nil {
-		return
+		if _, err := os.Stat(nvidiaTool); err != nil {
+			return
+		}
 	}
 	waits := []time.Duration{20 * time.Second, 4 * time.Minute}
 	for i := 0; ; i++ {

@@ -14,6 +14,7 @@ import (
 func TestDriverNotice(t *testing.T) {
 	dir := t.TempDir()
 	nvidiaStateFile, nvidiaBootFile = filepath.Join(dir, "state"), filepath.Join(dir, "boot")
+	nvidiaTool = filepath.Join(dir, "basalt-nvidia")
 	write := func(p, s string) {
 		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
 			t.Fatal(err)
@@ -22,6 +23,12 @@ func TestDriverNotice(t *testing.T) {
 	if driverNotice() != nil {
 		t.Error("no state, no notice")
 	}
+	// The driver removed: its state file stays, and says nothing.
+	write(nvidiaStateFile, "mode=fallback\nreason=no NVIDIA GPU that this driver supports was found\n")
+	if n := driverNotice(); n != nil {
+		t.Errorf("removed driver: %+v", n)
+	}
+	write(nvidiaTool, "")
 	write(nvidiaStateFile, "mode=active\n")
 	write(nvidiaBootFile, "driver=nvidia\nreason=\n")
 	if driverNotice() != nil {
@@ -49,12 +56,14 @@ func TestDriverNotice(t *testing.T) {
 func TestModuleArrivedNotice(t *testing.T) {
 	dir := t.TempDir()
 	nvidiaStateFile, nvidiaBootFile = filepath.Join(dir, "state"), filepath.Join(dir, "boot")
+	nvidiaTool = filepath.Join(dir, "basalt-nvidia")
 	t.Setenv("BASALT_SHELL_STATE_DIR", filepath.Join(dir, "st"))
 	write := func(p, s string) {
 		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
+	write(nvidiaTool, "")
 	write(nvidiaBootFile, "driver=nvidia\n")
 	write(nvidiaStateFile, "mode=active\nheld_kernel=7.3.7-200.fc44.x86_64\n")
 	ns := driverNotices()
