@@ -133,6 +133,10 @@ func run(ctx context.Context) error {
 	core.ApplyTheme(ctx)
 	// The person's keyboard (Settings, Keyboard) over the system's.
 	core.ApplyKeyboard(ctx)
+	// The person's key shortcuts (Settings, Keyboard, Shortcuts), and no
+	// frozen screen left from a daemon that stopped during a screenshot.
+	core.ApplyShortcuts(ctx)
+	core.CleanShots()
 	// The person's displays (Settings, Displays), or readable default
 	// scales for monitors never configured.
 	core.ApplyDisplays(ctx)

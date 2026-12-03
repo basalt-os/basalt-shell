@@ -1,0 +1,149 @@
+// Tests of shell/shot.js: the screenshot tool's geometry across displays
+// at different scales, the selection's handles, the drawings and the key
+// names of the shortcuts. Run with Node's test runner: `make test-js` or
+// `node --test shell/tests/`.
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const S = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "shot.js"), "utf8"), S);
+const plain = v => JSON.parse(JSON.stringify(v));
+
+// The owner's desk, as the daemon's shot.begin describes it: a 2560x1600
+// panel at 150% and a 2560x1080 monitor at 100% to its right.
+const desk = [
+  { name: "eDP-1", rect: { x: 0, y: 0, width: 1707, height: 1067 }, scale: 1.5, width: 2560, height: 1600 },
+  { name: "DP-1", rect: { x: 1707, y: 0, width: 2560, height: 1080 }, scale: 1, width: 2560, height: 1080 },
+];
+
+test("the plan matches the daemon's (internal/shot TestPlan*)", () => {
+  let p = S.plan(desk, { x: 10, y: 20, width: 100, height: 50 });
+  assert.equal(p.width, 150); assert.equal(p.height, 75); assert.equal(p.ref, "eDP-1");
+  p = S.plan(desk, { x: 2000, y: 20, width: 100, height: 50 });
+  assert.equal(p.width, 100); assert.equal(p.ref, "DP-1");
+  p = S.plan(desk, { x: 1600, y: 100, width: 300, height: 200 });
+  assert.deepEqual([p.width, p.height, p.ref], [450, 300, "eDP-1"]);
+  // Snapped to the panel's pixel grid.
+  p = S.plan(desk, { x: 100.3, y: 50.2, width: 200, height: 100 });
+  assert.equal(p.x0, 150 / 1.5);
+  assert.equal(S.plan(desk, { x: 9000, y: 9000, width: 10, height: 10 }), null);
+  // niri: 1171 pixels at 1.5 reported as 781 logical pixels.
+  p = S.plan([{ name: "winit", rect: { x: 0, y: 0, width: 1277, height: 781 }, scale: 1.5, width: 1916, height: 1171 }], { x: 0, y: 0, width: 1277, height: 781 });
+  assert.deepEqual([p.width, p.height], [1916, 1171]);
+  assert.equal(S.plan(desk, { x: 5, y: 5, width: 0, height: 5 }), null);
+});
+
+test("handles and dragging keep the selection on the displays", () => {
+  const sel = { x: 100, y: 100, width: 200, height: 100 };
+  assert.equal(S.handleAt(sel, 100, 100, 6), "nw");
+  assert.equal(S.handleAt(sel, 300, 150, 6), "e");
+  assert.equal(S.handleAt(sel, 200, 199, 6), "s");
+  assert.equal(S.handleAt(sel, 200, 150, 6), "inside");
+  assert.equal(S.handleAt(sel, 50, 50, 6), "");
+  const box = S.bounds(desk);
+  assert.deepEqual(plain(box), { x: 0, y: 0, width: 4267, height: 1080 });
+  // sway's rounding: 2560 pixels at 150% reported as 1706 logical pixels.
+  assert.deepEqual(plain(S.extent({ rect: { x: 0, y: 0, width: 1706, height: 1066 }, scale: 1.5, width: 2560, height: 1599 })),
+    { x: 0, y: 0, width: 2560 / 1.5, height: 1066 });
+  assert.deepEqual(plain(S.dragSel(sel, "inside", -500, 0, box)), { x: 0, y: 100, width: 200, height: 100 });
+  assert.deepEqual(plain(S.dragSel(sel, "se", 50, 20, box)), { x: 100, y: 100, width: 250, height: 120 });
+  // Past the opposite edge: the rectangle flips, never negative.
+  assert.deepEqual(plain(S.dragSel(sel, "w", 300, 0, box)), { x: 300, y: 100, width: 100, height: 100 });
+  assert.deepEqual(plain(S.nudgeSel(sel, "Right", 10, false, box)), { x: 110, y: 100, width: 200, height: 100 });
+  assert.deepEqual(plain(S.nudgeSel(sel, "Down", 1, true, box)), { x: 100, y: 100, width: 200, height: 101 });
+});
+
+test("a click selects the window under the pointer", () => {
+  const spaces = [{ id: "1", visible: true }, { id: "2", visible: false }];
+  const wins = [
+    { rect: { x: 0, y: 0, width: 1000, height: 800 }, workspace: "1" },
+    { rect: { x: 100, y: 100, width: 300, height: 200 }, workspace: "1" },
+    { rect: { x: 0, y: 0, width: 50, height: 50 }, workspace: "2" },
+    { rect: { x: 0, y: 0, width: 40, height: 40 }, workspace: "1", state: "minimized" },
+  ];
+  assert.deepEqual(plain(S.windowAt(wins, spaces, 150, 150)), { x: 100, y: 100, width: 300, height: 200 });
+  assert.deepEqual(plain(S.windowAt(wins, spaces, 10, 10)), { x: 0, y: 0, width: 1000, height: 800 });
+  wins[0].focused = true;
+  assert.deepEqual(plain(S.windowAt(wins, spaces, 150, 150)), { x: 0, y: 0, width: 1000, height: 800 });
+  assert.equal(S.windowAt(wins, spaces, 5000, 5000), null);
+  assert.equal(S.outputAt(desk, 2000, 10).name, "DP-1");
+});
+
+test("markers count up, hidden areas go to the daemon, empty drawings are dropped", () => {
+  const items = [
+    { kind: "marker", n: 1, x1: 10, y1: 10 }, { kind: "marker", n: 2, x1: 20, y1: 20 },
+    { kind: "blur", x1: 50, y1: 60, x2: 10, y2: 20 }, { kind: "arrow", x1: 0, y1: 0, x2: 30, y2: 30 },
+  ];
+  assert.equal(S.nextMarker(items), 3);
+  assert.deepEqual(plain(S.hides(items)), [{ kind: "blur", rect: { x: 10, y: 20, width: 40, height: 40 } }]);
+  assert.equal(S.drawn(items), 3);
+  assert.equal(S.meaningful({ kind: "arrow", x1: 5, y1: 5, x2: 5.5, y2: 5 }), false);
+  assert.equal(S.meaningful({ kind: "text", text: "  " }), false);
+  assert.equal(S.meaningful({ kind: "pen", points: [[1, 1]] }), false);
+  const pts = [[0, 0]];
+  assert.equal(S.addPoint(pts, 0.5, 0.2), false);
+  assert.equal(S.addPoint(pts, 3, 0), true);
+});
+
+test("painting: every kind draws, hidden areas and the edited text do not", () => {
+  const calls = [];
+  const ctx = new Proxy({}, {
+    get: (o, k) => (k in o ? o[k] : (...a) => calls.push(k + "(" + a.map(v => typeof v === "number" ? Math.round(v) : v).join(",") + ")")),
+    set: (o, k, v) => { o[k] = v; calls.push(k + "=" + v); return true; },
+  });
+  const edited = { kind: "text", text: "being edited", x1: 0, y1: 0, color: "#ffffff", size: 1 };
+  const items = [
+    { kind: "arrow", x1: 0, y1: 0, x2: 100, y2: 0, color: "#e5383b", size: 2 },
+    { kind: "rect", x1: 10, y1: 10, x2: 60, y2: 40, color: "#3a86ff", size: 1 },
+    { kind: "ellipse", x1: 10, y1: 10, x2: 60, y2: 40, color: "#3a86ff", size: 1 },
+    { kind: "highlight", points: [[0, 0], [50, 0]], color: "#fcbf49", size: 0 },
+    { kind: "text", text: "Olá\nmundo", x1: 5, y1: 5, color: "#111111", size: 2 },
+    { kind: "marker", n: 3, x1: 30, y1: 30, color: "#e5383b", size: 1 },
+    { kind: "pixelate", x1: 0, y1: 0, x2: 10, y2: 10 },
+    edited,
+  ];
+  S.paint(ctx, items, { font: "Inter", skip: edited, draft: { kind: "line", x1: 0, y1: 0, x2: 9, y2: 9, color: "#111111", size: 0 } });
+  const log = calls.join(" ");
+  // Arrow: the shaft stops in the head (5 * 4.2 = 21 px), the head ends at the point.
+  assert.match(log, /moveTo\(0,0\) lineTo\(79,0\) stroke\(\) beginPath\(\) moveTo\(100,0\)/);
+  assert.match(log, /strokeRect\(10,10,50,30\)/);
+  assert.match(log, /ellipse\(10,10,50,30\)/);
+  assert.match(log, /globalAlpha=0.4/);
+  assert.match(log, /fillText\(Olá,5,5\).*fillText\(mundo,5,35\)/);
+  assert.match(log, /fillText\(3,30,31\)/);
+  assert.match(log, /lineTo\(9,9\)/, "the draft is drawn");
+  assert.doesNotMatch(log, /being edited/);
+  assert.equal(calls.filter(c => c.startsWith("save")).length, 7, "one save per drawn item");
+});
+
+test("contrast picks a readable color", () => {
+  assert.equal(S.contrast("#ffffff"), "#111111");
+  assert.equal(S.contrast("#fcbf49"), "#111111");
+  assert.equal(S.contrast("#e5383b"), "#ffffff");
+  assert.equal(S.contrast("#111111"), "#ffffff");
+});
+
+test("tools by key", () => {
+  assert.equal(S.toolByKey("a"), "arrow");
+  assert.equal(S.toolByKey("X"), "pixelate");
+  assert.equal(S.toolByKey("Z"), "");
+  const keys = Array.from(S.TOOLS, t => t.key);
+  assert.equal(new Set(keys).size, keys.length, "each tool has its own key");
+});
+
+test("key presses become shortcut names (internal/shortcuts)", () => {
+  const Shift = 0x02000000, Ctrl = 0x04000000, Alt = 0x08000000, Meta = 0x10000000;
+  assert.equal(S.comboFromKey(0x01000009, 0), "Print");
+  assert.equal(S.comboFromKey(0x01000009, Shift), "Shift+Print");
+  assert.equal(S.comboFromKey(0x0100000a, Alt), "Alt+Print", "Sys_Req is the Print key with Alt");
+  assert.equal(S.comboFromKey(0x53, Meta | Shift), "Super+Shift+S");
+  assert.equal(S.comboFromKey(0x34, Ctrl | Alt), "Ctrl+Alt+4");
+  assert.equal(S.comboFromKey(0x24, Ctrl | Shift), "Ctrl+Shift+4", "Shift+4 arrives as $");
+  assert.equal(S.comboFromKey(0x01000035, 0), "F6");
+  assert.equal(S.comboFromKey(0x01000020, Shift), "", "a modifier alone");
+  assert.equal(S.comboLabel("Ctrl+Page_Up"), "Ctrl+Page Up");
+});

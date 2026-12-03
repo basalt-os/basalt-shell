@@ -494,6 +494,9 @@ ColumnLayout {
         text: Tr.t("Changing the keyboard of the login screen needs the system assistant (basalt).")
     }
 
+    // ---- Shortcuts: the keys that open the screenshot tool.
+    ShortcutSettings { Layout.fillWidth: true }
+
     // ---- The stored proposal: a sheet over the window. It opens on Not
     // now (a stray Return never changes the system); Escape is Not now.
     Item {
