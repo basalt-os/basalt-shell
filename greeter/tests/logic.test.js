@@ -229,3 +229,55 @@ test("scaleCommand scales the displays sway started at 1, and nothing else", () 
   assert.equal(L.scaleCommand("garbage", edids), "");
   assert.equal(L.scaleCommand(outputs, {}), "");
 });
+
+// The owner's kind of desk: the laptop's panel on the left at 150%, an
+// ultrawide monitor on its right, the login card on the monitor.
+const deskOutputs = JSON.stringify([
+  { name: "eDP-1", make: "BOE", model: "0x0A1B", serial: "", active: true, scale: 1, current_mode: { width: 2560, height: 1600 } },
+  { name: "HDMI-A-1", make: "LG Electronics", model: "LG ULTRAWIDE", serial: "0x0001", active: true, scale: 1, current_mode: { width: 2560, height: 1080 } },
+]);
+const deskCopy = JSON.stringify({ version: 1, layouts: [
+  { displays: [{ key: "Other Monitor 1", enabled: true, scale: 1, transform: "normal", x: 0, y: 0 }], main: "Other Monitor 1" },
+  { displays: [
+    { key: "BOE 0x0A1B Unknown", enabled: true, width: 2560, height: 1600, refresh: 165000, scale: 1.5, transform: "normal", x: 0, y: 0 },
+    { key: "LG Electronics LG ULTRAWIDE 0x0001", enabled: true, width: 2560, height: 1080, refresh: 60000, scale: 1, transform: "normal", x: 1706, y: 0 },
+  ], main: "LG Electronics LG ULTRAWIDE 0x0001" },
+] });
+
+test("monitorKeys names monitors as the shell keeps them", () => {
+  same(L.monitorKeys(JSON.parse(deskOutputs)), ["BOE 0x0A1B Unknown", "LG Electronics LG ULTRAWIDE 0x0001"]);
+  same(L.monitorKeys([{ name: "DP-1", make: "Dell", model: "U27", serial: "" }, { name: "DP-2", make: "Dell", model: "U27", serial: "" }, { name: "HEADLESS-1" }]),
+       ["Dell U27 Unknown @DP-1", "Dell U27 Unknown @DP-2", "Unknown Unknown Unknown @HEADLESS-1"]);
+});
+
+test("layoutPlan applies the kept layout of exactly these monitors", () => {
+  const p = L.layoutPlan(deskOutputs, deskCopy);
+  assert.equal(p.command, "output eDP-1 enable mode 2560x1600@165.000Hz pos 0 0 scale 1.5 transform normal; " +
+    "output HDMI-A-1 enable mode 2560x1080@60.000Hz pos 1706 0 scale 1 transform normal");
+  assert.equal(p.main, "HDMI-A-1");
+  // The monitor on another port: the same layout, by identity.
+  const moved = deskOutputs.replace("HDMI-A-1", "DP-2");
+  assert.equal(L.layoutPlan(moved, deskCopy).main, "DP-2");
+  // The laptop alone: no layout for that set (the default rule applies).
+  assert.equal(L.layoutPlan(JSON.stringify([JSON.parse(deskOutputs)[0]]), deskCopy), null);
+  // No copy, or a broken one.
+  assert.equal(L.layoutPlan(deskOutputs, ""), null);
+  assert.equal(L.layoutPlan(deskOutputs, "{"), null);
+});
+
+test("layoutPlan turns displays off last and refuses values sway should not get", () => {
+  const off = JSON.parse(deskCopy);
+  off.layouts[1].displays[0] = { key: "BOE 0x0A1B Unknown", enabled: false };
+  const p = L.layoutPlan(deskOutputs, JSON.stringify(off));
+  assert.equal(p.command, "output HDMI-A-1 enable mode 2560x1080@60.000Hz pos 1706 0 scale 1 transform normal; output eDP-1 disable");
+  for (const bad of [{ scale: 9 }, { transform: "x; exec foot" }, { x: "0; exec foot" }, { width: 1.5 }]) {
+    const b = JSON.parse(deskCopy);
+    Object.assign(b.layouts[1].displays[1], bad);
+    assert.equal(L.layoutPlan(deskOutputs, JSON.stringify(b)), null, JSON.stringify(bad));
+  }
+  const allOff = JSON.parse(deskCopy);
+  allOff.layouts[1].displays.forEach(d => { d.enabled = false; });
+  assert.equal(L.layoutPlan(deskOutputs, JSON.stringify(allOff)), null);
+  // A connector name sway could misread.
+  assert.equal(L.layoutPlan(deskOutputs.replace("eDP-1", "eDP-1;exec"), deskCopy), null);
+});

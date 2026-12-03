@@ -447,3 +447,69 @@ function scaleCommand(outputsJson, edids) {
     }
     return out.join("; ");
 }
+
+// ---- The layout an administrator kept -----------------------------------
+// /var/lib/basalt-greeter/displays.json (internal/display/system.go): the
+// display layouts kept in Settings, Displays by people who administer
+// the computer, one per set of monitors, each naming the display for the
+// login card. The greeter applies the one of exactly the monitors
+// connected; without one, the readable default scales (scaleCommand).
+
+// monitorKeys names the outputs of `swaymsg -t get_outputs -r` the way
+// the shell keeps them (internal/display, Keys): "Make Model Serial",
+// "Unknown" for a part not reported; two monitors with the same identity,
+// and outputs with none, also carry their connector (" @DP-1").
+function monitorKeys(list) {
+    const part = s => { const t = String(s || "").split(/\s+/).filter(x => x !== "").join(" "); return t === "" ? "Unknown" : t; };
+    const ids = list.map(o => part(o.make) + " " + part(o.model) + " " + part(o.serial));
+    const count = {};
+    for (const id of ids) count[id] = (count[id] || 0) + 1;
+    return ids.map((id, i) => (count[id] > 1 || id === "Unknown Unknown Unknown") ? id + " @" + list[i].name : id);
+}
+
+// validSaved: a saved display the greeter may hand to sway.
+function validSaved(d) {
+    const transforms = ["normal", "90", "180", "270", "flipped", "flipped-90", "flipped-180", "flipped-270"];
+    const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    if (!d || typeof d.key !== "string" || typeof d.enabled !== "boolean") return false;
+    if (!d.enabled) return true;
+    return typeof d.scale === "number" && d.scale >= 0.5 && d.scale <= 4 && Math.abs(d.scale * 120 - Math.round(d.scale * 120)) < 1e-6 &&
+        transforms.indexOf(d.transform) >= 0 && int(d.x, -32768, 32768) && int(d.y, -32768, 32768) &&
+        int(d.width || 0, 0, 16384) && int(d.height || 0, 0, 16384) && int(d.refresh || 0, 0, 1000000);
+}
+
+// layoutPlan: the sway command that puts the kept layout of the connected
+// monitors on them, and the output for the login card; null when no
+// layout was kept for exactly this set (or it cannot be used).
+function layoutPlan(outputsJson, layoutsJson) {
+    let list = [], file = null;
+    try { list = JSON.parse(String(outputsJson || "[]")); } catch (e) { list = []; }
+    try { file = JSON.parse(String(layoutsJson || "")); } catch (e) { file = null; }
+    if (!Array.isArray(list) || list.length === 0 || !file || !Array.isArray(file.layouts)) return null;
+    if (list.some(o => !o || !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/.test(String(o.name || "")))) return null;
+    const keys = monitorKeys(list);
+    const want = keys.slice().sort().join("\n");
+    let layout = null;
+    for (let i = file.layouts.length - 1; i >= 0; i--) {
+        const l = file.layouts[i];
+        if (!l || !Array.isArray(l.displays)) continue;
+        if (l.displays.map(d => d && d.key).sort().join("\n") === want) { layout = l; break; }
+    }
+    if (!layout || !layout.displays.every(validSaved) || !layout.displays.some(d => d.enabled)) return null;
+    const on = [], off = [];
+    let main = "";
+    for (let i = 0; i < list.length; i++) {
+        const d = layout.displays.find(x => x.key === keys[i]);
+        const name = list[i].name;
+        if (!d.enabled) { off.push("output " + name + " disable"); continue; }
+        let c = "output " + name + " enable";
+        if (d.width > 0 && d.height > 0) c += " mode " + d.width + "x" + d.height + (d.refresh > 0 ? "@" + (d.refresh / 1000).toFixed(3) + "Hz" : "");
+        c += " pos " + d.x + " " + d.y + " scale " + d.scale + " transform " + d.transform;
+        on.push(c);
+        if (d.key === layout.main) main = name;
+    }
+    if (main === "") main = list[keys.indexOf((layout.displays.find(d => d.enabled) || {}).key)].name;
+    // Displays turned on and placed first, then the others off: never a
+    // moment with every display off.
+    return { command: on.concat(off).join("; "), main: main };
+}
