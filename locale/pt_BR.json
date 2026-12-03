@@ -1313,6 +1313,9 @@
  "Launch %s (%s)": [
   "Abrir %s (%s)"
  ],
+ "Launch %s: %s": [
+  "Abrir %s: %s"
+ ],
  "Launch an application": [
   "Abrir um aplicativo"
  ],

@@ -199,6 +199,8 @@ type Core struct {
 	// placed remembers windows the shell maximized or snapped: their
 	// geometry before (to restore) and the placement given.
 	placed map[string]placement
+	// dock is the dock's settings, pins and window history (dock.go).
+	dock dockState
 }
 
 // placement is a window the shell maximized or snapped.
@@ -308,6 +310,7 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 	}
 	if changed {
 		c.Broadcast("desktop", d)
+		c.dockObserve(d)
 	}
 	return d
 }

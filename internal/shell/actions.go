@@ -354,7 +354,12 @@ var Actions = []*ActionDef{
 				return step{}, err
 			}
 			return step{Summary: i18n.G("Launch %s (%s)", app.Name, app.ID), run: func(ctx context.Context) (any, error) {
-				return map[string]any{"app": app.ID}, p.c.Launch(ctx, app.ID, argv)
+				err := p.c.Launch(ctx, app.ID, argv)
+				if err == nil {
+					// The launcher's "frequently used" (dock.go).
+					p.c.dockNoteLaunch(app.ID)
+				}
+				return map[string]any{"app": app.ID}, err
 			}}, nil
 		},
 	},
