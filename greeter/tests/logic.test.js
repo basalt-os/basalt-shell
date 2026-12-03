@@ -180,3 +180,52 @@ test("sessionEnv passes the language picked on the login screen", () => {
   assert.deepEqual(L.sessionEnv(env, "xx", "en_US.UTF-8"), env);
   assert.deepEqual(env, ["XDG_SESSION_TYPE=wayland"]);
 });
+
+// ---- Displays: the same default scale as the shell (internal/display).
+function edidBytes(w, h, cw, ch) {
+  const b = new Array(128).fill(0);
+  [0, 255, 255, 255, 255, 255, 255, 0].forEach((v, i) => { b[i] = v; });
+  b[21] = cw; b[22] = ch;
+  b[54] = 0x1a; b[55] = 0x36;
+  b[66] = w & 255; b[67] = h & 255; b[68] = ((w >> 8) << 4) | (h >> 8);
+  return b;
+}
+
+test("defaultScale matches the shell's rule", () => {
+  const cases = [
+    [2560, 1600, 345, 215, true, 1.5],   // the 16-inch laptop panel sway starts at 1
+    [1920, 1080, 310, 174, true, 1.25],
+    [1920, 1080, 344, 194, true, 1],
+    [2560, 1600, 286, 179, true, 1.75],
+    [3840, 2160, 344, 194, true, 2],
+    [3840, 2160, 598, 336, false, 1.5],
+    [1920, 1080, 531, 299, false, 1],
+    [2560, 1600, 0, 0, true, 1],
+    [3840, 2160, 160, 90, false, 1],
+    [1280, 720, 110, 62, true, 1]
+  ];
+  for (const c of cases) assert.equal(L.defaultScale(c[0], c[1], c[2], c[3], c[4]), c[5], c.join(" "));
+});
+
+test("edidSize and parseEdids read the physical size", () => {
+  same(L.edidSize(edidBytes(345, 215, 34, 22)), [345, 215]);
+  same(L.edidSize(edidBytes(598, 336, 60, 34)), [598, 336]);
+  same(L.edidSize(edidBytes(0, 0, 60, 34)), [600, 340]);
+  same(L.edidSize([1, 2, 3]), [0, 0]);
+  const text = "card1-eDP-1 " + edidBytes(345, 215, 34, 22).join(" ") + "\ncard1-DP-2 " + edidBytes(598, 336, 60, 34).join(" ") + "\ncard1-HDMI-A-1 1 2 3\n";
+  same(L.parseEdids(text), { "eDP-1": [345, 215], "DP-2": [598, 336] });
+});
+
+test("scaleCommand scales the displays sway started at 1, and nothing else", () => {
+  const outputs = JSON.stringify([
+    { name: "eDP-1", active: true, scale: 1.0, current_mode: { width: 2560, height: 1600, refresh: 165000 } },
+    { name: "DP-2", active: true, scale: 2.0, current_mode: { width: 3840, height: 2160, refresh: 60000 } },
+    { name: "DP-3", active: false, scale: 1.0, current_mode: { width: 3840, height: 2160, refresh: 60000 } },
+    { name: "HEADLESS-1", active: true, scale: 1.0, current_mode: { width: 1920, height: 1080, refresh: 0 } },
+    { name: "bad;name", active: true, scale: 1.0, current_mode: { width: 2560, height: 1600, refresh: 0 } }
+  ]);
+  const edids = { "eDP-1": [345, 215], "DP-2": [598, 336], "DP-3": [598, 336], "bad;name": [345, 215] };
+  assert.equal(L.scaleCommand(outputs, edids), "output eDP-1 scale 1.5");
+  assert.equal(L.scaleCommand("garbage", edids), "");
+  assert.equal(L.scaleCommand(outputs, {}), "");
+});
