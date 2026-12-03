@@ -87,6 +87,9 @@ auth-user-pass-verify $d/check-pass.sh via-file
 tmp-dir $d
 keepalive 10 60
 data-ciphers AES-256-GCM
+# The kernel's data channel offload drops the data channel of a server in
+# a network namespace on the same kernel as its client: userspace here.
+disable-dco
 verb 3
 S
 if [ ! -s "$d/ovpn.pid" ] || ! kill -0 "$(cat "$d/ovpn.pid")" 2>/dev/null; then

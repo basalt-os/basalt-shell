@@ -111,12 +111,15 @@ ColumnLayout {
     }
 
     // ---- Wired --------------------------------------------------------
+    // The lists are index-based: a new state from NetworkManager updates
+    // the rows in place instead of rebuilding them, so the keyboard focus
+    // stays on the row it was on.
     Repeater {
-        model: Net.wired
+        model: Net.wired.length
         delegate: RowLayout {
             id: wr
-            required property var modelData
             required property int index
+            readonly property var modelData: Net.wired[index] || ({})
             Layout.fillWidth: true
             spacing: Theme.s2
             Icon { name: "network"; size: Theme.fontLarge * 1.3; color: wr.modelData.state === "connected" ? Theme.text : Theme.textMuted }
@@ -180,10 +183,11 @@ ColumnLayout {
         spacing: 2
         Accessible.name: Tr.t("Wi-Fi networks")
         Repeater {
-            model: np.networks
+            model: np.networks.length
             delegate: Pressable {
                 id: row
-                required property var modelData
+                required property int index
+                readonly property var modelData: np.networks[index] || ({})
                 width: list.width
                 implicitHeight: Theme.fontSize * 3.2
                 radius: Theme.radiusMd
@@ -280,13 +284,13 @@ ColumnLayout {
         spacing: 2
         Accessible.name: Tr.t("VPN connections")
         Repeater {
-            model: Net.vpns
+            model: Net.vpns.length
             // The whole row is the switch (one Tab stop in the list; Space
             // or Return turns it on or off).
             delegate: Pressable {
                 id: vr
-                required property var modelData
                 required property int index
+                readonly property var modelData: Net.vpns[index] || ({})
                 readonly property bool on: modelData.state === "on" || modelData.state === "connecting"
                 readonly property bool waiting: !!np.busy[modelData.uuid] || modelData.state === "connecting" || modelData.state === "disconnecting"
                 width: vpnList.width

@@ -146,11 +146,14 @@ ColumnLayout {
                 text: Tr.t("No VPN connections yet. Import a file, or add one in the network editor.")
                 color: Theme.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
             }
+            // Index-based: a new state updates the rows in place (the
+            // keyboard focus stays where it was).
             Repeater {
-                model: sec.list
+                model: sec.list.length
                 delegate: Rectangle {
                     id: row
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: sec.list[index] || ({})
                     readonly property bool on: modelData.state === "on" || modelData.state === "connecting"
                     readonly property bool waiting: !!ns.busy[modelData.uuid] || modelData.state === "connecting" || modelData.state === "disconnecting"
                     Layout.fillWidth: true

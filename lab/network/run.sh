@@ -199,16 +199,19 @@ network_run() {
     fail "the VPN password appears in a log"
   else pass "the VPN password is in no log (journal, daemon log, activity log)"; fi
 
-  # 3. The VPN with a wrong password saved: it fails, and says why.
+  # 3. The VPN with a wrong password saved: it fails, and says why. The
+  # OpenVPN plugin retries a refused password by itself until
+  # NetworkManager's connect timeout (60 s), so the reason NetworkManager
+  # gives is the timeout.
   ui open network >/dev/null; sleep 1
   focus_to "net-vpn:" "net-vpn:$wrong" && key -k space
-  sleep 12
-  if [ "$(focused)" = net-secret-password ]; then
-    echo "  NetworkManager asked again for the password (refused): cancelling"
-    shot person "$out1" "secret-dialog-retry"
-    key -k Escape
-    sleep 3
-  fi
+  sleep 5
+  shot person "$out1" "popover-vpn-connecting"
+  for _ in $(seq 90); do
+    [ "$(focused)" = net-secret-password ] && { echo "  NetworkManager asked again for the password: cancelling"; shot person "$out1" "secret-dialog-retry"; key -k Escape; }
+    [ -z "$(nmstate basalt-net-vpn-wrong)" ] && break
+    sleep 1
+  done
   ui open network >/dev/null; sleep 2
   shot person "$out1" "popover-vpn-failed"
   if [ -z "$(nmstate basalt-net-vpn-wrong)" ]; then pass "VPN with a wrong password: down after the failure (reason in the screenshot)"; else fail "VPN with a wrong password: state $(nmstate basalt-net-vpn-wrong)"; fi
@@ -235,8 +238,12 @@ network_run() {
   person "basalt-shell ctl network.status" >"$out/agent-status.json"
   echo "  agent's view: $(cat "$out/agent-status.json")"
   if grep -qE 'basalt-net|uuid|ssid' "$out/agent-status.json"; then fail "the agents' status names connections"; else pass "agents read a coarse status without names"; fi
-  if person "basalt-shell ctl network.connect '{\"uuid\":\"$saved\"}'" 2>&1 | grep -q "only the shell UI"; then pass "an agent cannot bring a VPN up"; else fail "an agent's network.connect was not refused"; fi
-  if person "basalt-shell ctl network.state" 2>&1 | grep -q "only the shell UI"; then pass "an agent cannot read the full network state"; else fail "an agent read network.state"; fi
+  local refusal
+  refusal=$(person "basalt-shell ctl network.connect '{\"uuid\":\"$saved\"}' 2>&1")
+  echo "  $refusal"
+  if echo "$refusal" | grep -q "only the shell UI" && [ -z "$(nmstate basalt-net-vpn-saved)" ]; then pass "an agent cannot bring a VPN up"; else fail "an agent's network.connect was not refused"; fi
+  refusal=$(person "basalt-shell ctl network.state 2>&1")
+  if echo "$refusal" | grep -q "only the shell UI"; then pass "an agent cannot read the full network state"; else fail "an agent read network.state"; fi
 
   # 7. Settings, Network.
   ui settingsPage network >/dev/null; sleep 3
