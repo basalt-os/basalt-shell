@@ -51,8 +51,7 @@ window-rule {
 }
 
 spawn-at-startup "basalt-session-init"
-spawn-at-startup "basalt-shelld"
-spawn-at-startup "basalt-shell-ui"
+spawn-at-startup "basalt-shell-ui" "start"
 
 screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 

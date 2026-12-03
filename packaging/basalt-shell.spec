@@ -376,6 +376,8 @@ fi
 %config(noreplace) %{_sysconfdir}/xdg/xdg-desktop-portal/sway-portals.conf
 %{_userunitdir}/basalt-session.target
 %{_userunitdir}/basalt-headless.service
+%{_userunitdir}/basalt-shelld.service
+%{_userunitdir}/basalt-shell-ui.service
 %{_userunitdir}/basalt-voice.service
 %{_userpresetdir}/80-basalt-shell.preset
 %dir %{_sysconfdir}/basalt
