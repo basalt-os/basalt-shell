@@ -244,12 +244,17 @@ check '[ "$(qs_pids | wc -l)" = 1 ]' "one UI on the display"
 shot 04-after-restart
 
 echo "== After the restart: the screenshot shortcuts include, Print and the grid's key mode"
+# The seat has no keyboard (WLR_LIBINPUT_NO_DEVICES): a virtual one stays
+# for this part, so the screenshot overlay holds a keyboard when the keys
+# come (each wtype alone adds one only for its own key).
+S wtype -s 600000 -k XF86WakeUp >/dev/null 2>&1 &
+kbdkeeper=$!
+sleep 1
 shotphase() { S basalt-shell-ui ipc call screenshot state 2>/dev/null | jq -r .phase; }
 bindmode() { sw -t get_binding_state -r | jq -r .name; }
 check '[ -s /home/basalt/.config/basalt-shell/shortcuts/sway.conf ] && grep -q "^bindsym Print " /home/basalt/.config/basalt-shell/shortcuts/sway.conf' "the shortcuts include is in place"
 S wtype -k Print
 check '[ "$(shotphase)" = select ]' "Print opens the screenshot tool"
-# The overlay takes the keyboard once its frozen frame is drawn.
 sleep 1.5
 S wtype -k Escape
 check '[ "$(shotphase)" = idle ]' "Escape closes it"
@@ -269,10 +274,10 @@ else
 fi
 S wtype -k Print
 check '[ "$(shotphase)" = select ]' "and Print works again without pressing Super" 40
-# The overlay takes the keyboard once its frozen frame is drawn.
 sleep 1.5
 S wtype -k Escape
 check '[ "$(shotphase)" = idle ]' "Escape closes the tool"
+kill "$kbdkeeper" 2>/dev/null
 
 echo "== The UI crashes (SIGSEGV)"
 uip=$(mainpid basalt-shell-ui.service)
