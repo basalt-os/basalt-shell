@@ -167,6 +167,9 @@ func TestResolutions(t *testing.T) {
 	if len(rs) != 3 || rs[0].Width != 2560 || !reflect.DeepEqual(rs[0].Refreshes, []int{165000, 60000}) || rs[2].Width != 1280 {
 		t.Errorf("%+v", rs)
 	}
+	if !reflect.DeepEqual(rs[2].Scales, []float64{1, 1.25, 1.5}) || len(rs[0].Scales) != 9 {
+		t.Errorf("scales per size: %v %v", rs[0].Scales, rs[2].Scales)
+	}
 	// A headless output: no list, its current mode.
 	if rs := Resolutions(nil, mode(1600, 1000, 0)); len(rs) != 1 || rs[0].Height != 1000 {
 		t.Errorf("headless: %+v", rs)

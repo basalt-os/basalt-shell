@@ -8,8 +8,14 @@
  "%1 (%2), on this computer": [
   "%1 (%2), neste computador"
  ],
+ "%1 (native)": [
+  "%1 (nativa)"
+ ],
  "%1 GB": [
   "%1 GB"
+ ],
+ "%1 Hz": [
+  "%1 Hz"
  ],
  "%1 MB": [
   "%1 MB"
@@ -23,6 +29,9 @@
  "%1 h left": [
   "falta %1 h",
   "faltam %1 h"
+ ],
+ "%1 inches": [
+  "%1 polegadas"
  ],
  "%1 is now the default layout.": [
   "%1 agora é o layout padrão."
@@ -57,6 +66,9 @@
   "%1 permissão",
   "%1 permissões"
  ],
+ "%1 pixels per inch": [
+  "%1 pixels por polegada"
+ ],
  "%1 s": [
   "%1 s"
  ],
@@ -90,6 +102,12 @@
  ],
  "%1 · total %2 s": [
   "%1 · total %2 s"
+ ],
+ "%1%": [
+  "%1%"
+ ],
+ "%1% (recommended)": [
+  "%1% (recomendado)"
  ],
  "%1% battery": [
   "Bateria: %1%"
@@ -390,6 +408,9 @@
  "Apply the change you confirmed (%1). Changing the system needs an administrator's password.": [
   "Aplicar a mudança que você confirmou (%1). Mudar o sistema pede a senha de um administrador."
  ],
+ "Apply the display settings": [
+  "Aplicar as configurações das telas"
+ ],
  "Apply the palette to apps": [
   "Aplicar a paleta aos apps"
  ],
@@ -422,6 +443,9 @@
  ],
  "Arrange windows": [
   "Organizar as janelas"
+ ],
+ "Arrangement": [
+  "Disposição"
  ],
  "As %1": [
   "Como %1"
@@ -545,6 +569,9 @@
  ],
  "Bring a window to the front and focus it (switches to its workspace).": [
   "Traz uma janela para a frente e coloca o foco nela (troca para a área de trabalho dela)."
+ ],
+ "Built-in display": [
+  "Tela embutida"
  ],
  "COPR project": [
   "Projeto do COPR"
@@ -742,6 +769,9 @@
  "Default": [
   "Padrão"
  ],
+ "Default rate": [
+  "Taxa padrão"
+ ],
  "Delay before repeating": [
   "Espera antes de repetir"
  ],
@@ -777,6 +807,9 @@
  ],
  "Dismiss this report": [
   "Dispensar este relatório"
+ ],
+ "Displays": [
+  "Telas"
  ],
  "Don't allow": [
   "Não permitir"
@@ -1121,6 +1154,10 @@
  "Icon theme": [
   "Tema de ícones"
  ],
+ "If you do nothing, the previous settings come back in %1 second.": [
+  "Se você não fizer nada, as configurações anteriores voltam em %1 segundo.",
+  "Se você não fizer nada, as configurações anteriores voltam em %1 segundos."
+ ],
  "Ignore": [
   "Ignorar"
  ],
@@ -1129,6 +1166,9 @@
  ],
  "Ignored. Nothing changed.": [
   "Ignorado. Nada mudou."
+ ],
+ "In use": [
+  "Em uso"
  ],
  "Indexing your files failed: %s": [
   "A indexação dos seus arquivos falhou: %s"
@@ -1210,8 +1250,17 @@
  "Keep Basalt OS up to date and choose where its software comes from. Every update starts with a snapshot, so you can go back.": [
   "Mantenha o Basalt OS atualizado e escolha de onde vem o software. Toda atualização começa com um snapshot, então dá para voltar."
  ],
+ "Keep changes": [
+  "Manter alterações"
+ ],
+ "Keep these display settings?": [
+  "Manter estas configurações de tela?"
+ ],
  "Keep this look": [
   "Guardar este visual"
+ ],
+ "Kept. These settings come back whenever these displays are connected.": [
+  "Mantidas. Estas configurações voltam sempre que estas telas forem conectadas."
  ],
  "Kernel %1 waits for its signed NVIDIA module; the computer keeps starting the previous kernel until it is published.": [
   "O kernel %1 aguarda o seu módulo NVIDIA assinado; o computador continua iniciando o kernel anterior até ele ser publicado."
@@ -1239,6 +1288,12 @@
  ],
  "Keyboard layouts": [
   "Layouts de teclado"
+ ],
+ "Landscape": [
+  "Paisagem"
+ ],
+ "Landscape, upside down": [
+  "Paisagem, de cabeça para baixo"
  ],
  "Language model": [
   "Modelo de linguagem"
@@ -1351,6 +1406,15 @@
  "Make a window floating (free placement) or tiled.": [
   "Deixa uma janela flutuante (posição livre) ou lado a lado."
  ],
+ "Make text and everything else bigger or smaller, and choose the resolution, refresh rate and orientation of each display. These settings are yours: other people on this computer keep theirs.": [
+  "Aumente ou diminua o texto e todo o resto, e escolha a resolução, a taxa de atualização e a orientação de cada tela. Estas configurações são suas: as outras pessoas deste computador mantêm as delas."
+ ],
+ "Makes text, windows and the panel bigger.": [
+  "Aumenta o texto, as janelas e o painel."
+ ],
+ "Makes text, windows and the panel bigger. Recommended for this display: %1%.": [
+  "Aumenta o texto, as janelas e o painel. Recomendado para esta tela: %1%."
+ ],
  "Manual": [
   "Manual"
  ],
@@ -1406,6 +1470,9 @@
  "Monospace font": [
   "Fonte monoespaçada"
  ],
+ "More resolutions": [
+  "Mais resoluções"
+ ],
  "Moss on stone: soft greens, rounder shapes, calmer motion.": [
   "Musgo na pedra: verdes suaves, formas mais redondas, movimento mais calmo."
  ],
@@ -1420,6 +1487,9 @@
  ],
  "Motion: reduced": [
   "Movimento: reduzido"
+ ],
+ "Move %1": [
+  "Mover %1"
  ],
  "Move %1 down": [
   "Mover %1 para baixo"
@@ -1441,14 +1511,26 @@
  "Move and resize a window": [
   "Mover e redimensionar uma janela"
  ],
+ "Move down": [
+  "Mover para baixo"
+ ],
+ "Move left": [
+  "Mover para a esquerda"
+ ],
  "Move or rename files": [
   "Mover ou renomear arquivos"
+ ],
+ "Move right": [
+  "Mover para a direita"
  ],
  "Move to": [
   "Mover para"
  ],
  "Move to workspace %1": [
   "Mover para a área de trabalho %1"
+ ],
+ "Move up": [
+  "Mover para cima"
  ],
  "Mute": [
   "Sem som"
@@ -1486,11 +1568,17 @@
  "New folder: %1": [
   "Pasta nova: %1"
  ],
+ "Next to each other": [
+  "Lado a lado"
+ ],
  "No NVIDIA GPU: the drivers in use are the right ones.": [
   "Nenhuma GPU NVIDIA: os drivers em uso são os certos."
  ],
  "No application matches \"%1\".": [
   "Nenhum aplicativo corresponde a \"%1\"."
+ ],
+ "No display change is waiting to be kept.": [
+  "Nenhuma alteração de tela está esperando para ser mantida."
  ],
  "No display controller was found.": [
   "Nenhuma placa de vídeo foi encontrada."
@@ -1582,8 +1670,14 @@
  "Not in the list of this NVIDIA driver version": [
   "Fora da lista desta versão do driver NVIDIA"
  ],
+ "Not in use": [
+  "Fora de uso"
+ ],
  "Not installed on this computer.": [
   "Não instalado neste computador."
+ ],
+ "Not kept in time: the previous display settings are back.": [
+  "Não foram mantidas a tempo: as configurações de tela anteriores voltaram."
  ],
  "Not now": [
   "Agora não"
@@ -1656,6 +1750,9 @@
  "On niri, Super+V always works as press to start and stop: niri has no key-release bindings. The panel's microphone button follows this setting.": [
   "No niri, Super+V sempre funciona como apertar para começar e parar: o niri não tem atalhos ao soltar a tecla. O botão do microfone no painel segue esta configuração."
  ],
+ "One above the other": [
+  "Uma acima da outra"
+ ],
  "Only NVIDIA's old %1 driver supports it; nouveau drives it": [
   "Só o antigo driver %1 da NVIDIA dá suporte; o nouveau cuida dela"
  ],
@@ -1716,6 +1813,12 @@
  "Orange": [
   "Laranja"
  ],
+ "Orientation": [
+  "Orientação"
+ ],
+ "Orientation of %1": [
+  "Orientação de %1"
+ ],
  "Other software sources": [
   "Outras fontes de software"
  ],
@@ -1775,6 +1878,12 @@
  ],
  "Please say which one: %s": [
   "Diga qual: %s"
+ ],
+ "Portrait, turned left": [
+  "Retrato, girada para a esquerda"
+ ],
+ "Portrait, turned right": [
+  "Retrato, girada para a direita"
  ],
  "Portuguese (Brazil, ABNT2)": [
   "Português (Brasil, ABNT2)"
@@ -1877,6 +1986,12 @@
  "Reduced motion": [
   "Movimento reduzido"
  ],
+ "Refresh rate": [
+  "Taxa de atualização"
+ ],
+ "Refresh rate of %1": [
+  "Taxa de atualização de %1"
+ ],
  "Refused": [
   "Recusado"
  ],
@@ -1940,6 +2055,12 @@
  "Reset tokens": [
   "Restaurar tokens"
  ],
+ "Resolution": [
+  "Resolução"
+ ],
+ "Resolution of %1": [
+  "Resolução de %1"
+ ],
  "Restart": [
   "Reiniciar"
  ],
@@ -1979,6 +2100,9 @@
  "Retry now": [
   "Tentar agora"
  ],
+ "Revert": [
+  "Reverter"
+ ],
  "Review": [
   "Revisar"
  ],
@@ -2009,11 +2133,20 @@
  "Saved. It applies to your next request.": [
   "Salvo. Vale a partir do seu próximo pedido."
  ],
+ "Saved. The displays changed at once.": [
+  "Salvo. As telas mudaram na hora."
+ ],
  "Saved. The multilingual speech model %1 is used for %2.": [
   "Salvo. O modelo de fala multilíngue %1 será usado para %2."
  ],
  "Saved. Your keyboard changed at once.": [
   "Salvo. Seu teclado mudou na hora."
+ ],
+ "Scale": [
+  "Escala"
+ ],
+ "Scale of %1": [
+  "Escala de %1"
  ],
  "Scrim behind sheets": [
   "Véu atrás das folhas"
@@ -2411,6 +2544,9 @@
  "The check for updates could not reach every repository: %s": [
   "A verificação de atualizações não alcançou todos os repositórios: %s"
  ],
+ "The compositor did not take these display settings, so nothing changed: %s": [
+  "O compositor não aceitou estas configurações de tela, então nada mudou: %s"
+ ],
  "The computer powers off in %1 s.": [
   "O computador desliga em %1 s."
  ],
@@ -2422,6 +2558,15 @@
  ],
  "The desktop, the assistant and the other parts made for Basalt OS.": [
   "A área de trabalho, o assistente e as outras partes feitas para o Basalt OS."
+ ],
+ "The display settings could not be saved: %s": [
+  "Não foi possível salvar as configurações de tela: %s"
+ ],
+ "The displays could not be read: %s": [
+  "Não foi possível ler as telas: %s"
+ ],
+ "The displays join into one desktop: the pointer and windows move from one to the next. Mirroring the same picture on two displays is not available with this compositor.": [
+  "As telas formam uma só área de trabalho: o ponteiro e as janelas passam de uma para a outra. Espelhar a mesma imagem em duas telas não está disponível com este compositor."
  ],
  "The download did not start": [
   "O download não começou"
@@ -2528,6 +2673,9 @@
  "The permission to that folder has ended. Allow it again first.": [
   "A permissão para essa pasta terminou. Permita de novo primeiro."
  ],
+ "The previous display settings are back.": [
+  "As configurações de tela anteriores voltaram."
+ ],
  "The request was not approved (%s).": [
   "O pedido não foi aprovado (%s)."
  ],
@@ -2631,6 +2779,9 @@
  "These are the system's layouts, the same as the login screen. Change them here to make them yours.": [
   "Estes são os layouts do sistema, os mesmos da tela de login. Mude aqui para que sejam só seus."
  ],
+ "These display settings cannot be used: %s": [
+  "Estas configurações de tela não podem ser usadas: %s"
+ ],
  "These keyboard settings cannot be used: %s": [
   "Estas configurações de teclado não podem ser usadas: %s"
  ],
@@ -2657,6 +2808,12 @@
  ],
  "This changes the whole computer, so it needs an administrator's password. Nothing changes in the sessions running now.": [
   "Isso muda o computador inteiro, então pede a senha de um administrador. Nada muda nas sessões abertas agora."
+ ],
+ "This compositor (%1) cannot change displays from Settings.": [
+  "Este compositor (%1) não permite mudar as telas pelas Configurações."
+ ],
+ "This compositor (%s) cannot change displays from Settings.": [
+  "Este compositor (%s) não permite mudar as telas pelas Configurações."
  ],
  "This computer has no Wi-Fi adapter that works.": [
   "Este computador não tem um adaptador Wi-Fi funcionando."
@@ -2851,6 +3008,9 @@
  "Updates will also come from this channel. Its packages are signed with the OpenBasalt release key.": [
   "As atualizações também virão deste canal. Os pacotes dele são assinados com a chave de lançamento da OpenBasalt."
  ],
+ "Use %1": [
+  "Usar %1"
+ ],
  "Use GNOME's login screen": [
   "Usar a tela de login do GNOME"
  ],
@@ -3024,6 +3184,9 @@
  ],
  "Your administrator does not allow the voice %s.": [
   "O administrador não permite a voz %s."
+ ],
+ "Your choices are not applied yet.": [
+  "Suas escolhas ainda não foram aplicadas."
  ],
  "Your layouts and how your keys behave. These settings are yours: other people on this computer keep theirs.": [
   "Seus layouts e como suas teclas se comportam. Estas configurações são só suas: as outras pessoas deste computador mantêm as delas."

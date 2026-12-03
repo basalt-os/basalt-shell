@@ -257,6 +257,8 @@ type Resolution struct {
 	Height    int   `json:"height"`
 	Refreshes []int `json:"refreshes"` // mHz, highest first
 	Preferred bool  `json:"preferred"`
+	// Scales are the scales this size allows (Scales).
+	Scales []float64 `json:"scales"`
 }
 
 // Resolutions groups modes by size, the largest first. The current mode
@@ -293,6 +295,7 @@ func Resolutions(modes []compositor.DisplayMode, current compositor.DisplayMode)
 	}
 	for i := range out {
 		sort.Sort(sort.Reverse(sort.IntSlice(out[i].Refreshes)))
+		out[i].Scales = Scales(compositor.DisplayMode{Width: out[i].Width, Height: out[i].Height}, 0)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		ai, aj := out[i].Width*out[i].Height, out[j].Width*out[j].Height
