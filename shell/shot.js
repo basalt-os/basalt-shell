@@ -423,3 +423,11 @@ function comboLabel(keys) {
         .replace(/KP_Add/g, "Keypad +").replace(/KP_Subtract/g, "Keypad -").replace(/KP_Multiply/g, "Keypad *")
         .replace(/KP_Divide/g, "Keypad /").replace(/KP_/g, "Keypad ").replace(/Page_Up/g, "Page Up").replace(/Page_Down/g, "Page Down").replace(/Scroll_Lock/g, "Scroll Lock");
 }
+
+// folderActions is the saved screenshot's notification button: plain
+// data (Notifs.qml keeps no functions or objects in its models), run by
+// Notifs.invoke as a program and its arguments.
+function folderActions(folder, label) {
+    if (!folder) return [];
+    return [{ id: "folder", text: String(label), page: "", run: ["xdg-open", String(folder)] }];
+}

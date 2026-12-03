@@ -162,3 +162,10 @@ test("keypad keys keep their keypad names (the window grid binds them)", () => {
   assert.equal(S.comboLabel("Super+KP_Prior"), "Super+Keypad Page Up");
   assert.equal(S.comboLabel("Super+KP_Add"), "Super+Keypad +");
 });
+
+test("the saved screenshot's Open folder button is plain data (Notifs.qml)", () => {
+  const a = S.folderActions("/home/p/Pictures/Screenshots", "Open folder");
+  for (const x of a) for (const k of Object.keys(x)) assert.notEqual(typeof x[k], "function", k);
+  assert.deepEqual(plain(a), [{ id: "folder", text: "Open folder", page: "", run: ["xdg-open", "/home/p/Pictures/Screenshots"] }]);
+  assert.deepEqual(plain(S.folderActions("", "Open folder")), [], "copied only: no folder, no button");
+});

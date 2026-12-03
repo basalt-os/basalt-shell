@@ -143,7 +143,7 @@ Singleton {
 
     function notice(text) {
         Notifs._push({ appName: Tr.t("Screenshot"), appIcon: "", image: "", summary: text, body: "", urgency: "normal",
-                       ref: null, actions: [], agent: false });
+                       actions: [], agent: false });
     }
 
     // ---- Finishing: copy (Return), save (Ctrl+S) or both (Shift+Return)
@@ -178,7 +178,7 @@ Singleton {
     function done(ok, res, copy, save) {
         if (!ok) {
             Notifs._push({ appName: Tr.t("Screenshot"), appIcon: "", image: "", summary: Tr.t("The screenshot could not be finished"),
-                           body: String(res), urgency: "normal", ref: null, actions: [], agent: false });
+                           body: String(res), urgency: "normal", actions: [], agent: false });
             return;
         }
         const path = res.path || "";
@@ -188,9 +188,10 @@ Singleton {
         else if (path) summary = Tr.t("Screenshot saved");
         let body = path ? path : Tr.t("Paste it with Ctrl+V.");
         if (res.error) body = body + "\n" + res.error;
-        const acts = folder ? [{ id: "folder", text: Tr.t("Open folder"), ref: { invoke: () => Quickshell.execDetached(["xdg-open", folder]) } }] : [];
+        // Plain data only (Notifs.qml): the button runs xdg-open.
+        const acts = S.folderActions(folder, Tr.t("Open folder"));
         Notifs._push({ appName: Tr.t("Screenshot"), appIcon: "", image: path ? "file://" + path : "", summary: summary, body: body,
-                       urgency: "normal", ref: null, actions: acts, agent: false });
+                       urgency: "normal", actions: acts, agent: false });
     }
 
     // ---- Drawings and history

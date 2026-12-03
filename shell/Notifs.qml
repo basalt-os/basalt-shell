@@ -12,7 +12,8 @@ Singleton {
     id: n
     // The models (the notification center's list and the popups) hold
     // plain data only: {key, appName, appIcon, image, summary, body,
-    // urgency, time, agent, actions: [{id, text, page}]}. Never a QObject:
+    // urgency, time, agent, actions: [{id, text, page, run}]}. Never a
+    // QObject or a function:
     // Qt keeps a JavaScript array given to a ListView or Repeater as
     // variants with plain QObject pointers, and a notification the app
     // closed (Quickshell deletes it and its actions) left a dangling
@@ -51,11 +52,14 @@ Singleton {
         delete n._live[key];
         if (o) { try { o.dismiss(); } catch (err) {} }
     }
-    // An action button: a settings page (the daemon's notifications), or
-    // the app's action, looked up on the live notification by its id.
+    // An action button: a settings page (the daemon's notifications), a
+    // program the shell's own notification runs (run: its argv, such as
+    // the screenshot's "Open folder"), or the app's action, looked up on
+    // the live notification by its id.
     function invoke(key, action) {
         if (!action) return;
         if (action.page) { Ui.open("settings", action.page); return; }
+        if (action.run && action.run.length > 0) { Quickshell.execDetached(action.run.map(String)); return; }
         const o = n._live[key];
         if (!o) return;
         for (const a of o.actions) {
