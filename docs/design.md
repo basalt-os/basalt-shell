@@ -1340,6 +1340,63 @@ quarter of a second in the lab VM, from `loginctl lock-session` to the
 clock and the field. If the shell UI dies, sway shows red and niri dark
 red for about a second until swaylock takes over.
 
+## Desktop shortcuts
+
+Every key the shipped sway and niri configs bind, in one place
+(`config/sway/config`, `config/niri/config.kdl`; the screenshot keys
+come from the shortcuts include). Super is the logo key. The same keys
+work on both compositors except where the last column says otherwise.
+A shortcut recorded in Settings, Keyboard, Shortcuts cannot take any of
+these (`internal/shortcuts` keeps the list in step with the configs).
+
+| Keys | What | Notes |
+|---|---|---|
+| Super+Space, Super+D | launcher | |
+| Super+A | command bar | |
+| Super+S | quick settings | |
+| Super+N | notifications | |
+| Super+Comma | Settings | |
+| Super+Escape | close the shell's open surface | |
+| Ctrl+Alt+Tab, Super+B | the panel takes the keyboard; again, the dock | |
+| Super+Shift+Space | next keyboard layout | |
+| Super+V | push to talk: hold and speak | niri: press to start and stop |
+| Super+Shift+Return, Super+Shift+BackSpace | type or drop the dictation waiting on the voice card | |
+| Super+Shift+Escape | stop an agent's control session | |
+| Super+Return | terminal (foot) | |
+| Super+E | files (Nautilus) | |
+| Super+L | lock the screen | |
+| Super+Shift+E | power menu | |
+| Super+Q | close the window | |
+| Super+F | fullscreen | |
+| Super+T | floating or tiled | |
+| Super+Up | maximize, again to restore | |
+| Super+Down | restore; a normal window is minimized | |
+| Super+Left, Super+Right | snap to the left or right half, again to restore | |
+| Super+H | minimize | |
+| Super+Alt+Space | window menu (with the grid picker) | a right click on a sway title bar opens it at the pointer |
+| Super+keypad 1 to 9 | window grid: the focused window on a cell (7 8 9 the top row) | a second digit with Super held spans |
+| Super+keypad 0 | restore the size before grid, snap or maximize | |
+| Super+keypad Enter | maximize, again to restore | |
+| Super+keypad plus, minus | one grid column wider or narrower | |
+| Super+Ctrl+7 8 9, U I O, J K L | the grid without a keypad; Super+Ctrl+M restores | |
+| Super+Alt+Left, Right, Up, Down | focus the window in that direction | niri: column or monitor, window or workspace |
+| Super+Shift+Left, Right | move the window 40 px, or the column on niri | |
+| Super+Shift+Up, Down | move the window 40 px | sway only |
+| Alt+Tab | next window | |
+| Super+O | overview | niri only |
+| Super+1 to 5 | workspace 1 to 5 | |
+| Super+Shift+1 to 5 | move the window to workspace 1 to 5 | |
+| Super+Alt+1 to 9 | the dock's first nine icons, as a click | |
+| Print | screenshot of an area, with drawing tools | Settings, Keyboard, Shortcuts changes it |
+| Shift+Print | screenshot of the whole display | changeable |
+| Alt+Print | screenshot of the focused window | changeable |
+| Volume and brightness keys | volume, mute, backlight | |
+
+While the screenshot tool shows its frozen picture, the keys that would
+open a shell surface over it or move windows under it (the launcher,
+the panel and dock, the dock's icons, window states and the menu, the
+window grid) do nothing until it closes.
+
 ## Keyboard and focus
 
 Every surface of the shell and the login screen works with the keyboard

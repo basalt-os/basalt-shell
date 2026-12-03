@@ -79,6 +79,9 @@ steps, blur or pixelate what is private, then copy it, save it to
 display or the focused window, and Settings, Keyboard changes the keys
 ([docs/screenshots.md](docs/screenshots.md)).
 
+Every key of the desktop is in one table:
+[docs/design.md](docs/design.md#desktop-shortcuts).
+
 The shell runs on sway (the default; on SwayFX, when installed, with
 rounded corners, shadows, blur and dimmed inactive windows from the
 theme's tokens, turned off on weak hardware; also headless, without a
