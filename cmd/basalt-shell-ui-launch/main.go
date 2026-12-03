@@ -7,6 +7,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -21,7 +22,7 @@ import (
 var dropped = []string{
 	"QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH",
 	"QT_QUICK_CONTROLS_STYLE_PATH", "QML_DISK_CACHE_PATH", "QT_QML_GENERATE_QMLLS_INI",
-	"BASALT_SHELL_QML", "GCONV_PATH", "GIO_EXTRA_MODULES", "GTK_PATH", "PYTHONPATH",
+	"BASALT_SHELL_QML", "BASALT_SHELL_WATCH", "GCONV_PATH", "GIO_EXTRA_MODULES", "GTK_PATH", "PYTHONPATH",
 }
 
 func clean(env []string) []string {
@@ -42,20 +43,33 @@ func clean(env []string) []string {
 }
 
 // qmlDir finds the shell's QML: installed next to this program
-// (PREFIX/libexec/basalt-shell -> PREFIX/share/basalt-shell/qml).
-func qmlDir() (string, error) {
+// (PREFIX/libexec/basalt-shell -> PREFIX/share/basalt-shell/qml), or the
+// source tree of a development build (build/ -> shell/): dev reports it.
+func qmlDir() (dir string, dev bool, err error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	exe, _ = filepath.EvalSymlinks(exe)
-	for _, rel := range []string{"../../share/basalt-shell/qml", "../share/basalt-shell/qml", "../../shell"} {
+	for _, rel := range []string{"../../share/basalt-shell/qml", "../share/basalt-shell/qml", "../../shell", "../shell"} {
 		d := filepath.Clean(filepath.Join(filepath.Dir(exe), rel))
 		if st, err := os.Stat(filepath.Join(d, "shell.qml")); err == nil && st.Mode().IsRegular() {
-			return d, nil
+			return d, filepath.Base(d) == "shell", nil
 		}
 	}
-	return "", fmt.Errorf("shell QML not found next to %s", exe)
+	return "", false, fmt.Errorf("shell QML not found next to %s", exe)
+}
+
+// watchEnv is the variable shell.qml reads to keep Quickshell's file
+// watching (reload on change) on: only for a development tree or with
+// BASALT_SHELL_DEV=1. An installed shell never reloads its QML by itself:
+// dnf replaces it under a running session, and a new UI must not start
+// next to the old daemon (basalt-shell-ui restart starts both).
+func watchEnv(dev bool) string {
+	if dev || os.Getenv("BASALT_SHELL_DEV") == "1" {
+		return "BASALT_SHELL_WATCH=1"
+	}
+	return "BASALT_SHELL_WATCH=0"
 }
 
 func quickshell() (string, error) {
@@ -72,7 +86,7 @@ func quickshell() (string, error) {
 }
 
 func main() {
-	qml, err := qmlDir()
+	qml, dev, err := qmlDir()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "basalt-shell-ui-launch:", err)
 		os.Exit(1)
@@ -82,8 +96,22 @@ func main() {
 		fmt.Fprintln(os.Stderr, "basalt-shell-ui-launch: quickshell is not installed")
 		os.Exit(1)
 	}
+	// One shell UI per Wayland display: a second start (from a terminal,
+	// or the session's start line run twice) would draw a second panel
+	// and dock. The lock is held by Quickshell itself (the descriptor
+	// stays open across exec) and goes with it.
+	if err := lockDisplay(); err != nil {
+		var busy errBusy
+		if errors.As(err, &busy) {
+			fmt.Fprintf(os.Stderr, "basalt-shell-ui: the shell is already running on this display (%s). To restart it: basalt-shell-ui restart\n", busy.display)
+			os.Exit(exitRunning)
+		}
+		// No runtime directory or another failure: start anyway (a shell
+		// without the check is better than none).
+		fmt.Fprintln(os.Stderr, "basalt-shell-ui-launch: single instance check:", err)
+	}
 	argv := []string{qs, "-p", qml}
-	if err := syscall.Exec(qs, argv, clean(os.Environ())); err != nil {
+	if err := syscall.Exec(qs, argv, append(clean(os.Environ()), watchEnv(dev))); err != nil {
 		fmt.Fprintln(os.Stderr, "basalt-shell-ui-launch:", err)
 		os.Exit(1)
 	}

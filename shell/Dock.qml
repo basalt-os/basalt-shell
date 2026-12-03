@@ -46,7 +46,9 @@ PanelWindow {
     readonly property int count: items.length + 1
     readonly property real sepSpace: Theme.s2 + 1
     readonly property int seps: (groups.pinned.length > 0 && groups.running.length > 0 ? 1 : 0) + (items.length > 0 ? 1 : 0)
-    readonly property real avail: (vertical ? screen.height - Theme.panelZone : screen.width) - Theme.s6 * 2 - seps * sepSpace
+    // The panel's zone on this screen (none where the panel is not shown).
+    readonly property real panelHere: Ui.hasPanel(screen.name) ? Theme.panelZone : 0
+    readonly property real avail: (vertical ? screen.height - panelHere : screen.width) - Theme.s6 * 2 - seps * sepSpace
     readonly property var f: D.fit(count, st.icon_size || 48, avail)
     readonly property real margin: Theme.s2
     readonly property real thick: f.cell + 2 * f.strip
@@ -84,7 +86,7 @@ PanelWindow {
     // (over the strip's place) brings it back.
     readonly property var output: (Bus.desktop.outputs || []).find(o => o.name === screen.name) || null
     readonly property var shownSpaces: (Bus.desktop.workspaces || []).filter(w => w.visible && w.output === screen.name).map(w => w.id)
-    readonly property var reserved: ({ top: Theme.panelPosition !== "bottom" ? Theme.panelZone : 0, bottom: Theme.panelPosition === "bottom" ? Theme.panelZone : 0 })
+    readonly property var reserved: ({ top: Theme.panelPosition !== "bottom" ? panelHere : 0, bottom: Theme.panelPosition === "bottom" ? panelHere : 0 })
     readonly property bool overlap: output !== null && D.overlaps(D.rect(pos, output.rect, length, thick, margin, reserved), Bus.desktop.windows || [], shownSpaces)
     property bool dragging: false
     readonly property bool menuHere: Ui.dockMenu !== null && Ui.dockMenu.screen === screen.name

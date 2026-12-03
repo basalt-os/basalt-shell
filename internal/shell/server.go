@@ -184,8 +184,9 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 		}
 		if req.Op == "hello" {
 			var a struct {
-				Role   string `json:"role"`
-				Client string `json:"client"`
+				Role    string `json:"role"`
+				Client  string `json:"client"`
+				Version string `json:"version"`
 			}
 			_ = json.Unmarshal(req.Args, &a)
 			ss.client = sanitizeClient(a.Client)
@@ -201,6 +202,9 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 					continue
 				}
 				ss.role = RoleUI
+				// The UI's version: a UI and a daemon of different
+				// versions ask for a restart (update.go).
+				s.Core.SetUIVersion(a.Version)
 				if unsub == nil {
 					ch, cancel := s.Core.Subscribe()
 					unsub = cancel
@@ -316,6 +320,9 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			"gate": c.Gate(),
 			// The dock: its settings, pins and items (dock.go).
 			"dock": c.DockState(ctx, ss.role == RoleUI),
+			// Where the panel shows (panel.go) and a shell upgraded under
+			// the running session (update.go).
+			"panel": c.PanelState(ctx), "update": c.UpdateState(),
 		}, nil
 	case "desktop":
 		return c.Refresh(ctx), nil
@@ -922,6 +929,12 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return c.RevertDisplays(ctx)
+	case "panel.state", "panel.set":
+		// The panel's displays (panel.go): anyone reads them; only the
+		// shell UI changes them.
+		return c.panelOp(ctx, req.Op, ss.role == RoleUI, ss.actor(), req.Args)
+	case "update.state":
+		return c.UpdateState(), nil
 	case "dock.state", "dock.set", "dock.pin", "dock.unpin", "dock.move", "dock.activate", "dock.launch", "dock.close":
 		// The dock (dock.go): anyone reads it; only the shell UI changes it.
 		return c.dockOp(ctx, req.Op, ss.role == RoleUI, ss.actor(), req.Args)

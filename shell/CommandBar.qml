@@ -14,6 +14,10 @@ import Quickshell.Wayland
 // so a second Return declines and never applies anything.
 PanelWindow {
     id: win
+    // On the focused display (where the person works), under its panel
+    // when it has one.
+    screen: Ui.screenNamed(Ui.focusedScreen)
+    readonly property real zone: Ui.hasPanel(Ui.focusedScreen) ? Theme.panelZone : 0
     visible: Ui.commandBar || card.opacity > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
@@ -206,11 +210,11 @@ PanelWindow {
     Surface {
         id: card
         width: Math.min(720, parent.width - Theme.popoverGap * 2)
-        height: Math.min(content.implicitHeight + Theme.s4 * 2, parent.height - Theme.panelZone - Theme.popoverGap * 2)
+        height: Math.min(content.implicitHeight + Theme.s4 * 2, parent.height - win.zone - Theme.popoverGap * 2)
         anchors.horizontalCenter: parent.horizontalCenter
         readonly property real slide: Ui.commandBar ? 0 : Theme.s6
-        y: Theme.panelPosition === "bottom" ? parent.height - height - Theme.panelZone - Theme.popoverGap + slide
-                                            : Theme.panelZone + Theme.popoverGap - slide
+        y: Theme.panelPosition === "bottom" ? parent.height - height - win.zone - Theme.popoverGap + slide
+                                            : win.zone + Theme.popoverGap - slide
         opacity: Ui.commandBar ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.normal; easing.type: Theme.easing } }
         Behavior on y { NumberAnimation { duration: Theme.normal; easing.type: Theme.easing } }

@@ -8,7 +8,8 @@ import Quickshell.Services.SystemTray
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 
-// The panel: one per screen, top or bottom (token panel.position),
+// The panel: one per screen (or only on the display chosen in Settings,
+// Appearance), top or bottom (token panel.position),
 // attached to the screen edge across its whole width with a hairline
 // toward the windows (panel.style "attached", the default), or the
 // floating pill 2 units from the edges (panel.style "floating").
@@ -21,6 +22,9 @@ PanelWindow {
     id: bar
     required property var modelData
     screen: modelData
+    // Every display, or the one chosen in Settings, Appearance (Ui
+    // panelScreens: never none while a screen is connected).
+    visible: Ui.hasPanel(screen.name)
 
     readonly property bool top: Theme.panelPosition !== "bottom"
     anchors.top: top
@@ -34,12 +38,9 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
 
     // Is this the panel that takes the keyboard?
-    readonly property bool keyboardScreen: {
-        const ws = (Bus.desktop.workspaces || []).find(w => w.focused);
-        if (ws && ws.output) return ws.output === bar.screen.name;
-        const list = Quickshell.screens;
-        return list.length > 0 && list[0].name === bar.screen.name;
-    }
+    // (The focused screen's panel, or the first panel when the focused
+    // screen has none.)
+    readonly property bool keyboardScreen: Ui.panelScreen === bar.screen.name
     readonly property bool kbd: Ui.panelFocus && !Ui.modal && keyboardScreen
     WlrLayershell.keyboardFocus: kbd ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     onKbdChanged: if (kbd) Qt.callLater(() => { Nav.initial(pill, Ui.focusKey); Ui.focusKey = ""; })

@@ -237,6 +237,56 @@ FloatingWindow {
                         Btn { text: Tr.t("Attached"); e2e: "settings-panel-attached"; variant: "outline"; checkable: true; active: !Theme.panelFloating; onClicked: win.setTokens({ "panel.style": "attached" }) }
                         Btn { text: Tr.t("Floating"); e2e: "settings-panel-floating"; variant: "outline"; checkable: true; active: Theme.panelFloating; onClicked: win.setTokens({ "panel.style": "floating" }) }
                     }
+                    // Every display or one (this computer's monitors, so
+                    // not part of a theme: the daemon keeps it in
+                    // ~/.config/basalt/panel.json). Shown with two or more
+                    // displays, or while the chosen one is away.
+                    RowLayout {
+                        id: panelOn
+                        readonly property var choices: Bus.panel.choices || []
+                        property string status: ""
+                        visible: choices.length > 1 || (Bus.panel.display || "") !== ""
+                        Layout.fillWidth: true
+                        spacing: Theme.s2
+                        function choose(name) {
+                            Bus.call("panel.set", { display: name }, (ok, res) => {
+                                if (ok && res) Bus.panel = res;
+                                panelOn.status = ok ? "" : String(res);
+                            });
+                        }
+                        Txt { text: Tr.t("Panel shows on"); Layout.preferredWidth: 160; Layout.alignment: Qt.AlignTop; topPadding: Theme.s2 }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s1
+                            NavFlow {
+                                Layout.fillWidth: true
+                                spacing: Theme.s2
+                                Accessible.name: Tr.t("Panel shows on")
+                                Btn { text: Tr.t("Every display"); variant: "outline"; checkable: true; e2e: "settings-panel-display-all"; active: (Bus.panel.display || "") === ""; onClicked: panelOn.choose("") }
+                                Repeater {
+                                    model: panelOn.choices
+                                    delegate: Btn {
+                                        required property var modelData
+                                        text: modelData.label || modelData.name
+                                        variant: "outline"
+                                        checkable: true
+                                        e2e: "settings-panel-display-" + modelData.name
+                                        active: Bus.panel.chosen === modelData.name
+                                        onClicked: panelOn.choose(modelData.name)
+                                    }
+                                }
+                            }
+                            Txt {
+                                visible: !!Bus.panel.fallback || panelOn.status !== ""
+                                text: panelOn.status !== "" ? panelOn.status
+                                    : Tr.t("The chosen display is not connected: the panel shows on every display until it is back.")
+                                role: "small"
+                                color: Theme.textMuted
+                                wrapMode: Text.Wrap
+                                Layout.fillWidth: true
+                            }
+                        }
+                    }
 
                     Section { title: Tr.t("Keep this look") }
                     Row {

@@ -15,6 +15,9 @@ import Quickshell.Services.UPower
 // move inside each; Escape closes it and returns to where it was opened.
 PanelWindow {
     id: win
+    // Hangs from the panel: on the focused display when it has a panel,
+    // else under the panel of another display (Ui.panelScreen).
+    screen: Ui.screenNamed(Ui.panelScreen)
     visible: Ui.quickSettings || card.opacity > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
