@@ -50,9 +50,13 @@ var (
 	errNotAllowed   = &dbus.Error{Name: "org.freedesktop.NetworkManager.SecretAgent.PermissionDenied", Message: "only NetworkManager may ask"}
 )
 
-// ErrCanceled is what a Prompter returns when the person cancels, or no
-// shell UI is there to ask.
-var ErrCanceled = errors.New("cancelled")
+// ErrCanceled is what a Prompter returns when the person cancels;
+// ErrNoUI when there is no shell UI to ask (NetworkManager may then ask
+// another agent of the person).
+var (
+	ErrCanceled = errors.New("cancelled")
+	ErrNoUI     = errors.New("no shell UI to ask")
+)
 
 // Field is one value the person is asked for.
 type Field struct {
@@ -495,6 +499,9 @@ func (a *Agent) ask(ctx context.Context, conn Settings, kind, title, desc string
 	defer cancel()
 	p := Prompt{ID: newID(), UUID: conn.UUID(), Connection: conn.ID(), Kind: kind, Title: title, Description: desc, Fields: fields, Retry: retry}
 	ans, err := a.Prompter.Ask(actx, p)
+	if errors.Is(err, ErrNoUI) {
+		return Answer{}, errNoSecrets
+	}
 	if err != nil {
 		if a.Failed != nil && errors.Is(err, ErrCanceled) && ctx.Err() == nil {
 			a.Failed(conn.UUID(), i18n.G("No password was given."))

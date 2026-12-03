@@ -138,6 +138,12 @@ func run(ctx context.Context) error {
 	core.ApplyDisplays(ctx)
 	go core.Watch(ctx)
 	go core.WatchVoice(ctx)
+	if os.Getenv("BASALT_SHELL_NETWORK") != "0" {
+		// NetworkManager's state for the panel and Settings, Network;
+		// in a session with a person, also the secret agent that asks
+		// for VPN and Wi-Fi passwords in the shell.
+		go core.WatchNetwork(ctx, os.Getenv("BASALT_HEADLESS") != "1")
+	}
 	if os.Getenv("BASALT_HEADLESS") != "1" {
 		// Additional drivers: tell the person when the NVIDIA driver fell
 		// back to nouveau, or a kernel waits for its module.

@@ -2,227 +2,343 @@ package shell
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
-	"sort"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/apps"
+	"github.com/basalt-os/basalt-shell/internal/dbus"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
+	"github.com/basalt-os/basalt-shell/internal/netman"
 )
 
-// Quick settings, network: the Wi-Fi networks around and joining one, from
-// the shell UI only (the person's own choice; agents cannot join networks).
-// Everything goes through NetworkManager's nmcli, which asks
-// NetworkManager over the system bus; polkit lets the person of the active
-// local session change their networks. A network's password goes from
-// the UI to nmcli's standard input and nowhere else: never on a command
-// line (other processes can read those), never in the activity log.
+// The network: the panel's network item and its popover, quick settings'
+// network tile, and Settings, Network. The daemon follows NetworkManager
+// over D-Bus (internal/netman) and sends the state to the shell UI as the
+// "network" event; it is also NetworkManager's secret agent for the
+// session, asking the person in a dialog of the shell UI for a password
+// or a one time code NetworkManager does not hold.
+//
+// Who may do what:
+//
+//   - The shell UI (the person) does everything below. Each change is
+//     audited, never with a password or a code.
+//   - Agents read only a coarse status (network.status: online or not,
+//     over what kind of link, whether a VPN is up): no names, networks,
+//     addresses or settings. They cannot connect, disconnect, join
+//     networks, import or forget connections, see a secret request or
+//     answer one; there are no typed actions or MCP tools for them.
+//
+// Secrets never leave this path: NetworkManager -> agent -> "network-
+// secrets" event (UI connections only; field names and labels, never a
+// saved value) -> the person types -> network.secrets.answer (UI only)
+// -> NetworkManager. They are not logged and not kept.
 
-// WifiNetwork is one network in range (the strongest access point of each
-// name).
-type WifiNetwork struct {
-	SSID     string `json:"ssid"`
-	Signal   int    `json:"signal"`
-	Security string `json:"security"`
-	// Secure: a password is needed to join (WPA, WEP). Enterprise:
-	// 802.1X, joined with the network settings application only.
-	Secure     bool `json:"secure"`
-	Enterprise bool `json:"enterprise,omitempty"`
-	Active     bool `json:"active"`
-	// Known: a saved connection of that name exists (joined before).
-	Known bool `json:"known"`
+// netState is the daemon's network side.
+type netState struct {
+	once    sync.Once
+	mon     *netman.Monitor
+	keyring netman.Keyring
+
+	mu      sync.Mutex
+	prompts map[string]*netPrompt
+	// newWifi: connections added when joining a new network; one that
+	// fails before it ever connected is removed again, so a refused
+	// password leaves nothing behind that retries by itself.
+	newWifi map[string]time.Time
+	// rfkillDev and rfkillDir are the radios' switch and state (tests
+	// replace them).
+	rfkillDev string
+	rfkillDir string
 }
 
-// WifiState is what the quick settings' Wi-Fi list shows.
-type WifiState struct {
-	// Device: the first Wi-Fi interface ("" when there is none).
-	Device   string        `json:"device"`
-	Radio    bool          `json:"radio"`
-	Networks []WifiNetwork `json:"networks"`
-	// Editor: a network settings application can be opened
-	// (nm-connection-editor, or nmtui in a terminal).
-	Editor string `json:"editor"`
-	Error  string `json:"error,omitempty"`
+type netPrompt struct {
+	p  netman.Prompt
+	ch chan netman.Answer
 }
 
-// nmcliRun runs nmcli with the given standard input (tests replace it).
-var nmcliRun = func(ctx context.Context, stdin string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "nmcli", args...)
-	// Messages in English, so they can be read here (the person sees the
-	// shell's own translated text).
-	cmd.Env = append(os.Environ(), "LC_ALL=C")
-	if stdin != "" {
-		cmd.Stdin = strings.NewReader(stdin)
-	}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		msg := strings.TrimSpace(string(out))
-		if msg == "" {
-			msg = err.Error()
-		}
-		return string(out), errors.New(msg)
-	}
-	return string(out), nil
-}
-
-// splitTerse splits one line of nmcli's terse output (-t): fields are
-// separated by ':', and ':' and '\' inside values are escaped with '\'.
-func splitTerse(line string) []string {
-	var out []string
-	var b strings.Builder
-	esc := false
-	for _, r := range line {
-		switch {
-		case esc:
-			b.WriteRune(r)
-			esc = false
-		case r == '\\':
-			esc = true
-		case r == ':':
-			out = append(out, b.String())
-			b.Reset()
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return append(out, b.String())
-}
-
-// parseWifiDevice returns the first Wi-Fi device of
-// `nmcli -t -f DEVICE,TYPE,STATE device`.
-func parseWifiDevice(out string) string {
-	for _, l := range strings.Split(out, "\n") {
-		f := splitTerse(l)
-		if len(f) >= 2 && f[1] == "wifi" {
-			return f[0]
-		}
-	}
-	return ""
-}
-
-// parseWifiList reads `nmcli -t -f IN-USE,SSID,SECURITY,SIGNAL device wifi
-// list`: one entry per name (the strongest, or the one in use), hidden
-// networks (no name) left out, the network in use first, then by signal.
-func parseWifiList(out string, known map[string]bool) []WifiNetwork {
-	by := map[string]WifiNetwork{}
-	for _, l := range strings.Split(out, "\n") {
-		f := splitTerse(l)
-		if len(f) < 4 || f[1] == "" {
-			continue
-		}
-		sig, _ := strconv.Atoi(strings.TrimSpace(f[3]))
-		sec := strings.TrimSpace(f[2])
-		if sec == "--" {
-			sec = ""
-		}
-		n := WifiNetwork{SSID: f[1], Signal: sig, Security: sec, Active: strings.TrimSpace(f[0]) == "*", Known: known[f[1]]}
-		n.Secure = sec != ""
-		n.Enterprise = strings.Contains(sec, "802.1X")
-		old, seen := by[n.SSID]
-		if seen {
-			n.Active = n.Active || old.Active
-			if old.Signal > n.Signal {
-				n.Signal, n.Security, n.Secure, n.Enterprise = old.Signal, old.Security, old.Secure, old.Enterprise
-			}
-		}
-		by[n.SSID] = n
-	}
-	list := make([]WifiNetwork, 0, len(by))
-	for _, n := range by {
-		list = append(list, n)
-	}
-	sort.Slice(list, func(i, j int) bool {
-		if list[i].Active != list[j].Active {
-			return list[i].Active
-		}
-		if list[i].Signal != list[j].Signal {
-			return list[i].Signal > list[j].Signal
-		}
-		return strings.ToLower(list[i].SSID) < strings.ToLower(list[j].SSID)
+func (c *Core) netInit() *netState {
+	c.net.once.Do(func() {
+		c.net.mon = netman.NewMonitor()
+		c.net.prompts = map[string]*netPrompt{}
+		c.net.newWifi = map[string]time.Time{}
+		c.net.keyring = &netman.SecretService{}
+		c.net.rfkillDev = "/dev/rfkill"
+		c.net.rfkillDir = "/sys/class/rfkill"
 	})
-	return list
+	return &c.net
 }
 
-// parseKnownWifi returns the names of saved Wi-Fi connections from
-// `nmcli -t -f NAME,TYPE connection show`.
-func parseKnownWifi(out string) map[string]bool {
-	known := map[string]bool{}
-	for _, l := range strings.Split(out, "\n") {
-		f := splitTerse(l)
-		if len(f) >= 2 && (f[1] == "802-11-wireless" || f[1] == "wifi") {
-			known[f[0]] = true
+// WatchNetwork follows NetworkManager and, in a session with a person,
+// registers the secret agent. It returns when ctx ends.
+func (c *Core) WatchNetwork(ctx context.Context, agent bool) {
+	n := c.netInit()
+	n.mon.OnChange = func(st netman.State) {
+		c.forgetFailedWifi(ctx, st)
+		c.Broadcast("network", c.networkView(st))
+	}
+	if agent {
+		a := &netman.Agent{Keyring: n.keyring, Prompter: netPrompter{c}, Run: netman.RunDialog, Failed: n.mon.Fail}
+		n.mon.OnBus = func(ctx context.Context, bus *dbus.Conn) {
+			rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+			if err := a.Register(rctx, bus); err != nil {
+				log.Printf("network: the secret agent could not register: %v", err)
+				return
+			}
+			log.Printf("network: secret agent registered")
 		}
 	}
-	return known
+	n.mon.Run(ctx)
 }
 
-// networkEditor is how the network settings open: nm-connection-editor
-// when installed, else nmtui in the terminal, else "" (nothing to open).
-func (c *Core) networkEditor() (kind string, argv []string) {
-	if a, ok := apps.Find(c.Apps(), "nm-connection-editor"); ok {
-		if v, err := a.Argv(); err == nil {
-			return "nm-connection-editor", v
-		}
-	}
-	// Its desktop entry can be hidden from menus (NoDisplay): the
-	// program itself is enough.
-	if p, err := exec.LookPath("nm-connection-editor"); err == nil {
-		return "nm-connection-editor", []string{p}
-	}
-	if _, err := exec.LookPath("nmtui"); err == nil {
-		if t, err := exec.LookPath("foot"); err == nil {
-			return "nmtui", []string{t, "--title", "Network", "nmtui"}
-		}
-	}
-	return "", nil
+// NetworkView is the network event and network.state: NetworkManager's
+// state, airplane mode and whether the network settings application is
+// there.
+type NetworkView struct {
+	netman.State
+	Airplane          bool   `json:"airplane"`
+	AirplaneAvailable bool   `json:"airplane_available"`
+	Editor            string `json:"editor"`
 }
 
-// Wifi reports the Wi-Fi device, the radio and the networks in range.
-// rescan asks the device to scan again first (a few seconds).
-func (c *Core) Wifi(ctx context.Context, rescan bool) WifiState {
-	st := WifiState{Networks: []WifiNetwork{}}
-	st.Editor, _ = c.networkEditor()
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+func (c *Core) networkView(st netman.State) NetworkView {
+	v := NetworkView{State: st}
+	if st.Wired == nil {
+		v.Wired = []netman.Wired{}
+	}
+	if st.VPN == nil {
+		v.VPN = []netman.Conn{}
+	}
+	if st.Conns == nil {
+		v.Conns = []netman.Conn{}
+	}
+	v.AirplaneAvailable, v.Airplane = c.airplane()
+	v.Editor, _ = c.networkEditor("")
+	return v
+}
+
+// NetworkState is the shell UI's view.
+func (c *Core) NetworkState() NetworkView {
+	return c.networkView(c.netInit().mon.State())
+}
+
+// NetworkStatus is the coarse view agents may read.
+func (c *Core) NetworkStatus() netman.Status {
+	return c.netInit().mon.State().Status()
+}
+
+func (c *Core) netBus() (*dbus.Conn, netman.State, error) {
+	n := c.netInit()
+	bus := n.mon.Bus()
+	if bus == nil {
+		return nil, netman.State{}, errors.New(i18n.G("NetworkManager does not answer."))
+	}
+	st, err := netman.Snapshot(context.Background(), bus)
+	if err != nil {
+		return nil, st, errors.New(i18n.G("NetworkManager does not answer."))
+	}
+	return bus, st, nil
+}
+
+// connName is a connection's name and kind for the activity log.
+func connName(st netman.State, uuid string) map[string]any {
+	if c, ok := st.Find(uuid); ok {
+		return map[string]any{"connection": c.Name, "kind": c.Kind}
+	}
+	return map[string]any{"connection": uuid}
+}
+
+func (c *Core) netAudit(what string, data map[string]any, err error) {
+	data["ok"] = err == nil
+	_, _ = c.Audit.Append("ui", "ui", what, data)
+}
+
+// NetworkConnect brings a saved connection up.
+func (c *Core) NetworkConnect(ctx context.Context, uuid string) (NetworkView, error) {
+	bus, st, err := c.netBus()
+	if err != nil {
+		return NetworkView{}, err
+	}
+	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	out, err := nmcliRun(ctx, "", "-t", "-f", "DEVICE,TYPE,STATE", "device")
+	active, err := netman.Activate(actx, bus, st, uuid)
+	c.netAudit("network.connect", connName(st, uuid), err)
 	if err != nil {
-		st.Error = i18n.G("NetworkManager does not answer: %s", err.Error())
-		return st
+		if errors.Is(err, netman.ErrNotFound) {
+			return NetworkView{}, errors.New(i18n.G("That connection is not there any more."))
+		}
+		return NetworkView{}, err
 	}
-	st.Device = parseWifiDevice(out)
-	if st.Device == "" {
-		return st
-	}
-	if r, err := nmcliRun(ctx, "", "-t", "-f", "WIFI", "radio"); err == nil {
-		st.Radio = strings.TrimSpace(r) == "enabled"
-	}
-	if !st.Radio {
-		return st
-	}
-	known := map[string]bool{}
-	if k, err := nmcliRun(ctx, "", "-t", "-f", "NAME,TYPE", "connection", "show"); err == nil {
-		known = parseKnownWifi(k)
-	}
-	re := "auto"
-	if rescan {
-		re = "yes"
-	}
-	list, err := nmcliRun(ctx, "", "-t", "-f", "IN-USE,SSID,SECURITY,SIGNAL", "device", "wifi", "list", "ifname", st.Device, "--rescan", re)
-	if err != nil {
-		st.Error = err.Error()
-		return st
-	}
-	st.Networks = parseWifiList(list, known)
-	return st
+	c.net.mon.Started(uuid, active)
+	return c.NetworkState(), nil
 }
 
-// validSSID: a network name nmcli can be given as one argument (1 to 32
-// bytes, no control characters).
+// NetworkDisconnect takes a connection down.
+func (c *Core) NetworkDisconnect(ctx context.Context, uuid string) (NetworkView, error) {
+	bus, st, err := c.netBus()
+	if err != nil {
+		return NetworkView{}, err
+	}
+	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	err = netman.Deactivate(actx, bus, st, uuid)
+	c.netAudit("network.disconnect", connName(st, uuid), err)
+	if err != nil {
+		return NetworkView{}, errors.New(i18n.G("Could not disconnect: %s", err.Error()))
+	}
+	c.net.mon.Clear(uuid)
+	c.net.mon.Refresh()
+	return c.NetworkState(), nil
+}
+
+// NetworkForget forgets a saved connection.
+func (c *Core) NetworkForget(ctx context.Context, uuid string) (NetworkView, error) {
+	bus, st, err := c.netBus()
+	if err != nil {
+		return NetworkView{}, err
+	}
+	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	err = netman.Delete(actx, bus, st, uuid)
+	c.netAudit("network.forget", connName(st, uuid), err)
+	if err != nil {
+		return NetworkView{}, errors.New(i18n.G("Could not forget the connection: %s", err.Error()))
+	}
+	if kr := c.net.keyring; kr != nil {
+		kctx, kcancel := context.WithTimeout(context.Background(), 20*time.Second)
+		_ = kr.Delete(kctx, uuid)
+		kcancel()
+	}
+	c.net.mon.Refresh()
+	return c.NetworkState(), nil
+}
+
+// NetworkAutoconnect turns a connection's automatic connection on or off.
+func (c *Core) NetworkAutoconnect(ctx context.Context, uuid string, on bool) (NetworkView, error) {
+	bus, st, err := c.netBus()
+	if err != nil {
+		return NetworkView{}, err
+	}
+	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	err = netman.SetAutoconnect(actx, bus, st, uuid, on)
+	data := connName(st, uuid)
+	data["on"] = on
+	c.netAudit("network.autoconnect", data, err)
+	if err != nil {
+		return NetworkView{}, errors.New(i18n.G("Could not change the connection: %s", err.Error()))
+	}
+	c.net.mon.Refresh()
+	return c.NetworkState(), nil
+}
+
+// WifiRadio turns Wi-Fi on or off.
+func (c *Core) WifiRadio(ctx context.Context, on bool) (NetworkView, error) {
+	bus, _, err := c.netBus()
+	if err != nil {
+		return NetworkView{}, err
+	}
+	actx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	err = netman.SetWifi(actx, bus, on)
+	c.netAudit("wifi.radio", map[string]any{"on": on}, err)
+	if err != nil && on {
+		return NetworkView{}, errors.New(i18n.G("Could not turn Wi-Fi on: %s", err.Error()))
+	}
+	if err != nil {
+		return NetworkView{}, errors.New(i18n.G("Could not turn Wi-Fi off: %s", err.Error()))
+	}
+	c.net.mon.Refresh()
+	return c.NetworkState(), nil
+}
+
+// WifiScan asks the Wi-Fi device to look for networks again.
+func (c *Core) WifiScan(ctx context.Context) error {
+	bus, st, err := c.netBus()
+	if err != nil {
+		return err
+	}
+	actx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	err = netman.RequestScan(actx, bus, st)
+	if err == nil {
+		// Results arrive over a few seconds: read again then.
+		time.AfterFunc(4*time.Second, c.net.mon.Refresh)
+	}
+	return err
+}
+
+// WifiConnect joins a network in range.
+func (c *Core) WifiConnect(ctx context.Context, ssid, password string) (NetworkView, error) {
+	if !validSSID(ssid) {
+		return NetworkView{}, errors.New(i18n.G("That is not a network name."))
+	}
+	bus, st, err := c.netBus()
+	if err != nil {
+		return NetworkView{}, err
+	}
+	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	uuid, active, isNew, err := netman.ConnectWifi(actx, bus, st, ssid, password)
+	c.netAudit("wifi.connect", map[string]any{"ssid": ssid, "new": isNew}, err)
+	if err != nil {
+		return NetworkView{}, err
+	}
+	if isNew && uuid != "" {
+		c.net.mu.Lock()
+		c.net.newWifi[uuid] = time.Now()
+		c.net.mu.Unlock()
+	}
+	c.net.mon.Started(uuid, active)
+	return c.NetworkState(), nil
+}
+
+// forgetFailedWifi removes a network joined for the first time whose
+// activation failed (a refused password), as the old nmcli path did.
+func (c *Core) forgetFailedWifi(ctx context.Context, st netman.State) {
+	n := &c.net
+	n.mu.Lock()
+	var drop []string
+	for uuid, since := range n.newWifi {
+		conn, ok := st.Find(uuid)
+		switch {
+		case !ok:
+			delete(n.newWifi, uuid)
+		case conn.State == "on":
+			delete(n.newWifi, uuid) // it worked: keep it
+		case conn.State == "off" && conn.Error != "", conn.State == "off" && time.Since(since) > 2*time.Minute:
+			delete(n.newWifi, uuid)
+			drop = append(drop, uuid)
+		}
+	}
+	n.mu.Unlock()
+	if len(drop) == 0 {
+		return
+	}
+	bus := n.mon.Bus()
+	if bus == nil {
+		return
+	}
+	go func() {
+		dctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		for _, uuid := range drop {
+			_ = netman.Delete(dctx, bus, st, uuid)
+		}
+	}()
+}
+
+// validSSID: a network name (1 to 32 bytes, no control characters).
 func validSSID(s string) bool {
 	if s == "" || len(s) > 32 {
 		return false
@@ -235,289 +351,205 @@ func validSSID(s string) bool {
 	return true
 }
 
-// keyMgmt is the key management a new connection uses for a network's
-// security as nmcli lists it ("WPA2", "WPA1 WPA2", "WPA3", "WPA2 WPA3"):
-// sae for WPA3 alone, wpa-psk otherwise; "" when this list cannot join it
-// (WEP, 802.1X: the network settings can).
-func keyMgmt(security string) string {
-	switch {
-	case strings.Contains(security, "802.1X") || strings.Contains(security, "WEP"):
-		return ""
-	case strings.Contains(security, "WPA3") && !strings.Contains(security, "WPA2") && !strings.Contains(security, "WPA1"):
-		return "sae"
-	}
-	return "wpa-psk"
+// ---- Secrets: the agent's Prompter -------------------------------------
+
+// netPrompter is the agent's Prompter: the shell UI.
+type netPrompter struct{ c *Core }
+
+func (np netPrompter) Ask(ctx context.Context, p netman.Prompt) (netman.Answer, error) {
+	return np.c.AskSecrets(ctx, p)
 }
 
-// The nmcli requests that join a network. A network's password never goes
-// on a command line (other processes can read those): a new connection is
-// added without it, then brought up with the password in a passwd-file
-// read from standard input, and NetworkManager keeps it with the
-// connection (the system's secret store, as for nm-connection-editor).
-
-func wifiAddArgs(ssid, device, mgmt string) []string {
-	args := []string{"connection", "add", "type", "wifi", "ifname", device, "con-name", ssid, "ssid", ssid}
-	if mgmt != "" {
-		args = append(args, "wifi-sec.key-mgmt", mgmt)
+// AskSecrets shows a secret request in the shell UI and waits for the
+// answer.
+func (c *Core) AskSecrets(ctx context.Context, p netman.Prompt) (netman.Answer, error) {
+	n := c.netInit()
+	if !c.hasUI() {
+		return netman.Answer{}, netman.ErrNoUI
 	}
-	return args
+	np := &netPrompt{p: p, ch: make(chan netman.Answer, 1)}
+	n.mu.Lock()
+	n.prompts[p.ID] = np
+	n.mu.Unlock()
+	defer func() {
+		n.mu.Lock()
+		delete(n.prompts, p.ID)
+		n.mu.Unlock()
+		c.Broadcast("network-secrets-done", map[string]any{"id": p.ID})
+	}()
+	keys := make([]string, 0, len(p.Fields))
+	for _, f := range p.Fields {
+		keys = append(keys, f.Key)
+	}
+	_, _ = c.Audit.Append("ask", "network", "network secrets asked", map[string]any{"connection": p.Connection, "kind": p.Kind, "fields": keys, "retry": p.Retry})
+	c.Broadcast("network-secrets", p)
+	select {
+	case ans, ok := <-np.ch:
+		if !ok {
+			_, _ = c.Audit.Append("decline", "ui", "network secrets cancelled", map[string]any{"connection": p.Connection})
+			return netman.Answer{}, netman.ErrCanceled
+		}
+		_, _ = c.Audit.Append("confirm", "ui", "network secrets given", map[string]any{"connection": p.Connection, "remember": ans.Remember})
+		return ans, nil
+	case <-ctx.Done():
+		return netman.Answer{}, netman.ErrCanceled
+	}
 }
 
-func wifiUpArgs(kind, ref string, withPassword bool) []string {
-	args := []string{"--wait", "30", "connection", "up", kind, ref}
-	if withPassword {
-		args = append(args, "passwd-file", "/dev/stdin")
-	}
-	return args
+// hasUI: a shell UI connection is subscribed to events.
+func (c *Core) hasUI() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.subs) > 0
 }
 
-// wifiPasswdFile is the passwd-file line that gives the password.
-// nmcli reads the value through nm_utils_buf_utf8safe_unescape with
-// STRIP_SPACES (libnmc-base nmc_utils_parse_passwd_file): a backslash
-// starts an escape (\\, \n, \ooo octal) and unescaped spaces at either end
-// are dropped. So every backslash, and every space or control character,
-// is written as an escape; anything else (UTF-8 included) goes as it is.
-func wifiPasswdFile(password string) string {
-	var b strings.Builder
-	b.WriteString("802-11-wireless-security.psk:")
-	for i := 0; i < len(password); i++ {
-		ch := password[i]
-		switch {
-		case ch == '\\':
-			b.WriteString(`\\`)
-		case ch <= ' ' || ch == 0x7f:
-			fmt.Fprintf(&b, "\\%03o", ch)
-		default:
-			b.WriteByte(ch)
-		}
+// NetworkPrompts are the secret requests waiting (a UI that connects
+// while one waits shows it).
+func (c *Core) NetworkPrompts() []netman.Prompt {
+	n := c.netInit()
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	out := []netman.Prompt{}
+	for _, p := range n.prompts {
+		out = append(out, p.p)
 	}
-	b.WriteString("\n")
-	return b.String()
+	return out
 }
 
-// unescapePasswd is nmcli's reading of a passwd-file value, for the tests
-// (the same rules as nm_utils_buf_utf8safe_unescape with STRIP_SPACES).
-func unescapePasswd(v string) string {
-	isSpace := func(c byte) bool { return c == ' ' || (c >= '\t' && c <= '\r') }
-	for len(v) > 0 && isSpace(v[0]) {
-		v = v[1:]
+// AnswerSecrets gives the person's answer to a waiting request: only the
+// fields it asked, one line each, at most 1024 bytes each.
+func (c *Core) AnswerSecrets(id string, values map[string]string, remember bool) error {
+	n := c.netInit()
+	n.mu.Lock()
+	np, ok := n.prompts[id]
+	if ok {
+		delete(n.prompts, id)
 	}
-	var out []byte
-	keep := 0 // bytes of out that came from escapes or before them (not stripped)
-	for i := 0; i < len(v); i++ {
-		if v[i] != '\\' {
-			out = append(out, v[i])
-			continue
+	n.mu.Unlock()
+	if !ok {
+		return errors.New(i18n.G("That request is over."))
+	}
+	clean := map[string]string{}
+	for _, f := range np.p.Fields {
+		v := values[f.Key]
+		if len(v) > 1024 || strings.ContainsAny(v, "\x00\n\r") {
+			close(np.ch)
+			return errors.New(i18n.G("That value cannot be used."))
 		}
-		i++
-		if i >= len(v) {
-			break
-		}
-		ch := v[i]
-		if ch >= '0' && ch <= '9' {
-			n := uint(ch - '0')
-			for k := 0; k < 2 && i+1 < len(v) && v[i+1] >= '0' && v[i+1] <= '7'; k++ {
-				i++
-				n = n*8 + uint(v[i]-'0')
-			}
-			ch = byte(n & 0xff)
-		} else {
-			switch ch {
-			case 'b':
-				ch = '\b'
-			case 'f':
-				ch = '\f'
-			case 'n':
-				ch = '\n'
-			case 'r':
-				ch = '\r'
-			case 't':
-				ch = '\t'
-			case 'v':
-				ch = '\v'
-			}
-		}
-		out = append(out, ch)
-		keep = len(out)
+		clean[f.Key] = v
 	}
-	for len(out) > keep && isSpace(out[len(out)-1]) {
-		out = out[:len(out)-1]
-	}
-	return string(out)
-}
-
-// validWifiPassword checks a password for the network's key management the
-// way NetworkManager does (nm_utils_wpa_psk_valid): WPA-PSK takes 8 to 63
-// bytes, or 64 hexadecimal digits (the key itself); WPA3-SAE takes 1 to
-// 128 bytes. One line only.
-func validWifiPassword(mgmt, pw string) bool {
-	if strings.ContainsAny(pw, "\n\r") {
-		return false
-	}
-	if mgmt == "sae" {
-		return len(pw) >= 1 && len(pw) <= 128
-	}
-	if len(pw) == 64 {
-		for _, c := range pw {
-			if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
-				return false
-			}
-		}
-		return true
-	}
-	return len(pw) >= 8 && len(pw) <= 63
-}
-
-// parseAddedUUID reads the UUID from nmcli's "Connection 'X' (UUID)
-// successfully added."
-func parseAddedUUID(out string) string {
-	i, j := strings.LastIndex(out, "("), strings.LastIndex(out, ")")
-	if i < 0 || j <= i {
-		return ""
-	}
-	return out[i+1 : j]
-}
-
-// WifiConnect joins a network. password is "" for open or saved networks;
-// a saved network can be given a new password.
-func (c *Core) WifiConnect(ctx context.Context, ssid, password string) error {
-	if !validSSID(ssid) {
-		return errors.New(i18n.G("That is not a network name."))
-	}
-	if strings.ContainsAny(password, "\n\r") || len(password) > 128 {
-		return errors.New(i18n.G("A Wi-Fi password has 8 to 63 characters (or 64 hexadecimal digits), on one line."))
-	}
-	st := c.Wifi(ctx, false)
-	if st.Device == "" {
-		return errors.New(i18n.G("This computer has no Wi-Fi adapter that works."))
-	}
-	var net *WifiNetwork
-	for i := range st.Networks {
-		if st.Networks[i].SSID == ssid {
-			net = &st.Networks[i]
-		}
-	}
-	if net == nil {
-		return errors.New(i18n.G("That network is not in range any more."))
-	}
-	mgmt := keyMgmt(net.Security)
-	if net.Secure && mgmt == "" {
-		return errors.New(i18n.G("%s uses a company login (802.1X) or WEP: join it in the network settings.", ssid))
-	}
-	if net.Secure && !net.Known && password == "" {
-		return errors.New(i18n.G("%s needs a password.", ssid))
-	}
-	if password != "" && !validWifiPassword(mgmt, password) {
-		return errors.New(i18n.G("A Wi-Fi password has 8 to 63 characters (or 64 hexadecimal digits), on one line."))
-	}
-	cctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	var err error
-	switch {
-	case !net.Secure && !net.Known:
-		_, err = nmcliRun(cctx, "", "--wait", "30", "device", "wifi", "connect", ssid, "ifname", st.Device)
-	case net.Known:
-		stdin := ""
-		if password != "" {
-			stdin = wifiPasswdFile(password)
-		}
-		_, err = nmcliRun(cctx, stdin, wifiUpArgs("id", ssid, password != "")...)
-	default:
-		var out, uuid string
-		out, err = nmcliRun(cctx, "", wifiAddArgs(ssid, st.Device, mgmt)...)
-		if err == nil {
-			uuid = parseAddedUUID(out)
-			if uuid == "" {
-				err = errors.New("nmcli did not say which connection it added")
-			}
-		}
-		if err == nil {
-			_, err = nmcliRun(cctx, wifiPasswdFile(password), wifiUpArgs("uuid", uuid, true)...)
-			if err != nil && authenticated(st.Device) {
-				// The password was right; the network has not given an
-				// address yet (NetworkManager keeps trying).
-				_, _ = c.Audit.Append("ui", "ui", "wifi.connect", map[string]any{"ssid": ssid, "ok": true, "address": false})
-				return errors.New(i18n.G("Joined %s, but the network has not given this computer an address yet. It keeps trying.", ssid))
-			}
-			if err != nil {
-				// A refused password must not leave a connection behind
-				// that tries again on its own.
-				dctx, dcancel := context.WithTimeout(context.Background(), 10*time.Second)
-				_, _ = nmcliRun(dctx, "", "connection", "delete", "uuid", uuid)
-				dcancel()
-			}
-		}
-	}
-	_, _ = c.Audit.Append("ui", "ui", "wifi.connect", map[string]any{"ssid": ssid, "ok": err == nil})
-	if err != nil {
-		return wifiError(err, net.Secure)
-	}
+	np.ch <- netman.Answer{Values: clean, Remember: remember}
 	return nil
 }
 
-// authenticated reports whether the Wi-Fi device got past the password
-// (NetworkManager is getting or checking an address, or is connected).
-func authenticated(device string) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	out, err := nmcliRun(ctx, "", "-t", "-f", "GENERAL.STATE", "device", "show", device)
+// CancelSecrets declines a waiting request.
+func (c *Core) CancelSecrets(id string) {
+	n := c.netInit()
+	n.mu.Lock()
+	np, ok := n.prompts[id]
+	if ok {
+		delete(n.prompts, id)
+	}
+	n.mu.Unlock()
+	if ok {
+		close(np.ch)
+	}
+}
+
+// ---- Airplane mode (rfkill) ---------------------------------------------
+
+// airplane reports whether there are radios, and whether all of them are
+// blocked by software (/sys/class/rfkill).
+func (c *Core) airplane() (available, on bool) {
+	n := c.netInit()
+	dirs, _ := filepath.Glob(filepath.Join(n.rfkillDir, "rfkill*"))
+	if len(dirs) == 0 {
+		return false, false
+	}
+	on = true
+	for _, d := range dirs {
+		b, err := os.ReadFile(filepath.Join(d, "soft"))
+		if err != nil || strings.TrimSpace(string(b)) != "1" {
+			on = false
+		}
+	}
+	return true, on
+}
+
+// rfkillEvent is struct rfkill_event (linux/rfkill.h): idx, type, op,
+// soft, hard. RFKILL_OP_CHANGE_ALL (3) with type RFKILL_TYPE_ALL (0)
+// blocks or unblocks every radio. The device is given to the person of
+// the active local session (systemd's uaccess).
+func rfkillEvent(block bool) []byte {
+	b := make([]byte, 8)
+	binary.LittleEndian.PutUint32(b, 0)
+	b[4], b[5] = 0, 3
+	if block {
+		b[6] = 1
+	}
+	return b
+}
+
+// SetAirplane turns every radio off (Wi-Fi, Bluetooth, mobile) or back on.
+func (c *Core) SetAirplane(ctx context.Context, on bool) (NetworkView, error) {
+	n := c.netInit()
+	f, err := os.OpenFile(n.rfkillDev, os.O_WRONLY, 0)
+	if err == nil {
+		_, err = f.Write(rfkillEvent(on))
+		f.Close()
+	}
+	c.netAudit("network.airplane", map[string]any{"on": on}, err)
 	if err != nil {
-		return false
+		return NetworkView{}, errors.New(i18n.G("Could not change airplane mode: %s", err.Error()))
 	}
-	return parseAuthenticated(out)
+	if !on {
+		// NetworkManager's own switch may be off too.
+		if bus := n.mon.Bus(); bus != nil {
+			actx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			_ = netman.SetWifi(actx, bus, true)
+			cancel()
+		}
+	}
+	n.mon.Refresh()
+	return c.NetworkState(), nil
 }
 
-// parseAuthenticated reads `nmcli -t -f GENERAL.STATE device show`:
-// "GENERAL.STATE:70 (connecting (getting IP configuration))". States 70
-// (ip-config) to 100 (connected) come after the authentication.
-func parseAuthenticated(out string) bool {
-	v := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(out), "GENERAL.STATE:"))
-	n, err := strconv.Atoi(strings.SplitN(v, " ", 2)[0])
-	return err == nil && n >= 70 && n <= 100
+// ---- The network settings application ------------------------------------
+
+var reUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// networkEditor is how the network settings open: nm-connection-editor
+// when installed (on one connection with uuid), else nmtui in the
+// terminal, else "" (nothing to open).
+func (c *Core) networkEditor(uuid string) (kind string, argv []string) {
+	edit := func(v []string) []string {
+		if uuid != "" && reUUID.MatchString(uuid) {
+			return append(v, "--edit="+uuid)
+		}
+		return v
+	}
+	if a, ok := apps.Find(c.Apps(), "nm-connection-editor"); ok {
+		if v, err := a.Argv(); err == nil {
+			return "nm-connection-editor", edit(v)
+		}
+	}
+	// Its desktop entry can be hidden from menus (NoDisplay): the
+	// program itself is enough.
+	if p, err := exec.LookPath("nm-connection-editor"); err == nil {
+		return "nm-connection-editor", edit([]string{p})
+	}
+	if _, err := exec.LookPath("nmtui"); err == nil {
+		if t, err := exec.LookPath("foot"); err == nil {
+			return "nmtui", []string{t, "--title", "Network", "nmtui"}
+		}
+	}
+	return "", nil
 }
 
-// wifiError turns nmcli's message (in the C locale) into one for the
-// person. A wrong WPA password shows as a timeout: NetworkManager asks for
-// the secrets again until the wait is over.
-func wifiError(err error, secure bool) error {
-	m := err.Error()
-	switch {
-	case secure && (strings.Contains(m, "Timeout") || strings.Contains(m, "timed out")):
-		return errors.New(i18n.G("The password was not accepted, or the network did not answer. Check the password and try again."))
-	case strings.Contains(m, "Secrets were required") || strings.Contains(m, "802-11-wireless-security.psk: property is invalid") ||
-		(strings.Contains(m, "password") && strings.Contains(m, "invalid")):
-		return errors.New(i18n.G("The password was not accepted. Check it and try again."))
-	case strings.Contains(m, "No network with SSID"):
-		return errors.New(i18n.G("That network is not in range any more."))
-	case strings.Contains(m, "Timeout") || strings.Contains(m, "timed out"):
-		return errors.New(i18n.G("The network did not answer in time. Try again closer to it."))
-	}
-	return errors.New(i18n.G("Could not join the network: %s", strings.TrimPrefix(m, "Error: ")))
-}
-
-// WifiRadio turns Wi-Fi on or off.
-func (c *Core) WifiRadio(ctx context.Context, on bool) error {
-	v := "off"
-	if on {
-		v = "on"
-	}
-	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	_, err := nmcliRun(cctx, "", "radio", "wifi", v)
-	_, _ = c.Audit.Append("ui", "ui", "wifi.radio", map[string]any{"on": on, "ok": err == nil})
-	if err != nil && on {
-		return errors.New(i18n.G("Could not turn Wi-Fi on: %s", err.Error()))
-	}
-	if err != nil {
-		return errors.New(i18n.G("Could not turn Wi-Fi off: %s", err.Error()))
-	}
-	return nil
-}
-
-// OpenNetworkSettings opens the network settings application, or nmtui
-// in a terminal, and says which; an error when neither can start.
-func (c *Core) OpenNetworkSettings(ctx context.Context) (string, error) {
-	kind, argv := c.networkEditor()
+// OpenNetworkSettings opens the network settings application (on one
+// connection when uuid is given), or nmtui in a terminal, and says which.
+func (c *Core) OpenNetworkSettings(ctx context.Context, uuid string) (string, error) {
+	kind, argv := c.networkEditor(uuid)
 	if kind == "" {
 		return "", errors.New(i18n.G("No network settings application is installed (nm-connection-editor, or NetworkManager-tui with foot)."))
 	}
@@ -525,4 +557,176 @@ func (c *Core) OpenNetworkSettings(ctx context.Context) (string, error) {
 		return kind, errors.New(i18n.G("Could not open the network settings: %s", err.Error()))
 	}
 	return kind, nil
+}
+
+// ---- Importing a VPN file -------------------------------------------------
+
+// importKind decides how NetworkManager imports a file: WireGuard for a
+// .conf with an [Interface] section, OpenVPN for .ovpn and other .conf
+// files.
+func importKind(name string, head []byte) (string, error) {
+	ext := strings.ToLower(filepath.Ext(name))
+	switch ext {
+	case ".ovpn":
+		return "openvpn", nil
+	case ".conf":
+		if strings.Contains(string(head), "[Interface]") {
+			return "wireguard", nil
+		}
+		return "openvpn", nil
+	}
+	return "", errors.New(i18n.G("Choose an OpenVPN file (.ovpn) or a WireGuard file (.conf)."))
+}
+
+// maxImport is the largest VPN file imported (configurations with their
+// certificates inline are a few tens of kilobytes).
+const maxImport = 1 << 20
+
+// nmcliImport runs nmcli's import (tests replace it). The parsers of VPN
+// files live in the plugins' libraries, which libnm clients load: nmcli
+// is that client here. The file's content never goes on a command line.
+var nmcliImport = func(ctx context.Context, kind, path string) (string, error) {
+	cmd := exec.CommandContext(ctx, "nmcli", "connection", "import", "type", kind, "file", path)
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		msg := strings.TrimSpace(string(out))
+		if msg == "" {
+			msg = err.Error()
+		}
+		return "", errors.New(strings.TrimPrefix(msg, "Error: "))
+	}
+	return string(out), nil
+}
+
+var reAdded = regexp.MustCompile(`Connection '(.*)' \(([0-9a-fA-F-]{36})\) successfully added`)
+
+// ImportVPN imports a VPN file through NetworkManager. The connection it
+// creates is the person's (NetworkManager's defaults for an import), and
+// its password is asked when it connects.
+func (c *Core) ImportVPN(ctx context.Context, path string) (map[string]any, error) {
+	if !filepath.IsAbs(path) {
+		return nil, errors.New(i18n.G("Choose an OpenVPN file (.ovpn) or a WireGuard file (.conf)."))
+	}
+	fi, err := os.Stat(path)
+	if err != nil || !fi.Mode().IsRegular() {
+		return nil, errors.New(i18n.G("That file cannot be read."))
+	}
+	if fi.Size() > maxImport {
+		return nil, errors.New(i18n.G("That file is too large for a VPN configuration."))
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, errors.New(i18n.G("That file cannot be read."))
+	}
+	head := make([]byte, 64<<10)
+	nr, _ := f.Read(head)
+	f.Close()
+	kind, err := importKind(path, head[:nr])
+	if err != nil {
+		return nil, err
+	}
+	ictx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	out, err := nmcliImport(ictx, kind, path)
+	data := map[string]any{"file": filepath.Base(path), "type": kind}
+	if err != nil {
+		c.netAudit("network.import", data, err)
+		return nil, errors.New(i18n.G("NetworkManager could not import the file: %s", err.Error()))
+	}
+	m := reAdded.FindStringSubmatch(out)
+	res := map[string]any{"type": kind}
+	if m != nil {
+		res["name"], res["uuid"] = m[1], m[2]
+		data["connection"] = m[1]
+	}
+	c.netAudit("network.import", data, nil)
+	if c.net.mon != nil {
+		c.net.mon.Refresh()
+	}
+	return res, nil
+}
+
+// PickVPNFile asks the file chooser portal for a VPN file (the person
+// picks it in the desktop's own dialog) and returns its path ("" when
+// the person cancelled).
+func (c *Core) PickVPNFile(ctx context.Context) (string, error) {
+	bus, err := dbus.SessionBus(ctx)
+	if err != nil {
+		return "", errors.New(i18n.G("The file chooser is not available: %s", err.Error()))
+	}
+	defer bus.Close()
+	return pickFile(ctx, bus, i18n.G("Import a VPN configuration"), i18n.G("VPN configurations"), []string{"*.ovpn", "*.conf"})
+}
+
+// pickFile opens org.freedesktop.portal.FileChooser.OpenFile and waits
+// for its Response.
+func pickFile(ctx context.Context, bus *dbus.Conn, title, filterName string, globs []string) (string, error) {
+	const (
+		dest  = "org.freedesktop.portal.Desktop"
+		ppath = dbus.ObjectPath("/org/freedesktop/portal/desktop")
+	)
+	token := fmt.Sprintf("basalt%d", time.Now().UnixNano())
+	// The request's object path is known before the call: subscribe
+	// first, so the answer cannot be missed.
+	sender := strings.ReplaceAll(strings.TrimPrefix(bus.Name(), ":"), ".", "_")
+	reqPath := dbus.ObjectPath("/org/freedesktop/portal/desktop/request/" + sender + "/" + token)
+	ch, cancel, err := bus.Subscribe(ctx, dbus.Match{Path: reqPath, Interface: "org.freedesktop.portal.Request", Member: "Response"})
+	if err != nil {
+		return "", err
+	}
+	defer cancel()
+	var patterns []any
+	for _, g := range globs {
+		patterns = append(patterns, []any{uint32(0), g})
+	}
+	filter := []any{filterName, patterns}
+	opts := map[string]dbus.Variant{
+		"handle_token": dbus.MakeVariant(token),
+		"modal":        dbus.MakeVariant(true),
+		"filters":      {Sig: "a(sa(us))", Value: []any{filter}},
+	}
+	if _, err := bus.Call(ctx, dest, ppath, "org.freedesktop.portal.FileChooser", "OpenFile", "ssa{sv}", "", title, opts); err != nil {
+		return "", errors.New(i18n.G("The file chooser is not available: %s", err.Error()))
+	}
+	wctx, wcancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer wcancel()
+	select {
+	case m, ok := <-ch:
+		if !ok || len(m.Body) != 2 {
+			return "", errors.New(i18n.G("The file chooser closed."))
+		}
+		if code, _ := m.Body[0].(uint32); code != 0 {
+			return "", nil
+		}
+		res, _ := m.Body[1].(map[string]any)
+		uv, _ := res["uris"].(dbus.Variant)
+		uris, _ := uv.Value.([]any)
+		if len(uris) == 0 {
+			return "", nil
+		}
+		u, _ := uris[0].(string)
+		if !strings.HasPrefix(u, "file://") {
+			return "", errors.New(i18n.G("Choose a file on this computer."))
+		}
+		return unescapeURIPath(strings.TrimPrefix(u, "file://")), nil
+	case <-wctx.Done():
+		return "", wctx.Err()
+	}
+}
+
+// unescapeURIPath decodes %XX in a file URI's path.
+func unescapeURIPath(p string) string {
+	var b strings.Builder
+	for i := 0; i < len(p); i++ {
+		if p[i] == '%' && i+2 < len(p) {
+			if v, err := strconv.ParseUint(p[i+1:i+3], 16, 8); err == nil {
+				b.WriteByte(byte(v))
+				i += 2
+				continue
+			}
+		}
+		b.WriteByte(p[i])
+	}
+	return b.String()
 }

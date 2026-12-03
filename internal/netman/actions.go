@@ -144,6 +144,19 @@ func SetWifi(ctx context.Context, bus Bus, on bool) error {
 	return err
 }
 
+// RequestScan asks the Wi-Fi device to look for networks again.
+func RequestScan(ctx context.Context, bus Bus, st State) error {
+	if st.Wifi == nil {
+		return errors.New(i18n.G("This computer has no Wi-Fi adapter that works."))
+	}
+	d, ok := st.device(st.Wifi.Device)
+	if !ok {
+		return ErrNotFound
+	}
+	_, err := bus.CallInteractive(ctx, NMDest, d.path, WirelessIf, "RequestScan", "a{sv}", map[string]dbus.Variant{})
+	return err
+}
+
 // ConnectWifi joins a network in range. A saved network is brought up
 // (NetworkManager asks the agent for a password it lacks); a new one is
 // added with the password, which NetworkManager keeps with the
