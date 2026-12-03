@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/netman"
 	"github.com/basalt-os/basalt-shell/internal/shot"
 )
 
@@ -185,6 +186,36 @@ func TestShotRefusedLockedAndAfterAgentInput(t *testing.T) {
 	if len(entries) != 0 {
 		t.Fatalf("frames captured while refused: %v", entries)
 	}
+}
+
+// The screenshot tool does not open over the network's secret dialog
+// (the secret agent from the network branch is waiting for the person)
+// nor over another dialog the shell UI reports.
+func TestShotRefusedOverDialogs(t *testing.T) {
+	c, _, _ := shotCore(t)
+	ctx := context.Background()
+	n := c.netInit()
+	n.mu.Lock()
+	n.prompts["p1"] = &netPrompt{p: netman.Prompt{ID: "p1", Connection: "Office VPN"}, ch: make(chan netman.Answer, 1)}
+	n.mu.Unlock()
+	if _, err := c.ShotBegin(ctx, "region"); err == nil || !strings.Contains(err.Error(), "password dialog") {
+		t.Fatalf("screenshot while a network password is asked: %v", err)
+	}
+	c.CancelSecrets("p1")
+	c.SetUIModal(true)
+	if _, err := c.ShotBegin(ctx, "region"); err == nil || !strings.Contains(err.Error(), "dialog") {
+		t.Fatalf("screenshot over a dialog: %v", err)
+	}
+	entries, _ := os.ReadDir(c.shotDir())
+	if len(entries) != 0 {
+		t.Fatalf("frames captured while refused: %v", entries)
+	}
+	c.SetUIModal(false)
+	f, err := c.ShotBegin(ctx, "region")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.shotDrop(f["id"].(string))
 }
 
 // Agents (MCP, scripts) cannot start, plan, finish or cancel the

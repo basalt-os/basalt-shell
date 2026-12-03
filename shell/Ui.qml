@@ -97,6 +97,13 @@ Singleton {
     // instead of running: recorder("region" | "display" | "window" |
     // "grid" | "dock").
     property var keyRecorder: null
+    // The screenshot tool holds the screen (Shot.qml sets it): its frozen
+    // frame is on the overlay layer, and the compositor still runs key
+    // bindings under it. Keys that would open a surface over it or move
+    // windows under the frozen picture (the launcher, the panel and dock
+    // focus, the dock's icons, window states and the window menu, the
+    // window grid and its hint) do nothing until it closes.
+    property bool shotActive: false
     // A surface the person opened holds the keyboard: cards that ask
     // something on their own (a model download offer) wait for it to close
     // before they take the keyboard.
@@ -263,28 +270,29 @@ Singleton {
     IpcHandler {
         target: "shell"
         // Key bindings: the surface they open shows the focus ring at once.
-        function toggle(surface: string): void { ui.focusVisible = true; ui.focusKey = ""; ui.toggle(surface); }
-        function open(surface: string): void { ui.focusVisible = true; ui.focusKey = ""; ui.open(surface, ""); }
+        function toggle(surface: string): void { if (ui.shotActive) return; ui.focusVisible = true; ui.focusKey = ""; ui.toggle(surface); }
+        function open(surface: string): void { if (ui.shotActive) return; ui.focusVisible = true; ui.focusKey = ""; ui.open(surface, ""); }
         function close(): void { ui.closeAll(); }
-        function ask(text: string): void { ui.commandText = text; ui.focusVisible = true; ui.open("commandbar", ""); }
-        function settingsPage(page: string): void { ui.focusVisible = true; ui.open("settings", page); }
+        function ask(text: string): void { if (ui.shotActive) return; ui.commandText = text; ui.focusVisible = true; ui.open("commandbar", ""); }
+        function settingsPage(page: string): void { if (ui.shotActive) return; ui.focusVisible = true; ui.open("settings", page); }
         function dismissPopups(): void { Notifs.popups = []; }
         // The panel takes the keyboard (Ctrl+Alt+Tab, Super+B). Pressed
         // again while the panel has it, the dock takes it (as GNOME's
         // Ctrl+Alt+Tab goes from the top bar to the dash); once more, the
         // keyboard goes back to the window.
         function focusPanel(): void {
+            if (ui.shotActive) return;
             if (ui.panelFocus && ui.dockOn) ui.focusDock("");
             else if (ui.dockFocus) ui.closeAll();
             else ui.focusPanel("");
         }
         // The dock takes the keyboard.
-        function focusDock(): void { if (ui.dockOn) ui.focusDock(""); }
+        function focusDock(): void { if (ui.dockOn && !ui.shotActive) ui.focusDock(""); }
         // Super+Alt+1 to 9: the dock's Nth icon, as a click on it (start
         // the app, or focus, cycle or minimize its windows).
         function dockItem(n: int): void {
             if (ui.keyRecorder) { ui.keyRecorder("dock"); return; }
-            if (ui.dockOn) Bus.call("dock.activate", { index: n });
+            if (ui.dockOn && !ui.shotActive) Bus.call("dock.activate", { index: n });
         }
         // For the lab: each screen's dock, "NAME:shown" or "NAME:hidden".
         function docks(): string { return Object.keys(ui.dockStates).sort().map(k => k + ":" + ui.dockStates[k]).join(" "); }
@@ -320,6 +328,7 @@ Singleton {
         // pointerMenu: the window menu at the pointer (a right click on a
         // sway title bar).
         function window(op: string): void {
+            if (ui.shotActive) return;
             if (op === "menu") ui.focusVisible = true;
             if (op === "pointerMenu") { ui.focusVisible = false; ui.windowOp("pointermenu", ""); return; }
             ui.windowOp(op, "");
@@ -330,6 +339,9 @@ Singleton {
         // the sequence ends at once (sway leaves the grid's mode).
         function grid(key: string): void {
             if (ui.keyRecorder && key !== "end") { ui.keyRecorder("grid"); Bus.call("grid.key", { key: "end" }); return; }
+            // Under the screenshot tool the sequence ends at once: no hint
+            // over the frozen frame, no window moved under it.
+            if (ui.shotActive && key !== "end") { Bus.call("grid.key", { key: "end" }); return; }
             Bus.call("grid.key", { key: key });
         }
         // For the lab: where the window menu's card is, "x y width height"

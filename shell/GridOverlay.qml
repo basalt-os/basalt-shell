@@ -11,7 +11,7 @@ import Quickshell.Wayland
 PanelWindow {
     id: win
     readonly property var g: Bus.grid || ({ active: false })
-    readonly property bool shown: g.active === true && output !== null && !Ui.locked
+    readonly property bool shown: g.active === true && output !== null && !Ui.locked && !Ui.shotActive
     // The last grid shown, kept while it fades out.
     property var last: null
     onGChanged: if (g.active === true) last = g

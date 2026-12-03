@@ -33,6 +33,9 @@ Singleton {
     // (area chosen, drawing), busy (composing).
     property string phase: "idle"
     readonly property bool active: phase === "select" || phase === "edit" || phase === "busy"
+    // Tell the rest of the shell (Ui.shotActive): grid, dock and window
+    // keys wait while the frozen frame is up.
+    onActiveChanged: Ui.shotActive = shot.active
     property var frame: null
     readonly property var outputs: frame ? frame.outputs : []
     readonly property var box: S.bounds(outputs)
@@ -88,7 +91,7 @@ Singleton {
         if (Ui.keyRecorder) { Ui.keyRecorder(m); return; }
         if (shot.phase !== "idle") return;
         if (Ui.locked) return;
-        if (Ui.polkitActive) { shot.notice(Tr.t("Close the password dialog first: the screenshot tool does not open over it.")); return; }
+        if (Ui.polkitActive || Ui.secretActive) { shot.notice(Tr.t("Close the password dialog first: the screenshot tool does not open over it.")); return; }
         if (Ui.modal) { shot.notice(Tr.t("Answer the open dialog first, then take the screenshot.")); return; }
         shot.phase = "starting";
         shot.mode = m;

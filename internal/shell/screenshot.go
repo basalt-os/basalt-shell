@@ -97,6 +97,19 @@ func (c *Core) shotRefused() string {
 		// keyboard does not open the person's tool.
 		return i18n.G("An agent just used the keyboard; press the key again.")
 	}
+	// The shell UI does not open the tool over its dialogs; the daemon
+	// keeps the rule too. A network password or code NetworkManager is
+	// waiting for (the secret agent) is known here even before the UI
+	// shows its dialog.
+	if len(c.NetworkPrompts()) > 0 {
+		return i18n.G("Close the password dialog first: the screenshot tool does not open over it.")
+	}
+	c.mu.Lock()
+	modal := c.uiModal
+	c.mu.Unlock()
+	if modal {
+		return i18n.G("Answer the open dialog first, then take the screenshot.")
+	}
 	return ""
 }
 
