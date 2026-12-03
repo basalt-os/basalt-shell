@@ -69,7 +69,7 @@ ColumnLayout {
     function propose(op, args, kind) {
         status = ""; statusError = false; showResult = false;
         Bus.call(op, args, (ok, res) => {
-            if (!ok) { status = U(String(res)); statusError = true; return; }
+            if (!ok) { status = ds.firstLine(String(res)); statusError = true; return; }
             if (op === "drivers.mok") {
                 otp = res.one_time_password || "";
                 otpNoted = false; mokQueued = false;
@@ -83,7 +83,7 @@ ColumnLayout {
     }
     property bool sheetOpen: false
     // A plain message: the first line of the assistant's answer.
-    function U(s) { const i = s.indexOf("\n"); return i > 0 ? s.substring(0, i) : s; }
+    function firstLine(s) { const i = s.indexOf("\n"); return i > 0 ? s.substring(0, i) : s; }
     function decide(apply) {
         if (!proposal) return;
         if (!apply) {
