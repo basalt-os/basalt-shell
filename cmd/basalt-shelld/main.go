@@ -134,7 +134,9 @@ func run(ctx context.Context) error {
 	// The person's keyboard (Settings, Keyboard) over the system's.
 	core.ApplyKeyboard(ctx)
 	// The person's displays (Settings, Displays), or readable default
-	// scales for monitors never configured.
+	// scales for monitors never configured; an administrator's kept
+	// layouts are also copied for the login screen.
+	core.GreeterCopy = os.Getenv("BASALT_SHELL_GREETER_COPY") != "0"
 	core.ApplyDisplays(ctx)
 	go core.Watch(ctx)
 	go core.WatchVoice(ctx)

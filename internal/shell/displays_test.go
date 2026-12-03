@@ -309,3 +309,92 @@ func TestDisplaysHotplugWhilePending(t *testing.T) {
 		t.Errorf("new 27-inch 4K monitor: default scale %v, want 1.5", d.Scale)
 	}
 }
+
+// Keeping a layout copies it for the login screen, for an administrator,
+// once, with the larger monitor as the login card's display; nobody else
+// runs the helper.
+func TestDisplaysGreeterCopy(t *testing.T) {
+	ctx := context.Background()
+	c, _, dir := dispCore(t, laptopPanel(), monitor4K())
+	c.GreeterCopy = true
+	helper := filepath.Join(dir, "helper")
+	os.WriteFile(helper, []byte("#!/bin/sh\n"), 0o755)
+	copyPath := filepath.Join(dir, "greeter", "displays.json")
+	os.MkdirAll(filepath.Dir(copyPath), 0o755)
+	oldHelper, oldCopy, oldRun, oldAdmin := greeterHelper, greeterCopy, greeterRun, greeterAdmin
+	t.Cleanup(func() { greeterHelper, greeterCopy, greeterRun, greeterAdmin = oldHelper, oldCopy, oldRun, oldAdmin })
+	greeterHelper, greeterCopy = helper, copyPath
+	runs := make(chan display.SystemRequest, 4)
+	greeterRun = func(ctx context.Context, b []byte) error {
+		req, err := display.ReadSystemRequest(strings.NewReader(string(b)))
+		if err != nil {
+			t.Errorf("the daemon sent a request the helper refuses: %v", err)
+			return err
+		}
+		f, _ := display.LoadSystem(copyPath)
+		f.Put(req)
+		runs <- req
+		return display.SaveSystem(copyPath, f)
+	}
+	admin := false
+	greeterAdmin = func() bool { return admin }
+
+	keep := func() {
+		ds, _ := c.displays(ctx)
+		req := requestFor(ds, func(ch []display.Choice) { ch[0].Scale = 1.5 })
+		if _, err := c.SetDisplays(ctx, req); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.KeepDisplays(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Not an administrator: the helper never runs.
+	keep()
+	select {
+	case <-runs:
+		t.Fatal("the helper ran for a person who does not administer the computer")
+	case <-time.After(200 * time.Millisecond):
+	}
+	// An administrator: copied, with the monitor for the login card.
+	admin = true
+	ds, _ := c.displays(ctx)
+	req := requestFor(ds, func(ch []display.Choice) { ch[0].Scale = 1.25 })
+	if _, err := c.SetDisplays(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.KeepDisplays(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case r := <-runs:
+		if r.Main != "Dell Inc. DELL U2720Q ABC123" || len(r.Layout.Displays) != 2 {
+			t.Fatalf("copied: %+v", r)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the layout was not copied")
+	}
+	// The next session on the same monitors: the copy has it, nothing runs.
+	c2, fk2, _ := newCore(t)
+	c2.GreeterCopy = true
+	c2.ConfigDir, c2.DisplayPhysicalSize = c.ConfigDir, c.DisplayPhysicalSize
+	fk2.Disps = []compositor.Display{laptopPanel(), monitor4K()}
+	c2.ApplyDisplays(ctx)
+	select {
+	case <-runs:
+		t.Fatal("an unchanged layout was copied again")
+	case <-time.After(200 * time.Millisecond):
+	}
+	// A copy that lacks it (kept before this feature): copied at start.
+	os.Remove(copyPath)
+	c3, fk3, _ := newCore(t)
+	c3.GreeterCopy = true
+	c3.ConfigDir, c3.DisplayPhysicalSize = c.ConfigDir, c.DisplayPhysicalSize
+	fk3.Disps = []compositor.Display{laptopPanel(), monitor4K()}
+	c3.ApplyDisplays(ctx)
+	select {
+	case <-runs:
+	case <-time.After(3 * time.Second):
+		t.Fatal("a kept layout missing from the copy was not copied at start")
+	}
+}
