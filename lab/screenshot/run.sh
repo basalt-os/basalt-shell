@@ -4,8 +4,8 @@
 # the scales of a 16-inch panel at 150% beside a 2560x1080 monitor at
 # 100%, the pointer is driven through sway's seat commands and the keys
 # through a virtual keyboard (wtype), and the result is checked in the
-# saved file, on the clipboard and in the activity log; then the same in
-# a niri session nested in the headless sway (keys only).
+# saved file, on the clipboard and in the activity log; then, in a new
+# container, a niri session nested in a headless sway at 150%.
 #
 #   lab/screenshot/run.sh [OUTDIR]       (default: build/screenshot)
 #   GO_ROOT=/path/to/go1.27.4 lab/screenshot/run.sh   (a Go toolchain for
@@ -29,10 +29,17 @@ if [ -n "${GO_ROOT:-}" ]; then
   gomount=(-v "$(readlink -f "$GO_ROOT"):/opt/go:ro")
   path=/opt/go/bin:$path
 fi
-podman run -d --rm --name "$name" --network none --userns=keep-id --cap-add=SYS_NICE --security-opt label=disable \
-  --shm-size=1g -v "$PWD:/src:ro" -v "$out:/out:rw" "${gomount[@]}" "$img" sleep infinity >/dev/null
-podman exec -e PATH="$path" -e GOTOOLCHAIN=local -e BASALT_HEADLESS_SIZE=2560x1600 "$name" bash /src/lab/keyboard/session.sh
+# start: a new container with the build installed and a headless session up.
+start() {
+  podman run -d --rm --name "$name" --network none --userns=keep-id --cap-add=SYS_NICE --security-opt label=disable \
+    --shm-size=1g -v "$PWD:/src:ro" -v "$out:/out:rw" "${gomount[@]}" "$img" sleep infinity >/dev/null
+  podman exec -e PATH="$path" -e GOTOOLCHAIN=local -e BASALT_HEADLESS_SIZE=2560x1600 "$name" bash /src/lab/keyboard/session.sh
+}
 rc=0
+start
 podman exec -e PATH="$path" "$name" bash /src/lab/screenshot/sway.sh || rc=1
+cleanup
+# niri in a container of its own: nothing left from the sway session.
+start
 podman exec -e PATH="$path" "$name" bash /src/lab/screenshot/niri.sh || rc=1
 exit $rc

@@ -5,11 +5,15 @@ no VM, no GPU, no network. Nothing here is installed by a package.
 
 | File | What |
 |---|---|
-| `run.sh` | on the host: starts the dev container (Fedora's sway and niri, Quickshell, grim, wl-clipboard, wtype, jq), runs `lab/keyboard/session.sh` (build, install, `basalt-session headless`), `sway.sh` and `niri.sh`, removes the container |
+| `run.sh` | on the host: starts the dev container (Fedora's sway and niri, Quickshell, grim, wl-clipboard, wtype, jq), runs `lab/keyboard/session.sh` (build, install, `basalt-session headless`) and `sway.sh`, then the same with `niri.sh` in a new container, and removes them |
 | `sway.sh` | in the container: two outputs, 2560x1600 at 150% and 2560x1080 at 100%; Print, a selection across both, an arrow, a text, two numbered steps and a blur over a terminal's text, Shift+Return; the saved image's size in pixels, the same PNG on the clipboard, the blur's effect on the text, the activity log; Shift+Print at the display's native size; Alt+Print on the focused window; an agent refused; a shortcut recorded in Settings, Keyboard; nothing while the screen is locked |
 | `niri.sh` | in the container: niri nested in a headless sway at 150%; Print, Shift+Print and Alt+Print from the shipped shortcuts include, a drag, the display copied and saved at its native size |
 | `input/` | a virtual pointer and keyboard (the daemon's `internal/wlvirt`, a standard keymap): drags, clicks and keys through the compositor |
 | `png.py` | the size of a PNG, the deviation of luminance in an area, pixels of a color |
+
+Result of the run for this change: sway 33 checks passed, niri 13 passed.
+
+![The tool across a 150% and a 100% display](../../media/screenshot/01-annotate-across-displays.webp)
 
 ```sh
 lab/screenshot/run.sh build/screenshot

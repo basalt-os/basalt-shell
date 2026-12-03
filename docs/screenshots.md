@@ -122,8 +122,8 @@ Quickshell 0.2.1):
 | | Flameshot 14.0 (Fedora) | satty | swappy 1.5.1 (Fedora) | the shell's own overlay |
 |---|---|---|---|---|
 | Select then draw in the same frozen frame | yes, where it works | no: grim and slurp first, then its own window (fullscreen option) | no: a separate editor window | yes |
-| Several displays at different scales | one window per screen through the portal or grim; known problems on wlroots compositors with several outputs and fractional scales | grim captures the whole layout at the highest scale (the 100% display scaled up), one window on one display | the same | each display at its native resolution, selection across them |
-| sway and niri, no GNOME or KDE portal | needs a screenshot portal or its grim adapter; known to be unreliable on sway | yes | yes | yes |
+| Several displays at different scales | not run in this evaluation; on wlroots compositors it captures through its grim adapter or a portal and is reported unreliable on sway, above all with several outputs and fractional scales | grim captures the whole layout at the highest scale (the 100% display scaled up), one window on one display | the same | each display at its native resolution, selection across them |
+| sway and niri, no GNOME or KDE portal | needs a screenshot portal or its grim adapter | yes | yes | yes |
 | Keyboard | partial | good | partial | every action has a key; Tab reaches the toolbar |
 | Looks like the shell | Qt theme | GTK 4 and libadwaita | GTK 3 | the design tokens |
 | Packaging | in Fedora | not in Fedora 44 (would need a Basalt package, Rust) | in Fedora | in this repository |
@@ -133,6 +133,6 @@ The shell's own overlay was chosen: it is the only one that keeps the
 flameshot flow (select and draw in one frozen picture) on sway and niri,
 across displays at different scales, at native pixels, with the
 keyboard, in the shell's look, with no new dependency. The cost is
-maintenance of about 1,500 lines (QML, JavaScript and Go) with unit
+maintenance of about 3,500 lines (QML, JavaScript and Go) with unit
 tests on both sides and a lab run (`lab/screenshot`). grim and
 wl-clipboard, already in the session, do the capture and the clipboard.
