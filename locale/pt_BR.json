@@ -1784,9 +1784,6 @@
  "Nothing is deleted or replaced. Say \"undo\" afterwards to put the files back.": [
   "Nada é apagado nem substituído. Diga \"desfazer\" depois para devolver os arquivos."
  ],
- "Nothing needs to be done now: a coming update of Basalt OS brings it, and the open driver keeps your hardware working.": [
-  "Nada precisa ser feito agora: uma próxima atualização do Basalt OS traz isso, e o driver aberto mantém seu hardware funcionando."
- ],
  "Nothing runs unless you confirm. Your decision goes to the approvals queue and is recorded.": [
   "Nada é executado sem a sua confirmação. Sua decisão vai para a fila de aprovações e fica registrada."
  ],
@@ -1908,9 +1905,6 @@
  ],
  "Optional tools from OpenBasalt, such as Samba Conductor.": [
   "Ferramentas opcionais da OpenBasalt, como o Samba Conductor."
- ],
- "Or use the preview builds of the driver, below.": [
-  "Ou use as versões de teste do driver, abaixo."
  ],
  "Orange": [
   "Laranja"
@@ -3293,6 +3287,9 @@
  "Use the Basalt login screen from the next restart?": [
   "Usar a tela de login do Basalt a partir do próximo reinício?"
  ],
+ "Use the preview builds of the driver, below.": [
+  "Use as versões de teste do driver, abaixo."
+ ],
  "Use the system's layouts": [
   "Usar os layouts do sistema"
  ],
@@ -3331,6 +3328,9 @@
  ],
  "Volume %1%": [
   "Volume %1%"
+ ],
+ "Wait until it is published: this page offers the driver then, and the open driver keeps your hardware working meanwhile.": [
+  "Espere a publicação: esta página oferece o driver quando ele sair, e o driver aberto mantém seu hardware funcionando enquanto isso."
  ],
  "Waiting for authentication": [
   "Esperando a autenticação"

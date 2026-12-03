@@ -143,10 +143,10 @@ ColumnLayout {
         case "wait-module": return Tr.t("Each new kernel gets its signed NVIDIA module a little after Fedora publishes it. Check again in a day or two; the open driver keeps the screen working until then.");
         case "older-kernel": return Tr.t("Advanced: kernel %1, also installed, already has a module. Start it from the boot menu, remove the newer kernel (%2), then install from here.").arg(pg.older_kernel).arg((pg.newer_kernels || []).join(", "));
         case "remove-newer": return Tr.t("Advanced: remove kernel %1 first, then install from here.").arg((pg.newer_kernels || []).join(", "));
-        case "wait-publish": return Tr.t("Nothing needs to be done now: a coming update of Basalt OS brings it, and the open driver keeps your hardware working.");
+        case "wait-publish": return Tr.t("Wait until it is published: this page offers the driver then, and the open driver keeps your hardware working meanwhile.");
         case "check-network": return Tr.t("Check the internet connection, then check again.");
         case "report-packaging": return Tr.t("This is a problem of Basalt OS's packages, not of this computer. Check again later.");
-        case "enable-testing": return Tr.t("Or use the preview builds of the driver, below.");
+        case "enable-testing": return Tr.t("Use the preview builds of the driver, below.");
         }
         return "";
     }
