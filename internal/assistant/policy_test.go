@@ -63,7 +63,8 @@ func TestReadHelperRunsNoRPMOrDNF(t *testing.T) {
 		}
 	}
 	// Only the cached drivers forms are offered.
-	for _, form := range []string{`"--json --cached"`, `"rollback --json --cached"`, `"install nvidia --json --cached"`} {
+	for _, form := range []string{`"--json --cached"`, `"rollback --json --cached"`, `"install nvidia --json --cached"`,
+		`"remove nvidia --json --cached"`, `"mok --json --cached"`, `"progress --json"`} {
 		if !strings.Contains(string(b), form) {
 			t.Errorf("assistant-read lacks the drivers form %s", form)
 		}
