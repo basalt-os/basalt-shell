@@ -181,7 +181,11 @@ echo "== Under the frozen frame: the grid, the dock and the launcher keys wait"
 # the dock's key would start an app, the launcher would open over it.
 swaymsg '[app_id="foot"] focus' >/dev/null
 sleep 0.5
-before=$(basalt-shell ctl desktop 2>/dev/null | jq -c '.windows[] | select(.focused) | .rect')
+# The terminal by id: while the tool holds the keyboard no window has
+# the focus.
+wid=$(basalt-shell ctl desktop 2>/dev/null | jq -r '.windows[] | select(.focused) | .id')
+wrect() { basalt-shell ctl desktop 2>/dev/null | jq -c --arg id "$wid" '.windows[] | select(.id == $id) | .rect'; }
+before=$(wrect)
 nwin=$(basalt-shell ctl desktop 2>/dev/null | jq '.windows | length')
 P "key print"
 check '[ "$(st .phase)" = select ]' "Print opens the tool"
@@ -189,7 +193,7 @@ P "key super+kp_home"
 sleep 1
 check '[ "$(basalt-shell ctl grid.state 2>/dev/null | jq -r .active)" != true ]' "Super+KP_Home: no grid hint over the tool"
 check '[ "$(swaymsg -t get_binding_state -r | jq -r .name)" = default ]' "sway is back in the default mode"
-check '[ "$(basalt-shell ctl desktop 2>/dev/null | jq -c ".windows[] | select(.focused) | .rect")" = "$before" ]' "the window under the frozen picture did not move ($before)"
+check '[ -n "$before" ] && [ "$(wrect)" = "$before" ]' "the window under the frozen picture did not move ($before, now $(wrect))"
 P "key super+space"
 P "key super+alt+1"
 sleep 1.5
@@ -200,7 +204,7 @@ grab -o HEADLESS-1 /out/shot-10-keys-under-tool.png
 k Escape
 check '[ "$(st .phase)" = idle ]' "Escape closes it"
 P "key super+kp_home"
-check '[ "$(basalt-shell ctl desktop 2>/dev/null | jq -c ".windows[] | select(.focused) | .rect")" != "$before" ]' "with the tool closed, Super+KP_Home places the window again"
+check '[ "$(wrect)" != "$before" ]' "with the tool closed, Super+KP_Home places the window again ($(wrect))"
 sleep 1.6
 swaymsg -q '[app_id="foot"] focus'
 ui shell window normal >/dev/null
