@@ -27,6 +27,7 @@ check() {
   fail=$((fail + 1)); echo "FAIL  $2"
 }
 running() { grep -qlx "$1" /proc/[0-9]*/comm 2>/dev/null; }
+[ -x /tmp/input ] || (cd /tmp/src && GOTOOLCHAIN=local go build -o /tmp/input ./lab/screenshot/input) || { echo "FAIL  the lab input helper does not build"; exit 1; }
 
 echo "== Stop the sway session, start niri nested in a headless sway"
 export WAYLAND_DISPLAY=wayland-1
@@ -60,6 +61,12 @@ st() { ui screenshot state | jq -r "$1"; }
 # Input through the host sway (its layout: the one 1920x1200 output).
 H() { printf '%s\n' "$@" | WAYLAND_DISPLAY=$HOST /tmp/input 1920 1200 2>/dev/null; sleep 0.5; }
 k() { local c; for c in "$@"; do H "key $c"; done; }
+# A keyboard kept on the host for the whole run: niri's window gets the
+# keyboard focus and a keymap once, before the first key.
+WAYLAND_DISPLAY=$HOST wtype -k XF86WakeUp -s 900000 -k XF86WakeUp &
+keeper=$!
+trap 'kill $keeper 2>/dev/null' EXIT
+sleep 1
 read -r nx ny < <(swaymsg -t get_tree | jq -r '.. | select(.app_id? == "niri") | .rect | "\(.x) \(.y)"')
 echo "      niri's window at $nx,$ny in the host"
 
@@ -77,13 +84,14 @@ check '[ "$(st .phase)" = idle ]' "Escape cancels"
 echo "== Print, Space, Return"
 k print
 check '[ "$(st .phase)" = select ]' "Print again"
+[ -n "$frame" ] || frame=$(head -c 40 "$XDG_RUNTIME_DIR"/basalt-shell/shot/*/0.ppm 2>/dev/null | sed -n 2p)
 k space
 check '[ "$(st .phase)" = edit ]' "Space selects the whole display"
 WAYLAND_DISPLAY=$HOST grim /out/niri-02-display.png
 k return
 sleep 1.5
 wl-paste --type image/png >/tmp/niri-clip.png 2>/dev/null
-check '[ "$(png size /tmp/niri-clip.png 2>/dev/null)" = "$frame" ]' "Return copies the display at its native size ($(png size /tmp/niri-clip.png 2>/dev/null))"
+check '[ -n "$frame" ] && [ "$(png size /tmp/niri-clip.png 2>/dev/null)" = "$frame" ]' "Return copies the display at its native size ($(png size /tmp/niri-clip.png 2>/dev/null))"
 
 echo "== Shift+Print, Ctrl+S"
 before=$(ls "$shots" 2>/dev/null | wc -l)
@@ -92,7 +100,7 @@ check '[ "$(st .phase)" = edit ]' "Shift+Print opens on the whole display"
 k ctrl+s
 check '[ "$(ls "$shots" 2>/dev/null | wc -l)" = $((before + 1)) ]' "Ctrl+S saves a file"
 f=$(ls -t "$shots"/*.png 2>/dev/null | head -1)
-check '[ "$(png size "$f" 2>/dev/null)" = "$frame" ]' "the file has the display's native size ($(png size "$f" 2>/dev/null))"
+check '[ -n "$frame" ] && [ "$(png size "$f" 2>/dev/null)" = "$frame" ]' "the file has the display's native size ($(png size "$f" 2>/dev/null))"
 
 echo "== Alt+Print, Escape"
 k alt+print

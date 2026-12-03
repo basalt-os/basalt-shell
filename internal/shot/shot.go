@@ -119,11 +119,13 @@ func PlanFor(outs []Output, sel RectF) (Plan, error) {
 	}
 	var ref *Output
 	var kx, ky float64
+	touched := 0
 	for i := range outs {
 		o := &outs[i]
 		if o.Width <= 0 || o.Height <= 0 || !sel.intersects(o.Rect) {
 			continue
 		}
+		touched++
 		fx, fy := o.factors()
 		if ref == nil || fx > kx+1e-9 {
 			ref, kx, ky = o, fx, fy
@@ -135,6 +137,12 @@ func PlanFor(outs []Output, sel RectF) (Plan, error) {
 	snap := func(origin int, v, k float64) float64 { return math.Round((v - float64(origin)) * k) }
 	px0, px1 := snap(ref.Rect.X, sel.X, kx), snap(ref.Rect.X, sel.X+sel.W, kx)
 	py0, py1 := snap(ref.Rect.Y, sel.Y, ky), snap(ref.Rect.Y, sel.Y+sel.H, ky)
+	if touched == 1 {
+		// On one display, the image never reaches past its frame (niri
+		// reports 1171 pixels at 1.5 as 781 logical pixels, not 780.67).
+		px0, px1 = math.Max(px0, 0), math.Min(px1, float64(ref.Width))
+		py0, py1 = math.Max(py0, 0), math.Min(py1, float64(ref.Height))
+	}
 	p := Plan{Width: int(px1 - px0), Height: int(py1 - py0), Scale: kx, ScaleY: ky, Ref: ref.Name,
 		X0: float64(ref.Rect.X) + px0/kx, Y0: float64(ref.Rect.Y) + py0/ky}
 	if p.Width < 1 {

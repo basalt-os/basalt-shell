@@ -351,3 +351,16 @@ func TestComposeClosesSeam(t *testing.T) {
 		t.Fatal("the gap under the shorter display was filled")
 	}
 }
+
+// niri rounds the logical size up: a whole display is still exactly its
+// frame.
+func TestPlanWholeDisplayIsTheFrame(t *testing.T) {
+	outs := []Output{{Name: "winit", Rect: compositor.Rect{W: 1277, H: 781}, Scale: 1.5, Width: 1916, Height: 1171}}
+	p, err := PlanFor(outs, RectF{W: 1277, H: 781})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Width != 1916 || p.Height != 1171 {
+		t.Fatalf("plan %dx%d, want the frame's 1916x1171", p.Width, p.Height)
+	}
+}

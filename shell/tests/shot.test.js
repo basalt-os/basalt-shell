@@ -31,6 +31,9 @@ test("the plan matches the daemon's (internal/shot TestPlan*)", () => {
   p = S.plan(desk, { x: 100.3, y: 50.2, width: 200, height: 100 });
   assert.equal(p.x0, 150 / 1.5);
   assert.equal(S.plan(desk, { x: 9000, y: 9000, width: 10, height: 10 }), null);
+  // niri: 1171 pixels at 1.5 reported as 781 logical pixels.
+  p = S.plan([{ name: "winit", rect: { x: 0, y: 0, width: 1277, height: 781 }, scale: 1.5, width: 1916, height: 1171 }], { x: 0, y: 0, width: 1277, height: 781 });
+  assert.deepEqual([p.width, p.height], [1916, 1171]);
   assert.equal(S.plan(desk, { x: 5, y: 5, width: 0, height: 5 }), null);
 });
 

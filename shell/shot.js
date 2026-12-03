@@ -89,16 +89,21 @@ function factor(o) {
 // display's pixel grid. Shown next to the selection.
 function plan(outputs, sel) {
     if (!sel || sel.width < 1 || sel.height < 1) return null;
-    var ref = null, k = 0;
+    var ref = null, k = 0, touched = 0;
     for (var i = 0; i < outputs.length; i++) {
         var o = outputs[i];
         if (!o.width || !intersects(sel, o.rect)) continue;
+        touched++;
         var f = factor(o);
         if (!ref || f > k + 1e-9) { ref = o; k = f; }
     }
     if (!ref) return null;
     var px0 = Math.round((sel.x - ref.rect.x) * k), px1 = Math.round((sel.x + sel.width - ref.rect.x) * k);
     var py0 = Math.round((sel.y - ref.rect.y) * k), py1 = Math.round((sel.y + sel.height - ref.rect.y) * k);
+    if (touched === 1) {
+        px0 = Math.max(px0, 0); px1 = Math.min(px1, ref.width);
+        py0 = Math.max(py0, 0); py1 = Math.min(py1, ref.height);
+    }
     return { width: Math.max(1, px1 - px0), height: Math.max(1, py1 - py0), scale: k, scale_y: k,
              x0: ref.rect.x + px0 / k, y0: ref.rect.y + py0 / k, ref: ref.name };
 }
