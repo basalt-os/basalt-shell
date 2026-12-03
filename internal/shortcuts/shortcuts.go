@@ -209,6 +209,9 @@ func init() {
 		"Super+Shift+Up", "Super+Shift+Down", "Super+Shift+Left", "Super+Shift+Right",
 		"Super+Shift+E", "Super+Shift+Escape", "Super+Shift+Space", "Super+Shift+Return", "Super+Shift+BackSpace",
 		"Alt+Tab", "Ctrl+Alt+Tab",
+		// The dock's first nine icons.
+		"Super+Alt+1", "Super+Alt+2", "Super+Alt+3", "Super+Alt+4", "Super+Alt+5",
+		"Super+Alt+6", "Super+Alt+7", "Super+Alt+8", "Super+Alt+9",
 		// The kernel and X's own combinations.
 		"Ctrl+Alt+Delete", "Ctrl+Alt+BackSpace",
 	} {
