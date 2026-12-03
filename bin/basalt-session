@@ -253,6 +253,7 @@ fi
 # environment instead of reusing ones bound to a dead display.
 session_end() {
   [ "${BASALT_NESTED:-0}" = 1 ] && return
+  systemctl --user stop basalt-shell-ui.service basalt-shelld.service 2>/dev/null
   systemctl --user stop basalt-session.target graphical-session.target 2>/dev/null
   systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-gtk.service \
     xdg-desktop-portal-wlr.service xdg-desktop-portal-gnome.service 2>/dev/null

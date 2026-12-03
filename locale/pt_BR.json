@@ -5,9 +5,6 @@
  " px unit": [
   " px/unid."
  ],
- "%1 (%2)": [
-  "%1 (%2)"
- ],
  "%1 (%2), on this computer": [
   "%1 (%2), neste computador"
  ],
@@ -622,6 +619,9 @@
  ],
  "Basalt shell %1 (prototype)": [
   "Basalt shell %1 (protótipo)"
+ ],
+ "Basalt shell was updated. Restart the shell to finish.": [
+  "O Basalt shell foi atualizado. Reinicie o shell para concluir."
  ],
  "Basalt testing": [
   "Basalt em teste"
@@ -1568,6 +1568,9 @@
  "Last resort for apps without a typed action: ask the person for a time-limited control session in which this agent may see the screen and use a virtual keyboard and pointer. The shell shows that an agent is in control and the person can stop it at any time.": [
   "Último recurso para aplicativos sem uma ação tipada: pede à pessoa uma sessão de controle com tempo limitado, em que este agente pode ver a tela e usar um teclado e um ponteiro virtuais. O shell mostra que um agente está no controle e a pessoa pode pará-lo a qualquer momento."
  ],
+ "Later": [
+  "Depois"
+ ],
  "Launch %s (%s)": [
   "Abrir %s (%s)"
  ],
@@ -2167,6 +2170,12 @@
  "Panel position": [
   "Posição do painel"
  ],
+ "Panel shown on %s": [
+  "Painel mostrado em %s"
+ ],
+ "Panel shows on": [
+  "Painel aparece em"
+ ],
  "Panel style": [
   "Estilo do painel"
  ],
@@ -2454,8 +2463,14 @@
  "Restart the computer now?": [
   "Reiniciar o computador agora?"
  ],
+ "Restart the shell": [
+  "Reiniciar o shell"
+ ],
  "Restart to finish": [
   "Reinicie para terminar"
+ ],
+ "Restarting the shell. Your windows stay open.": [
+  "Reiniciando o shell. Suas janelas continuam abertas."
  ],
  "Restarting to install updates": [
   "Reiniciando para instalar as atualizações"
@@ -3044,6 +3059,9 @@
  ],
  "The check for updates could not reach every repository: %s": [
   "A verificação de atualizações não alcançou todos os repositórios: %s"
+ ],
+ "The chosen display is not connected: the panel shows on every display until it is back.": [
+  "A tela escolhida não está conectada: o painel aparece em todas as telas até ela voltar."
  ],
  "The compositor did not take them: %1": [
   "O compositor não aceitou: %1"
@@ -3919,6 +3937,9 @@
  ],
  "downloading": [
   "baixando"
+ ],
+ "every display": [
+  "todas as telas"
  ],
  "float %s": [
   "flutuar %s"

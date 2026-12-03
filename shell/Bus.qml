@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "build.js" as Build
+import "shellupdate.js" as SU
 
 // Connection to the basalt-shell daemon (newline-delimited JSON over a
 // Unix socket). The UI takes the "ui" role: it receives events (desktop,
@@ -51,6 +53,19 @@ Singleton {
     // The dock (Dock.qml): settings, pins and items, from the daemon.
     // The window grid's hint while a keypad sequence goes on (GridOverlay.qml).
     property var grid: ({ active: false })
+    // Where the panel shows (panel.state: outputs, the person's choice and
+    // the displays to choose from, with their names).
+    property var panel: ({ display: "", outputs: [], choices: [], fallback: false })
+    // The shell was upgraded under the running session, or this UI and
+    // the daemon come from different packages (shellupdate.js): the
+    // update notice asks for a restart (basalt-shell-ui restart).
+    property var update: null
+    property bool unknownOpSeen: false
+    readonly property string uiVersion: Build.version
+    readonly property bool restartNeeded: SU.pending(uiVersion, version, update, unknownOpSeen)
+    // The one message for a UI newer than its daemon, in place of the
+    // daemon's raw "unknown op" error.
+    readonly property string restartMessage: Tr.t("Basalt shell was updated. Restart the shell to finish.")
     property var dock: ({ visibility: "off", position: "bottom", icon_size: 48, display: "", items: [], pins: [], frequent: [] })
 
     signal notify(var data)           // notification.show from an agent
@@ -80,7 +95,16 @@ Singleton {
             return;
         }
         const id = bus._next++;
-        if (cb) bus._callbacks[id] = cb;
+        // An older daemon than this UI does not know the operation: ask
+        // for a restart instead of showing its raw error.
+        bus._callbacks[id] = (ok, res) => {
+            if (!ok && SU.unknownOp(res)) {
+                console.warn("basalt-shell:", res, "(the daemon is older than the UI)");
+                bus.unknownOpSeen = true;
+                res = bus.restartMessage;
+            }
+            if (cb) cb(ok, res);
+        };
         sock.write(JSON.stringify({ id: id, op: op, args: args || {} }) + "\n");
         sock.flush();
     }
@@ -270,6 +294,8 @@ Singleton {
             case "keyboard": bus.keyboard = m.data || ({ labels: [], current: 0, live: false, names: [] }); break;
             case "dock": if (m.data) bus.dock = m.data; break;
             case "grid": bus.grid = m.data || ({ active: false }); break;
+            case "panel": if (m.data) bus.panel = m.data; break;
+            case "update": bus.update = m.data || null; break;
             }
             return;
         }
@@ -281,7 +307,8 @@ Singleton {
     }
 
     function _onConnected() {
-        call("hello", { role: "ui", client: "quickshell" }, (ok, res) => {
+        bus.unknownOpSeen = false;
+        call("hello", { role: "ui", client: "quickshell", version: bus.uiVersion }, (ok, res) => {
             if (!ok) {
                 // Without the ui role the shell cannot confirm anything:
                 // reconnect and ask again in a moment.
@@ -311,6 +338,8 @@ Singleton {
             bus.gate = s.gate || ({ present: false, enforce: [] });
             bus.keyboard = s.keyboard || ({ labels: [], current: 0, live: false, names: [] });
             if (s.dock) bus.dock = s.dock;
+            bus.panel = s.panel || ({ display: "", outputs: [], choices: [], fallback: false });
+            bus.update = s.update || null;
             bus.ready = true;
             // Connect to the approval gate now, not on the first decision.
             GateBus.ensure();

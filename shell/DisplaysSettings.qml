@@ -134,6 +134,8 @@ ColumnLayout {
         return out;
     }
     function nameOf(d) {
+        // The daemon's name (display.Labels), the same on every page.
+        if (d.label) return d.label;
         if (d.internal) return Tr.t("Built-in display");
         const parts = [d.make, d.model].filter(x => x && x !== "Unknown");
         return parts.length > 0 ? parts.join(" ") : d.name;

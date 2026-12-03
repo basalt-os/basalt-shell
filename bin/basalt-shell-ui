@@ -1,10 +1,221 @@
 #!/bin/bash
-# Run the Basalt shell UI (Quickshell), or talk to a running one:
-#   basalt-shell-ui                      start the shell (through the UI launcher,
-#                                        which enters the shell UI's SELinux domain)
+# Run the Basalt shell UI (Quickshell), start or restart the shell, or talk
+# to a running UI:
+#   basalt-shell-ui                      start the UI alone (through the UI launcher,
+#                                        which enters the shell UI's SELinux domain);
+#                                        refused when a UI already runs on this display
+#   basalt-shell-ui start                start the daemon and the UI for this session
+#                                        (the compositor's configuration runs it)
+#   basalt-shell-ui restart              stop the running daemon and UI and start the
+#                                        installed ones, in this session, windows untouched
 #   basalt-shell-ui ipc call shell toggle launcher
+#
+# In a desktop session the daemon and the UI run as the user units
+# basalt-shelld.service and basalt-shell-ui.service, with the session's
+# environment (written to $XDG_RUNTIME_DIR/basalt-session/shell.env): a
+# restart is a unit restart, and a UI or daemon that crashes comes back
+# (at most 5 times a minute). Nested and headless sessions, and systems
+# without a user manager, run them as plain processes (BASALT_SHELL_NO_UNITS=1
+# does the same).
 set -eu
 self=$(dirname "$(readlink -f "$0")")
+me=$(readlink -f "$0")
+units="basalt-shelld.service basalt-shell-ui.service"
+
+say() { printf 'basalt-shell-ui: %s\n' "$*" >&2; }
+log() {
+  say "$@"
+  command -v logger >/dev/null 2>&1 && logger -t basalt-shell-ui -- "$*" 2>/dev/null
+  return 0
+}
+
+launcher() {
+  for l in "$self/../libexec/basalt-shell/basalt-shell-ui-launch" /usr/local/libexec/basalt-shell/basalt-shell-ui-launch /usr/libexec/basalt-shell/basalt-shell-ui-launch; do
+    if [ -x "$l" ]; then echo "$l"; return 0; fi
+  done
+  return 1
+}
+daemon() {
+  for d in "$self/basalt-shelld" /usr/local/bin/basalt-shelld /usr/bin/basalt-shelld; do
+    if [ -x "$d" ]; then echo "$d"; return 0; fi
+  done
+  command -v basalt-shelld
+}
+
+# The user units fit this session: a desktop session (not nested, not
+# headless) with a user manager that knows them. A package installed
+# under the running manager is not loaded until a reload.
+units_usable() {
+  [ "${BASALT_NESTED:-0}" != 1 ] && [ "${BASALT_HEADLESS:-0}" != 1 ] && [ "${BASALT_SHELL_NO_UNITS:-0}" != 1 ] || return 1
+  command -v systemctl >/dev/null 2>&1 || return 1
+  systemctl --user show-environment >/dev/null 2>&1 || return 1
+  local u
+  for u in $units; do
+    if [ "$(systemctl --user show -p LoadState --value "$u" 2>/dev/null)" != loaded ]; then
+      systemctl --user daemon-reload 2>/dev/null || return 1
+      [ "$(systemctl --user show -p LoadState --value "$u" 2>/dev/null)" = loaded ] || return 1
+    fi
+  done
+  return 0
+}
+
+envfile() { echo "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is not set}/basalt-session/shell.env"; }
+
+# write_env SRC: the units' environment file from a NUL separated
+# environment (/proc/PID/environ, or this process's): what the compositor
+# gave the shell, minus what belongs to one process or service.
+write_env() {
+  local src=$1 out tmp kv k v
+  out=$(envfile)
+  mkdir -p "${out%/*}"
+  tmp=$(mktemp "$out.XXXXXX")
+  chmod 600 "$tmp"
+  while IFS= read -r -d '' kv; do
+    k=${kv%%=*}
+    v=${kv#*=}
+    [[ $k =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    case $k in
+      _ | SHLVL | PWD | OLDPWD | NOTIFY_SOCKET | INVOCATION_ID | JOURNAL_STREAM | MANAGERPID | MANAGERPIDFDID | \
+        SYSTEMD_EXEC_PID | LISTEN_* | WATCHDOG_* | MAINPID | MEMORY_PRESSURE_* | TRIGGER_* | MONITOR_* | \
+        BASALT_SHELL_WATCH | QS_* | LD_*) continue ;;
+    esac
+    v=${v//\\/\\\\}; v=${v//\"/\\\"}; v=${v//\`/\\\`}; v=${v//\$/\\\$}
+    printf '%s="%s"\n' "$k" "$v" >>"$tmp"
+  done <"$src"
+  mv -f "$tmp" "$out"
+}
+
+# Processes of this user's shell on this display that no unit runs (a
+# session started before the units, or nested): comm, display.
+plain_pids() {
+  local comm=$1 disp=$2 pid
+  for pid in $(pgrep -u "$(id -u)" -x "$comm" 2>/dev/null); do
+    [ "$pid" = $$ ] && continue
+    grep -qs -e 'basalt-shell-ui\.service' -e 'basalt-shelld\.service' "/proc/$pid/cgroup" && continue
+    tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qx "WAYLAND_DISPLAY=$disp" || continue
+    tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qx "BASALT_HEADLESS=1" && [ "${BASALT_HEADLESS:-0}" != 1 ] && continue
+    echo "$pid"
+  done
+}
+
+# stop_pid PID COMM...: SIGTERM, wait up to 5 s, then SIGKILL; only while
+# the PID is still one of these programs (never another process that got
+# the number since).
+stop_pid() {
+  local pid=$1 i c; shift
+  is_it() { c=$(cat "/proc/$pid/comm" 2>/dev/null) || return 1; local n; for n in "$@"; do [ "$c" = "$n" ] && return 0; done; return 1; }
+  is_it "$@" || return 0
+  kill -TERM "$pid" 2>/dev/null || return 0
+  for i in $(seq 1 50); do is_it "$@" || return 0; sleep 0.1; done
+  kill -KILL "$pid" 2>/dev/null || true
+  for i in $(seq 1 20); do is_it "$@" || return 0; sleep 0.1; done
+}
+
+# Starts the daemon and the UI as plain processes with the environment in
+# SRC (NUL separated), detached from the caller.
+start_plain() {
+  local src=$1 d l
+  local -a envs=()
+  mapfile -d '' envs <"$src"
+  d=$(daemon) || { say "basalt-shelld not found"; return 1; }
+  l=$(launcher) || { say "basalt-shell-ui-launch not found"; return 1; }
+  setsid -f env -i "${envs[@]}" "$d" </dev/null >/dev/null 2>&1
+  # The UI connects again until the daemon's socket is there.
+  setsid -f env -i "${envs[@]}" "$l" </dev/null >/dev/null 2>&1
+}
+
+case "${1:-}" in
+  start)
+    # The session's start (sway's exec, niri's spawn-at-startup).
+    if units_usable; then
+      env -0 >"$(envfile).src"
+      write_env "$(envfile).src"
+      rm -f "$(envfile).src"
+      # A crash loop of an earlier session is forgotten; an earlier
+      # session's shell gets this session's environment.
+      # shellcheck disable=SC2086 # unit names
+      systemctl --user reset-failed $units 2>/dev/null || true
+      # shellcheck disable=SC2086
+      if systemctl --user restart $units; then exit 0; fi
+      log "the shell's user units did not start; starting the shell directly"
+    fi
+    d=$(daemon) || { say "basalt-shelld not found"; exit 1; }
+    "$d" &
+    l=$(launcher) || { say "basalt-shell-ui-launch not found"; exit 1; }
+    exec "$l"
+    ;;
+  restart)
+    disp=${WAYLAND_DISPLAY:-}
+    if [ -z "$disp" ]; then
+      say "WAYLAND_DISPLAY is not set: run this inside the session"
+      exit 2
+    fi
+    ui_pids=$(plain_pids quickshell "$disp"; plain_pids qs "$disp")
+    d_pids=$(plain_pids basalt-shelld "$disp")
+    src=${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is not set}/basalt-session/restart.env
+    mkdir -p "${src%/*}"
+    # The session's environment: the running daemon's (what the
+    # compositor gave it), else this command's.
+    first_d=$(echo "$d_pids" | head -n 1)
+    if [ -n "$first_d" ] && cat "/proc/$first_d/environ" >"$src" 2>/dev/null && [ -s "$src" ]; then :; else env -0 >"$src"; fi
+    if units_usable; then
+      # Units: the environment the units start with. A session whose
+      # shell already runs as units keeps the file written at its start,
+      # unless this command has a more complete one.
+      if [ -n "$d_pids$ui_pids" ] || [ ! -s "$(envfile)" ]; then write_env "$src"; fi
+      mode=units
+    else
+      mode=plain
+    fi
+    # The rest runs outside this command's process tree: it stops the UI
+    # that may have started it.
+    # shellcheck disable=SC2086 # PID lists
+    set -- __restart-apply "$mode" "$src" $ui_pids -- $d_pids
+    if [ "$mode" = units ] && command -v systemd-run >/dev/null 2>&1; then
+      if systemd-run --user --quiet --collect --unit=basalt-shell-restart -- "$me" "$@" 2>/dev/null; then
+        say "restarting the shell (daemon and UI); windows stay open"
+        exit 0
+      fi
+      if systemctl --user is-active -q basalt-shell-restart.service 2>/dev/null; then
+        say "a restart is already running"
+        exit 0
+      fi
+    fi
+    setsid -f "$me" "$@" </dev/null >/dev/null 2>&1
+    say "restarting the shell (daemon and UI); windows stay open"
+    exit 0
+    ;;
+  __restart-apply)
+    # __restart-apply MODE ENVSRC UI_PIDS... -- DAEMON_PIDS...
+    mode=$2 src=$3
+    shift 3
+    uis=() ds=() seen=0
+    for a in "$@"; do
+      if [ "$a" = -- ]; then seen=1; continue; fi
+      if [ $seen = 0 ]; then uis+=("$a"); else ds+=("$a"); fi
+    done
+    # The UI first (it talks to the daemon), then the daemon.
+    for p in "${uis[@]}"; do stop_pid "$p" quickshell qs; done
+    for p in "${ds[@]}"; do stop_pid "$p" basalt-shelld; done
+    if [ "$mode" = units ]; then
+      # shellcheck disable=SC2086 # unit names
+      systemctl --user reset-failed $units 2>/dev/null || true
+      # One transaction: the UI stops before the daemon, the daemon
+      # starts before the UI (After= in basalt-shell-ui.service).
+      # shellcheck disable=SC2086
+      if systemctl --user restart $units; then
+        log "shell restarted (user units)"
+        rm -f "$src"
+        exit 0
+      fi
+      log "the shell's user units did not start; starting the shell directly"
+    fi
+    start_plain "$src"
+    log "shell restarted"
+    rm -f "$src"
+    exit 0
+    ;;
+esac
 if [ "${1:-}" = ipc ]; then
   qml=${BASALT_SHELL_QML:-}
   if [ -z "$qml" ]; then
@@ -26,8 +237,5 @@ if [ "${1:-}" = ipc ]; then
   fi
   exec "$qs" -p "$qml" ipc --any-display "$@"
 fi
-for l in "$self/../libexec/basalt-shell/basalt-shell-ui-launch" /usr/local/libexec/basalt-shell/basalt-shell-ui-launch /usr/libexec/basalt-shell/basalt-shell-ui-launch; do
-  if [ -x "$l" ]; then exec "$l"; fi
-done
-echo "basalt-shell-ui: basalt-shell-ui-launch not found" >&2
-exit 1
+l=$(launcher) || { echo "basalt-shell-ui: basalt-shell-ui-launch not found" >&2; exit 1; }
+exec "$l"

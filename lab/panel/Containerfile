@@ -1,0 +1,16 @@
+# The dev image (scripts/dev/Containerfile) with systemd as init: a user
+# manager for the shell's user units (basalt-shelld.service,
+# basalt-shell-ui.service), so a restart, a crash and a second session
+# run as they do on a desktop. The user basalt lingers, so its manager
+# starts at boot.
+ARG BASE=localhost/basalt-shell-dev:44
+FROM ${BASE}
+USER root
+RUN dnf -y install --setopt=install_weak_deps=False systemd systemd-udev dbus-broker psmisc && dnf clean all \
+    && mkdir -p /var/lib/systemd/linger && touch /var/lib/systemd/linger/basalt \
+    && systemctl mask systemd-udevd.service systemd-udev-trigger.service getty@tty1.service console-getty.service \
+       systemd-resolved.service systemd-networkd.service 2>/dev/null || true \
+    && mkdir -p /etc/systemd/system/user@.service.d \
+    && printf '[Service]\nEnvironment=XDG_RUNTIME_DIR=/run/user/%%i\n' >/etc/systemd/system/user@.service.d/runtime-dir.conf
+STOPSIGNAL SIGRTMIN+3
+CMD ["/usr/sbin/init"]

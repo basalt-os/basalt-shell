@@ -69,7 +69,15 @@ window, middle click opens a new one, right click pins, unpins and shows
 the app's actions, Super+Alt+1 to 9 reach the first nine icons. Settings,
 Dock sets it always visible or hiding under windows, its edge, the icon
 size and the displays it shows on
-([docs/design.md](docs/design.md#dock)).
+([docs/design.md](docs/design.md#dock)). The panel shows on every display
+or on one (Settings, Appearance), and a display is named the same way on
+every page ("LG ULTRAWIDE", "Built-in display").
+
+In a desktop session the daemon and the UI run as user units: a crash
+brings them back, `basalt-shell-ui restart` restarts the shell without
+logging out (windows stay open), and after an update installed under a
+running session the shell asks for that restart instead of mixing old and
+new parts ([docs/design.md](docs/design.md#starting-restarting-and-updating-the-shell)).
 
 Print freezes every display and opens the screenshot tool: select an
 area (across displays at different scales, at their native pixels), a

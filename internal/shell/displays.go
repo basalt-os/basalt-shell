@@ -246,6 +246,11 @@ func (c *Core) DisplaysInfo(ctx context.Context) map[string]any {
 		return info
 	}
 	keys := display.Keys(ds)
+	ms := make([]display.Monitor, len(ds))
+	for i, d := range ds {
+		ms[i] = display.MonitorOf(d)
+	}
+	labels := display.Labels(ms)
 	list := make([]any, 0, len(ds))
 	for i, d := range ds {
 		mode := d.Mode
@@ -262,7 +267,7 @@ func (c *Core) DisplaysInfo(ctx context.Context) map[string]any {
 		_, saved := f.Latest(keys[i])
 		_, auto := defaults[d.Name]
 		list = append(list, map[string]any{
-			"name": d.Name, "key": keys[i], "make": d.Make, "model": d.Model, "serial": d.Serial,
+			"name": d.Name, "key": keys[i], "label": labels[i], "make": d.Make, "model": d.Model, "serial": d.Serial,
 			"internal": internal, "enabled": d.Enabled, "focused": d.Focused,
 			"mode": mode, "resolutions": display.Resolutions(d.Modes, mode),
 			"scale": d.Scale, "scales": display.Scales(mode, d.Scale),

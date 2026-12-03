@@ -46,7 +46,17 @@ ShellRoot {
         model: Quickshell.screens
         delegate: ShotOverlay {}
     }
+    UpdateNotice {}
 
-    // Make sure the singletons start with the shell.
-    Component.onCompleted: { Bus.connected; Notifs.unread; Ui.launcher; }
+    // Make sure the singletons start with the shell. Quickshell reloads
+    // its configuration when a file of it changes; an installed shell must
+    // not: dnf replaces the QML under a running session, and the new UI
+    // then talked to the old daemon. The launcher sets
+    // BASALT_SHELL_WATCH=1 only for a development tree (or
+    // BASALT_SHELL_DEV=1); the installed shell restarts as a whole
+    // (basalt-shell-ui restart, the update notice).
+    Component.onCompleted: {
+        Quickshell.watchFiles = Quickshell.env("BASALT_SHELL_WATCH") === "1";
+        Bus.connected; Notifs.unread; Ui.launcher;
+    }
 }

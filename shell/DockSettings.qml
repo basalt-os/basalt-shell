@@ -35,9 +35,12 @@ ColumnLayout {
     // An application's name and icon, from the dock's items (pins are
     // always there while installed).
     function itemOf(id) { return (st.items || []).find(i => i.id === id) || ({ id: id, name: id, icon: "" }); }
+    // The displays by connector, named like Settings, Displays and the
+    // panel's choice (the daemon's labels: Quickshell's screen model is
+    // the wl_output's, which sway reports as "Unknown").
     readonly property var screenList: {
         const list = Quickshell.screens, out = [];
-        for (let i = 0; i < list.length; i++) out.push({ name: list[i].name, model: list[i].model || "" });
+        for (let i = 0; i < list.length; i++) out.push({ name: list[i].name, label: Ui.screenLabel(list[i].name) });
         return out;
     }
 
@@ -109,7 +112,7 @@ ColumnLayout {
             model: page.screenList
             delegate: Btn {
                 required property var modelData
-                text: modelData.model ? Tr.t("%1 (%2)").arg(modelData.model).arg(modelData.name) : modelData.name
+                text: modelData.label
                 variant: "outline"
                 checkable: true
                 e2e: "dock-display-" + modelData.name
@@ -171,9 +174,18 @@ ColumnLayout {
     Txt {
         visible: page.status !== ""
         text: page.status
-        color: page.statusError ? Theme.danger : Theme.textMuted
+        // A daemon older than this page is not an error of the person's.
+        color: page.statusError && page.status !== Bus.restartMessage ? Theme.danger : Theme.textMuted
         wrapMode: Text.Wrap
         Layout.fillWidth: true
+    }
+    Btn {
+        visible: page.status === Bus.restartMessage
+        text: Tr.t("Restart the shell")
+        icon: "restart"
+        variant: "primary"
+        e2e: "dock-restart-shell"
+        onClicked: Ui.restartShell()
     }
 
     component Section: Txt {

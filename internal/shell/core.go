@@ -25,6 +25,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/audit"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
 	"github.com/basalt-os/basalt-shell/internal/decor"
+	"github.com/basalt-os/basalt-shell/internal/display"
 	"github.com/basalt-os/basalt-shell/internal/hw"
 	"github.com/basalt-os/basalt-shell/internal/intent"
 	"github.com/basalt-os/basalt-shell/internal/ledger"
@@ -214,6 +215,10 @@ type Core struct {
 	ShotDirOverride string
 	// grid is the window grid's key sequence (grid.go).
 	grid gridState
+	// panel is where the panel shows (panel.go); update notices a shell
+	// that was upgraded under the running session (update.go).
+	panel  panelState
+	update updateState
 }
 
 // placement is a window the shell maximized or snapped.
@@ -309,6 +314,7 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 	d.Windows, _ = c.Comp.Windows(ctx)
 	d.Workspaces, _ = c.Comp.Workspaces(ctx)
 	d.Outputs, _ = c.Comp.Outputs(ctx)
+	display.LabelOutputs(d.Outputs)
 	c.mu.Lock()
 	reframe := c.markPlaced(d.Windows)
 	changed := !reflect.DeepEqual(c.desktop, d)
@@ -326,6 +332,7 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 	if changed {
 		c.Broadcast("desktop", d)
 		c.dockObserve(d)
+		c.panelPublish(d)
 	}
 	return d
 }

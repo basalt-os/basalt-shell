@@ -869,6 +869,43 @@ only from the shell UI, run as the typed actions the panel uses and
 written to the activity log. Changing pins is not an agent action: a
 typed action or an MCP tool for it would be a new design (CONTRIBUTING).
 
+## The panel's displays and display names
+
+Settings, Appearance, "Panel shows on" (with two displays or more): every
+display (the default) or one. The choice is this computer's, not the
+theme's, so the daemon keeps it in `~/.config/basalt/panel.json`: the
+connector and the identity of the monitor on it ("Make Model Serial", the
+key Settings, Displays uses), so the panel follows the monitor to another
+connector. While the chosen monitor is not connected the panel shows on
+every display and the page says so; the choice stays and applies again
+when the monitor comes back. The UI never leaves the session without a
+panel: a choice that matches no connected screen, or a daemon that says
+nothing, means every display. IPC: `panel.state` for anyone (`outputs`,
+where the panel is now; `choices`, the displays with their names;
+`fallback`); `panel.set` only from the shell UI and not right after agent
+input.
+
+Where a surface opens: one opened by a pointer click on a panel or the
+dock (or by Return while that panel has the keyboard) opens on the
+display that was clicked, whichever display holds the focused window.
+One opened by a key binding opens on the focused display: quick
+settings, the notification center, the power menu, notification popups
+and the update notice under its panel, or under the panel of the first
+display that has one when it has none; the launcher, the command bar and
+the voice cards on the focused display itself, under its panel only when
+it has one. The window menu opens at the clicked entry and the dock's
+menus at the clicked icon, as before.
+
+Every page names a display the same way, from the daemon
+(`display.Labels`, sent as `label` on the desktop state's outputs, on
+`displays.state` and on `panel.state`): the model when the monitor
+reports one ("LG ULTRAWIDE"), "Built-in display" for a laptop panel
+(eDP, LVDS, DSI), the make when the model is only a product number, and
+the connector when nothing else is known; two displays that would share a
+name carry their connector in brackets. The shell UI does not read
+Quickshell's screen model for this: it is the wl_output's, which sway
+sends as "Unknown", and the Dock page showed "Unknown (HDMI-A-1)".
+
 The launcher, before anything is typed, lists the six applications used
 most (the pins fill the group while there are few launches), then every
 application under its first letter.
@@ -1248,6 +1285,55 @@ installer uses greetd with the Basalt login screen, basalt-greeter
 window), the session does not export anything to the host's systemd user
 manager and does not change the host's application settings.
 
+### Starting, restarting and updating the shell
+
+In a desktop session the daemon and the UI run as the user units
+`basalt-shelld.service` and `basalt-shell-ui.service`. The compositor's
+configuration runs `basalt-shell-ui start`, which writes the session's
+environment to `$XDG_RUNTIME_DIR/basalt-session/shell.env` (what the
+compositor gave it: WAYLAND_DISPLAY, SWAYSOCK or NIRI_SOCKET, the toolkit
+variables) and restarts both units; they are part of
+graphical-session.target and stop with the session. A UI or a daemon that
+crashes comes back after a second or two, at most five times a minute;
+then it stays down until `basalt-shell-ui restart`. The UI unit starts
+after the daemon's and connects again until its socket is there.
+Applications started from the shell run in their own units, so a restart
+or a crash of the shell leaves every window open. Nested and headless
+sessions, and systems without a user manager, run the two as plain
+processes, as before (`BASALT_SHELL_NO_UNITS=1` does the same).
+
+`basalt-shell-ui restart` stops the running UI and daemon and starts the
+installed ones in the same session, in that order (the UI stops first,
+the daemon starts first). It also takes over a shell that runs as plain
+processes (a session started before the units, or a UI started by hand):
+it stops those by PID, with the environment of the running daemon, and
+starts the units. The work runs in a transient unit
+(`basalt-shell-restart`), outside the UI that may have asked for it.
+`basalt-shell restart` only points to it: that program runs confined as
+the agents' client and never starts or stops the shell.
+
+An upgrade under a running session: dnf replaces the daemon, the QML and
+`/usr/share/basalt-shell/version` while the old pair keeps running. The
+installed UI does not reload its QML by itself (shell.qml turns
+Quickshell's file watching off; the launcher keeps it on only for a
+development tree or with `BASALT_SHELL_DEV=1`), so the old UI keeps
+talking to the old daemon. The daemon looks for a new installation every
+ten seconds (the version file, and its own program replaced on disk) and
+the UI sends its version in its hello; when the versions differ, or when
+the daemon answers an operation of the UI with "unknown op" (a UI newer
+than its daemon), the UI shows one notice under the panel, "Basalt shell
+was updated. Restart the shell to finish.", with Restart the shell and
+Later, and pages show that message instead of the daemon's error. IPC:
+`update.state` (`pending`, `reason`, the daemon's, the UI's and the
+installed version).
+
+One shell UI per Wayland display: the launcher takes a lock in the
+runtime directory named after the display, held by Quickshell for as long
+as it runs, and refuses a second start with "the shell is already running
+on this display" (exit status 3, which the unit does not restart on). A
+headless session of the same user has its own display and starts its own
+UI.
+
 ### Power menu
 
 The power button at the right end of the panel, the one in quick
@@ -1471,6 +1557,17 @@ with Tab and follows the roving tab stop of the WAI-ARIA patterns.
   long report, the NVIDIA license) draw it on their inner edge.
 
 ### Building a new screen
+
+A model given to a ListView or a Repeater (a JavaScript array) holds
+plain data only, never a QObject (a notification, an action, a screen, a
+desktop entry, a tray item) inside its objects: Qt keeps such an array as
+variants with plain QObject pointers, and an object deleted while it is
+there crashes the UI when a delegate is created. Keep the object apart,
+by an id, and drop it when it goes. The notification center did this:
+an app closed a notification with buttons, Quickshell deleted its action
+objects, and opening the center (a click on the panel's clock) wrapped
+the dangling pointer (SIGSEGV in QV4::QObjectWrapper::wrap). Notifs.qml
+now keeps the live notifications by key and gives the models text only.
 
 The behaviour lives in shared components (`shell/`), so a new screen
 gets it by using them:

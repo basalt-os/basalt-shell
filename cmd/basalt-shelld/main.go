@@ -150,6 +150,7 @@ func run(ctx context.Context) error {
 		// for VPN and Wi-Fi passwords in the shell.
 		go core.WatchNetwork(ctx, os.Getenv("BASALT_HEADLESS") != "1")
 	}
+	go core.WatchUpdate(ctx)
 	if os.Getenv("BASALT_HEADLESS") != "1" {
 		// Additional drivers: tell the person when the NVIDIA driver fell
 		// back to nouveau, or a kernel waits for its module.

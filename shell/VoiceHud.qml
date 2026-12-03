@@ -30,6 +30,8 @@ import Quickshell.Wayland
 // asks or shows a download.
 PanelWindow {
     id: hud
+    // On the focused display, under its panel when it has one.
+    screen: Ui.screenNamed(Ui.focusedScreen)
     readonly property var v: Bus.voice || ({ state: "idle" })
     readonly property string st: v.state || "idle"
     readonly property bool dictating: v.mode === "dictation"
@@ -118,7 +120,7 @@ PanelWindow {
     Surface {
         id: card
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Theme.panelZone + Theme.s4
+        y: (Ui.hasPanel(Ui.focusedScreen) ? Theme.panelZone : 0) + Theme.s4
         width: Math.min(660, hud.width - Theme.s6 * 2)
         height: row.implicitHeight + Theme.s3 * 2
         Accessible.role: hud.asking ? Accessible.Dialog : Accessible.AlertMessage

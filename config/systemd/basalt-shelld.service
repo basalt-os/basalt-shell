@@ -1,0 +1,21 @@
+[Unit]
+Description=Basalt shell daemon (desktop state, confirmations, activity log)
+Documentation=https://github.com/basalt-os/basalt-shell/blob/main/docs/design.md
+# Started with the session by `basalt-shell-ui start` (the compositor's
+# configuration runs it), which first writes the session's environment
+# (WAYLAND_DISPLAY, SWAYSOCK or NIRI_SOCKET, the toolkit variables) to
+# %t/basalt-session/shell.env; stopped with the session. Not enabled by
+# itself: a user manager without a desktop session never starts it.
+# `basalt-shell-ui restart` restarts it with the UI (an update installed
+# under the running session).
+PartOf=graphical-session.target
+# A crash comes back, but not in a loop.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+EnvironmentFile=%t/basalt-session/shell.env
+ExecStart=/usr/bin/basalt-shelld
+Restart=on-failure
+RestartSec=2

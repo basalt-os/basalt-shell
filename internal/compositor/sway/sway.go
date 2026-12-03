@@ -350,6 +350,9 @@ func (a *Adapter) Outputs(context.Context) ([]compositor.Output, error) {
 		Focused bool    `json:"focused"`
 		Scale   float64 `json:"scale"`
 		Rect    rect    `json:"rect"`
+		Make    string  `json:"make"`
+		Model   string  `json:"model"`
+		Serial  string  `json:"serial"`
 	}
 	if err := a.do(msgGetOutputs, nil, &raw); err != nil {
 		return nil, err
@@ -359,7 +362,8 @@ func (a *Adapter) Outputs(context.Context) ([]compositor.Output, error) {
 		if !o.Active {
 			continue
 		}
-		out = append(out, compositor.Output{Name: o.Name, Rect: o.Rect.toRect(), Scale: o.Scale, Focused: o.Focused})
+		out = append(out, compositor.Output{Name: o.Name, Rect: o.Rect.toRect(), Scale: o.Scale, Focused: o.Focused,
+			Make: o.Make, Model: o.Model, Serial: o.Serial})
 	}
 	return out, nil
 }
