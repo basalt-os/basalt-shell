@@ -113,17 +113,46 @@ user.
 
 ### Several monitors
 
-The login card, the people and the top bar's controls are on one monitor:
-the one the person last moved the pointer onto, the first one until then
-(and again when that monitor is unplugged). The keyboard goes with the
-card. The other monitors show the wallpaper and the clock.
+The layout an administrator kept. When a person who administers the
+computer keeps a display layout in Settings, Displays, the shell copies
+it for the login screen (`/var/lib/basalt-greeter/displays.json`, written
+by a small root helper through pkexec; who may write it and how it is
+checked: [design.md, Displays](design.md#displays)). When the greeter
+starts, and whenever monitors are connected or unplugged, it applies the
+layout kept for exactly the monitors connected: their arrangement, modes,
+scales and orientation, as after login.
 
-Scale: the greeter's sway starts every monitor at scale 1, which is tiny
-on a high density laptop panel. When it starts, the greeter reads each
-monitor's physical size from its EDID and gives every monitor at scale 1
-the shell's readable default scale (a 16-inch 2560x1600 panel gets 150%;
-the rule is in [design.md, Displays](design.md#displays)). A person's
-own choices in Settings, Displays apply after login only.
+The login card, the people and the top bar's controls are on one monitor:
+the one that layout names (the largest display in use), else the first
+one; the pointer and the keyboard start there. Moving the pointer onto
+another monitor takes the card along. The other monitors show the
+wallpaper and the clock.
+
+Scale without a kept layout: the greeter's sway starts every monitor at
+scale 1, which is tiny on a high density laptop panel. The greeter reads
+each monitor's physical size from its EDID and gives every monitor at
+scale 1 the shell's readable default scale (a 16-inch 2560x1600 panel gets
+150%; the rule is in [design.md, Displays](design.md#displays)).
+
+### The disk password before it (known issue)
+
+On a laptop with two GPUs (Intel for the panel, NVIDIA on nouveau for the
+HDMI port), the boot splash's passphrase card can end up in a corner of a
+display, smaller than the screen. What happens: Plymouth starts on
+simpledrm, the firmware's framebuffer, about two seconds before the real
+display drivers load; when i915 takes the panel over, and when nouveau
+brings up the external monitor, the displays change size and a display
+is added. The Basalt theme (plymouth-theme-basalt, `basalt.script`) reads
+`Window.GetWidth()` and `Window.GetHeight()` once, when it loads, and
+places everything with those numbers, so after the switch it keeps
+drawing for the firmware's size, and it draws every display with the
+first display's layout (the ultrawide monitor gets a layout made for the
+panel). The fix belongs in the theme, in the Basalt OS repository: lay the
+scene out again when the size reported changes (checked in the refresh
+callback), and per display (`Window.GetWidth(index)`). Starting Plymouth
+only once a real driver is there (`plymouth.use-simpledrm=0`) would avoid
+the switch, at the cost of a later splash. This repository's greeter is
+not involved: it starts after the disk is unlocked.
 
 ### When it cannot run
 

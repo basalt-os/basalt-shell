@@ -50,7 +50,18 @@ resolution, refresh rate and orientation, which displays are in use and
 how they are arranged. A change that could leave a screen unreadable
 waits to be kept and goes back by itself after 20 seconds, and kept
 settings come back whenever the same monitors are connected
-([docs/design.md](docs/design.md#displays)).
+([docs/design.md](docs/design.md#displays)). The login screen uses the
+layout an administrator kept, with the login card on the largest display.
+
+The panel's network item shows the cable, Wi-Fi and every VPN and
+WireGuard connection with a switch, what each one is doing and why it
+failed; a VPN password or one time code that NetworkManager does not hold
+is asked in the shell's own dialog (the shell is the session's
+NetworkManager secret agent, and finds passwords saved in the keyring
+under GNOME). Settings, Network lists the connections, imports OpenVPN and
+WireGuard files and opens the network editor for the rest. Agents only
+read whether the computer is online
+([docs/design.md](docs/design.md#network)).
 
 The shell runs on sway (the default; on SwayFX, when installed, with
 rounded corners, shadows, blur and dimmed inactive windows from the
@@ -161,7 +172,8 @@ installed: "why nginx", "disk", "snapshots".
 ```
 
 Read tools: `desktop_state`, `toplevels_list`, `theme_get`, `apps_list`,
-`activity_recent`, `proposal_status`, `agent_control_status`. Write tools:
+`activity_recent`, `proposal_status`, `agent_control_status`,
+`network_status`. Write tools:
 `window_focus`, `window_close`, `window_move`, `window_set_floating`,
 `window_set_state`, `window_to_workspace`, `windows_arrange`, `workspace_switch`,
 `app_launch`, `theme_set_tokens`, `theme_switch`, `theme_reset`,

@@ -236,6 +236,41 @@ unlock on sway and niri, wrong and right passwords, the shell UI killed
 while locked and restarted by basalt-lock's guard (back in
 `basalt_shell_ui_t`), with no AVC denials.
 
+## The network and the login screen's layout (0.10)
+
+The network page and popover add no socket and no new domain to the
+desktop: the daemon (`basalt_shell_t`, an unconfined domain) reaches
+NetworkManager on the system bus and the Secret Service and the file
+chooser portal on the session bus, and exports one object on the system
+bus, NetworkManager's secret agent. What keeps agents out:
+
+- The system bus's policy for NetworkManager lets only root send to the
+  `org.freedesktop.NetworkManager.SecretAgent` interface, so no process of
+  the person (an agent included) can call the agent; the agent also
+  answers only the current owner of NetworkManager's name.
+- `basalt_agent_mcp_t` and the rest of the agent family have no session
+  bus (above): they cannot ask the keyring for a saved VPN password, nor
+  watch the session bus while the daemon reads one.
+- On the daemon's socket every network change, the full network state
+  and the secret requests and answers are the shell UI's
+  (`basalt_shell_ui_t`) only; agents get the coarse `network.status`.
+- The VPN plugins' authentication dialogs run as children of the daemon
+  (in its domain) with the connection's data and saved secrets on their
+  standard input; only a program in a system directory, root's and
+  writable by nobody else, is run.
+
+The login screen's layout copy has a domain of its own, in the
+`basalt_greeter` module:
+
+| Type | What |
+|---|---|
+| `basalt_greeter_displays_t` | `/usr/libexec/basalt-shell/basalt-greeter-displays` (`basalt_greeter_displays_exec_t`), entered from the daemon (through pkexec, which keeps the caller's domain) or an administrator's shell: reads one request on its standard input, writes `/var/lib/basalt-greeter` and nothing else |
+| `basalt_greeter_layout_t` | `/var/lib/basalt-greeter` and the copy: written by the helper, read by `basalt_greeter_t` (never written by it) |
+
+Who may run the helper as root is polkit's decision
+(`org.openbasalt.shell.greeter-displays`: administrators of the active
+local session, no one else).
+
 ## Limits
 
 - This is a boundary against confined agents. Code running unconfined as
