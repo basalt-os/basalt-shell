@@ -358,6 +358,17 @@ Singleton {
         onTriggered: bus.refreshGate()
     }
 
+    // An auto-hiding dock needs to know where windows are, and sway sends
+    // no event when a floating window is dragged or resized: while one
+    // hides, the desktop state is asked for again (the daemon sends it
+    // when it changed).
+    Timer {
+        interval: 800
+        running: bus.connected && bus.dock.visibility === "autohide"
+        repeat: true
+        onTriggered: bus.call("desktop", {})
+    }
+
     Timer {
         interval: 60000
         running: bus.assistantAvailable

@@ -49,8 +49,9 @@ PanelWindow {
     function close() { Ui.dockMenu = null; }
     function run(fn) {
         const back = Ui.returnTo;
-        win.close();
+        // First the action (it reads the menu's item), then close.
         fn();
+        win.close();
         // From the keyboard: back to the icon.
         if (back && back.surface === "dock") { Ui.returnTo = null; Ui.focusKey = back.key; Ui.dockFocus = true; }
     }
@@ -119,7 +120,8 @@ PanelWindow {
                 onTriggered: win.run(() => Bus.call("dock.launch", { app: win.item.id }))
             }
             Repeater {
-                model: win.item && win.item.entry ? (win.item.actions || []) : []
+                // The app's own "new-window" is what New window runs.
+                model: win.item && win.item.entry ? (win.item.actions || []).filter(a => a.id !== "new-window") : []
                 delegate: MenuRow {
                     required property var modelData
                     label: modelData.name

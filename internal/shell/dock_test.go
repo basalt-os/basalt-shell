@@ -26,7 +26,8 @@ func dockCore(t *testing.T) (*Core, string) {
 		{ID: "org.mozilla.firefox", Name: "Firefox", Icon: "org.mozilla.firefox", Exec: "firefox %u", Categories: []string{"WebBrowser"},
 			Actions: []apps.Action{{ID: "new-private-window", Name: "New Private Window", Exec: "firefox --private-window %u"}}},
 		{ID: "foot", Name: "Foot", Icon: "foot", Exec: "foot", Categories: []string{"TerminalEmulator"}},
-		{ID: "org.gnome.TextEditor", Name: "Text Editor", Icon: "org.gnome.TextEditor", Exec: "gnome-text-editor", Categories: []string{"TextEditor"}},
+		{ID: "org.gnome.TextEditor", Name: "Text Editor", Icon: "org.gnome.TextEditor", Exec: "gnome-text-editor", Categories: []string{"TextEditor"},
+			Actions: []apps.Action{{ID: "new-window", Name: "New Window", Exec: "gnome-text-editor --new-window"}}},
 		{ID: "org.basalt.Settings", Name: "Settings", Icon: "preferences-system", Exec: "basalt-shell-ui ipc call shell settingsPage appearance"},
 	}
 	c.appsTime = time.Now().Add(time.Hour)
@@ -88,19 +89,31 @@ func TestDockStateAndClicks(t *testing.T) {
 	if got := st["frequent"].([]string); len(got) != 1 || got[0] != "org.mozilla.firefox" {
 		t.Fatalf("frequent %v", got)
 	}
+	// A new window of an app with its own new-window action runs it.
+	if err := c.DockLaunch(ctx, "org.gnome.TextEditor", ""); err != nil {
+		t.Fatal(err)
+	}
+	b0, _ := os.ReadFile(filepath.Join(dir, "audit.jsonl"))
+	if !strings.Contains(string(b0), "Launch Text Editor: New Window") {
+		t.Fatal("the new window did not use the app's new-window action")
+	}
+	if err := c.DockClose(ctx, "org.gnome.TextEditor"); err != nil {
+		t.Fatal(err)
+	}
 	// A desktop action, and closing the app's windows.
 	if err := c.DockLaunch(ctx, "org.mozilla.firefox", "new-private-window"); err != nil {
 		t.Fatal(err)
 	}
 	wins, _ = fk.Windows(ctx)
-	if len(wins) != 4 {
+	// foot and two Firefox windows (Text Editor's were closed above).
+	if len(wins) != 3 {
 		t.Fatalf("windows after the action: %+v", wins)
 	}
 	if err := c.DockClose(ctx, "org.mozilla.firefox"); err != nil {
 		t.Fatal(err)
 	}
 	wins, _ = fk.Windows(ctx)
-	if len(wins) != 2 {
+	if len(wins) != 1 {
 		t.Fatalf("firefox windows left: %+v", wins)
 	}
 	// The activity log has each step, as the person's.

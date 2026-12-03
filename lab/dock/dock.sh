@@ -28,7 +28,8 @@ start_keeper() {
   keeper=$!
   sleep 1
 }
-trap '[ -n "$keeper" ] && kill $keeper 2>/dev/null' EXIT
+# The session's log goes with the screenshots.
+trap '[ -n "$keeper" ] && kill $keeper 2>/dev/null; cp /tmp/session.log /out/dock-session.log 2>/dev/null' EXIT
 k() {
   local spec
   for spec in "$@"; do
@@ -73,7 +74,6 @@ reach() {
   return 1
 }
 state() { basalt-shell ctl dock.state 2>/dev/null; }
-uistate() { BASALT_SHELL_ROLE=ui basalt-shell ctl dock.state 2>/dev/null; }
 items() { state | jq -r '[.items[].id] | join(" ")'; }
 pins() { state | jq -r '.pins | join(" ")'; }
 item() { state | jq -r --arg id "$1" ".items[] | select(.id == \$id) | $2"; }
@@ -107,19 +107,23 @@ close_settings() { k ctrl+w; sleep 0.6; }
 export SWAYSOCK
 SWAYSOCK=$(swaysock)
 start_keeper
+if ! ui surfaces >/dev/null; then
+  echo "FAIL  the shell UI is not running"; tail -40 /tmp/session.log; exit 1
+fi
 # The dock's geometry at the defaults: 48 px icons, 8 px around each, a
 # 4 px strip padding, 8 px from the edge: 80 px reserved; the panel 40.
 zone=80
 panel=40
+# sway's gap around the work area (the config's inner gaps reach the edge).
+read -r gap _ <<<"$(ws_rect)"
 
 echo "== The defaults"
 check '[ "$(ui docks)" = "HEADLESS-1:shown" ]' "one dock, shown"
 check '[ "$(state | jq -r ".visibility + \" \" + .position + \" \" + (.icon_size|tostring) + \" \" + (.default_pins|tostring)")" = "always bottom 48 true" ]' "dock.state: always, bottom, 48 px, the default pins"
 check '[[ " $(pins) " == *" foot "* ]]' "the default pins have the terminal (foot): $(pins)"
-check '[ "$(ws_rect)" = "0 $panel 1600 $((1000 - panel - zone))" ]' "windows keep clear of the dock and the panel: work area $(ws_rect)"
+check '[ "$(ws_rect)" = "$gap $((panel + gap)) $((1600 - 2 * gap)) $((1000 - panel - zone - 2 * gap))" ]' "windows keep clear of the dock and the panel: work area $(ws_rect)"
 check 'state | jq -e "has(\"frequent\") | not" >/dev/null' "an agent reads dock.state without the launch counts"
 check '! basalt-shell ctl dock.pin "{\"app\":\"org.gnome.TextEditor\"}" >/dev/null 2>&1' "an agent cannot pin (dock.pin refused)"
-check 'uistate | jq -e "has(\"frequent\")" >/dev/null' "the shell UI reads the launch counts"
 shot 01-default
 
 echo "== Click: start, minimize, bring back"
@@ -131,7 +135,7 @@ click HEADLESS-1 foot
 check '[ "$(app_state foot)" = minimized ]' "a click on the focused app's only window minimizes it"
 click HEADLESS-1 foot
 check '[ "$(app_state foot)" = normal ] && [ "$(focused_app)" = foot ]' "another click brings it back with the focus"
-check 'uistate | jq -e ".frequent | index(\"foot\")" >/dev/null' "the launch is counted (frequently used)"
+check 'jq -e ".usage.foot >= 1" "$conf" >/dev/null' "the launch is counted (frequently used, in dock.json)"
 shot 02-running
 
 echo "== A running app that is not pinned; a middle click; cycling"
@@ -216,7 +220,7 @@ k Right
 expect dock-vis-autohide "Right: Hide when a window covers it"
 k Return; sleep 1
 check '[ "$(state | jq -r .visibility)" = autohide ]' "dock.state: autohide"
-check '[ "$(ws_rect)" = "0 $panel 1600 $((1000 - panel))" ]' "no space reserved: work area $(ws_rect)"
+check '[ "$(ws_rect)" = "$gap $((panel + gap)) $((1600 - 2 * gap)) $((1000 - panel - 2 * gap))" ]' "no space reserved: work area $(ws_rect)"
 shot 08-settings-autohide
 close_settings
 # Nothing over the dock: shown.
@@ -245,14 +249,14 @@ reach dock-pos-bottom
 expect dock-pos-bottom "Tab reaches Position, on Bottom"
 k Right; k Return; sleep 1
 check '[ "$(state | jq -r .position)" = left ]' "dock.state: left"
-check '[ "$(ws_rect)" = "$zone $panel $((1600 - zone)) $((1000 - panel))" ]' "the left side is reserved: work area $(ws_rect)"
+check '[ "$(ws_rect)" = "$((zone + gap)) $((panel + gap)) $((1600 - zone - 2 * gap)) $((1000 - panel - 2 * gap))" ]' "the left side is reserved: work area $(ws_rect)"
 close_settings
 shot 11-left
 open_dock_page
 reach dock-pos-left
 k Right; k Return; sleep 1
 check '[ "$(state | jq -r .position)" = right ]' "dock.state: right"
-check '[ "$(ws_rect)" = "0 $panel $((1600 - zone)) $((1000 - panel))" ]' "the right side is reserved: work area $(ws_rect)"
+check '[ "$(ws_rect)" = "$gap $((panel + gap)) $((1600 - zone - 2 * gap)) $((1000 - panel - 2 * gap))" ]' "the right side is reserved: work area $(ws_rect)"
 close_settings
 shot 12-right
 open_dock_page
@@ -269,8 +273,8 @@ check '[ "$(swaymsg -t get_outputs -r | jq length)" = 2 ]' "sway has HEADLESS-2"
 check '[ "$(ui docks)" = "HEADLESS-1:shown HEADLESS-2:shown" ]' "a dock on each display"
 read -r _ _ w1 h1 <<<"$(out_rect HEADLESS-1)"
 read -r _ _ w2 h2 <<<"$(out_rect HEADLESS-2)"
-check '[ "$(ws_rect HEADLESS-1)" = "0 $panel $w1 $((h1 - panel - zone))" ]' "HEADLESS-1 at 150 % ($w1x$h1 logical): work area $(ws_rect HEADLESS-1)"
-check '[ "$(ws_rect HEADLESS-2)" = "1707 $panel $w2 $((h2 - panel - zone))" ]' "HEADLESS-2 at 100 % ($w2x$h2): work area $(ws_rect HEADLESS-2)"
+check '[ "$(ws_rect HEADLESS-1)" = "$gap $((panel + gap)) $((w1 - 2 * gap)) $((h1 - panel - zone - 2 * gap))" ]' "HEADLESS-1 at 150 % (${w1}x${h1} logical): work area $(ws_rect HEADLESS-1)"
+check '[ "$(ws_rect HEADLESS-2)" = "$((1707 + gap)) $((panel + gap)) $((w2 - 2 * gap)) $((h2 - panel - zone - 2 * gap))" ]' "HEADLESS-2 at 100 % (${w2}x${h2}): work area $(ws_rect HEADLESS-2)"
 swaymsg -q '[app_id="org.gnome.TextEditor"] focus'
 click HEADLESS-2 foot
 check '[ "$(focused_app)" = foot ]' "a click on the second display's dock focuses the terminal"
@@ -286,7 +290,7 @@ k Right Right
 expect dock-display-HEADLESS-2 "Right, Right: HEADLESS-2"
 k Return; sleep 1
 check '[ "$(ui docks)" = "HEADLESS-2:shown" ]' "the dock only on HEADLESS-2"
-check '[ "$(ws_rect HEADLESS-1)" = "0 $panel $w1 $((h1 - panel))" ]' "HEADLESS-1 keeps no space for it"
+check '[ "$(ws_rect HEADLESS-1)" = "$gap $((panel + gap)) $((w1 - 2 * gap)) $((h1 - panel - 2 * gap))" ]' "HEADLESS-1 keeps no space for it"
 close_settings
 shot_all 14-one-display
 check 'jq -e ".display == \"HEADLESS-2\" and .position == \"bottom\" and .visibility == \"always\"" "$conf" >/dev/null' "dock.json: HEADLESS-2, bottom, always"

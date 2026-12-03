@@ -9,6 +9,10 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/compositor"
 )
 
+// NewWindowAction is the desktop action id apps use for a new window;
+// the dock's "New window" runs it when the app has it.
+const NewWindowAction = "new-window"
+
 // WindowPrefix starts the id of an item for windows no desktop entry
 // names ("window:steam_app_570"): shown while they run, never pinned.
 const WindowPrefix = "window:"

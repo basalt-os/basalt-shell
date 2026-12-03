@@ -144,7 +144,7 @@ PanelWindow {
     mask: Region { item: win.hidden ? edgeLine : hit }
 
     // How far the strip slides out of the screen while hidden.
-    readonly property real slide: hidden ? margin + thick + 2 : 0
+    property real slide: hidden ? margin + thick + 2 : 0
     Behavior on slide { NumberAnimation { duration: Theme.animate ? Theme.normal : 0; easing.type: Theme.easing } }
 
     function iconOf(it) {

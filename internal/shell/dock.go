@@ -326,15 +326,25 @@ func (c *Core) DockActivate(ctx context.Context, ref string) (dock.Step, error) 
 }
 
 // DockLaunch starts an item's application again (a new window), or one
-// of its desktop actions ("New Private Window").
+// of its desktop actions ("New Private Window"). A new window uses the
+// app's own "new-window" action when it has one: apps that keep a single
+// instance (GNOME's Text Editor, Files) only raise their window when
+// started again.
 func (c *Core) DockLaunch(ctx context.Context, id, action string) error {
-	if action == "" {
-		_, err := c.Execute(ctx, "ui", []Call{{Action: "app.launch", Args: map[string]any{"app": id}}})
-		return err
-	}
 	a, ok := dock.NewIndex(c.Apps()).App(id)
 	if !ok {
 		return fmt.Errorf("no installed application has the id %q", id)
+	}
+	if action == "" {
+		for _, x := range a.Actions {
+			if x.ID == dock.NewWindowAction {
+				action = x.ID
+			}
+		}
+	}
+	if action == "" {
+		_, err := c.Execute(ctx, "ui", []Call{{Action: "app.launch", Args: map[string]any{"app": id}}})
+		return err
 	}
 	var act apps.Action
 	for _, x := range a.Actions {
