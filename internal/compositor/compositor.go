@@ -245,6 +245,88 @@ type Keyboard interface {
 	SwitchLayout(ctx context.Context, index int) error
 }
 
+// DisplayMode is one mode of a display: its size in pixels and its
+// refresh rate in mHz (0: unknown).
+type DisplayMode struct {
+	Width     int  `json:"width"`
+	Height    int  `json:"height"`
+	Refresh   int  `json:"refresh"`
+	Preferred bool `json:"preferred,omitempty"`
+}
+
+// Display is a connected output with everything Settings, Displays
+// shows: its identity (make, model, serial), its modes, and what it uses
+// now. A disabled display keeps its identity and modes; its position and
+// logical size are then zero.
+type Display struct {
+	Name    string        `json:"name"` // connector: eDP-1, DP-2, HEADLESS-1
+	Make    string        `json:"make"`
+	Model   string        `json:"model"`
+	Serial  string        `json:"serial"`
+	Enabled bool          `json:"enabled"`
+	Mode    DisplayMode   `json:"mode"`
+	Modes   []DisplayMode `json:"modes"`
+	Scale   float64       `json:"scale"`
+	// Transform: normal, 90, 180, 270, flipped, flipped-90, flipped-180,
+	// flipped-270 (wl_output's transforms, in sway's words).
+	Transform string `json:"transform"`
+	X         int    `json:"x"`
+	Y         int    `json:"y"`
+	// Width and Height are the logical size (after scale and transform).
+	Width  int `json:"width"`
+	Height int `json:"height"`
+	// PhysWidth and PhysHeight are the physical size in millimeters, as
+	// the display reports it (0: unknown).
+	PhysWidth  int  `json:"phys_width"`
+	PhysHeight int  `json:"phys_height"`
+	Focused    bool `json:"focused"`
+}
+
+// DisplayPoint is a position in the global layout (logical pixels).
+type DisplayPoint struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+// DisplayConfig is what to set on one display. Zero values leave the
+// display's current value: a nil Mode or Position, a zero Scale, an
+// empty Transform. Enabled is always applied.
+type DisplayConfig struct {
+	Name      string        `json:"name"`
+	Enabled   bool          `json:"enabled"`
+	Mode      *DisplayMode  `json:"mode,omitempty"`
+	Scale     float64       `json:"scale,omitempty"`
+	Transform string        `json:"transform,omitempty"`
+	Position  *DisplayPoint `json:"position,omitempty"`
+}
+
+// Displays is implemented by backends that list the connected displays
+// with their modes and configure them at run time.
+type Displays interface {
+	Displays(ctx context.Context) ([]Display, error)
+	// ConfigureDisplays applies the configs in order; enabling ones come
+	// before disabling ones, so the session is never left without a
+	// display in between.
+	ConfigureDisplays(ctx context.Context, cfgs []DisplayConfig) error
+}
+
+// DisplayStartup is a monitor's settings for the start of a session,
+// before the daemon runs: by identity ("Make Model Serial"), never a
+// position or "off" (the monitors connected then are not known yet).
+type DisplayStartup struct {
+	ID        string       `json:"id"`
+	Mode      *DisplayMode `json:"mode,omitempty"`
+	Scale     float64      `json:"scale"`
+	Transform string       `json:"transform"`
+}
+
+// DisplaysStartup is implemented by backends whose configuration file can
+// carry the monitors' settings (sway: a managed include), so the session's
+// first frame already uses them.
+type DisplaysStartup interface {
+	SetDisplaysStartup(list []DisplayStartup) error
+}
+
 // ErrUnsupported is returned for an operation a backend cannot do.
 var ErrUnsupported = errors.New("not supported by this compositor")
 

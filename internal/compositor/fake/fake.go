@@ -34,6 +34,11 @@ type Adapter struct {
 	// Kbd is the keyboard last set; KbdIndex its active layout.
 	Kbd      compositor.KeyboardConfig
 	KbdIndex int
+	// Disps are the connected displays (Settings, Displays); DispFail
+	// fails the next ConfigureDisplays; Startup is the last start-up list.
+	Disps    []compositor.Display
+	DispFail error
+	Startup  []compositor.DisplayStartup
 }
 
 // New returns a desktop with two workspaces and two windows.
@@ -284,5 +289,95 @@ func (a *Adapter) SwitchLayout(_ context.Context, index int) error {
 		a.KbdIndex = index
 	}
 	a.Calls = append(a.Calls, fmt.Sprintf("switch layout %d", index))
+	return nil
+}
+
+// fakeLogical is the logical size of a display (truncated, as wlroots).
+func fakeLogical(d *compositor.Display) {
+	if !d.Enabled {
+		d.X, d.Y, d.Width, d.Height = 0, 0, 0, 0
+		return
+	}
+	w, h := d.Mode.Width, d.Mode.Height
+	if strings.HasSuffix(d.Transform, "90") || strings.HasSuffix(d.Transform, "270") {
+		w, h = h, w
+	}
+	s := d.Scale
+	if s <= 0 {
+		s = 1
+	}
+	d.Width, d.Height = int(float64(w)/s), int(float64(h)/s)
+}
+
+// Displays lists the connected displays (Disps); nil Disps: one 1920x1080
+// virtual display.
+func (a *Adapter) Displays(context.Context) ([]compositor.Display, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.Disps == nil {
+		m := compositor.DisplayMode{Width: 1920, Height: 1080, Refresh: 60000}
+		a.Disps = []compositor.Display{{Name: "Virtual-1", Make: "Basalt", Model: "Virtual", Serial: "0001", Enabled: true,
+			Mode: m, Modes: []compositor.DisplayMode{m}, Scale: 1, Transform: "normal", Width: 1920, Height: 1080}}
+	}
+	out := make([]compositor.Display, len(a.Disps))
+	for i, d := range a.Disps {
+		d.Modes = append([]compositor.DisplayMode(nil), d.Modes...)
+		out[i] = d
+	}
+	return out, nil
+}
+
+// ConfigureDisplays applies configs to Disps and records them; FailNext
+// makes the next call fail (after applying nothing).
+func (a *Adapter) ConfigureDisplays(_ context.Context, cfgs []compositor.DisplayConfig) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.DispFail != nil {
+		err := a.DispFail
+		a.DispFail = nil
+		return err
+	}
+	for _, c := range cfgs {
+		found := false
+		for i := range a.Disps {
+			d := &a.Disps[i]
+			if d.Name != c.Name {
+				continue
+			}
+			found = true
+			d.Enabled = c.Enabled
+			if c.Enabled {
+				if c.Mode != nil {
+					d.Mode = *c.Mode
+				}
+				if c.Scale > 0 {
+					d.Scale = c.Scale
+				}
+				if c.Transform != "" {
+					d.Transform = c.Transform
+				}
+				if c.Position != nil {
+					d.X, d.Y = c.Position.X, c.Position.Y
+				}
+			}
+			x, y := d.X, d.Y
+			fakeLogical(d)
+			if d.Enabled {
+				d.X, d.Y = x, y
+			}
+		}
+		if !found {
+			return fmt.Errorf("fake: no display %s", c.Name)
+		}
+		a.Calls = append(a.Calls, fmt.Sprintf("display %s on=%v", c.Name, c.Enabled))
+	}
+	return nil
+}
+
+// SetDisplaysStartup records the start-up list.
+func (a *Adapter) SetDisplaysStartup(list []compositor.DisplayStartup) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.Startup = append([]compositor.DisplayStartup(nil), list...)
 	return nil
 }

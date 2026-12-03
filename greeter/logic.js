@@ -371,3 +371,79 @@ function sessionEnv(env, chosen, systemLang) {
     out.push("LANG=" + loc);
     return out;
 }
+
+// ---- Displays -------------------------------------------------------
+// The login screen's sway starts every display at scale 1 (sway's own
+// rule only doubles at 192 pixels per inch and more), which leaves a
+// 16-inch 2560x1600 laptop panel unreadable. The greeter gives each
+// display it finds at scale 1 the same readable default as the shell
+// (internal/display/display.go, DefaultScale): its density divided by 135
+// pixels per inch for a laptop's panel or 110 for a monitor, rounded to a
+// quarter, between 1 and 3, keeping at least 720 logical pixels in the
+// shorter direction; 1 without a believable physical size (from the EDID).
+
+// edidSize reads the physical size in millimeters from an EDID given as
+// byte values: the first detailed timing descriptor, else the basic size
+// fields (centimeters). [0, 0] when it does not say.
+function edidSize(b) {
+    const head = [0, 255, 255, 255, 255, 255, 255, 0];
+    if (!b || b.length < 128 || head.some((v, i) => b[i] !== v)) return [0, 0];
+    if (b[54] !== 0 || b[55] !== 0) {
+        const w = b[66] | ((b[68] >> 4) << 8), h = b[67] | ((b[68] & 15) << 8);
+        if (w > 0 && h > 0) return [w, h];
+    }
+    if (b[21] > 0 && b[22] > 0) return [b[21] * 10, b[22] * 10];
+    return [0, 0];
+}
+
+// parseEdids reads lines "card1-eDP-1 0 255 255 ..." (a connector and the
+// bytes of its EDID): { "eDP-1": [345, 215] }.
+function parseEdids(text) {
+    const out = {};
+    for (const line of String(text || "").split("\n")) {
+        const f = line.trim().split(/\s+/);
+        if (f.length < 129) continue;
+        const name = f[0].replace(/^card[0-9]+-/, "");
+        const size = edidSize(f.slice(1).map(Number));
+        if (size[0] > 0 && !out[name]) out[name] = size;
+    }
+    return out;
+}
+
+// plausibleSize: a physical size that is one (see the shell's rule).
+function plausibleSize(w, h, mmW, mmH) {
+    if (mmW < 100 || mmH < 50 || mmW > 3000 || mmH > 2000 || w <= 0 || h <= 0) return false;
+    const bogus = [[160, 90], [160, 100], [160, 120], [1600, 900], [1600, 1000]];
+    if (bogus.some(x => (x[0] === mmW && x[1] === mmH) || (x[1] === mmW && x[0] === mmH))) return false;
+    const px = w / h, mm = mmW / mmH;
+    return Math.abs(px / mm - 1) <= 0.15 || Math.abs(px * mm - 1) <= 0.15;
+}
+
+// defaultScale: the readable scale of a display (w by h pixels, mmW by
+// mmH millimeters), the same rule as the shell's.
+function defaultScale(w, h, mmW, mmH, internal) {
+    if (!plausibleSize(w, h, mmW, mmH)) return 1;
+    const ppi = Math.hypot(w, h) / (Math.hypot(mmW, mmH) / 25.4);
+    let s = Math.round(ppi / (internal ? 135 : 110) / 0.25) * 0.25;
+    s = Math.min(3, Math.max(1, s));
+    while (s > 1 && Math.min(w, h) / s < 720) s -= 0.25;
+    return s;
+}
+
+// scaleCommand: the sway command that gives every enabled display at
+// scale 1 its readable scale, from `swaymsg -t get_outputs -r` and the
+// EDID sizes (parseEdids); "" when nothing changes.
+function scaleCommand(outputsJson, edids) {
+    let list = [];
+    try { list = JSON.parse(String(outputsJson || "[]")); } catch (e) { list = []; }
+    const out = [];
+    for (const o of (Array.isArray(list) ? list : [])) {
+        if (!o || !o.active || !o.current_mode || Math.abs((o.scale || 1) - 1) > 1e-6) continue;
+        const name = String(o.name || "");
+        if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/.test(name)) continue;
+        const size = (edids || {})[name] || [0, 0];
+        const s = defaultScale(o.current_mode.width, o.current_mode.height, size[0], size[1], /^(eDP|LVDS|DSI)/.test(name));
+        if (s > 1) out.push("output " + name + " scale " + s);
+    }
+    return out.join("; ");
+}

@@ -121,6 +121,33 @@ Singleton {
     }
     function checkCaps() { if (!capsProc.running) capsProc.running = true; }
 
+    // ------------------------------------------------------------ displays
+    // A readable scale for each display sway started at 1 (L.scaleCommand:
+    // the shell's default scale rule, from the EDID's physical size), so
+    // the login screen of a high density laptop panel is not tiny. Once,
+    // when the greeter starts; nothing is kept.
+    Process {
+        id: edidProc
+        command: ["/bin/sh", "-c",
+            'for f in "$1"/card*-*/edid; do d=${f%/edid}; [ "$(cat "$d/status" 2>/dev/null)" = connected ] || continue; ' +
+            'printf "%s " "${d##*/}"; od -An -tu1 -v -N 128 "$f" | tr -s " \\n" "  "; echo; done; true',
+            "sh", sys.root + "/sys/class/drm"]
+        running: true
+        stdout: StdioCollector { onStreamFinished: { sys.edids = L.parseEdids(text); outputsProc.running = true; } }
+    }
+    property var edids: ({})
+    Process {
+        id: outputsProc
+        command: ["swaymsg", "-t", "get_outputs", "-r"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const cmd = L.scaleCommand(text, sys.edids);
+                if (cmd !== "") { scaleProc.command = ["swaymsg", cmd]; scaleProc.running = true; }
+            }
+        }
+    }
+    Process { id: scaleProc }
+
     // ------------------------------------------------------------ power
     Process { id: powerProc }
     function power(action) {

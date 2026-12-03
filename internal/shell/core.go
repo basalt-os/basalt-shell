@@ -185,6 +185,11 @@ type Core struct {
 	prefs prefsState
 	// kbd is the person's keyboard (keyboard.go).
 	kbd kbdState
+	// disp is Settings, Displays (displays.go). DisplaysKeep replaces
+	// DisplaysKeepTimeout and DisplayPhysicalSize the EDID (tests).
+	disp                dispState
+	DisplaysKeep        time.Duration
+	DisplayPhysicalSize func(connector string) (int, int)
 	// im is the seat's input method (dictation); nil when not held.
 	im *wlime.IM
 	// appAsks are apps' questions waiting for the command bar (appask.go).
@@ -369,6 +374,9 @@ func (c *Core) Watch(ctx context.Context) {
 		timer := time.NewTimer(time.Hour)
 		timer.Stop()
 		pending := false
+		// outputs: a monitor may have come or gone (sway's output events;
+		// niri reports workspaces moving between outputs).
+		outputs := false
 	loop:
 		for {
 			select {
@@ -383,6 +391,9 @@ func (c *Core) Watch(ctx context.Context) {
 					go c.keyboardChanged(ctx)
 					continue
 				}
+				if ev.Kind == "outputs" || ev.Kind == "workspaces" {
+					outputs = true
+				}
 				if !pending {
 					pending = true
 					timer.Reset(40 * time.Millisecond)
@@ -390,6 +401,10 @@ func (c *Core) Watch(ctx context.Context) {
 			case <-timer.C:
 				pending = false
 				c.Refresh(ctx)
+				if outputs {
+					outputs = false
+					go c.displaysCheck(ctx)
+				}
 			}
 		}
 		select {

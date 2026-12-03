@@ -118,6 +118,13 @@ the one the person last moved the pointer onto, the first one until then
 (and again when that monitor is unplugged). The keyboard goes with the
 card. The other monitors show the wallpaper and the clock.
 
+Scale: the greeter's sway starts every monitor at scale 1, which is tiny
+on a high density laptop panel. When it starts, the greeter reads each
+monitor's physical size from its EDID and gives every monitor at scale 1
+the shell's readable default scale (a 16-inch 2560x1600 panel gets 150%;
+the rule is in [design.md, Displays](design.md#displays)). A person's
+own choices in Settings, Displays apply after login only.
+
 ### When it cannot run
 
 `greeter-session` starts the text login (tuigreet, with the Basalt session

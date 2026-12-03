@@ -53,6 +53,7 @@ FloatingWindow {
         { id: "tokens", label: Tr.t("Design tokens"), icon: "sliders" },
         { id: "motion", label: Tr.t("Motion"), icon: "motion" },
         { id: "windows", label: Tr.t("Windows"), icon: "window" },
+        { id: "displays", label: Tr.t("Displays"), icon: "screen" },
         { id: "keyboard", label: Tr.t("Keyboard"), icon: "keyboard" },
         { id: "ai", label: Tr.t("Assistant and AI"), icon: "spark" },
         { id: "voice", label: Tr.t("Voice and assistant"), icon: "mic" },
@@ -432,6 +433,13 @@ FloatingWindow {
                             Txt { text: act.modelData.name + ": " + Tr.t(act.modelData.description); role: "small"; color: Theme.textMuted; width: act.width; wrapMode: Text.WrapAtWordBoundaryOrAnywhere; elide: Text.ElideNone }
                         }
                     }
+                }
+
+                // Displays: scale, resolution, refresh rate, orientation,
+                // which displays are on and their arrangement.
+                DisplaysSettings {
+                    visible: Ui.settingsPage === "displays" && Ui.settings
+                    Layout.fillWidth: true
                 }
 
                 // Keyboard: layouts, the switch key, Caps Lock, compose, repeat.

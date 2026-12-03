@@ -133,6 +133,9 @@ func run(ctx context.Context) error {
 	core.ApplyTheme(ctx)
 	// The person's keyboard (Settings, Keyboard) over the system's.
 	core.ApplyKeyboard(ctx)
+	// The person's displays (Settings, Displays), or readable default
+	// scales for monitors never configured.
+	core.ApplyDisplays(ctx)
 	go core.Watch(ctx)
 	go core.WatchVoice(ctx)
 	if os.Getenv("BASALT_HEADLESS") != "1" {

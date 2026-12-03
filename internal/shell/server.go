@@ -18,6 +18,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/apps"
 	"github.com/basalt-os/basalt-shell/internal/assistant"
 	"github.com/basalt-os/basalt-shell/internal/audit"
+	"github.com/basalt-os/basalt-shell/internal/display"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/keyboard"
 	"github.com/basalt-os/basalt-shell/internal/models"
@@ -884,6 +885,41 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			return nil, errors.New("a request right after agent input is not accepted; ask again")
 		}
 		return c.KeyboardSystemProposal(ctx)
+	case "displays.state":
+		// Settings, Displays: the connected displays, their modes, scales
+		// and arrangement, and a change waiting to be kept (read only).
+		return c.DisplaysInfo(ctx), nil
+	case "displays.apply":
+		// Only the person, in Settings, changes the displays. A risky
+		// change waits for displays.keep and goes back by itself.
+		if err := ss.requireUI(); err != nil {
+			_, _ = c.Audit.Append("refuse", ss.actor(), "display settings refused: not the shell UI", map[string]any{"pid": ss.pid})
+			return nil, err
+		}
+		if c.recentInput() {
+			return nil, errors.New("a change right after agent input is not accepted; choose again")
+		}
+		var r display.Request
+		if err := decode(req.Args, &r); err != nil {
+			return nil, err
+		}
+		return c.SetDisplays(ctx, r)
+	case "displays.keep":
+		// "Keep changes" on the page's sheet: the person, never an agent
+		// typing into the shell.
+		if err := ss.requireUI(); err != nil {
+			_, _ = c.Audit.Append("refuse", ss.actor(), "display settings kept refused: not the shell UI", map[string]any{"pid": ss.pid})
+			return nil, err
+		}
+		if c.recentInput() {
+			return nil, errors.New("a decision right after agent input is not accepted; choose again")
+		}
+		return c.KeepDisplays(ctx)
+	case "displays.revert":
+		if err := ss.requireUI(); err != nil {
+			return nil, err
+		}
+		return c.RevertDisplays(ctx)
 	case "toplevels":
 		d := c.Refresh(ctx)
 		return d.Windows, nil

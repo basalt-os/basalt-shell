@@ -183,5 +183,14 @@ bindsym $mod+Shift+e exec $ui toggle power || swaynag -t warning -m 'Exit sway? 
 # (basalt-session sets XKB_DEFAULT_* from localed's file).
 include ~/.config/basalt-shell/keyboard/*.conf
 
+# The person's displays (Settings, Displays: resolution, refresh rate,
+# scale, orientation), by monitor ("Make Model Serial"), written by
+# basalt-shell when a change is kept: the first frame of a session, and a
+# monitor plugged in again, already use them. Which displays are on and
+# where they are depends on the monitors connected together, so the daemon
+# applies that over IPC (and a readable default scale for a monitor never
+# configured).
+include ~/.config/basalt-shell/displays/*.conf
+
 # Local additions (not overwritten by updates).
 include ~/.config/basalt-shell/sway.d/*

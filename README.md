@@ -44,6 +44,14 @@ too" asks the system assistant to set them for the login screen and new
 accounts, with the same confirmation as every system change
 ([docs/design.md](docs/design.md#keyboard)).
 
+Settings, Displays sets the scale of each display (with a readable
+default for a high density panel, from its physical size), its
+resolution, refresh rate and orientation, which displays are in use and
+how they are arranged. A change that could leave a screen unreadable
+waits to be kept and goes back by itself after 20 seconds, and kept
+settings come back whenever the same monitors are connected
+([docs/design.md](docs/design.md#displays)).
+
 The shell runs on sway (the default; on SwayFX, when installed, with
 rounded corners, shadows, blur and dimmed inactive windows from the
 theme's tokens, turned off on weak hardware; also headless, without a
