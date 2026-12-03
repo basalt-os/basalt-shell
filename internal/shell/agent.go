@@ -511,6 +511,12 @@ func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]a
 		if _, _, err := agentio.ParseCombo(in.Keys); err != nil {
 			return nil, err
 		}
+		if c.shotKey(in.Keys) {
+			// The person's screenshot tool is theirs alone: an agent sees
+			// the screen only through screen.capture, confirmed.
+			_, _ = c.Audit.Append("refuse", m.Actor, "input refused: the screenshot keys", map[string]any{"keys": in.Keys, "control": ct.ID})
+			return nil, errors.New("input refused: agents may not press the screenshot keys; ask for a screenshot with screen_capture")
+		}
 		summary = "Press " + in.Keys
 		run = func(ctx context.Context) error { return c.Tools.Key(ctx, in.Keys) }
 		if c.KeyCombo != nil {

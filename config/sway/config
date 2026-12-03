@@ -149,7 +149,6 @@ bindsym $mod+Shift+Right move right 40 px
 bindsym $mod+Shift+Up move up 40 px
 bindsym $mod+Shift+Down move down 40 px
 bindsym Alt+Tab focus next
-bindsym Print exec grim -g "$(slurp)" - | wl-copy
 
 # Workspaces.
 bindsym $mod+1 workspace number 1
@@ -191,6 +190,12 @@ include ~/.config/basalt-shell/keyboard/*.conf
 # applies that over IPC (and a readable default scale for a monitor never
 # configured).
 include ~/.config/basalt-shell/displays/*.conf
+
+# The person's key shortcuts (Settings, Keyboard, Shortcuts): Print,
+# Shift+Print and Alt+Print open the shell's screenshot tool by default.
+# basalt-session copies the defaults there; basalt-shell rewrites the file
+# and binds a change at once.
+include ~/.config/basalt-shell/shortcuts/*.conf
 
 # Local additions (not overwritten by updates).
 include ~/.config/basalt-shell/sway.d/*

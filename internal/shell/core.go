@@ -199,6 +199,10 @@ type Core struct {
 	// placed remembers windows the shell maximized or snapped: their
 	// geometry before (to restore) and the placement given.
 	placed map[string]placement
+	// shot is the screenshot tool and the key shortcuts (screenshot.go);
+	// ShotDirOverride replaces its frames' directory (tests).
+	shot            shotState
+	ShotDirOverride string
 }
 
 // placement is a window the shell maximized or snapped.
