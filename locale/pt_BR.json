@@ -3424,6 +3424,12 @@
  "Those keys already open the screenshot tool (%1). Choose others.": [
   "Essas teclas já abrem a captura de tela (%1). Escolha outras."
  ],
+ "Those keys open the dock's icons. Choose others.": [
+  "Essas teclas abrem os ícones do dock. Escolha outras."
+ ],
+ "Those keys place windows on the window grid. Choose others.": [
+  "Essas teclas colocam janelas na grade de janelas. Escolha outras."
+ ],
  "Tide": [
   "Maré"
  ],

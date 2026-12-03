@@ -370,7 +370,7 @@ function paintItem(ctx, it, family) {
 
 // Qt key codes and modifier flags (Qt::Key, Qt::KeyboardModifier).
 var QT = {
-    Shift: 0x02000000, Ctrl: 0x04000000, Alt: 0x08000000, Meta: 0x10000000,
+    Shift: 0x02000000, Ctrl: 0x04000000, Alt: 0x08000000, Meta: 0x10000000, Keypad: 0x20000000,
     keys: {
         0x01000009: "Print", 0x0100000a: "Print", 0x01000008: "Pause", 0x01000026: "Scroll_Lock",
         0x01000006: "Insert", 0x01000007: "Delete", 0x01000010: "Home", 0x01000011: "End",
@@ -382,6 +382,18 @@ var QT = {
     },
     // With Shift held a digit arrives as its symbol (US and ABNT2 keymaps).
     shifted: { 0x21: "1", 0x40: "2", 0x23: "3", 0x24: "4", 0x25: "5", 0x5e: "6", 0xa8: "6", 0x26: "7", 0x2a: "8", 0x28: "9", 0x29: "0" },
+    // A keypad key comes as the plain key with Qt's keypad modifier; XKB
+    // and the compositors name it KP_ (the window grid binds both names
+    // of each key: KP_7 with Num Lock on, KP_Home with it off).
+    keypad: {
+        0x30: "KP_0", 0x31: "KP_1", 0x32: "KP_2", 0x33: "KP_3", 0x34: "KP_4",
+        0x35: "KP_5", 0x36: "KP_6", 0x37: "KP_7", 0x38: "KP_8", 0x39: "KP_9",
+        0x01000006: "KP_Insert", 0x01000011: "KP_End", 0x01000015: "KP_Down", 0x01000017: "KP_Next",
+        0x01000012: "KP_Left", 0x0100000b: "KP_Begin", 0x01000014: "KP_Right", 0x01000010: "KP_Home",
+        0x01000013: "KP_Up", 0x01000016: "KP_Prior", 0x01000007: "KP_Delete", 0x01000005: "KP_Enter",
+        0x01000004: "KP_Enter", 0x2b: "KP_Add", 0x2d: "KP_Subtract", 0x2a: "KP_Multiply", 0x2f: "KP_Divide",
+        0x2e: "KP_Decimal", 0x2c: "KP_Separator"
+    },
     modifierKeys: [0x01000020, 0x01000021, 0x01000022, 0x01000023, 0x01000053, 0x01000054, 0x01001103, 0x01000024]
 };
 
@@ -390,7 +402,8 @@ var QT = {
 function comboFromKey(key, modifiers) {
     if (QT.modifierKeys.indexOf(key) >= 0) return "";
     var name = "";
-    if (key >= 0x41 && key <= 0x5a) name = String.fromCharCode(key);
+    if ((modifiers & QT.Keypad) && QT.keypad[key]) name = QT.keypad[key];
+    else if (key >= 0x41 && key <= 0x5a) name = String.fromCharCode(key);
     else if (key >= 0x30 && key <= 0x39) name = String.fromCharCode(key);
     else if (key >= 0x01000030 && key <= 0x01000047) name = "F" + (key - 0x01000030 + 1);
     else if (QT.keys[key]) name = QT.keys[key];
@@ -406,5 +419,7 @@ function comboFromKey(key, modifiers) {
 
 // How people read a combination: the same words, Print as on the key.
 function comboLabel(keys) {
-    return String(keys || "").replace(/Page_Up/g, "Page Up").replace(/Page_Down/g, "Page Down").replace(/Scroll_Lock/g, "Scroll Lock");
+    return String(keys || "").replace(/KP_Prior/g, "Keypad Page Up").replace(/KP_Next/g, "Keypad Page Down")
+        .replace(/KP_Add/g, "Keypad +").replace(/KP_Subtract/g, "Keypad -").replace(/KP_Multiply/g, "Keypad *")
+        .replace(/KP_Divide/g, "Keypad /").replace(/KP_/g, "Keypad ").replace(/Page_Up/g, "Page Up").replace(/Page_Down/g, "Page Down").replace(/Scroll_Lock/g, "Scroll Lock");
 }

@@ -91,6 +91,12 @@ Singleton {
     // The lock screen holds the session (Lock.qml): the daemon refuses
     // push to talk and agent input while it does.
     property bool locked: false
+    // Settings, Keyboard, Shortcuts while it records a key: a key the
+    // compositor already binds (the screenshot tool's, the window grid's,
+    // the dock's) never reaches the page, so its action tells the page
+    // instead of running: recorder("region" | "display" | "window" |
+    // "grid" | "dock").
+    property var keyRecorder: null
     // A surface the person opened holds the keyboard: cards that ask
     // something on their own (a model download offer) wait for it to close
     // before they take the keyboard.
@@ -276,7 +282,10 @@ Singleton {
         function focusDock(): void { if (ui.dockOn) ui.focusDock(""); }
         // Super+Alt+1 to 9: the dock's Nth icon, as a click on it (start
         // the app, or focus, cycle or minimize its windows).
-        function dockItem(n: int): void { if (ui.dockOn) Bus.call("dock.activate", { index: n }); }
+        function dockItem(n: int): void {
+            if (ui.keyRecorder) { ui.keyRecorder("dock"); return; }
+            if (ui.dockOn) Bus.call("dock.activate", { index: n });
+        }
         // For the lab: each screen's dock, "NAME:shown" or "NAME:hidden".
         function docks(): string { return Object.keys(ui.dockStates).sort().map(k => k + ":" + ui.dockStates[k]).join(" "); }
         // For the lab: one line per icon of every shown dock, "SCREEN ID X Y",
@@ -317,7 +326,12 @@ Singleton {
         }
         // The window grid's keys (docs/design.md, Window grid): "1" to "9",
         // "0", "enter", "add", "sub", "end"; the daemon keeps the sequence.
-        function grid(key: string): void { Bus.call("grid.key", { key: key }); }
+        // While Settings records a shortcut the key is refused there and
+        // the sequence ends at once (sway leaves the grid's mode).
+        function grid(key: string): void {
+            if (ui.keyRecorder && key !== "end") { ui.keyRecorder("grid"); Bus.call("grid.key", { key: "end" }); return; }
+            Bus.call("grid.key", { key: key });
+        }
         // For the lab: where the window menu's card is, "x y width height"
         // in the global layout, or "" when it is closed.
         function windowMenuRect(): string { return ui.windowMenu ? ui.windowMenuRect : ""; }

@@ -147,3 +147,18 @@ test("key presses become shortcut names (internal/shortcuts)", () => {
   assert.equal(S.comboFromKey(0x01000020, Shift), "", "a modifier alone");
   assert.equal(S.comboLabel("Ctrl+Page_Up"), "Ctrl+Page Up");
 });
+
+test("keypad keys keep their keypad names (the window grid binds them)", () => {
+  const Ctrl = 0x04000000, Alt = 0x08000000, Meta = 0x10000000, Keypad = 0x20000000;
+  assert.equal(S.comboFromKey(0x37, Meta | Keypad), "Super+KP_7", "Num Lock on");
+  assert.equal(S.comboFromKey(0x01000010, Meta | Keypad), "Super+KP_Home", "Num Lock off");
+  assert.equal(S.comboFromKey(0x01000016, Meta | Keypad), "Super+KP_Prior");
+  assert.equal(S.comboFromKey(0x01000005, Meta | Keypad), "Super+KP_Enter");
+  assert.equal(S.comboFromKey(0x2b, Meta | Keypad), "Super+KP_Add");
+  assert.equal(S.comboFromKey(0x35, Ctrl | Alt | Keypad), "Ctrl+Alt+KP_5");
+  assert.equal(S.comboFromKey(0x37, Meta), "Super+7", "the 7 above the letters");
+  assert.equal(S.comboFromKey(0x01000010, Ctrl), "Ctrl+Home");
+  assert.equal(S.comboLabel("Super+KP_7"), "Super+Keypad 7");
+  assert.equal(S.comboLabel("Super+KP_Prior"), "Super+Keypad Page Up");
+  assert.equal(S.comboLabel("Super+KP_Add"), "Super+Keypad +");
+});

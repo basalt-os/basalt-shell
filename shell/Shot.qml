@@ -55,9 +55,6 @@ Singleton {
     // The display whose overlay holds the keyboard: the focused one, then
     // the one last clicked (text typed there goes to its field).
     property string kbdOutput: ""
-    // Settings, Shortcuts while it records a key: a press of a key the
-    // compositor already binds to the tool reaches it here instead.
-    property var recorder: null
     // The pointer, in layout coordinates (Space or Return picks the
     // display under it).
     property var pointer: null
@@ -86,7 +83,9 @@ Singleton {
     // ---- Opening and closing
 
     function take(m) {
-        if (shot.recorder) { shot.recorder(m); return; }
+        // Settings, Shortcuts while it records a key: the press of a key
+        // the compositor already binds to the tool is told to the page.
+        if (Ui.keyRecorder) { Ui.keyRecorder(m); return; }
         if (shot.phase !== "idle") return;
         if (Ui.locked) return;
         if (Ui.polkitActive) { shot.notice(Tr.t("Close the password dialog first: the screenshot tool does not open over it.")); return; }

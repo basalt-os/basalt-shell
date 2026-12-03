@@ -101,6 +101,12 @@ var namedKeys = []string{
 	"Print", "Pause", "Scroll_Lock", "Insert", "Delete", "Home", "End", "Page_Up", "Page_Down",
 	"Space", "Return", "Tab", "BackSpace", "Escape", "Up", "Down", "Left", "Right",
 	"comma", "period", "slash", "minus", "equal", "semicolon", "apostrophe", "grave", "bracketleft", "bracketright", "backslash",
+	// The keypad: both keysyms of each key (Num Lock on gives the digit,
+	// off the movement key), which is how XKB and the compositors name
+	// them and how the window grid binds them.
+	"KP_0", "KP_1", "KP_2", "KP_3", "KP_4", "KP_5", "KP_6", "KP_7", "KP_8", "KP_9",
+	"KP_Insert", "KP_End", "KP_Down", "KP_Next", "KP_Left", "KP_Begin", "KP_Right", "KP_Home", "KP_Up", "KP_Prior",
+	"KP_Delete", "KP_Decimal", "KP_Separator", "KP_Enter", "KP_Add", "KP_Subtract", "KP_Multiply", "KP_Divide",
 }
 
 // Keys that start an action on their own, without a modifier: they type
@@ -131,6 +137,7 @@ var keyCanon = func() map[string]string {
 	m["space"], m["enter"], m["esc"], m["del"], m["ins"] = "Space", "Return", "Escape", "Delete", "Insert"
 	m["pageup"], m["pagedown"], m["prior"], m["next"] = "Page_Up", "Page_Down", "Page_Up", "Page_Down"
 	m["scrolllock"] = "Scroll_Lock"
+	m["kp_page_up"], m["kp_page_down"] = "KP_Prior", "KP_Next"
 	return m
 }()
 
@@ -212,6 +219,15 @@ func init() {
 		// The dock's first nine icons.
 		"Super+Alt+1", "Super+Alt+2", "Super+Alt+3", "Super+Alt+4", "Super+Alt+5",
 		"Super+Alt+6", "Super+Alt+7", "Super+Alt+8", "Super+Alt+9",
+		// The window grid (Super and the keypad, both keysyms of each key,
+		// and Super+Ctrl and the letters around 7 8 9 without a keypad).
+		"Super+KP_1", "Super+KP_2", "Super+KP_3", "Super+KP_4", "Super+KP_5",
+		"Super+KP_6", "Super+KP_7", "Super+KP_8", "Super+KP_9", "Super+KP_0",
+		"Super+KP_End", "Super+KP_Down", "Super+KP_Next", "Super+KP_Left", "Super+KP_Begin",
+		"Super+KP_Right", "Super+KP_Home", "Super+KP_Up", "Super+KP_Prior", "Super+KP_Insert",
+		"Super+KP_Enter", "Super+KP_Add", "Super+KP_Subtract",
+		"Super+Ctrl+7", "Super+Ctrl+8", "Super+Ctrl+9", "Super+Ctrl+U", "Super+Ctrl+I", "Super+Ctrl+O",
+		"Super+Ctrl+J", "Super+Ctrl+K", "Super+Ctrl+L", "Super+Ctrl+M",
 		// The kernel and X's own combinations.
 		"Ctrl+Alt+Delete", "Ctrl+Alt+BackSpace",
 	} {

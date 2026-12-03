@@ -57,18 +57,44 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-// configKeys reads the key combinations the shipped configs bind.
-func configKeys(t *testing.T) []string {
+// configKey is one key combination a shipped config binds, with the
+// sway binding mode it belongs to ("" for the default mode and niri).
+type configKey struct {
+	keys, mode, file string
+	flags            string
+}
+
+// swayKeys reads config/sway/config's bindsym lines with their mode.
+func swayKeys(t *testing.T) []configKey {
 	t.Helper()
-	var out []string
 	sway, err := os.ReadFile(filepath.Join("..", "..", "config", "sway", "config"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	re := regexp.MustCompile(`(?m)^\s*bindsym\s+(?:--\S+\s+)*(\S+)`)
-	for _, m := range re.FindAllStringSubmatch(string(sway), -1) {
-		out = append(out, strings.ReplaceAll(m[1], "$mod", "Super"))
+	var out []configKey
+	mode := ""
+	reMode := regexp.MustCompile(`^\s*mode\s+"([^"]+)"\s*\{\s*$`)
+	reBind := regexp.MustCompile(`^\s*bindsym\s+((?:--\S+\s+)*)(\S+)`)
+	for _, line := range strings.Split(string(sway), "\n") {
+		if m := reMode.FindStringSubmatch(line); m != nil {
+			mode = m[1]
+			continue
+		}
+		if mode != "" && strings.TrimSpace(line) == "}" {
+			mode = ""
+			continue
+		}
+		if m := reBind.FindStringSubmatch(line); m != nil {
+			out = append(out, configKey{keys: strings.ReplaceAll(m[2], "$mod", "Super"), mode: mode, file: "sway", flags: strings.TrimSpace(m[1])})
+		}
 	}
+	return out
+}
+
+// configKeys reads the key combinations the shipped configs bind.
+func configKeys(t *testing.T) []configKey {
+	t.Helper()
+	out := swayKeys(t)
 	niri, err := os.ReadFile(filepath.Join("..", "..", "config", "niri", "config.kdl"))
 	if err != nil {
 		t.Fatal(err)
@@ -77,28 +103,87 @@ func configKeys(t *testing.T) []string {
 	body = body[strings.Index(body, "binds {"):]
 	reN := regexp.MustCompile(`(?m)^\s{4}([A-Za-z0-9+_]+)\s`)
 	for _, m := range reN.FindAllStringSubmatch(body, -1) {
-		out = append(out, strings.ReplaceAll(m[1], "Mod+", "Super+"))
+		out = append(out, configKey{keys: strings.ReplaceAll(m[1], "Mod+", "Super+"), file: "niri"})
 	}
 	return out
 }
 
+// modeExits are keys bound only inside a sway mode to leave it: Escape
+// (the voice and grid modes) and Super pressed again (the grid mode).
+// A shortcut cannot be a modifier alone, and the person's shortcuts are
+// bound in the default mode, so they never meet these.
+var modeExits = map[string]bool{"Escape": true, "Super_L": true, "Super_R": true}
+
 func TestReservedCoversShippedConfigs(t *testing.T) {
 	for _, k := range configKeys(t) {
-		if strings.HasPrefix(k, "button") || strings.HasPrefix(k, "XF86") || k == "Escape" {
-			// Mouse buttons on title bars, media keys (not offered), and
-			// Escape inside the voice mode only.
+		if strings.HasPrefix(k.keys, "button") || strings.HasPrefix(k.keys, "XF86") {
+			// Mouse buttons on title bars and media keys (not offered).
 			continue
 		}
-		c, err := Parse(k)
+		if k.mode != "" && modeExits[k.keys] {
+			continue
+		}
+		c, err := Parse(k.keys)
 		if err != nil {
-			t.Fatalf("config key %q: %v", k, err)
+			t.Fatalf("%s config key %q: %v", k.file, k.keys, err)
 		}
 		if c.Key == "Print" {
-			t.Fatalf("the shipped configs still bind %s: the shortcuts include owns Print", k)
+			t.Fatalf("the shipped configs still bind %s: the shortcuts include owns Print", k.keys)
 		}
 		if !reserved[c.String()] {
-			t.Fatalf("config key %s (%s) is not reserved", k, c.String())
+			t.Fatalf("%s config key %s (%s) is not reserved", k.file, k.keys, c.String())
 		}
+		if err := Check(c); err == nil {
+			t.Fatalf("%s: a shortcut could take %s", k.file, c.String())
+		}
+	}
+}
+
+// The window grid's keys, both keysyms of every keypad key, parse and are
+// refused as shortcuts, while a keypad key the desktop does not use
+// stays available with a modifier.
+func TestKeypadKeys(t *testing.T) {
+	for in, want := range map[string]string{
+		"super+kp_7": "Super+KP_7", "Mod4+KP_Home": "Super+KP_Home", "Super+kp_page_up": "Super+KP_Prior",
+		"Super+KP_Enter": "Super+KP_Enter", "ctrl+control+kp_add": "", "Ctrl+Alt+KP_5": "Ctrl+Alt+KP_5",
+	} {
+		c, err := Parse(in)
+		if want == "" {
+			if err == nil {
+				t.Fatalf("%q parsed", in)
+			}
+			continue
+		}
+		if err != nil || c.String() != want {
+			t.Fatalf("%q = %q, %v; want %q", in, c.String(), err, want)
+		}
+	}
+	for _, k := range []string{"Super+KP_7", "Super+KP_Home", "Super+KP_0", "Super+KP_Insert", "Super+KP_Add",
+		"Super+KP_Subtract", "Super+KP_Enter", "Super+Ctrl+7", "Super+Ctrl+U", "Super+Ctrl+M"} {
+		c, _ := Parse(k)
+		err := Check(c)
+		if err == nil || !strings.Contains(err.Error(), "already a key of the desktop") {
+			t.Fatalf("%s: %v", k, err)
+		}
+	}
+	// A keypad digit alone types it.
+	c, _ := Parse("KP_7")
+	if err := Check(c); err == nil || !strings.Contains(err.Error(), "types text") {
+		t.Fatalf("KP_7 alone: %v", err)
+	}
+	for _, k := range []string{"Ctrl+Alt+KP_5", "Super+Alt+KP_7", "Super+Shift+KP_Home"} {
+		c, _ := Parse(k)
+		if err := Check(c); err != nil {
+			t.Fatalf("%s refused: %v", k, err)
+		}
+	}
+	s := Defaults()
+	s["screenshot.region"] = "Ctrl+Alt+KP_5"
+	if err := s.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if b := s.Bindings(); b[0].Keys != "Ctrl+Alt+KP_5" {
+		t.Fatalf("bindings %v", b)
 	}
 }
 

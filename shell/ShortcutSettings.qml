@@ -28,7 +28,7 @@ ColumnLayout {
         Bus.call("shortcuts.state", {}, (ok, res) => { if (ok) sc.info = res; });
     }
     Component.onCompleted: load()
-    Component.onDestruction: if (sc.recording !== "") Shot.recorder = null
+    Component.onDestruction: if (sc.recording !== "") Ui.keyRecorder = null
 
     function save(id, keys) {
         const s = {};
@@ -48,21 +48,25 @@ ColumnLayout {
     function startRecording(id) {
         sc.recording = id;
         sc.status = "";
-        // A key the compositor already binds to the tool never reaches
-        // this page: the tool hears it and tells the page instead.
-        Shot.recorder = mode => {
-            const taken = "screenshot." + mode;
+        // A key the compositor already binds (the screenshot tool's, the
+        // window grid's, the dock's) never reaches this page: its action
+        // hears it and tells the page instead (Ui.keyRecorder).
+        Ui.keyRecorder = what => {
             const id = sc.recording;
             sc.stopRecording();
+            sc.statusError = true;
+            if (what === "grid") { sc.status = Tr.t("Those keys place windows on the window grid. Choose others."); return; }
+            if (what === "dock") { sc.status = Tr.t("Those keys open the dock's icons. Choose others."); return; }
+            const taken = "screenshot." + what;
             if (taken === id) { sc.status = Tr.t("That is already this shortcut."); sc.statusError = false; }
-            else { sc.status = Tr.t("Those keys already open the screenshot tool (%1). Choose others.").arg(sc.titles[taken] || taken); sc.statusError = true; }
+            else sc.status = Tr.t("Those keys already open the screenshot tool (%1). Choose others.").arg(sc.titles[taken] || taken);
         };
         catcher.forceActiveFocus(Qt.OtherFocusReason);
     }
     function stopRecording() {
         const id = sc.recording;
         sc.recording = "";
-        Shot.recorder = null;
+        Ui.keyRecorder = null;
         const b = Nav.find(sc, "shortcut-keys-" + id);
         if (b) b.forceActiveFocus(Qt.TabFocusReason);
     }
@@ -80,7 +84,7 @@ ColumnLayout {
         Layout.preferredHeight: 0
         Accessible.role: Accessible.EditableText
         Accessible.name: Tr.t("Press the new keys")
-        onActiveFocusChanged: if (!activeFocus && sc.recording !== "") { sc.recording = ""; Shot.recorder = null; }
+        onActiveFocusChanged: if (!activeFocus && sc.recording !== "") { sc.recording = ""; Ui.keyRecorder = null; }
         Keys.onPressed: e => {
             e.accepted = true;
             if (sc.recording === "") return;
