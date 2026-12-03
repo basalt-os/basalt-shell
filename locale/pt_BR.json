@@ -5,6 +5,9 @@
  " px unit": [
   " px/unid."
  ],
+ "%1 (%2)": [
+  "%1 (%2)"
+ ],
  "%1 (%2), on this computer": [
   "%1 (%2), neste computador"
  ],
@@ -69,6 +72,9 @@
  "%1 pixels per inch": [
   "%1 pixels por polegada"
  ],
+ "%1 px": [
+  "%1 px"
+ ],
  "%1 s": [
   "%1 s"
  ],
@@ -120,6 +126,10 @@
  ],
  "%1: %2": [
   "%1: %2"
+ ],
+ "%2, %1 window open": [
+  "%2, %1 janela aberta",
+  "%2, %1 janelas abertas"
  ],
  "%d %s %d": [
   "%d de %s de %d"
@@ -267,6 +277,9 @@
  "Accent color": [
   "Cor de destaque"
  ],
+ "Active application": [
+  "Aplicativo ativo"
+ ],
  "Activity": [
   "Atividade"
  ],
@@ -344,6 +357,9 @@
  ],
  "Always on": [
   "Sempre ligado"
+ ],
+ "Always visible": [
+  "Sempre visível"
  ],
  "An administrator must approve model downloads on this computer.": [
   "Um administrador precisa aprovar downloads de modelos neste computador."
@@ -637,6 +653,10 @@
  "Close": [
   "Fechar"
  ],
+ "Close %1 window": [
+  "Fechar %1 janela",
+  "Fechar %1 janelas"
+ ],
  "Close %s": [
   "Fechar %s"
  ],
@@ -811,6 +831,9 @@
  "Displays": [
   "Telas"
  ],
+ "Dock": [
+  "Dock"
+ ],
  "Don't allow": [
   "Não permitir"
  ],
@@ -917,6 +940,9 @@
  "Escape": [
   "Esc"
  ],
+ "Every display": [
+  "Todas as telas"
+ ],
  "Every value the shell is drawn with. Colors apply to the current mode (dark). A dot marks your overrides.": [
   "Todos os valores com que o shell é desenhado. As cores valem para o modo atual (escuro). Um ponto marca o que você mudou."
  ],
@@ -991,6 +1017,9 @@
  ],
  "For testers with supported hardware.": [
   "Para quem testa e tem hardware compatível."
+ ],
+ "Frequently used": [
+  "Mais usados"
  ],
  "From": [
   "De"
@@ -1073,6 +1102,9 @@
  "Hide the list": [
   "Ocultar a lista"
  ],
+ "Hide when a window covers it": [
+  "Esconder quando uma janela o cobrir"
+ ],
  "Hold Super+V, or the microphone button in the panel, and speak.": [
   "Segure Super+V, ou o botão do microfone no painel, e fale."
  ],
@@ -1150,6 +1182,9 @@
  ],
  "I will rename %s to %s. Please confirm on the screen.": [
   "Vou renomear %s para %s. Confirme na tela."
+ ],
+ "Icon size": [
+  "Tamanho dos ícones"
  ],
  "Icon theme": [
   "Tema de ícones"
@@ -1313,11 +1348,17 @@
  "Launch %s (%s)": [
   "Abrir %s (%s)"
  ],
+ "Launch %s: %s": [
+  "Abrir %s: %s"
+ ],
  "Launch an application": [
   "Abrir um aplicativo"
  ],
  "Layouts": [
   "Layouts"
+ ],
+ "Left": [
+  "Esquerda"
  ],
  "Let an agent control the desktop": [
   "Deixar um agente controlar a área de trabalho"
@@ -1442,6 +1483,9 @@
  "Microphone open only while you hold the key. Audio stays on this computer and is not kept.": [
   "O microfone só fica aberto enquanto você segura a tecla. O áudio fica neste computador e não é guardado."
  ],
+ "Middle click": [
+  "Clique do meio"
+ ],
  "Minimize": [
   "Minimizar"
  ],
@@ -1493,6 +1537,12 @@
  ],
  "Move %1 down": [
   "Mover %1 para baixo"
+ ],
+ "Move %1 earlier": [
+  "Mover %1 para antes"
+ ],
+ "Move %1 later": [
+  "Mover %1 para depois"
  ],
  "Move %1 up": [
   "Mover %1 para cima"
@@ -1567,6 +1617,9 @@
  ],
  "New folder: %1": [
   "Pasta nova: %1"
+ ],
+ "New window": [
+  "Nova janela"
  ],
  "Next to each other": [
   "Lado a lado"
@@ -1693,6 +1746,9 @@
  ],
  "Nothing is deleted or replaced. Say \"undo\" afterwards to put the files back.": [
   "Nada é apagado nem substituído. Diga \"desfazer\" depois para devolver os arquivos."
+ ],
+ "Nothing is pinned. Right click a running application on the dock and choose Pin to the dock.": [
+  "Nada está fixado. Clique com o botão direito num aplicativo aberto no dock e escolha Fixar no dock."
  ],
  "Nothing runs unless you confirm. Your decision goes to the approvals queue and is recorded.": [
   "Nada é executado sem a sua confirmação. Sua decisão vai para a fila de aprovações e fica registrada."
@@ -1861,8 +1917,17 @@
  "Pick a theme, then make it yours. Everything below also changes your apps (GTK, libadwaita, Qt) and window borders.": [
   "Escolha um tema e deixe do seu jeito. Tudo aqui embaixo também muda os seus apps (GTK, libadwaita, Qt) e as bordas das janelas."
  ],
+ "Pin to the dock": [
+  "Fixar no dock"
+ ],
  "Pink": [
   "Rosa"
+ ],
+ "Pinned applications": [
+  "Aplicativos fixados"
+ ],
+ "Pinned to the dock": [
+  "Fixado no dock"
  ],
  "Plain text, no attachment. You can change the subject and the text; exactly this is sent, and only when you press Send.": [
   "Texto simples, sem anexo. Você pode mudar o assunto e o texto; é enviado exatamente isto, e só quando você toca em Enviar."
@@ -1887,6 +1952,9 @@
  ],
  "Portuguese (Brazil, ABNT2)": [
   "Português (Brasil, ABNT2)"
+ ],
+ "Position": [
+  "Posição"
  ],
  "Power": [
   "Energia"
@@ -2106,6 +2174,9 @@
  "Review": [
   "Revisar"
  ],
+ "Right": [
+  "Direita"
+ ],
  "Right Alt": [
   "Alt da direita"
  ],
@@ -2258,6 +2329,12 @@
  ],
  "Show all channels": [
   "Mostrar todos os canais"
+ ],
+ "Show applications": [
+  "Mostrar aplicativos"
+ ],
+ "Show on": [
+  "Mostrar em"
  ],
  "Show password": [
   "Mostrar senha"
@@ -2517,6 +2594,9 @@
  "The administrator turned model downloads off on this computer.": [
   "O administrador desligou os downloads de modelos neste computador."
  ],
+ "The applications stay in the launcher (Super+Space).": [
+  "Os aplicativos continuam no lançador (Super+Espaço)."
+ ],
  "The approvals service is not connected.": [
   "O serviço de aprovações não está conectado."
  ],
@@ -2567,6 +2647,9 @@
  ],
  "The displays join into one desktop: the pointer and windows move from one to the next. Mirroring the same picture on two displays is not available with this compositor.": [
   "As telas formam uma só área de trabalho: o ponteiro e as janelas passam de uma para a outra. Espelhar a mesma imagem em duas telas não está disponível com este compositor."
+ ],
+ "The dock comes back when no window covers it, or when the pointer reaches the screen edge under it.": [
+  "O dock volta quando nenhuma janela o cobre, ou quando o ponteiro chega à borda da tela embaixo dele."
  ],
  "The download did not start": [
   "O download não começou"
@@ -2984,6 +3067,12 @@
  "Unlocking": [
   "Desbloqueando"
  ],
+ "Unpin %1": [
+  "Desafixar %1"
+ ],
+ "Unpin from the dock": [
+  "Desafixar do dock"
+ ],
  "Until the time runs out it acts as you: it sees everything on your screens and can do anything you can do in the apps it types and clicks in, with your files, accounts and permissions. Terminals and system tools are refused to it. A frame shows while it is in control; stop it any time with the Stop button or Super+Shift+Escape. It cannot answer this kind of request for itself.": [
   "Até o tempo acabar ele age como você: vê tudo nas suas telas e pode fazer tudo o que você pode fazer nos apps em que digitar e clicar, com os seus arquivos, contas e permissões. Terminais e ferramentas do sistema são recusados a ele. Uma moldura aparece enquanto ele estiver no controle; pare a qualquer momento com o botão Parar ou Super+Shift+Escape. Ele não pode responder sozinho a este tipo de pedido."
  ],
@@ -3037,6 +3126,9 @@
  ],
  "Violet": [
   "Violeta"
+ ],
+ "Visibility": [
+  "Visibilidade"
  ],
  "Voice": [
   "Voz"
@@ -3137,6 +3229,9 @@
  "Windows": [
   "Janelas"
  ],
+ "Windows keep clear of the dock, as they do of the panel.": [
+  "As janelas não ficam sob o dock, como não ficam sob o painel."
+ ],
  "Wired": [
   "Cabo"
  ],
@@ -3193,6 +3288,9 @@
  ],
  "Your layouts: %1": [
   "Seus layouts: %1"
+ ],
+ "Your pinned applications, then the ones running. Click an icon to open the app or go to its window, middle click for a new window, right click for its menu. Drag a pinned icon along the dock to move it. Super+Alt+1 to 9 press the first nine icons.": [
+  "Seus aplicativos fixados e depois os abertos. Clique num ícone para abrir o aplicativo ou ir para a janela dele, clique com o botão do meio para uma nova janela, com o botão direito para o menu. Arraste um ícone fixado ao longo do dock para mudá-lo de lugar. Super+Alt+1 a 9 acionam os nove primeiros ícones."
  ],
  "Your speech language setting is not a language. Choose one in Settings, Voice and assistant.": [
   "O idioma de fala configurado não é um idioma válido. Escolha um em Configurações, Voz e assistente."

@@ -643,6 +643,83 @@ and `swaymsg -t get_outputs` and gives every display that its sway started at
 scale 1 the default scale. It cannot know a person's own choice, so it
 uses the default only.
 
+## Dock
+
+The dock is a strip of application icons, in the spirit of GNOME's Dash
+to Dock: the person's pinned applications first, then the running ones
+that are not pinned, then a button for every application (the launcher).
+It is drawn by the shell UI (`shell/Dock.qml`, one per display) and
+owned by the daemon (`internal/dock`, `internal/shell/dock.go`), so its
+rules are tested in Go and agents read the same state.
+
+- Placement (Settings, Dock): bottom (the default), left or right; icon
+  sizes of 32 to 64 logical pixels, smaller when they do not fit; every
+  display or one (a display that is not connected falls back to the
+  first). It is a layer shell surface on the top layer inside what the
+  panel leaves: it never covers the panel, and the compositor hides it
+  under a fullscreen window. Sizes are logical pixels, so each display
+  draws it at its own scale.
+- Visibility: always shown with its space reserved (windows keep clear of
+  it, as of the panel), hidden while a window of that display's
+  workspace overlaps it (it comes back when the pointer reaches the
+  screen edge under it, while its menu is open or it has the keyboard),
+  or off. sway sends no event when a floating window is dragged, so
+  while the dock hides the UI asks the daemon for the desktop state
+  every 800 ms.
+- Icons: a dot per window, up to three, on the side of the screen edge;
+  the focused application's are longer and in the accent. A click starts
+  the application, or focuses its window used last (bringing it back if
+  minimized); a click on the focused application goes to its next
+  window, or minimizes its only one where the compositor can
+  (`dock.Plan`). A middle click opens a new window: the application's own
+  `new-window` desktop action when it has one (single instance apps only
+  raise their window when started again). The menu (right click, Menu,
+  Shift+F10) lists the windows, New window, the entry's other desktop
+  actions, Pin or Unpin, moves along the pins and Close. A pinned icon
+  dragged along the dock moves it.
+- Keyboard: Ctrl+Alt+Tab gives the keyboard to the panel and, pressed
+  again, to the dock (as GNOME's goes from the top bar to the dash);
+  Left and Right (Up and Down on a side) move, Return or Space press,
+  Escape gives the keyboard back. Super+Alt+1 to 9 press the first nine
+  icons from anywhere: Super+1 to 5 are the workspaces, and no layout
+  switch key of Settings, Keyboard uses Super+Alt.
+- Defaults: a web browser, the files, a terminal and Settings, the first
+  installed of a list of known ids, else the first application of the
+  category. They are resolved each time until the person changes the
+  pins, so a browser installed later shows up.
+
+Which application a window belongs to (`dock.Index`), the most certain
+first: the desktop id as written, then in any case (Flatpak ids are
+desktop ids); the entry's StartupWMClass against the app id, an X11
+window's class or its instance; the last part of a reverse-DNS id on
+either side; the program the entry runs; its icon name, then its name;
+last, the systemd unit of the window's process (`/proc/PID/cgroup`): the
+shell starts each application in `app-basalt-<id>-<random>.service`,
+Flatpak runs in `app-flatpak-<id>-<n>.scope`, other launchers follow
+`app-<launcher>-<id>`. A terminal's unit never claims a window, since
+programs started from a terminal run in it. Windows no entry names get
+an icon of their own while they run and cannot be pinned. Cases that
+stay wrong: two entries with the same StartupWMClass or program
+(both match the first by name); an X11 application whose class matches
+nothing and that was started outside the shell; Chromium and Electron
+web apps that share the browser's app id; and games or wrappers whose
+window belongs to a child process with another name (Steam games show as
+their own item).
+
+State: `~/.config/basalt/dock.json` keeps the placement, the pins (null
+until the person changes them) and launch counts for the launcher's
+"Frequently used". IPC: `dock.state` for anyone (agents read the items,
+the pins and the settings, never the launch counts); `dock.set`,
+`dock.pin`, `dock.unpin` and `dock.move` only from the shell UI and not
+right after agent input; `dock.activate`, `dock.launch` and `dock.close`
+only from the shell UI, run as the typed actions the panel uses and
+written to the activity log. Changing pins is not an agent action: a
+typed action or an MCP tool for it would be a new design (CONTRIBUTING).
+
+The launcher, before anything is typed, lists the six applications used
+most (the pins fill the group while there are few launches), then every
+application under its first letter.
+
 ## Design tokens
 
 One flat, closed set of tokens (`internal/theme/tokens.go`), each with a

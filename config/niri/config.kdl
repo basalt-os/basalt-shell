@@ -122,6 +122,17 @@ binds {
     Mod+Shift+4 { move-window-to-workspace 4; }
     Mod+Shift+5 { move-window-to-workspace 5; }
 
+    // The dock's first nine icons (Mod+1 to 5 are the workspaces).
+    Mod+Alt+1 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "1"; }
+    Mod+Alt+2 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "2"; }
+    Mod+Alt+3 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "3"; }
+    Mod+Alt+4 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "4"; }
+    Mod+Alt+5 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "5"; }
+    Mod+Alt+6 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "6"; }
+    Mod+Alt+7 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "7"; }
+    Mod+Alt+8 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "8"; }
+    Mod+Alt+9 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "9"; }
+
     XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+"; }
     XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
     XF86AudioMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }

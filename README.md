@@ -52,6 +52,14 @@ waits to be kept and goes back by itself after 20 seconds, and kept
 settings come back whenever the same monitors are connected
 ([docs/design.md](docs/design.md#displays)).
 
+A dock keeps your pinned applications and the running ones at the
+bottom of the screen (or a side): a click opens an app or goes to its
+window, middle click opens a new one, right click pins, unpins and shows
+the app's actions, Super+Alt+1 to 9 reach the first nine icons. Settings,
+Dock sets it always visible or hiding under windows, its edge, the icon
+size and the displays it shows on
+([docs/design.md](docs/design.md#dock)).
+
 The shell runs on sway (the default; on SwayFX, when installed, with
 rounded corners, shadows, blur and dimmed inactive windows from the
 theme's tokens, turned off on weak hardware; also headless, without a
@@ -84,7 +92,7 @@ from source (below) or try the shell in a container.
 | Piece | What |
 |---|---|
 | `basalt-shelld` | the daemon. Go, no third-party modules. Desktop state from the compositor adapter, design tokens and themes, the closed set of typed actions, proposals and confirmations, the audit log, the local socket (peer checked by SELinux context), application appearance (GTK, libadwaita, Qt 5 and 6, portals), screen capture and virtual input for agents |
-| `basalt-shell-ui` | Quickshell (Qt 6 / QML): panel, launcher, command bar, confirmation sheet, agent-control indicator, quick settings, notification center, activity feed, settings window, polkit dialog, wallpaper, lock screen |
+| `basalt-shell-ui` | Quickshell (Qt 6 / QML): panel, dock, launcher, command bar, confirmation sheet, agent-control indicator, quick settings, notification center, activity feed, settings window, polkit dialog, wallpaper, lock screen |
 | `basalt-lock` | locks the session (Super+L, the power menu, idle, before sleep, `loginctl lock-session`): the shell's lock screen through ext-session-lock-v1, unlocked only by PAM (`/etc/pam.d/basalt-lock`); a themed swaylock when the shell UI is not running or stops while locked |
 | `basalt-shell mcp` | MCP server on stdio for a local model or any MCP client (confined in `basalt_agent_mcp_t`) |
 | `basalt-shell ctl`, `propose`, `screenshot` | the same from scripts |
@@ -144,7 +152,7 @@ next keyboard layout, Super+L lock,
 Super+Shift+E the power menu (lock, log out, suspend, restart, power off;
 also the power button at the right end of the panel and in quick
 settings), Ctrl+Alt+Tab or Super+B the panel (then Left and Right along
-it). Everything in the shell works with the keyboard: Tab and Shift+Tab
+it; Ctrl+Alt+Tab again, the dock), Super+Alt+1..9 the dock's icons. Everything in the shell works with the keyboard: Tab and Shift+Tab
 between groups, arrows inside them, Return or Space, Escape back to where
 you came from ([docs/design.md](docs/design.md#keyboard-and-focus)).
 

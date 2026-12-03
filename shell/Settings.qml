@@ -53,6 +53,7 @@ FloatingWindow {
         { id: "tokens", label: Tr.t("Design tokens"), icon: "sliders" },
         { id: "motion", label: Tr.t("Motion"), icon: "motion" },
         { id: "windows", label: Tr.t("Windows"), icon: "window" },
+        { id: "dock", label: Tr.t("Dock"), icon: "dock" },
         { id: "displays", label: Tr.t("Displays"), icon: "screen" },
         { id: "keyboard", label: Tr.t("Keyboard"), icon: "keyboard" },
         { id: "ai", label: Tr.t("Assistant and AI"), icon: "spark" },
@@ -439,6 +440,10 @@ FloatingWindow {
                 // which displays are on and their arrangement.
                 DisplaysSettings {
                     visible: Ui.settingsPage === "displays" && Ui.settings
+                    Layout.fillWidth: true
+                }
+                DockSettings {
+                    visible: Ui.settingsPage === "dock" && Ui.settings
                     Layout.fillWidth: true
                 }
 

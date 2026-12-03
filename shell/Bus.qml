@@ -48,6 +48,8 @@ Singleton {
     // The panel's keyboard layout indicator: the labels of the layouts in
     // use ("BR", "US") and the active one (keyboard.indicator).
     property var keyboard: ({ labels: [], current: 0, live: false, names: [] })
+    // The dock (Dock.qml): settings, pins and items, from the daemon.
+    property var dock: ({ visibility: "off", position: "bottom", icon_size: 48, display: "", items: [], pins: [], frequent: [] })
 
     signal notify(var data)           // notification.show from an agent
     signal openRequested(string surface, string page)
@@ -171,6 +173,15 @@ Singleton {
     function switchLayout() {
         call("keyboard.switch", {}, (ok, res) => { if (ok && res) bus.keyboard = res; });
     }
+    // The dock: what a click does is the daemon's (dock.activate); these
+    // answer with the new dock state.
+    function dockCall(op, args, cb) {
+        call(op, args || {}, (ok, res) => {
+            if (ok && res && res.items) bus.dock = res;
+            if (!ok) console.warn("basalt-shell:", op, res);
+            if (cb) cb(ok, res);
+        });
+    }
     function revokeGrant(id) { call("grant.revoke", { id: id || "" }); }
     // Model downloads: only this UI agrees to one (models.download) or
     // removes a model; the daemon refuses them from anyone else.
@@ -253,6 +264,7 @@ Singleton {
             case "models": bus.models = m.data || ({ offers: [], jobs: [], ask: "person" }); break;
             case "translator": bus.translatorAvailable = !!(m.data && m.data.available); break;
             case "keyboard": bus.keyboard = m.data || ({ labels: [], current: 0, live: false, names: [] }); break;
+            case "dock": if (m.data) bus.dock = m.data; break;
             }
             return;
         }
@@ -293,6 +305,7 @@ Singleton {
             bus.uiCatalog = s.ui_catalog || ({});
             bus.gate = s.gate || ({ present: false, enforce: [] });
             bus.keyboard = s.keyboard || ({ labels: [], current: 0, live: false, names: [] });
+            if (s.dock) bus.dock = s.dock;
             bus.ready = true;
             // Connect to the approval gate now, not on the first decision.
             GateBus.ensure();
@@ -343,6 +356,17 @@ Singleton {
         running: bus.connected
         repeat: true
         onTriggered: bus.refreshGate()
+    }
+
+    // An auto-hiding dock needs to know where windows are, and sway sends
+    // no event when a floating window is dragged or resized: while one
+    // hides, the desktop state is asked for again (the daemon sends it
+    // when it changed).
+    Timer {
+        interval: 800
+        running: bus.connected && bus.dock.visibility === "autohide"
+        repeat: true
+        onTriggered: bus.call("desktop", {})
     }
 
     Timer {

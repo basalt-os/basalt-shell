@@ -11,5 +11,8 @@ Keywords[pt_BR]=preferências;configurações;controle;tema;teclado;atualizaçõ
 Icon=preferences-system
 Exec=basalt-shell-ui ipc call shell settingsPage appearance
 Categories=Settings;
+# The Settings window is the shell UI's only regular window, and Quickshell
+# names its windows org.quickshell: the dock finds this entry for it.
+StartupWMClass=org.quickshell
 OnlyShowIn=Basalt;
 NoDisplay=false
