@@ -25,7 +25,7 @@ var installed = []apps.App{
 	{ID: "org.keepassxc.KeePassXC", Name: "KeePassXC", Icon: "keepassxc", Exec: "keepassxc %f", Categories: []string{"Utility", "Security"}},
 	{ID: "org.xfce.mousepad", Name: "Mousepad", Icon: "org.xfce.mousepad", Exec: "mousepad %U", Categories: []string{"Utility", "TextEditor"}},
 	{ID: "org.gnome.Ptyxis", Name: "Ptyxis", Icon: "org.gnome.Ptyxis", Exec: "ptyxis --new-window", Categories: []string{"System", "TerminalEmulator"}},
-	{ID: "org.basalt.Settings", Name: "Settings", Icon: "preferences-system", Exec: "basalt-shell-ui ipc call shell settingsPage appearance", Categories: []string{"Settings"}},
+	{ID: "org.basalt.Settings", Name: "Settings", Icon: "preferences-system", Exec: "basalt-shell-ui ipc call shell settingsPage appearance", WMClass: "org.quickshell", Categories: []string{"Settings"}},
 	{ID: "steam", Name: "Steam", Icon: "steam", Exec: "/usr/bin/steam %U", WMClass: "steam", Categories: []string{"Game"}},
 }
 
@@ -225,6 +225,8 @@ func TestMatch(t *testing.T) {
 		// The program the entry runs, and its icon name.
 		{compositor.Window{AppID: "keepassxc"}, "", "org.keepassxc.KeePassXC"},
 		{compositor.Window{AppID: "vscode"}, "", "code"},
+		// The shell's own Settings window (Quickshell's app id).
+		{compositor.Window{AppID: "org.quickshell"}, "", "org.basalt.Settings"},
 		// A ".desktop" some apps add.
 		{compositor.Window{AppID: "foot.desktop"}, "", "foot"},
 		// Nothing by name: the systemd unit (a terminal app the shell
