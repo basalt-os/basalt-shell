@@ -2,6 +2,7 @@ package shell
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -299,4 +300,63 @@ func TestGridOff(t *testing.T) {
 	if c.GridShown().Active {
 		t.Error("hint shown with the grid off")
 	}
+}
+
+// Maximize, the snapped halves and the grid share one work area on a
+// compositor that reports no workspace area (niri, the fake): the output
+// minus the panel and an always shown dock (the dock and grid branches
+// meet in windowArea). The maximized window is the whole grid, the
+// halves start at the area's edges and reach its other side, and an
+// auto hiding dock leaves the whole height.
+func TestWorkAreaSharedByMaximizeSnapAndGrid(t *testing.T) {
+	for _, c := range []struct {
+		pos, vis string
+		area     compositor.Rect
+	}{
+		{dock.Bottom, dock.Always, compositor.Rect{X: 0, Y: 40, W: 1920, H: 960}},
+		{dock.Left, dock.Always, compositor.Rect{X: 80, Y: 40, W: 1840, H: 1040}},
+		{dock.Right, dock.Always, compositor.Rect{X: 0, Y: 40, W: 1840, H: 1040}},
+		{dock.Bottom, dock.AutoHide, compositor.Rect{X: 0, Y: 40, W: 1920, H: 1040}},
+	} {
+		core, fk, _ := newCore(t)
+		setDock(core, c.pos, c.vis, "")
+		ctx := context.Background()
+		core.Refresh(ctx)
+		place := func(state, cells string) compositor.Rect {
+			t.Helper()
+			args := map[string]any{"window": "foot", "state": state}
+			if cells != "" {
+				args["cells"] = cells
+			}
+			if _, err := core.Execute(ctx, "ui", []Call{{Action: "window.set_state", Args: args}}); err != nil {
+				t.Fatalf("%s: %v", state, err)
+			}
+			var r compositor.Rect
+			var id string
+			if _, err := fmtSscan(lastMove(t, fk), &id, &r); err != nil {
+				t.Fatal(err)
+			}
+			return r
+		}
+		full := place("grid", "0,0,3,3")
+		if full != c.area {
+			t.Errorf("%s %s: grid %+v, want %+v", c.pos, c.vis, full, c.area)
+		}
+		if m := place("maximized", ""); m != full {
+			t.Errorf("%s %s: maximized %+v, grid %+v", c.pos, c.vis, m, full)
+		}
+		l := place("left", "")
+		if l.X != c.area.X || l.Y != c.area.Y || l.H != c.area.H || l.W >= c.area.W {
+			t.Errorf("%s %s: left %+v in %+v", c.pos, c.vis, l, c.area)
+		}
+		r := place("right", "")
+		if r.X+r.W != c.area.X+c.area.W || r.Y != c.area.Y || r.H != c.area.H || r.X <= l.X {
+			t.Errorf("%s %s: right %+v in %+v", c.pos, c.vis, r, c.area)
+		}
+	}
+}
+
+// fmtSscan reads the fake compositor's "move ID X Y W H".
+func fmtSscan(s string, id *string, r *compositor.Rect) (int, error) {
+	return fmt.Sscanf(s, "move %s %d %d %d %d", id, &r.X, &r.Y, &r.W, &r.H)
 }

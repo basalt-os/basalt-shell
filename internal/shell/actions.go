@@ -193,7 +193,11 @@ var windowStates = []string{"normal", "minimized", "maximized", "left", "right",
 
 var layouts = []string{"grid", "columns", "rows", "cascade", "center", "tile", "float"}
 var surfaces = []string{"launcher", "commandbar", "quicksettings", "activity", "notifications", "settings"}
-var pages = []string{"appearance", "tokens", "motion", "panel", "windows", "displays", "apps", "ai", "voice", "updates", "about"}
+
+// pages are the settings pages settings.open can show: every page of
+// shell/Settings.qml (a test keeps them in step), plus "panel" and
+// "apps", older names kept for callers that still send them.
+var pages = []string{"appearance", "tokens", "motion", "panel", "windows", "dock", "displays", "keyboard", "network", "apps", "ai", "voice", "updates", "drivers", "about"}
 
 // Actions is the closed set, in display order.
 var Actions = []*ActionDef{
