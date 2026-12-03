@@ -222,8 +222,8 @@ miscfiles_read_localization(basalt_greeter_displays_t)
 dontaudit basalt_greeter_displays_t self:capability { dac_override dac_read_search };
 
 optional_policy(`
-	# The desktop shell's daemon runs it through pkexec (pkexec keeps the
-	# caller's domain): the request on a pipe, the answer on another.
+	# The daemon of the desktop shell runs it through pkexec (which keeps
+	# the domain of its caller): the request on a pipe, the answer on another.
 	gen_require(`
 		type basalt_shell_t;
 	')
@@ -233,8 +233,8 @@ optional_policy(`
 	allow basalt_greeter_displays_t basalt_shell_t:process sigchld;
 ')
 optional_policy(`
-	# An administrator may run it by hand (and the session's role may
-	# enter the domain: the daemon runs in it).
+	# An administrator may run it by hand (and the role of the session
+	# may enter the domain: the daemon runs in it).
 	unconfined_run_to(basalt_greeter_displays_t, basalt_greeter_displays_exec_t)
 	gen_require(`
 		type unconfined_t;
