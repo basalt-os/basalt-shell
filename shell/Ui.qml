@@ -354,7 +354,6 @@ Singleton {
             if (ui.keyRecorder) { ui.keyRecorder("dock"); return; }
             if (ui.dockOn && !ui.shotActive) Bus.call("dock.activate", { index: n });
         }
-        // For the lab: each screen's dock, "NAME:shown" or "NAME:hidden".
         // For the lab: where the panels are and where the surfaces open
         // ("panels=A,B focused=A popovers=A"), the panel's display as the
         // Settings button sets it, this UI's and the daemon's versions,
@@ -375,6 +374,7 @@ Singleton {
         }
         function updateNotice(): string { return Bus.restartNeeded && !ui.updateLater ? "shown" : "hidden"; }
         function restartShell(): void { ui.restartShell(); }
+        // For the lab: each screen's dock, "NAME:shown" or "NAME:hidden".
         function docks(): string { return Object.keys(ui.dockStates).sort().map(k => k + ":" + ui.dockStates[k]).join(" "); }
         // For the lab: one line per icon of every shown dock, "SCREEN ID X Y",
         // its center in the global layout (logical pixels), where a pointer

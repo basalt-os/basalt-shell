@@ -137,6 +137,10 @@ func run(ctx context.Context) error {
 	// frozen screen left from a daemon that stopped during a screenshot.
 	core.ApplyShortcuts(ctx)
 	core.CleanShots()
+	// No window grid key mode left from a daemon that stopped (a restart,
+	// a crash) during a sequence: sway would keep every other key binding
+	// off until Super or Escape is pressed again.
+	core.EndStaleGridKeys(ctx)
 	// The person's displays (Settings, Displays), or readable default
 	// scales for monitors never configured; an administrator's kept
 	// layouts are also copied for the login screen.

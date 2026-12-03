@@ -243,6 +243,33 @@ check '[ "$(foots)" = 2 ]' "the two foot windows are still open"
 check '[ "$(qs_pids | wc -l)" = 1 ]' "one UI on the display"
 shot 04-after-restart
 
+echo "== After the restart: the screenshot shortcuts include, Print and the grid's key mode"
+shotphase() { S basalt-shell-ui ipc call screenshot state 2>/dev/null | jq -r .phase; }
+bindmode() { sw -t get_binding_state -r | jq -r .name; }
+check '[ -s /home/basalt/.config/basalt-shell/shortcuts/sway.conf ] && grep -q "^bindsym Print " /home/basalt/.config/basalt-shell/shortcuts/sway.conf' "the shortcuts include is in place"
+S wtype -k Print
+check '[ "$(shotphase)" = select ]' "Print opens the screenshot tool"
+S wtype -k Escape
+check '[ "$(shotphase)" = idle ]' "Escape closes it"
+sw -q '[app_id="foot"] focus'
+S wtype -M logo -k KP_Home -m logo
+check '[ "$(bindmode)" = basalt-grid ]' "Super+KP_Home: sway in the grid mode" 8
+check '[ "$(bindmode)" = default ]' "the restarted daemon ends it after the sequence" 20
+echo "== The daemon stops in the middle of a grid sequence (a crash its unit brings back)"
+dp=$(mainpid basalt-shelld.service)
+S wtype -M logo -k KP_Home -m logo
+if [ "$(bindmode)" = basalt-grid ]; then
+  kill -KILL "$dp"
+  check 'active basalt-shelld.service && [ "$(mainpid basalt-shelld.service)" != "$dp" ]' "the daemon came back (pid $dp, then $(mainpid basalt-shelld.service))" 80
+  check '[ "$(bindmode)" = default ]' "the new daemon left the grid mode the old one left behind" 40
+else
+  bad "Super+KP_Home did not enter the grid mode before the kill"
+fi
+S wtype -k Print
+check '[ "$(shotphase)" = select ]' "and Print works again without pressing Super" 40
+S wtype -k Escape
+check '[ "$(shotphase)" = idle ]' "Escape closes the tool"
+
 echo "== The UI crashes (SIGSEGV)"
 uip=$(mainpid basalt-shell-ui.service)
 kill -SEGV "$uip"
@@ -290,6 +317,17 @@ for item in "quicksettings -61" "drawer 800" "power -25" "launcher 24" "commandb
   [ "$surf" = quicksettings ] && shot 05a-click-opens-where-clicked HEADLESS-1
   ui close >/dev/null; sleep 0.8
 done
+# The network item (network branch) sits left of the status icons; its
+# place depends on the icons shown, so the clicks walk left from quick
+# settings until the network popover opens.
+netpos=""
+for dx in $(seq -85 -8 -260); do
+  click_at HEADLESS-1 "$dx" 18
+  if [ -n "$(ui surfaceAt network)" ]; then netpos=$dx; break; fi
+  ui close >/dev/null; sleep 0.5
+done
+check '[ -n "$netpos" ] && on HEADLESS-1 network' "a click on HEADLESS-1's network item (at $netpos from the right) opens the network popover on HEADLESS-1: $(ui surfaceAt network)" 12
+ui close >/dev/null; sleep 0.8
 click_at HEADLESS-2 24 18
 check "on HEADLESS-2 launcher" "a click on HEADLESS-2's launcher button opens the launcher on HEADLESS-2"
 ui close >/dev/null; sleep 0.8

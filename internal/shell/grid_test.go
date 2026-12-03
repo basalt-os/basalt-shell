@@ -360,3 +360,14 @@ func TestWorkAreaSharedByMaximizeSnapAndGrid(t *testing.T) {
 func fmtSscan(s string, id *string, r *compositor.Rect) (int, error) {
 	return fmt.Sscanf(s, "move %s %d %d %d %d", id, &r.X, &r.Y, &r.W, &r.H)
 }
+
+// A daemon that starts (after basalt-shell-ui restart, or a crash its
+// user unit brought back) leaves a grid key mode the one before it left
+// behind.
+func TestGridModeEndedAtDaemonStart(t *testing.T) {
+	c, fk, _ := newCore(t)
+	c.EndStaleGridKeys(context.Background())
+	if len(fk.Calls) == 0 || fk.Calls[len(fk.Calls)-1] != "gridkeys end" {
+		t.Fatalf("calls %v", fk.Calls)
+	}
+}

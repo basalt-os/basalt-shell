@@ -9,6 +9,11 @@ import Quickshell.Wayland
 // Escape closes it and the focus goes back to the panel item.
 PanelWindow {
     id: win
+    // Hangs from the panel like quick settings: on the display whose
+    // panel was clicked, else the focused display when it has a panel,
+    // else under the panel of another display (Ui.anchorScreen).
+    screen: Ui.screenNamed(Ui.anchorScreen)
+    Component.onCompleted: Ui.registerSurface("network", win, card)
     visible: Ui.network || card.opacity > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"

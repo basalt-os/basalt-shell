@@ -268,6 +268,21 @@ func (c *Core) gridEnd() {
 	}
 }
 
+// EndStaleGridKeys leaves the grid's key mode at the daemon's start: a
+// daemon restarted (basalt-shell-ui restart, a crash brought back by its
+// user unit) during a sequence never ended it, and sway would run only
+// the grid's bindings until Super or Escape is pressed. sway is asked
+// only when it is still in that mode.
+func (c *Core) EndStaleGridKeys(ctx context.Context) {
+	if gk, ok := c.Comp.(compositor.GridKeys); ok {
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		if err := gk.EndGridKeys(ctx); err != nil {
+			log.Printf("grid keys at start: %v", err)
+		}
+	}
+}
+
 // GridShown is the hint's state now (the UI asks when it connects).
 func (c *Core) GridShown() GridState {
 	c.grid.mu.Lock()

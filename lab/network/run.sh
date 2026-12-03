@@ -249,6 +249,29 @@ network_run() {
   ui settingsPage network >/dev/null; sleep 3
   shot person "$out1" "settings-network"
   ui close >/dev/null
+
+  # 8. basalt-shell-ui restart (the shell runs as user units in a desktop
+  # session): the new daemon is NetworkManager's secret agent again, and
+  # the VPN that asks every time gets the shell's dialog.
+  local d0
+  d0=$(person "systemctl --user show -p MainPID --value basalt-shelld.service")
+  if [ -n "$d0" ] && [ "$d0" != 0 ]; then pass "the shell runs as the user unit basalt-shelld.service (pid $d0)"; else fail "basalt-shelld.service does not run"; fi
+  person "basalt-shell-ui restart" >/dev/null 2>&1
+  restarted() {
+    local d; d=$(person "systemctl --user show -p MainPID --value basalt-shelld.service")
+    [ -n "$d" ] && [ "$d" != 0 ] && [ "$d" != "$d0" ] && ui surfaces >/dev/null
+  }
+  if wait_for 60 restarted; then pass "basalt-shell-ui restart: a new daemon and UI"; else fail "the shell did not come back after the restart"; fi
+  sleep 3
+  ui open network >/dev/null; sleep 2
+  focus_to "net-vpn:" "net-vpn:$ask" && key -k space
+  if wait_for 20 is_focused net-secret-password; then
+    person "wtype '$pw'"; key -k Return
+    if wait_for 40 state_is basalt-net-vpn-ask activated; then
+      pass "after the restart the secret agent asks again: VPN up with the password typed in the shell's dialog"
+    else fail "after the restart the VPN did not come up (state: $(nmstate basalt-net-vpn-ask))"; fi
+    vm "nmcli connection down basalt-net-vpn-ask" >/dev/null 2>&1
+  else fail "after the restart: no password dialog (focus: $(focused))"; fi
 }
 
 case $mode in

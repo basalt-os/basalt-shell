@@ -61,7 +61,13 @@ Scope {
         const last = fields.itemAt(fields.count - 1);
         if (last) last.field.focusInput();
     }
+    // Where the dialog shows, chosen when a request arrives and kept while
+    // it is up: asked while the network popover is open (a click on a
+    // VPN's switch), on the popover's display; otherwise (a connection
+    // NetworkManager brings up by itself), on the focused display.
+    property string promptScreen: ""
     onPromptChanged: {
+        if (root.prompt) root.promptScreen = Ui.network ? Ui.anchorScreen : Ui.focusedScreen;
         errorText.text = "";
         root.remember = true;
         if (root.prompt) Qt.callLater(root.focusFirst);
@@ -69,6 +75,7 @@ Scope {
 
     PanelWindow {
         visible: root.prompt !== null
+        screen: Ui.screenNamed(root.promptScreen)
         anchors { top: true; bottom: true; left: true; right: true }
         color: Theme.scrim
         exclusionMode: ExclusionMode.Ignore
