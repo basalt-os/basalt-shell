@@ -13,7 +13,6 @@
 set -uo pipefail
 export XDG_RUNTIME_DIR=/tmp/xdg PATH=/tmp/stage/usr/bin:$PATH LANG=C.UTF-8
 export BASALT_SHELL_DATA=/tmp/stage/usr/share/basalt-shell
-qml=/tmp/stage/usr/share/basalt-shell/qml
 shots=$HOME/Pictures/Screenshots
 png() { python3 -I /src/lab/screenshot/png.py "$@"; }
 pass=0
@@ -41,22 +40,29 @@ HOST=wayland-1
 SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'sway-ipc.*.sock' | head -1)
 export SWAYSOCK QT_QUICK_BACKEND=software
 nohup dbus-run-session -- basalt-session niri >/tmp/niri-session.log 2>&1 &
+# niri's own display, then the shell UI on it (basalt-shell-ui ipc picks
+# the Quickshell of this display, not one left from the sway session).
+niri_display=""
+for _ in $(seq 1 80); do
+  niri_display=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'wayland-*' ! -name '*.lock' ! -name "$HOST" -printf '%f\n' | head -1)
+  [ -n "$niri_display" ] && break
+  sleep 0.25
+done
+export WAYLAND_DISPLAY=$niri_display
 up=no
 for _ in $(seq 1 160); do
-  if qs -p "$qml" ipc --any-display call screenshot state >/dev/null 2>&1; then up=yes; break; fi
+  if basalt-shell-ui ipc call screenshot state >/dev/null 2>&1; then up=yes; break; fi
   sleep 0.5
 done
-check '[ "$up" = yes ]' "the niri session and the shell came up"
+check '[ "$up" = yes ]' "the niri session and the shell came up (display $niri_display)"
 NIRI_SOCKET=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'niri.*.sock' | head -1)
 export NIRI_SOCKET
-niri_display=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'wayland-*' ! -name '*.lock' ! -name "$HOST" -printf '%f\n' | head -1)
-export WAYLAND_DISPLAY=$niri_display
 out=$(niri msg -j outputs | jq -r 'keys[0]')
 niri msg output "$out" scale 1.5 >/dev/null 2>&1
 sleep 1
 niri msg -j outputs | jq -c '.[] | {name, logical, mode: .modes[.current_mode]}'
 check 'grep -q "Shift+Print" ~/.config/basalt-shell/niri/basalt-shortcuts.kdl' "basalt-session put the shortcuts include next to niri's config"
-ui() { qs -p "$qml" ipc --any-display call "$@" 2>/dev/null; }
+ui() { basalt-shell-ui ipc call "$@" 2>/dev/null; }
 st() { ui screenshot state | jq -r "$1"; }
 # Input through the host sway (its layout: the one 1920x1200 output).
 H() { printf '%s\n' "$@" | WAYLAND_DISPLAY=$HOST /tmp/input 1920 1200 2>/dev/null; sleep 0.5; }

@@ -41,7 +41,9 @@ Surface {
         color: primary ? (pressed ? Qt.darker(Theme.accent, 1.15) : (hovered ? Qt.lighter(Theme.accent, 1.08) : Theme.accent))
              : (active ? Theme.accentSoft : (pressed ? Theme.pressed : (hovered ? Theme.hover : "transparent")))
         readonly property color fg: primary ? Theme.accentText : (active ? Theme.accentFg : Theme.text)
-        onClicked: bar.done()
+        // After a click the keyboard goes back to the tool, so Return
+        // copies; after Return or Space on the button it stays there.
+        Connections { target: tb; function onClicked() { if (!Ui.focusVisible) bar.done(); } }
         Row {
             id: row
             anchors.centerIn: parent
@@ -108,7 +110,7 @@ Surface {
                         e2e: "shot-color-" + index
                         checkable: true
                         active: Shot.colorIndex === index
-                        onClicked: { Shot.setColor(index); bar.done(); }
+                        onClicked: { Shot.setColor(index); if (!Ui.focusVisible) bar.done(); }
                         Rectangle {
                             anchors.centerIn: parent
                             width: parent.width - 8; height: width; radius: width / 2
