@@ -116,9 +116,6 @@
  "%1 uses a company login (802.1X) or WEP: join it in the network settings.": [
   "%1 usa login de empresa (802.1X) ou WEP: conecte nas configurações de rede."
  ],
- "%1 uses a company login (802.1X): join it in the network settings.": [
-  "%1 usa login corporativo (802.1X): conecte nas configurações de rede."
- ],
  "%1 was added outside these settings (%2); it is shown, not changed here.": [
   "%1 foi adicionada fora destes ajustes (%2); ela aparece aqui, mas não é alterada aqui."
  ],
@@ -847,9 +844,6 @@
  "Connected on %1": [
   "Conectada em %1"
  ],
- "Connected to %1": [
-  "Conectado a %1"
- ],
  "Connected to basalt-shell %1": [
   "Conectado ao basalt-shell %1"
  ],
@@ -909,9 +903,6 @@
  ],
  "Could not forget the connection: %s": [
   "Não foi possível esquecer a conexão: %s"
- ],
- "Could not join the network: %s": [
-  "Não foi possível conectar à rede: %s"
  ],
  "Could not open the network settings: %s": [
   "Não foi possível abrir as configurações de rede: %s"
@@ -1502,9 +1493,6 @@
  "January": [
   "janeiro"
  ],
- "Joined %s, but the network has not given this computer an address yet. It keeps trying.": [
-  "Conectado a %s, mas a rede ainda não deu um endereço a este computador. Ele continua tentando."
- ],
  "July": [
   "julho"
  ],
@@ -1730,9 +1718,6 @@
  "Minimize %s": [
   "Minimizar %s"
  ],
- "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, or restore it (normal: back from minimized, or to its size before maximize or snap).": [
-  "Minimiza uma janela (oculta; a lista de janelas do painel a traz de volta), maximiza na área útil, encaixa na metade esquerda ou direita, ou restaura (normal: volta de minimizada, ou ao tamanho de antes de maximizar ou encaixar)."
- ],
  "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, place it on cells of its display's window grid (grid, with cells), or restore it (normal: back from minimized, or to its size before maximize, snap or grid).": [
   "Minimiza uma janela (oculta; a lista de janelas do painel a traz de volta), maximiza na área útil, encaixa na metade esquerda ou direita, coloca em células da grade de janelas da sua tela (grid, com cells), ou restaura (normal: volta de minimizada, ou ao tamanho de antes de maximizar, encaixar ou usar a grade)."
  ],
@@ -1862,9 +1847,6 @@
  "NetworkManager does not answer.": [
   "O NetworkManager não responde."
  ],
- "NetworkManager does not answer: %s": [
-  "O NetworkManager não responde: %s"
- ],
  "NetworkManager refused: %s": [
   "O NetworkManager recusou: %s"
  ],
@@ -1930,9 +1912,6 @@
  ],
  "No network settings application is installed (nm-connection-editor, or NetworkManager-tui with foot).": [
   "Nenhum aplicativo de configurações de rede está instalado (nm-connection-editor, ou NetworkManager-tui com foot)."
- ],
- "No networks in range.": [
-  "Nenhuma rede ao alcance."
  ],
  "No notifications": [
   "Nenhuma notificação"
@@ -3210,9 +3189,6 @@
  "The network did not answer in time.": [
   "A rede não respondeu a tempo."
  ],
- "The network did not answer in time. Try again closer to it.": [
-  "A rede não respondeu a tempo. Tente de novo mais perto dela."
- ],
  "The network did not give this computer an address.": [
   "A rede não deu um endereço a este computador."
  ],
@@ -3228,14 +3204,8 @@
  "The password could not be checked. Try again.": [
   "Não foi possível verificar a senha. Tente de novo."
  ],
- "The password was not accepted, or the network did not answer. Check the password and try again.": [
-  "A senha não foi aceita, ou a rede não respondeu. Confira a senha e tente de novo."
- ],
  "The password was not accepted.": [
   "A senha não foi aceita."
- ],
- "The password was not accepted. Check it and try again.": [
-  "A senha não foi aceita. Confira e tente de novo."
  ],
  "The permission to read that folder has ended. Allow it again to open the file.": [
   "A permissão para ler essa pasta terminou. Permita de novo para abrir o arquivo."
@@ -3423,9 +3393,6 @@
  ],
  "This computer has no Wi-Fi adapter that works.": [
   "Este computador não tem um adaptador Wi-Fi funcionando."
- ],
- "This computer has no Wi-Fi adapter that works. A cable or the network settings can connect it.": [
-  "Este computador não tem um adaptador Wi-Fi funcionando. Use um cabo ou as configurações de rede."
  ],
  "This download offer is no longer open.": [
   "Esta oferta de download não está mais aberta."
@@ -3763,9 +3730,6 @@
  ],
  "Wi-Fi": [
   "Wi-Fi"
- ],
- "Wi-Fi is off.": [
-  "O Wi-Fi está desligado."
  ],
  "Wi-Fi networks": [
   "Redes Wi-Fi"
