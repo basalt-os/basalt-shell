@@ -134,11 +134,12 @@ bindsym $mod+Alt+space exec $ui window menu
 # Title bars drawn by sway have no buttons (sway cannot draw them), so the
 # mouse gets there another way: a right click opens the window menu of
 # that window (minimize, maximize, snap, float or tile, move, close), a
-# middle click closes it, as in the panel's window list. Mouse bindings
-# without --whole-window act only on title bars and frames, on the window
-# under the pointer, so clicks inside apps are untouched; a left click
-# still drags the window.
-bindsym button3 focus, exec $ui window menu
+# middle click closes it, as in the panel's window list. The menu opens
+# next to the pointer (pointerMenu). Mouse bindings without
+# --whole-window act only on title bars and frames, on the window under
+# the pointer, so clicks inside apps are untouched; a left click still
+# drags the window.
+bindsym button3 focus, exec $ui window pointerMenu
 bindsym button2 kill
 bindsym $mod+Alt+Left focus left
 bindsym $mod+Alt+Right focus right
@@ -174,6 +175,95 @@ bindsym $mod+Alt+6 exec $ui dockItem 6
 bindsym $mod+Alt+7 exec $ui dockItem 7
 bindsym $mod+Alt+8 exec $ui dockItem 8
 bindsym $mod+Alt+9 exec $ui dockItem 9
+
+# The window grid (Settings, Windows): Super and a keypad digit put the
+# focused window on a cell of a 3x3 grid over its display's work area
+# (7 8 9 the top row, 4 5 6 the middle, 1 2 3 the bottom); a second digit
+# while Super is still held makes it cover both cells and what is between
+# (Super+7 then 9: the top row; Super+1 then 9: the whole area). Both
+# keysyms of each key are bound, so it works with Num Lock on and off.
+# Super+KP_0 restores, Super+KP_Enter maximizes or restores, Super+KP_Add
+# and Super+KP_Subtract make it a column wider or narrower. Without a
+# keypad: Super+Ctrl with 7 8 9 / U I O / J K L (the keypad laptops print
+# on those keys), Super+Ctrl+M restores.
+# The first digit enters the basalt-grid mode, where the digits extend.
+# sway cannot see Super's release there (it arms release bindings on a
+# press), so sway itself leaves the mode on the next press of Super, on
+# Escape and on the keys that end a sequence, and the shell leaves it
+# 1.2 s after the last digit: the keyboard is never left in it, even
+# without the shell running.
+bindsym $mod+KP_7 mode "basalt-grid", exec $ui grid 7
+bindsym $mod+KP_Home mode "basalt-grid", exec $ui grid 7
+bindsym $mod+Ctrl+7 mode "basalt-grid", exec $ui grid 7
+bindsym $mod+KP_8 mode "basalt-grid", exec $ui grid 8
+bindsym $mod+KP_Up mode "basalt-grid", exec $ui grid 8
+bindsym $mod+Ctrl+8 mode "basalt-grid", exec $ui grid 8
+bindsym $mod+KP_9 mode "basalt-grid", exec $ui grid 9
+bindsym $mod+KP_Prior mode "basalt-grid", exec $ui grid 9
+bindsym $mod+Ctrl+9 mode "basalt-grid", exec $ui grid 9
+bindsym $mod+KP_4 mode "basalt-grid", exec $ui grid 4
+bindsym $mod+KP_Left mode "basalt-grid", exec $ui grid 4
+bindsym $mod+Ctrl+u mode "basalt-grid", exec $ui grid 4
+bindsym $mod+KP_5 mode "basalt-grid", exec $ui grid 5
+bindsym $mod+KP_Begin mode "basalt-grid", exec $ui grid 5
+bindsym $mod+Ctrl+i mode "basalt-grid", exec $ui grid 5
+bindsym $mod+KP_6 mode "basalt-grid", exec $ui grid 6
+bindsym $mod+KP_Right mode "basalt-grid", exec $ui grid 6
+bindsym $mod+Ctrl+o mode "basalt-grid", exec $ui grid 6
+bindsym $mod+KP_1 mode "basalt-grid", exec $ui grid 1
+bindsym $mod+KP_End mode "basalt-grid", exec $ui grid 1
+bindsym $mod+Ctrl+j mode "basalt-grid", exec $ui grid 1
+bindsym $mod+KP_2 mode "basalt-grid", exec $ui grid 2
+bindsym $mod+KP_Down mode "basalt-grid", exec $ui grid 2
+bindsym $mod+Ctrl+k mode "basalt-grid", exec $ui grid 2
+bindsym $mod+KP_3 mode "basalt-grid", exec $ui grid 3
+bindsym $mod+KP_Next mode "basalt-grid", exec $ui grid 3
+bindsym $mod+Ctrl+l mode "basalt-grid", exec $ui grid 3
+bindsym $mod+KP_0 exec $ui grid 0
+bindsym $mod+KP_Insert exec $ui grid 0
+bindsym $mod+Ctrl+m exec $ui grid 0
+bindsym $mod+KP_Enter exec $ui grid enter
+bindsym $mod+KP_Add mode "basalt-grid", exec $ui grid add
+bindsym $mod+KP_Subtract mode "basalt-grid", exec $ui grid sub
+mode "basalt-grid" {
+    bindsym $mod+KP_7 exec $ui grid 7
+    bindsym $mod+KP_Home exec $ui grid 7
+    bindsym $mod+Ctrl+7 exec $ui grid 7
+    bindsym $mod+KP_8 exec $ui grid 8
+    bindsym $mod+KP_Up exec $ui grid 8
+    bindsym $mod+Ctrl+8 exec $ui grid 8
+    bindsym $mod+KP_9 exec $ui grid 9
+    bindsym $mod+KP_Prior exec $ui grid 9
+    bindsym $mod+Ctrl+9 exec $ui grid 9
+    bindsym $mod+KP_4 exec $ui grid 4
+    bindsym $mod+KP_Left exec $ui grid 4
+    bindsym $mod+Ctrl+u exec $ui grid 4
+    bindsym $mod+KP_5 exec $ui grid 5
+    bindsym $mod+KP_Begin exec $ui grid 5
+    bindsym $mod+Ctrl+i exec $ui grid 5
+    bindsym $mod+KP_6 exec $ui grid 6
+    bindsym $mod+KP_Right exec $ui grid 6
+    bindsym $mod+Ctrl+o exec $ui grid 6
+    bindsym $mod+KP_1 exec $ui grid 1
+    bindsym $mod+KP_End exec $ui grid 1
+    bindsym $mod+Ctrl+j exec $ui grid 1
+    bindsym $mod+KP_2 exec $ui grid 2
+    bindsym $mod+KP_Down exec $ui grid 2
+    bindsym $mod+Ctrl+k exec $ui grid 2
+    bindsym $mod+KP_3 exec $ui grid 3
+    bindsym $mod+KP_Next exec $ui grid 3
+    bindsym $mod+Ctrl+l exec $ui grid 3
+    bindsym $mod+KP_0 mode default, exec $ui grid 0
+    bindsym $mod+KP_Insert mode default, exec $ui grid 0
+    bindsym $mod+Ctrl+m mode default, exec $ui grid 0
+    bindsym $mod+KP_Enter mode default, exec $ui grid enter
+    bindsym $mod+KP_Add exec $ui grid add
+    bindsym $mod+KP_Subtract exec $ui grid sub
+    bindsym Super_L mode default, exec $ui grid end
+    bindsym Super_R mode default, exec $ui grid end
+    bindsym Escape mode default, exec $ui grid end
+    bindsym $mod+Escape mode default, exec $ui grid end
+}
 
 # Media keys.
 bindsym XF86AudioRaiseVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+

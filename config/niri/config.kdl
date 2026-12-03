@@ -139,6 +139,46 @@ binds {
     XF86MonBrightnessUp allow-when-locked=true { spawn "basalt-brightness" "+5%"; }
     XF86MonBrightnessDown allow-when-locked=true { spawn "basalt-brightness" "5%-"; }
 
+    // The window grid (Settings, Windows): Mod and a keypad digit put the
+    // focused window on a cell of a 3x3 grid of its display (7 8 9 the
+    // top row); a second digit within 1.2 s makes it cover both cells.
+    // niri has no binding modes or key release bindings, so the sequence
+    // ends by its timeout. Both keysyms of each key (Num Lock on and off);
+    // without a keypad, Mod+Ctrl with 7 8 9 / U I O / J K L.
+    Mod+KP_7 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "7"; }
+    Mod+KP_Home { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "7"; }
+    Mod+Ctrl+7 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "7"; }
+    Mod+KP_8 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "8"; }
+    Mod+KP_Up { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "8"; }
+    Mod+Ctrl+8 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "8"; }
+    Mod+KP_9 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "9"; }
+    Mod+KP_Prior { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "9"; }
+    Mod+Ctrl+9 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "9"; }
+    Mod+KP_4 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "4"; }
+    Mod+KP_Left { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "4"; }
+    Mod+Ctrl+U { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "4"; }
+    Mod+KP_5 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "5"; }
+    Mod+KP_Begin { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "5"; }
+    Mod+Ctrl+I { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "5"; }
+    Mod+KP_6 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "6"; }
+    Mod+KP_Right { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "6"; }
+    Mod+Ctrl+O { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "6"; }
+    Mod+KP_1 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "1"; }
+    Mod+KP_End { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "1"; }
+    Mod+Ctrl+J { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "1"; }
+    Mod+KP_2 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "2"; }
+    Mod+KP_Down { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "2"; }
+    Mod+Ctrl+K { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "2"; }
+    Mod+KP_3 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "3"; }
+    Mod+KP_Next { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "3"; }
+    Mod+Ctrl+L { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "3"; }
+    Mod+KP_0 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "0"; }
+    Mod+KP_Insert { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "0"; }
+    Mod+Ctrl+M { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "0"; }
+    Mod+KP_Enter { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "enter"; }
+    Mod+KP_Add { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "add"; }
+    Mod+KP_Subtract { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "sub"; }
+
     // The shell's power menu (lock, log out, suspend, restart, power off);
     // without a running shell UI, niri's own quit confirmation.
     Mod+Shift+E { spawn "sh" "-c" "basalt-shell-ui ipc call shell toggle power || niri msg action quit"; }
