@@ -2,204 +2,279 @@ package shell
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/netman"
 )
 
-func TestSplitTerse(t *testing.T) {
-	got := splitTerse(`*:Café\: 2.4\\5G:WPA2:72`)
-	want := []string{"*", `Café: 2.4\5G`, "WPA2", "72"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %q", got)
-	}
+func netSession(c *Core, role string) *session {
+	return &session{s: &Server{Core: c}, role: role, pid: 4242, client: "test"}
 }
 
-func TestParseWifi(t *testing.T) {
-	if d := parseWifiDevice("lo:loopback:unmanaged\nenp1s0:ethernet:connected\nwlp0s20f3:wifi:disconnected\n"); d != "wlp0s20f3" {
-		t.Errorf("device %q", d)
-	}
-	if d := parseWifiDevice("enp1s0:ethernet:connected\n"); d != "" {
-		t.Errorf("no wifi: %q", d)
-	}
-	known := parseKnownWifi("Casa:802-11-wireless\nWired connection 1:802-3-ethernet\n")
-	out := strings.Join([]string{
-		" :Vizinho:WPA2:40",
-		"*:Casa:WPA2 WPA3:58",
-		" :Casa:WPA2 WPA3:80",
-		" ::WPA2:90",
-		" :Cafe:--:65",
-		" :Empresa:WPA2 802.1X:70",
-	}, "\n")
-	l := parseWifiList(out, known)
-	names := []string{}
-	for _, n := range l {
-		names = append(names, n.SSID)
-	}
-	if !reflect.DeepEqual(names, []string{"Casa", "Empresa", "Cafe", "Vizinho"}) {
-		t.Fatalf("order %v", names)
-	}
-	if !l[0].Active || !l[0].Known || l[0].Signal != 80 || !l[0].Secure {
-		t.Errorf("Casa: %+v", l[0])
-	}
-	if !l[1].Enterprise || l[2].Secure || l[2].Known {
-		t.Errorf("Empresa/Cafe: %+v %+v", l[1], l[2])
-	}
+func netCall(ss *session, op string, args any) (any, error) {
+	raw, _ := json.Marshal(args)
+	return ss.handle(context.Background(), Request{ID: 1, Op: op, Args: raw})
 }
 
-func TestWifiArgs(t *testing.T) {
-	if got := strings.Join(wifiAddArgs("Casa", "wlan0", "wpa-psk"), " "); got != "connection add type wifi ifname wlan0 con-name Casa ssid Casa wifi-sec.key-mgmt wpa-psk" {
-		t.Errorf("add %q", got)
-	}
-	if got := strings.Join(wifiUpArgs("id", "Casa", true), " "); got != "--wait 30 connection up id Casa passwd-file /dev/stdin" {
-		t.Errorf("up %q", got)
-	}
-	for sec, want := range map[string]string{"WPA2": "wpa-psk", "WPA1 WPA2": "wpa-psk", "WPA2 WPA3": "wpa-psk", "WPA3": "sae", "WEP": "", "WPA2 802.1X": ""} {
-		if got := keyMgmt(sec); got != want {
-			t.Errorf("%s: %q", sec, got)
-		}
-	}
-	for out, want := range map[string]bool{"GENERAL.STATE:70 (connecting (getting IP configuration))\n": true,
-		"GENERAL.STATE:100 (connected)": true, "GENERAL.STATE:60 (connecting (need authentication))": false, "GENERAL.STATE:30 (disconnected)": false} {
-		if parseAuthenticated(out) != want {
-			t.Errorf("%q", out)
-		}
-	}
-	if u := parseAddedUUID("Connection 'Casa' (46d64f85-3bd5-44d3-bd87-200d02399a9a) successfully added.\n"); u != "46d64f85-3bd5-44d3-bd87-200d02399a9a" {
-		t.Errorf("uuid %q", u)
-	}
-	for _, s := range []string{"", strings.Repeat("a", 33), "a\nb"} {
-		if validSSID(s) {
-			t.Errorf("valid %q", s)
-		}
-	}
-}
-
-// fakeNmcli records the calls and answers like a laptop with one network.
-type fakeNmcli struct {
-	calls  []string
-	stdins []string
-	fail   string
-}
-
-func (f *fakeNmcli) run(ctx context.Context, stdin string, args ...string) (string, error) {
-	a := strings.Join(args, " ")
-	f.calls = append(f.calls, a)
-	f.stdins = append(f.stdins, stdin)
-	switch {
-	case strings.HasSuffix(a, " device"):
-		return "wlan0:wifi:disconnected\n", nil
-	case strings.HasSuffix(a, "radio"):
-		return "enabled\n", nil
-	case strings.Contains(a, "connection show"):
-		return "", nil
-	case strings.Contains(a, "wifi list"):
-		return " :Casa:WPA2:70\n", nil
-	case strings.Contains(a, "GENERAL.STATE"):
-		return "GENERAL.STATE:30 (disconnected)\n", nil
-	case strings.Contains(a, "connection add"):
-		return "Connection 'Casa' (0000-1111) successfully added.\n", nil
-	case strings.Contains(a, "connection up"):
-		if f.fail != "" {
-			return f.fail, &stringErr{f.fail}
-		}
-		return "Connection successfully activated.\n", nil
-	}
-	return "", nil
-}
-
-type stringErr struct{ s string }
-
-func (e *stringErr) Error() string { return e.s }
-
-// Joining a network: the password reaches nmcli's standard input only, and
-// the activity log has the network's name, never the password.
-func TestWifiConnectPassword(t *testing.T) {
+// Agents read the coarse status only; every change, the full state and
+// the secret requests are the person's.
+func TestNetworkAgentsDenied(t *testing.T) {
 	c, _, dir := newCore(t)
-	f := &fakeNmcli{}
-	old := nmcliRun
-	nmcliRun = f.run
-	t.Cleanup(func() { nmcliRun = old })
-	if err := c.WifiConnect(context.Background(), "Casa", "s3cret-pass"); err != nil {
+	agent := netSession(c, RoleAgent)
+	for _, op := range []string{"network.state", "network.connect", "network.disconnect", "network.forget", "network.autoconnect",
+		"network.wifi.connect", "network.wifi.radio", "network.wifi.scan", "network.airplane", "network.import",
+		"network.settings", "network.secrets.answer", "network.secrets.cancel"} {
+		if _, err := netCall(agent, op, map[string]any{"uuid": "u", "ssid": "x", "password": "hunter22", "id": "s-1", "on": true}); err == nil || !strings.Contains(err.Error(), "only the shell UI") {
+			t.Errorf("%s from an agent: %v", op, err)
+		}
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "audit.jsonl"))
+	if n := strings.Count(string(b), "network change refused: not the shell UI"); n != 12 {
+		t.Errorf("%d refusals audited, want 12", n)
+	}
+	if strings.Contains(string(b), "hunter22") {
+		t.Fatal("a password reached the activity log")
+	}
+	res, err := netCall(agent, "network.status", nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	last := f.calls[len(f.calls)-1]
-	if last != "--wait 30 connection up uuid 0000-1111 passwd-file /dev/stdin" {
-		t.Errorf("argv %q", last)
-	}
-	for _, a := range f.calls {
-		if strings.Contains(a, "s3cret") {
-			t.Errorf("the password is on a command line: %q", a)
+	js, _ := json.Marshal(res)
+	for _, k := range []string{"connections", "ssid", "uuid", "name", "wired", "networks"} {
+		if strings.Contains(string(js), `"`+k+`"`) {
+			t.Errorf("the agents' status carries %q: %s", k, js)
 		}
 	}
-	if f.stdins[len(f.stdins)-1] != "802-11-wireless-security.psk:s3cret-pass\n" {
-		t.Errorf("stdin %q", f.stdins[len(f.stdins)-1])
+	// No typed action or MCP tool touches the network.
+	for _, a := range Actions {
+		if strings.HasPrefix(a.Name, "network") || strings.HasPrefix(a.Name, "wifi") || strings.HasPrefix(a.Name, "vpn") {
+			t.Errorf("action %s lets agents propose a network change", a.Name)
+		}
 	}
-	_ = filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
-		if err == nil && !info.IsDir() {
-			if b, _ := os.ReadFile(p); strings.Contains(string(b), "s3cret") {
-				t.Errorf("the password is in %s", p)
+}
+
+func TestNetworkRecentInput(t *testing.T) {
+	c, _, _ := newCore(t)
+	c.mu.Lock()
+	c.lastInput = time.Now()
+	c.mu.Unlock()
+	ui := netSession(c, RoleUI)
+	for _, op := range []string{"network.connect", "network.wifi.connect", "network.secrets.answer", "network.import"} {
+		if _, err := netCall(ui, op, map[string]any{"uuid": "u"}); err == nil || !strings.Contains(err.Error(), "agent input") {
+			t.Errorf("%s right after agent input: %v", op, err)
+		}
+	}
+}
+
+func TestNetworkSecretsPrompt(t *testing.T) {
+	c, _, dir := newCore(t)
+	ctx := context.Background()
+	p := netman.Prompt{ID: "s-0001", UUID: "u-office", Connection: "Office", Kind: "vpn",
+		Fields: []netman.Field{{Key: "password", Label: "Password:", Secret: true, Remember: true}, {Key: "challenge-response", Label: "Code:", Secret: true}}}
+
+	// No shell UI: the agent is told so (it answers "no secrets").
+	if _, err := c.AskSecrets(ctx, p); !errors.Is(err, netman.ErrNoUI) {
+		t.Fatalf("without a UI: %v", err)
+	}
+
+	events, unsub := c.Subscribe()
+	defer unsub()
+	type result struct {
+		a   netman.Answer
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		a, err := c.AskSecrets(ctx, p)
+		done <- result{a, err}
+	}()
+	var shown netman.Prompt
+	for shown.ID == "" {
+		select {
+		case ev := <-events:
+			if ev.Event == "network-secrets" {
+				shown = ev.Data.(netman.Prompt)
 			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("no network-secrets event")
 		}
-		return nil
-	})
-	// A wrong password: NetworkManager asks again until the wait is
-	// over; the new connection is deleted.
-	f.fail = "Error: Timeout expired (30 seconds)"
-	f.calls = nil
-	err := c.WifiConnect(context.Background(), "Casa", "wrong-password")
-	if err == nil || !strings.Contains(err.Error(), "password was not accepted") {
-		t.Errorf("wrong password: %v", err)
 	}
-	if last := f.calls[len(f.calls)-1]; last != "connection delete uuid 0000-1111" {
-		t.Errorf("not cleaned up: %q", last)
+	if len(c.NetworkPrompts()) != 1 {
+		t.Fatal("the waiting request is not listed for a UI that connects later")
 	}
-	if err := c.WifiConnect(context.Background(), "Casa", "a\nb"); err == nil {
-		t.Error("a password with a newline must be refused")
+	// An agent cannot answer it.
+	if _, err := netCall(netSession(c, RoleAgent), "network.secrets.answer", map[string]any{"id": p.ID, "values": map[string]string{"password": "x"}}); err == nil {
+		t.Fatal("an agent answered a secret request")
+	}
+	// The person answers; a field that was not asked is dropped.
+	ui := netSession(c, RoleUI)
+	if _, err := netCall(ui, "network.secrets.answer", map[string]any{"id": p.ID, "remember": true,
+		"values": map[string]string{"password": "correct horse", "challenge-response": "123456", "extra": "nope"}}); err != nil {
+		t.Fatal(err)
+	}
+	r := <-done
+	if r.err != nil || r.a.Values["password"] != "correct horse" || r.a.Values["challenge-response"] != "123456" || !r.a.Remember {
+		t.Fatalf("answer: %+v %v", r.a, r.err)
+	}
+	if _, ok := r.a.Values["extra"]; ok {
+		t.Fatal("a field that was not asked reached NetworkManager")
+	}
+	// The dialog closes everywhere.
+	closed := false
+	for !closed {
+		select {
+		case ev := <-events:
+			closed = ev.Event == "network-secrets-done"
+		case <-time.After(3 * time.Second):
+			t.Fatal("no network-secrets-done event")
+		}
+	}
+	// A request that is over cannot be answered again.
+	if _, err := netCall(ui, "network.secrets.answer", map[string]any{"id": p.ID, "values": map[string]string{"password": "again"}}); err == nil {
+		t.Fatal("an answer to a request that is over was taken")
+	}
+
+	// The person cancels.
+	p.ID = "s-0002"
+	go func() {
+		a, err := c.AskSecrets(ctx, p)
+		done <- result{a, err}
+	}()
+	for len(c.NetworkPrompts()) == 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := netCall(ui, "network.secrets.cancel", map[string]any{"id": p.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if r := <-done; !errors.Is(r.err, netman.ErrCanceled) {
+		t.Fatalf("cancel: %v", r.err)
+	}
+
+	// A value of two lines is refused (and ends the request).
+	p.ID = "s-0003"
+	go func() {
+		a, err := c.AskSecrets(ctx, p)
+		done <- result{a, err}
+	}()
+	for len(c.NetworkPrompts()) == 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := netCall(ui, "network.secrets.answer", map[string]any{"id": p.ID, "values": map[string]string{"password": "a\nb"}}); err == nil {
+		t.Fatal("a value of two lines was taken")
+	}
+	<-done
+
+	// Neither the event data nor the activity log hold a value.
+	b, _ := os.ReadFile(filepath.Join(dir, "audit.jsonl"))
+	for _, secret := range []string{"correct horse", "123456"} {
+		if strings.Contains(string(b), secret) {
+			t.Fatalf("%q reached the activity log", secret)
+		}
+	}
+	if !strings.Contains(string(b), "network secrets given") || !strings.Contains(string(b), "network secrets cancelled") {
+		t.Fatalf("the requests are not in the activity log: %s", b)
+	}
+	js, _ := json.Marshal(shown)
+	if strings.Contains(string(js), "value") {
+		t.Fatalf("the prompt carries values: %s", js)
 	}
 }
 
-// Passwords nmcli's passwd-file reader would change if written as they
-// are: backslashes (escapes), spaces at either end (stripped), a literal
-// "\n" or octal-looking text, tabs. Each one reaches NetworkManager
-// unchanged after nmcli's unescaping (unescapePasswd follows
-// nm_utils_buf_utf8safe_unescape with STRIP_SPACES).
-func TestWifiPasswdFileEscaping(t *testing.T) {
-	for _, pw := range []string{
-		`plain-password`, `back\slash`, `ends\`, `\\double`, ` leading space`, `trailing space `,
-		"  both  ", "tab\there", `literal\n and \040`, `octal\101`, "çãé senha", `a:b=c#d`,
-	} {
-		line := wifiPasswdFile(pw)
-		if !strings.HasPrefix(line, "802-11-wireless-security.psk:") || !strings.HasSuffix(line, "\n") || strings.Count(line, "\n") != 1 {
-			t.Errorf("%q: line %q", pw, line)
-			continue
+func TestImportVPN(t *testing.T) {
+	c, _, dir := newCore(t)
+	var got []string
+	old := nmcliImport
+	t.Cleanup(func() { nmcliImport = old })
+	nmcliImport = func(ctx context.Context, kind, path string) (string, error) {
+		got = append(got, kind+" "+filepath.Base(path))
+		if strings.Contains(path, "broken") {
+			return "", errors.New("configuration error: invalid 1st argument to option")
 		}
-		v := strings.TrimSuffix(strings.TrimPrefix(line, "802-11-wireless-security.psk:"), "\n")
-		if got := unescapePasswd(v); got != pw {
-			t.Errorf("%q: nmcli would read %q (line %q)", pw, got, line)
-		}
+		return "Connection 'office' (0f1e2d3c-0000-4000-8000-000000000001) successfully added.\n", nil
 	}
-	// The model itself: what nmcli does to an unescaped value.
-	if unescapePasswd(` a\qb `) != "aqb" || unescapePasswd(`x\\y`) != `x\y` || unescapePasswd(`\040x\040`) != " x " {
-		t.Error("unescape model")
+	write := func(name, content string) string {
+		p := filepath.Join(dir, name)
+		os.WriteFile(p, []byte(content), 0o600)
+		return p
+	}
+	ctx := context.Background()
+	res, err := c.ImportVPN(ctx, write("office.ovpn", "client\nremote 192.0.2.1 1194\n"))
+	if err != nil || res["name"] != "office" || res["uuid"] != "0f1e2d3c-0000-4000-8000-000000000001" || res["type"] != "openvpn" {
+		t.Fatalf("ovpn: %v %v", res, err)
+	}
+	if _, err := c.ImportVPN(ctx, write("wg0.conf", "[Interface]\nPrivateKey = x\n[Peer]\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ImportVPN(ctx, write("legacy.conf", "client\ndev tun\n")); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got, ",") != "openvpn office.ovpn,wireguard wg0.conf,openvpn legacy.conf" {
+		t.Fatalf("imports: %v", got)
+	}
+	if _, err := c.ImportVPN(ctx, write("notes.txt", "x")); err == nil {
+		t.Fatal("a .txt file was imported")
+	}
+	if _, err := c.ImportVPN(ctx, "relative.ovpn"); err == nil {
+		t.Fatal("a relative path was imported")
+	}
+	if _, err := c.ImportVPN(ctx, dir); err == nil {
+		t.Fatal("a directory was imported")
+	}
+	big := write("big.ovpn", strings.Repeat("x", maxImport+1))
+	if _, err := c.ImportVPN(ctx, big); err == nil {
+		t.Fatal("a file of more than 1 MiB was imported")
+	}
+	if _, err := c.ImportVPN(ctx, write("broken.ovpn", "x")); err == nil || !strings.Contains(err.Error(), "invalid 1st argument") {
+		t.Fatalf("a refused import: %v", err)
 	}
 }
 
-func TestValidWifiPassword(t *testing.T) {
-	hex := strings.Repeat("0a", 32)
-	for _, c := range []struct {
-		mgmt, pw string
-		ok       bool
-	}{
-		{"wpa-psk", "1234567", false}, {"wpa-psk", "12345678", true}, {"wpa-psk", strings.Repeat("x", 63), true},
-		{"wpa-psk", strings.Repeat("x", 64), false}, {"wpa-psk", hex, true}, {"wpa-psk", strings.Repeat("x", 65), false},
-		{"wpa-psk", " spaced \\ 1 ", true}, {"wpa-psk", "line\nbreak1", false},
-		{"sae", "short", true}, {"sae", strings.Repeat("x", 128), true}, {"sae", strings.Repeat("x", 129), false},
-	} {
-		if validWifiPassword(c.mgmt, c.pw) != c.ok {
-			t.Errorf("%s %q: want %v", c.mgmt, c.pw, c.ok)
+func TestAirplane(t *testing.T) {
+	c, _, dir := newCore(t)
+	n := c.netInit()
+	n.rfkillDir = filepath.Join(dir, "rfkill")
+	n.rfkillDev = filepath.Join(dir, "dev-rfkill")
+	if avail, _ := c.airplane(); avail {
+		t.Fatal("airplane mode without radios")
+	}
+	for i, soft := range []string{"1", "0"} {
+		d := filepath.Join(n.rfkillDir, "rfkill"+string(rune('0'+i)))
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, "soft"), []byte(soft+"\n"), 0o644)
+	}
+	if avail, on := c.airplane(); !avail || on {
+		t.Fatal("one radio on is not airplane mode")
+	}
+	os.WriteFile(filepath.Join(n.rfkillDir, "rfkill1", "soft"), []byte("1\n"), 0o644)
+	if _, on := c.airplane(); !on {
+		t.Fatal("every radio blocked is airplane mode")
+	}
+	os.WriteFile(n.rfkillDev, nil, 0o600)
+	if _, err := c.SetAirplane(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(n.rfkillDev)
+	if string(b) != "\x00\x00\x00\x00\x00\x03\x01\x00" {
+		t.Fatalf("rfkill event % x", b)
+	}
+}
+
+func TestValidSSID(t *testing.T) {
+	for s, want := range map[string]bool{"Home": true, "": false, strings.Repeat("x", 33): false, "a\nb": false, "Café 5G": true} {
+		if validSSID(s) != want {
+			t.Errorf("%q: %v", s, !want)
 		}
+	}
+	if !netman.ValidWifiPassword("wpa-psk", "12345678") || netman.ValidWifiPassword("wpa-psk", "1234567") || !netman.ValidWifiPassword("sae", "x") {
+		t.Fatal("Wi-Fi password rules")
+	}
+	if got := unescapeURIPath("/home/p/My%20VPN/caf%C3%A9.ovpn"); got != "/home/p/My VPN/café.ovpn" {
+		t.Fatalf("uri: %q", got)
 	}
 }

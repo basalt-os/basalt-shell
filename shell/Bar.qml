@@ -521,6 +521,8 @@ PanelWindow {
                     Txt { id: kbdLabel; anchors.centerIn: parent; text: kbdInd.label; role: "small"; font.weight: Font.DemiBold }
                 }
 
+                // The network and VPNs: its own popover.
+                NetworkIndicator { height: Theme.panelHeight - Theme.s2; onOpen: bar.openSurface("network", "panel-network") }
                 StatusIcons { height: Theme.panelHeight - Theme.s2; onOpen: bar.openSurface("quicksettings", "panel-status") }
 
                 // Notifications and activity. The count is what waits for the

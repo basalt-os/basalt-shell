@@ -61,6 +61,7 @@ Singleton {
     signal voiceResult(var data)      // the answer to a spoken request
     signal voiceSettings(var data)    // the person's voice and assistant settings changed
     signal displaysChanged(var data)  // Settings, Displays: a change applied, kept or reverted, a monitor connected
+    signal event(string name, var data) // every event, for singletons that follow one (Net.qml)
 
     property int _next: 1
     property var _callbacks: ({})
@@ -231,6 +232,7 @@ Singleton {
         let m;
         try { m = JSON.parse(line); } catch (e) { console.warn("basalt-shell: bad message", e); return; }
         if (m.event !== undefined) {
+            bus.event(m.event, m.data);
             switch (m.event) {
             case "desktop": bus.desktop = m.data; break;
             case "theme": bus.themeState = m.data; break;

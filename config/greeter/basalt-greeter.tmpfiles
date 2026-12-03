@@ -3,3 +3,7 @@
 # choices; never a password), owned by greetd's greeter user.
 d /run/basalt-greeter 0750 greetd greetd -
 d /var/cache/basalt-greeter 0750 greetd greetd -
+# The display layouts an administrator kept for the login screen (written
+# by /usr/libexec/basalt-shell/basalt-greeter-displays as root, read by
+# the greeter): root's, readable by everyone.
+d /var/lib/basalt-greeter 0755 root root -

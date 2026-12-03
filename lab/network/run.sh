@@ -1,0 +1,260 @@
+#!/bin/bash
+# The network and login screen run, on the lab host, against the VM of
+# run-net-vm.sh (prepared with vm-prep.sh, the shell from dev-install.sh,
+# the SELinux module basalt_greeter loaded). Each check prints PASS or
+# FAIL; screenshots go to OUT.
+#
+#   lab/network/run.sh greeter OUT    the layout copy and the login screen
+#   lab/network/run.sh network OUT    VPNs, the password dialog, Wi-Fi
+#
+# Settings: NET_TOP (the VM's directory: vssh, vm/monitor.sock,
+# user.pass), SRC (this source tree, default: two levels up).
+set -uo pipefail
+top=${NET_TOP:-$(pwd)}
+src=${SRC:-$(cd "$(dirname "$0")/../.." && pwd)}
+mode=${1:?greeter or network}
+out=$(readlink -f "${2:?OUT directory}")
+mkdir -p "$out"
+fails=0
+pass() { echo "PASS $*"; }
+fail() { echo "FAIL $*"; fails=$((fails + 1)); }
+vm() { "$top/vssh" root "$@"; }
+# In the person's session, and in the login screen's sway.
+person() {
+  vm "uid=\$(id -u basalt); s=\$(ls /run/user/\$uid/sway-ipc.*.sock 2>/dev/null | head -1);
+      runuser -u basalt -- env XDG_RUNTIME_DIR=/run/user/\$uid WAYLAND_DISPLAY=wayland-1 SWAYSOCK=\$s DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$uid/bus $*"
+}
+greeter() {
+  vm "s=\$(ls /run/basalt-greeter/xdg/sway-ipc.*.sock 2>/dev/null | head -1);
+      runuser -u greetd -- env XDG_RUNTIME_DIR=/run/basalt-greeter/xdg WAYLAND_DISPLAY=wayland-1 SWAYSOCK=\$s $*"
+}
+type_vm() { MONITOR="$top/vm/monitor.sock" python3 "$src/lab/greeter/vm-type.py" "$@"; }
+# shot WHO OUTPUT NAME: a screenshot of one output.
+shot() {
+  local who=$1 o=$2 name=$3
+  "$who" "grim -o $o /tmp/$name.png" && vm "cat /tmp/$name.png; rm -f /tmp/$name.png" >"$out/$name.png" && echo "  screenshot $out/$name.png"
+}
+wait_for() { # wait_for SECONDS CMD...: until CMD succeeds
+  local t=$1; shift
+  for _ in $(seq "$t"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done
+  return 1
+}
+ui() { person "basalt-shell-ui ipc call shell $*"; }
+# add_monitor WHO: the headless output HEADLESS-1, 2560x1080.
+add_monitor() {
+  "$1" "swaymsg -t get_outputs -r" | grep -q HEADLESS-1 || "$1" "swaymsg create_output" >/dev/null
+  sleep 2
+  "$1" "swaymsg output HEADLESS-1 mode 2560x1080" >/dev/null
+  sleep 2
+}
+key() { person "wtype $*"; }
+focused() { ui focused 2>/dev/null; }
+# focus_to PREFIX TARGET: Tab to the group whose control starts with
+# PREFIX, then Down to TARGET.
+focus_to() {
+  local prefix=$1 target=$2 f
+  for _ in $(seq 40); do
+    f=$(focused); [ "$f" = "$target" ] && return 0
+    case $f in "$prefix"*) key -k Down ;; *) key -k Tab ;; esac
+    sleep 0.3
+  done
+  echo "  focus is on '$(focused)', not $target" >&2
+  return 1
+}
+nmstate() { vm "nmcli -g GENERAL.STATE connection show '$1' 2>/dev/null" | head -1; }
+state_is() { [ "$(nmstate "$1")" = "$2" ]; }
+is_focused() { [ "$(focused)" = "$1" ]; }
+wifi_up() { vm "nmcli -t -f DEVICE,TYPE,STATE device" | grep -q ':wifi:connected'; }
+avc() { vm "ausearch -m avc -ts boot 2>/dev/null | grep -E 'basalt_greeter|basalt_shell' | grep -v dontaudit" | head -5; }
+
+greeter_run() {
+  echo "== the login screen's display layout"
+  wait_for 60 greeter "swaymsg -t get_outputs" || { fail "the login screen is not up"; return; }
+  # A second monitor: QEMU's second virtio-gpu head stays disconnected
+  # without a display client that enables it, so sway's own headless
+  # output stands in for it (an output without an identity: the layout
+  # names it by its connector), 2560x1080 like an ultrawide monitor.
+  add_monitor greeter
+  greeter "swaymsg -t get_outputs -r" >"$out/greeter-outputs-before.json"
+  local names; names=$(python3 -c 'import json,sys; print(" ".join(o["name"] for o in json.load(open(sys.argv[1]))))' "$out/greeter-outputs-before.json")
+  echo "  outputs: $names"
+  [ "$(echo "$names" | wc -w)" = 2 ] || { fail "two outputs expected, got: $names"; return; }
+  for o in $names; do shot greeter "$o" "greeter-before-$o"; done
+  # The person's kept layout, as Settings, Displays writes it: the first
+  # display at 150% on the left, the second at 100% on its right.
+  python3 - "$out/greeter-outputs-before.json" >"$out/displays.json" <<'PY'
+import json, sys
+outs = json.load(open(sys.argv[1]))
+def part(s):
+    s = " ".join(str(s or "").split())
+    return s or "Unknown"
+ids = [part(o.get("make")) + " " + part(o.get("model")) + " " + part(o.get("serial")) for o in outs]
+keys = [i + " @" + o["name"] if ids.count(i) > 1 or i == "Unknown Unknown Unknown" else i for i, o in zip(ids, outs)]
+m0, m1 = outs[0]["current_mode"], outs[1]["current_mode"]
+x1 = int(m0["width"] / 1.5)
+layout = {"displays": [
+    {"key": keys[0], "enabled": True, "width": m0["width"], "height": m0["height"], "refresh": m0["refresh"], "scale": 1.5, "transform": "normal", "x": 0, "y": 0},
+    {"key": keys[1], "enabled": True, "width": m1["width"], "height": m1["height"], "refresh": m1["refresh"], "scale": 1, "transform": "normal", "x": x1, "y": 0}]}
+print(json.dumps({"version": 1, "layouts": [layout]}, indent=2))
+PY
+  vm "runuser -u basalt -- mkdir -p /home/basalt/.config/basalt && runuser -u basalt -- sh -c 'cat >/home/basalt/.config/basalt/displays.json'" <"$out/displays.json"
+  vm "rm -f /var/lib/basalt-greeter/displays.json"
+  # Log in on the login screen (the keyring opens with the password).
+  type_vm --enter "$(cat "$top/user.pass")"
+  if wait_for 90 vm "test -S /run/user/\$(id -u basalt)/basalt-shell/shell.sock"; then pass "logged in, the shell's daemon runs"; else fail "the session did not start"; return; fi
+  sleep 5
+  # The same second monitor in the session: the daemon applies the kept
+  # layout of this set of monitors, and copies it for the login screen.
+  add_monitor person
+  person "swaymsg -t get_outputs -r" >"$out/session-outputs.json"
+  if wait_for 60 vm "test -s /var/lib/basalt-greeter/displays.json"; then
+    pass "the kept layout was copied for the login screen (daemon, pkexec, polkit, helper)"
+  else
+    fail "no copy for the login screen"; vm "journalctl -b --no-pager -t basalt-shelld 2>/dev/null | tail -5; tail -5 /tmp/basalt-shelld.log 2>/dev/null"
+  fi
+  vm "cat /var/lib/basalt-greeter/displays.json" >"$out/greeter-copy.json"
+  local main second; second=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[1]["name"])' "$out/greeter-outputs-before.json")
+  main=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["layouts"][0]["main"])' "$out/greeter-copy.json" 2>/dev/null)
+  case $main in *"$second"*|"") ;; esac
+  echo "  the copy names the login card's display: $main"
+  vm "ls -Z /var/lib/basalt-greeter/displays.json; stat -c '%U:%G %a' /var/lib/basalt-greeter/displays.json" | sed 's/^/  /'
+  if vm "ls -Z /var/lib/basalt-greeter/displays.json" | grep -q basalt_greeter_layout_t && vm "stat -c '%U %a' /var/lib/basalt-greeter/displays.json" | grep -q '^root 644$'; then
+    pass "the copy is root's, mode 644, labeled basalt_greeter_layout_t"
+  else fail "the copy's owner, mode or label"; fi
+  # Who may write: the person cannot write the copy, nor run the helper
+  # without polkit's yes (over SSH: not an active local session).
+  if vm "runuser -u basalt -- sh -c 'echo x >> /var/lib/basalt-greeter/displays.json'" 2>/dev/null; then fail "the person wrote the copy directly"; else pass "the person cannot write the copy directly"; fi
+  if vm "runuser -u basalt -- pkexec /usr/libexec/basalt-shell/basalt-greeter-displays </dev/null" >/dev/null 2>&1; then fail "pkexec ran the helper outside an active local session"; else pass "pkexec refuses the helper outside an active local session"; fi
+  # Log out: the login screen applies the copy.
+  person "swaymsg exit" >/dev/null 2>&1
+  sleep 3
+  wait_for 60 greeter "swaymsg -t get_outputs" || { fail "the login screen did not come back"; return; }
+  sleep 3
+  greeter "swaymsg -t get_outputs -r" >"$out/greeter-outputs-one.json"
+  # The monitor connected while the login screen shows: it applies the
+  # layout kept for the two.
+  add_monitor greeter
+  sleep 4
+  greeter "swaymsg -t get_outputs -r" >"$out/greeter-outputs-after.json"
+  python3 - "$out/greeter-outputs-after.json" "$out/displays.json" <<'PY' && pass "the login screen applied the kept layout, the card's display has the focus" || fail "the login screen's outputs differ from the layout"
+import json, sys
+outs = json.load(open(sys.argv[1])); lay = json.load(open(sys.argv[2]))["layouts"][0]["displays"]
+ok = True
+for o, d in zip(outs, lay):
+    r = o["rect"]
+    print("  %s: scale %s at %d,%d focused=%s" % (o["name"], o["scale"], r["x"], r["y"], o.get("focused")))
+    ok &= abs(o["scale"] - d["scale"]) < 1e-6 and r["x"] == d["x"] and r["y"] == d["y"]
+ok &= outs[1].get("focused") is True
+sys.exit(0 if ok else 1)
+PY
+  for o in $names; do shot greeter "$o" "greeter-after-$o"; done
+  local denials; denials=$(avc)
+  if [ -z "$denials" ]; then pass "no SELinux denials for basalt_greeter or basalt_shell domains"; else fail "SELinux denials:"; echo "$denials"; fi
+}
+
+network_run() {
+  echo "== network, VPN, Wi-Fi"
+  if ! vm "test -S /run/user/\$(id -u basalt)/basalt-shell/shell.sock"; then
+    wait_for 60 greeter "swaymsg -t get_outputs" && type_vm --enter "$(cat "$top/user.pass")"
+    wait_for 90 vm "test -S /run/user/\$(id -u basalt)/basalt-shell/shell.sock" || { fail "no session"; return; }
+    sleep 5
+  fi
+  vm "bash -s" <"$src/lab/network/lab-up.sh" | sed 's/^/  /'
+  local saved ask wrong wg pw
+  saved=$(vm "nmcli -g connection.uuid connection show basalt-net-vpn-saved")
+  ask=$(vm "nmcli -g connection.uuid connection show basalt-net-vpn-ask")
+  wrong=$(vm "nmcli -g connection.uuid connection show basalt-net-vpn-wrong")
+  wg=$(vm "nmcli -g connection.uuid connection show basalt-net-wg")
+  # The saved VPN's password in the login keyring, as GNOME keeps it.
+  pw=$(vm "cat /etc/basalt-net/vpn.pass")
+  printf '%s' "$pw" | person "secret-tool store --label='Network secret for basalt-net-vpn-saved/vpn/password' xdg:schema org.freedesktop.NetworkManager.Connection connection-uuid $saved setting-name vpn setting-key password"
+  printf 'not-the-password' | person "secret-tool store --label='Network secret for basalt-net-vpn-wrong/vpn/password' xdg:schema org.freedesktop.NetworkManager.Connection connection-uuid $wrong setting-name vpn setting-key password"
+  local out1; out1=$(person "swaymsg -t get_outputs -r" | python3 -c 'import json,sys; print([o["name"] for o in json.load(sys.stdin) if o.get("focused")][0])')
+
+  ui open network >/dev/null; sleep 2
+  shot person "$out1" "popover-vpn-off"
+  # 1. The VPN whose password is in the keyring: on, then off.
+  focus_to "net-vpn:" "net-vpn:$saved" && key -k space
+  if wait_for 40 state_is basalt-net-vpn-saved activated; then
+    pass "VPN with its password in the keyring: up from the popover (no dialog)"
+  else fail "VPN with a saved password did not come up (state: $(nmstate basalt-net-vpn-saved))"; fi
+  sleep 1; shot person "$out1" "popover-vpn-on"
+  focus_to "net-vpn:" "net-vpn:$saved" && key -k space
+  if wait_for 20 state_is basalt-net-vpn-saved ""; then pass "VPN down from the popover"; else fail "VPN still up"; fi
+
+  # 2. The VPN that asks every time: the shell's dialog.
+  focus_to "net-vpn:" "net-vpn:$ask" && key -k space
+  if wait_for 20 is_focused net-secret-password; then
+    pass "the password dialog opened, with the focus in its field"
+    shot person "$out1" "secret-dialog"
+    person "wtype '$pw'"; key -k Return
+    if wait_for 40 state_is basalt-net-vpn-ask activated; then
+      pass "VPN that asks for its password: up with the password typed in the shell's dialog"
+    else fail "VPN with the typed password did not come up (state: $(nmstate basalt-net-vpn-ask))"; fi
+    ui open network >/dev/null; sleep 1
+    focus_to "net-vpn:" "net-vpn:$ask" && key -k space
+    wait_for 20 state_is basalt-net-vpn-ask ""
+  else fail "no password dialog (focus: $(focused))"; fi
+  if vm "journalctl -b --no-pager 2>/dev/null; cat /tmp/basalt-shelld.log 2>/dev/null; cat /home/basalt/.local/state/basalt-shell/audit.jsonl 2>/dev/null" | grep -qF "$pw"; then
+    fail "the VPN password appears in a log"
+  else pass "the VPN password is in no log (journal, daemon log, activity log)"; fi
+
+  # 3. The VPN with a wrong password saved: it fails, and says why. The
+  # OpenVPN plugin retries a refused password by itself until
+  # NetworkManager's connect timeout (60 s), so the reason NetworkManager
+  # gives is the timeout.
+  ui open network >/dev/null; sleep 1
+  focus_to "net-vpn:" "net-vpn:$wrong" && key -k space
+  sleep 5
+  shot person "$out1" "popover-vpn-connecting"
+  for _ in $(seq 90); do
+    [ "$(focused)" = net-secret-password ] && { echo "  NetworkManager asked again for the password: cancelling"; shot person "$out1" "secret-dialog-retry"; key -k Escape; }
+    [ -z "$(nmstate basalt-net-vpn-wrong)" ] && break
+    sleep 1
+  done
+  ui open network >/dev/null; sleep 2
+  shot person "$out1" "popover-vpn-failed"
+  if [ -z "$(nmstate basalt-net-vpn-wrong)" ]; then pass "VPN with a wrong password: down after the failure (reason in the screenshot)"; else fail "VPN with a wrong password: state $(nmstate basalt-net-vpn-wrong)"; fi
+
+  # 4. WireGuard.
+  focus_to "net-vpn:" "net-vpn:$wg" && key -k space
+  if wait_for 20 state_is basalt-net-wg activated; then pass "WireGuard up from the popover"; else fail "WireGuard did not come up"; fi
+  sleep 1; shot person "$out1" "popover-wireguard-on"
+  focus_to "net-vpn:" "net-vpn:$wg" && key -k space
+  wait_for 20 state_is basalt-net-wg "" && pass "WireGuard down" || fail "WireGuard still up"
+
+  # 5. Wi-Fi: the lab's access point, joined with its password.
+  ui open network >/dev/null; sleep 1
+  person "basalt-shell-ui ipc call shell close" >/dev/null; sleep 1; ui open network >/dev/null; sleep 3
+  shot person "$out1" "popover-wifi-list"
+  if focus_to "net-wifi-net:" "net-wifi-net:basalt-net-lab"; then
+    key -k space; sleep 1
+    person "wtype '$(vm cat /etc/basalt-net/wifi.pass)'"; key -k Return
+    if wait_for 40 wifi_up; then pass "Wi-Fi: joined the lab's network with its password"; else fail "Wi-Fi not connected"; fi
+    sleep 2; shot person "$out1" "popover-wifi-on"
+  else fail "the lab's Wi-Fi network is not in the list"; fi
+
+  # 6. Agents: coarse status only; no change.
+  person "basalt-shell ctl network.status" >"$out/agent-status.json"
+  echo "  agent's view: $(cat "$out/agent-status.json")"
+  if grep -qE 'basalt-net|uuid|ssid' "$out/agent-status.json"; then fail "the agents' status names connections"; else pass "agents read a coarse status without names"; fi
+  local refusal
+  refusal=$(person "basalt-shell ctl network.connect '{\"uuid\":\"$saved\"}' 2>&1")
+  echo "  $refusal"
+  if echo "$refusal" | grep -q "only the shell UI" && [ -z "$(nmstate basalt-net-vpn-saved)" ]; then pass "an agent cannot bring a VPN up"; else fail "an agent's network.connect was not refused"; fi
+  refusal=$(person "basalt-shell ctl network.state 2>&1")
+  if echo "$refusal" | grep -q "only the shell UI"; then pass "an agent cannot read the full network state"; else fail "an agent read network.state"; fi
+
+  # 7. Settings, Network.
+  ui settingsPage network >/dev/null; sleep 3
+  shot person "$out1" "settings-network"
+  ui close >/dev/null
+}
+
+case $mode in
+  greeter) greeter_run ;;
+  network) network_run ;;
+  *) echo "greeter or network" >&2; exit 2 ;;
+esac
+echo "== $fails failed"
+exit $((fails > 0))

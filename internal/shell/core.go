@@ -196,6 +196,12 @@ type Core struct {
 	appAsks map[string]*appAsk
 	// dismissed are the assistant reports the person dismissed (dismissed.go).
 	dismissed dismissedStore
+	// GreeterCopy: kept display layouts are copied for the login screen
+	// (greeterlayout.go; off in tests).
+	GreeterCopy bool
+	// net is the network: NetworkManager's state and the secret
+	// requests waiting for the person (network.go).
+	net netState
 	// placed remembers windows the shell maximized or snapped: their
 	// geometry before (to restore) and the placement given.
 	placed map[string]placement

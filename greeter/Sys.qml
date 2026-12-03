@@ -122,10 +122,21 @@ Singleton {
     function checkCaps() { if (!capsProc.running) capsProc.running = true; }
 
     // ------------------------------------------------------------ displays
-    // A readable scale for each display sway started at 1 (L.scaleCommand:
-    // the shell's default scale rule, from the EDID's physical size), so
-    // the login screen of a high density laptop panel is not tiny. Once,
-    // when the greeter starts; nothing is kept.
+    // The layout an administrator kept in Settings, Displays for exactly
+    // the monitors connected (/var/lib/basalt-greeter/displays.json,
+    // L.layoutPlan): the arrangement, modes, scales, and the display that
+    // shows the login card. Without one, a readable scale for each display
+    // sway started at 1 (L.scaleCommand: the shell's default rule, from the
+    // EDID's physical size), so the login screen of a high density laptop
+    // panel is not tiny. Applied when the greeter starts and whenever the
+    // set of monitors changes; nothing is written.
+    readonly property string layoutPath: Quickshell.env("BASALT_GREETER_LAYOUTS") || (root + "/var/lib/basalt-greeter/displays.json")
+    // The output the layout names for the login card ("" without one).
+    property string layoutMain: ""
+    // The connected outputs, as a set: a change re-reads and re-applies.
+    readonly property string outputSet: Array.prototype.map.call(Quickshell.screens, s => s.name).sort().join(",")
+    onOutputSetChanged: displaysTimer.restart()
+    Timer { id: displaysTimer; interval: 400; onTriggered: { if (!edidProc.running) edidProc.running = true; } }
     Process {
         id: edidProc
         command: ["/bin/sh", "-c",
@@ -141,6 +152,18 @@ Singleton {
         command: ["swaymsg", "-t", "get_outputs", "-r"]
         stdout: StdioCollector {
             onStreamFinished: {
+                const plan = L.layoutPlan(text, sys.readFile(sys.layoutPath));
+                if (plan) {
+                    sys.layoutMain = plan.main;
+                    // The login card goes there (the pointer moving to
+                    // another display still takes it along).
+                    G.activeScreen = plan.main;
+                    // The keyboard and the pointer go to the card's display.
+                    scaleProc.command = ["swaymsg", plan.command + "; focus output " + plan.main];
+                    scaleProc.running = true;
+                    return;
+                }
+                sys.layoutMain = "";
                 const cmd = L.scaleCommand(text, sys.edids);
                 if (cmd !== "") { scaleProc.command = ["swaymsg", cmd]; scaleProc.running = true; }
             }

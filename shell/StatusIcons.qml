@@ -3,16 +3,15 @@ import Quickshell
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 
-// Network, audio and battery state from D-Bus (NetworkManager, PipeWire,
-// UPower), through Quickshell's service modules. Clicking (or Return on
-// it, from the keyboard) opens quick settings: the signal open().
+// Audio and battery state from D-Bus (PipeWire, UPower), through
+// Quickshell's service modules; the network has its own item next to it
+// (NetworkIndicator.qml). Clicking (or Return on it, from the keyboard)
+// opens quick settings: the signal open().
 Row {
     id: st
     signal open()
     spacing: Theme.s2
     readonly property var sink: Pipewire.defaultAudioSink
-    readonly property bool online: Net.online
-    readonly property bool wifi: Net.kind === "wifi"
     readonly property var battery: UPower.displayDevice
 
     PwObjectTracker { objects: st.sink ? [st.sink] : [] }
@@ -51,7 +50,6 @@ Row {
         e2e: "panel-status"
         // What the icons say, in words.
         accessibleName: [
-            !st.online ? Tr.t("Offline") : (st.wifi ? Tr.t("Wi-Fi") : Tr.t("Wired network")),
             st.sink && st.sink.audio ? (st.sink.audio.muted ? Tr.t("Sound muted") : Tr.t("Volume %1%").arg(Math.round(st.sink.audio.volume * 100))) : "",
             st.battery && st.battery.isLaptopBattery ? Tr.t("Battery %1%").arg(Math.round(st.battery.percentage * 100)) : ""
         ].filter(x => x !== "").join(", ")
@@ -61,12 +59,6 @@ Row {
             id: row
             anchors.centerIn: parent
             spacing: Theme.s2
-            Icon {
-                name: !st.online ? "offline" : (st.wifi ? "wifi" : "network")
-                size: Theme.fontSize * 1.5
-                color: !st.online ? Theme.textMuted : Theme.text
-                anchors.verticalCenter: parent.verticalCenter
-            }
             Icon {
                 visible: st.sink !== null
                 name: (st.sink && st.sink.audio && st.sink.audio.muted) ? "mute" : "volume"

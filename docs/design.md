@@ -105,6 +105,10 @@ Newline-delimited JSON over a Unix socket (mode 0600, directory 0700).
 | `keyboard.state`, `keyboard.layouts`, `keyboard.indicator` | any | Settings, Keyboard: the person's settings, the system's keyboard, the layouts in use; every layout and variant of the XKB registry for the picker; the panel's indicator (labels, the active one) |
 | `keyboard.set`, `keyboard.switch` | ui | save and apply the person's keyboard (checked against the XKB registry); switch to the next layout or to one |
 | `keyboard.system` | ui | store the assistant's keyboard.system proposal (the login screen, the console, new accounts) for the confirmation step |
+| `network.status` | any | the coarse network status: online or not, over what kind of link, NetworkManager's connectivity check, whether a VPN is up, whether Wi-Fi is on (no names, networks or addresses) |
+| `network.state` | ui | the panel's network popover and Settings, Network: devices, the Wi-Fi networks in range, saved connections, VPNs, why an activation failed, airplane mode, and the secret requests waiting |
+| `network.connect`, `network.disconnect`, `network.forget`, `network.autoconnect`, `network.wifi.connect`, `network.wifi.radio`, `network.wifi.scan`, `network.airplane`, `network.import`, `network.settings` | ui | the person's network changes, each audited (never a password) |
+| `network.secrets.answer`, `network.secrets.cancel` | ui | the person's answer to a secret request of NetworkManager (a VPN password, a one time code) |
 | `toplevels` | any | the windows (with their foreign-toplevel identifiers) |
 | `capture` | agent | a screenshot for this agent: confirmed by the person, or inside its control session |
 | `input` | agent | one synthetic input step (type, key, move, click, scroll), only inside the agent's control session |
@@ -154,7 +158,8 @@ refused. `session.power` may also be run by the shell UI's power menu,
 after its own confirmation.
 
 Read tools for MCP: `desktop_state`, `toplevels_list`, `theme_get`,
-`apps_list`, `activity_recent`, `proposal_status`, `agent_control_status`.
+`apps_list`, `activity_recent`, `proposal_status`, `agent_control_status`,
+`network_status`.
 Write tools are the actions above, named with underscores (`window_move`,
 `theme_set_tokens` and so on), and the last-resort tools below.
 
@@ -638,10 +643,158 @@ compositor already runs at another scale (sway's 2, niri's own
 fractional default, an output block in `sway.d/`) is left as it is.
 
 The login screen uses the same rule (greeter/logic.js, `defaultScale`,
-with the same test cases): when it starts, the greeter reads the EDIDs
-and `swaymsg -t get_outputs` and gives every display that its sway started at
-scale 1 the default scale. It cannot know a person's own choice, so it
-uses the default only.
+with the same test cases) for monitors without a kept layout: when it
+starts, the greeter reads the EDIDs and `swaymsg -t get_outputs` and
+gives every display that its sway started at scale 1 the default scale.
+
+The login screen's copy. The greeter runs before anyone logs in, as its
+own user, and must not read people's home directories (with an encrypted
+home it could not), so it cannot see displays.json. As GDM keeps a system
+copy of monitors.xml, the shell keeps one for the login screen:
+`/var/lib/basalt-greeter/displays.json`, root's, mode 0644. When a layout
+is kept (Keep changes, or an arrangement saved), and when a session starts
+on monitors whose kept layout the copy lacks, the daemon hands that one
+layout to `/usr/libexec/basalt-shell/basalt-greeter-displays` through
+pkexec. The helper reads one request on its standard input (at most 16
+KiB, unknown fields refused, no arguments): the layout as numbers and
+monitor identities, checked as the person's file is and more strictly (1
+to 8 displays, identities of printable characters without quotes, at
+least one display in use, the login card's display one of them), and
+merges it into the copy (one layout per set of monitors, at most 16 sets),
+writing a new file in the directory and renaming it over the old one.
+
+Who may write it. The login screen is shared by everyone who uses the
+computer, so only administrators may set it: the polkit action
+`org.openbasalt.shell.greeter-displays` is allowed without a password to
+members of `wheel` in an active local session (rules.d), and to nobody
+else (its defaults are `no`); the daemon does not even try for anyone
+else. A person who does not administer the computer keeps their layout
+for their own sessions, and the login screen keeps the last layout an
+administrator kept for that set of monitors, or its default rule. SELinux
+gives the helper its own domain, `basalt_greeter_displays_t`, which may
+write only `/var/lib/basalt-greeter` (`basalt_greeter_layout_t`); the
+greeter (`basalt_greeter_t`) may read it and never write it.
+
+The login card's display. The copy names the display the login card
+goes to: the largest display in use (the physical diagonal from the EDID,
+else the logical area; an external monitor before a laptop's panel of the
+same size). On a laptop with a monitor on the desk, the monitor is where
+the person sits and looks; a laptop alone has one display. The card on
+every display, as some login screens do, was not chosen: one password
+field takes the keyboard, and copies of it on other displays would show
+a field that does not get what is typed. The pointer moving onto another
+display still takes the card along.
+
+When the greeter starts, and whenever the set of outputs changes, it
+reads the copy and `swaymsg -t get_outputs`, names the monitors the way
+the shell does (Make Model Serial, with the connector for twins and
+monitors without an identity), and when the copy has a layout for exactly
+that set, applies it with one sway command (displays turned on and placed
+first, then the ones turned off, so the screen never goes dark), moves the
+card there and focuses that output (the pointer goes with it). Without a
+layout for that set it applies the default rule above
+(greeter/logic.js, `layoutPlan`).
+
+## Network
+
+The panel's network item, next to the status icons, shows the link in
+use (wired, Wi-Fi with its strength, offline, airplane mode) and, while any
+VPN or WireGuard connection is up, a VPN mark (muted and pulsing while one
+connects). It opens the network popover, in the spirit of GNOME's quick
+settings; quick settings' network tile opens the same view under its
+tiles:
+
+- Wired: each Ethernet device, its state (connected and its speed, cable
+  unplugged, connecting) and a switch.
+- Wi-Fi: on or off, the networks in range (the strongest access point of
+  each name, the one in use first), and joining one: a saved network is
+  brought up, a new one asks for its password in the popover (WPA2 and
+  WPA3 personal; an 802.1X or WEP network points to the network editor).
+- VPN: every NetworkManager VPN (OpenVPN, L2TP and the other plugins) and
+  WireGuard connection with a switch, what it is doing (connecting,
+  connected) and, after a failure, why, in the person's language (the
+  server did not answer, the login was refused, no password was given).
+- Airplane mode, where the computer has radios: every radio is blocked
+  with rfkill (`/dev/rfkill`, which systemd gives to the person of the
+  active local session), and unblocked again with Wi-Fi turned back on.
+
+Settings, Network lists every saved connection (wired, Wi-Fi, VPN and
+WireGuard, others) with its state and last failure, and offers connect
+or disconnect, connect automatically or only when asked, forget (asked
+first; a connection shared with the other people of the computer says
+so), importing a VPN file (an OpenVPN `.ovpn` or a WireGuard `.conf`,
+picked in the desktop's file chooser through the portal and imported by
+NetworkManager), and the network editor (nm-connection-editor, on one
+connection or all) for everything else. It is not a connection editor.
+
+How. The daemon talks to NetworkManager over D-Bus (internal/dbus, a small
+client of its own: the daemon has no third-party modules; internal/netman
+for NetworkManager): the state is read at start and again on every signal
+NetworkManager sends (debounced), the active connection's and VPN's state
+changes give the reason of a failure, and the person's changes are method
+calls NetworkManager checks with polkit. The "network" event carries the
+state to the shell UI; nothing in QML runs nmcli. Importing a file is the
+one place the daemon runs nmcli (`nmcli connection import`): the parsers
+of `.ovpn` files live in the VPN plugins' libraries, which only libnm
+clients load. Automatic connection is changed with `Update2` and the
+settings NetworkManager gave, without secrets (NetworkManager keeps the
+secrets it holds when an update carries none) and without the deprecated
+forms of addresses, routes and DNS servers that would hide the current
+ones.
+
+The secret agent. NetworkManager asks a registered agent of the person
+who activates a connection for the secrets it does not hold itself:
+agent-owned ones (kept in the person's keyring; GNOME's choice for VPN
+passwords) and those never saved (asked every time, such as a one time
+code). The Basalt session had no agent (no GNOME Shell, no nm-applet), so
+those VPNs failed at once with "no secrets". The daemon now registers one
+on the system bus (`RegisterWithCapabilities`, with VPN hints) and
+re-registers when NetworkManager restarts. For a request it:
+
+1. answers only NetworkManager: the system bus lets only root send to the
+   SecretAgent interface, and the agent also checks that the sender is the
+   current owner of NetworkManager's name;
+2. reads the saved values from the login keyring over the Secret Service
+   (session bus), with the attributes GNOME's agents use
+   (`org.freedesktop.NetworkManager.Connection`, connection-uuid,
+   setting-name, setting-key), so a password saved under GNOME is found;
+3. for a VPN, runs the plugin's authentication dialog (named in its
+   `.name` file) in external UI mode, as GNOME Shell does: the dialog reads
+   the connection's data and the known secrets on its standard input and
+   prints a description of what to ask (labels, which values are secret,
+   which must be asked), and shows nothing itself. The program must be in
+   a system directory, owned by root and writable by nobody else; it runs
+   with a small environment and its standard error is dropped. Without a
+   usable dialog, the secrets the connection's flags name are asked;
+4. asks the person for what is still missing in the shell's own dialog
+   (SecretDialog.qml): a modal surface of the shell UI, with the
+   connection's name, the plugin's labels, "Remember the password in my
+   keyring" for an agent-owned password (never for a value that is not
+   saved, such as a code), Cancel and Connect. A stored password is never
+   sent to the UI to prefill a field; a retry after a refused login says
+   so. Without a shell UI the agent answers "no secrets", so another agent
+   of the person may answer;
+5. saves agent-owned secrets NetworkManager sends with SaveSecrets, and
+   forgets them with DeleteSecrets (and when the person forgets the
+   connection).
+
+Values go from the dialog to the daemon (`network.secrets.answer`, the
+shell UI only, refused right after agent input; only the fields asked,
+one line each) to NetworkManager, and nowhere else: never logged, never in
+the activity log (which records that a request was asked, answered or
+cancelled, and the connection's name), never in an event an agent
+connection receives, not kept after the answer. While the dialog is up
+the shell is modal, so the daemon refuses agent input.
+
+Agents. Reading the network is limited to `network.status` (the MCP tool
+`network_status`): online or not, the kind of link, the connectivity
+check, whether a VPN is up, whether Wi-Fi is on. Everything else is the
+person's: there are no typed actions or MCP tools to connect, disconnect,
+join a network, import or forget a connection, read the full state, or
+see or answer a secret request, and the daemon refuses those operations
+from any connection but the shell UI's (and audits the refusal). The
+activity log, which agents may read, records connection names of the
+person's changes, as it recorded Wi-Fi network names before.
 
 ## Dock
 

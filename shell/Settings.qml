@@ -56,6 +56,7 @@ FloatingWindow {
         { id: "dock", label: Tr.t("Dock"), icon: "dock" },
         { id: "displays", label: Tr.t("Displays"), icon: "screen" },
         { id: "keyboard", label: Tr.t("Keyboard"), icon: "keyboard" },
+        { id: "network", label: Tr.t("Network"), icon: "network" },
         { id: "ai", label: Tr.t("Assistant and AI"), icon: "spark" },
         { id: "voice", label: Tr.t("Voice and assistant"), icon: "mic" },
         { id: "updates", label: Tr.t("Updates and channels"), icon: "download" },
@@ -450,6 +451,12 @@ FloatingWindow {
                 // Keyboard: layouts, the switch key, Caps Lock, compose, repeat.
                 KeyboardSettings {
                     visible: Ui.settingsPage === "keyboard" && Ui.settings
+                    Layout.fillWidth: true
+                }
+
+                // Network: connections, VPNs, importing a VPN file, the editor.
+                NetworkSettings {
+                    visible: Ui.settingsPage === "network" && Ui.settings
                     Layout.fillWidth: true
                 }
 

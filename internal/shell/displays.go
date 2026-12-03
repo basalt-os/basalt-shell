@@ -46,6 +46,10 @@ type dispState struct {
 	defaults map[string]float64 // displays given a default scale this session
 	pending  *dispPending
 	gen      int
+	// The login screen's copy (greeterlayout.go): one helper at a time,
+	// and the note that this person cannot set it, logged once.
+	greeterMu   sync.Mutex
+	greeterTold bool
 }
 
 // dispPending is an applied change waiting to be kept.
@@ -186,6 +190,12 @@ func (c *Core) displaysCheck(ctx context.Context) {
 			_, _ = c.Audit.Append("fail", "ui", "display settings not restored", data)
 		} else {
 			_, _ = c.Audit.Append("apply", "ui", "display settings restored", data)
+		}
+	}
+	if plan.Source == "saved" {
+		// A layout kept before the login screen had a copy of it.
+		if l, ok := f.Find(display.Keys(ds)); ok {
+			c.syncGreeterLayout(ctx, l)
 		}
 	}
 	c.disp.mu.Lock()
@@ -386,6 +396,8 @@ func (c *Core) keepLayout(l display.Layout) error {
 	if err != nil {
 		return errors.New(i18n.G("The display settings could not be saved: %s", err.Error()))
 	}
+	// The login screen's copy, for an administrator (in the background).
+	c.syncGreeterLayout(context.Background(), l)
 	if s, ok := c.Comp.(compositor.DisplaysStartup); ok {
 		var list []compositor.DisplayStartup
 		for _, m := range f.Monitors() {

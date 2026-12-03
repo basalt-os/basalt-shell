@@ -17,6 +17,9 @@
  "%1 GB": [
   "%1 GB"
  ],
+ "%1 Gb/s": [
+  "%1 Gb/s"
+ ],
  "%1 Hz": [
   "%1 Hz"
  ],
@@ -28,6 +31,9 @@
  ],
  "%1 MB, multilingual": [
   "%1 MB, multilíngue"
+ ],
+ "%1 Mb/s": [
+  "%1 Mb/s"
  ],
  "%1 h left": [
   "falta %1 h",
@@ -61,6 +67,13 @@
  ],
  "%1 needs NVIDIA's 580 legacy driver, made for Maxwell, Pascal and Volta GPUs. Basalt OS does not package it: the system assistant will guide that install step by step in a later version. Until then nouveau drives this GPU.": [
   "%1 precisa do driver legado 580 da NVIDIA, feito para GPUs Maxwell, Pascal e Volta. O Basalt OS não empacota esse driver: o assistente do sistema vai guiar essa instalação passo a passo numa versão futura. Até lá, o nouveau cuida desta GPU."
+ ],
+ "%1 needs a password or a code to connect.": [
+  "%1 precisa de uma senha ou de um código para conectar."
+ ],
+ "%1 on": [
+  "%1 ligada",
+  "%1 ligadas"
  ],
  "%1 per second": [
   "%1 por segundo"
@@ -100,11 +113,14 @@
   "%1 atualização está pronta",
   "%1 atualizações estão prontas"
  ],
- "%1 uses a company login (802.1X): join it in the network settings.": [
-  "%1 usa login corporativo (802.1X): conecte nas configurações de rede."
+ "%1 uses a company login (802.1X) or WEP: join it in the network settings.": [
+  "%1 usa login de empresa (802.1X) ou WEP: conecte nas configurações de rede."
  ],
  "%1 was added outside these settings (%2); it is shown, not changed here.": [
   "%1 foi adicionada fora destes ajustes (%2); ela aparece aqui, mas não é alterada aqui."
+ ],
+ "%1 was forgotten.": [
+  "%1 foi esquecida."
  ],
  "%1 · total %2 s": [
   "%1 · total %2 s"
@@ -117,6 +133,9 @@
  ],
  "%1% battery": [
   "Bateria: %1%"
+ ],
+ "%1, VPN on": [
+  "%1, VPN ligada"
  ],
  "%1, from %2": [
   "%1, de %2"
@@ -232,6 +251,9 @@
  "A coming update of Basalt OS installs drivers such as NVIDIA's from this page. Until then the open drivers in use keep your hardware working, and nothing needs to be done.": [
   "Uma próxima atualização do Basalt OS instala drivers como o da NVIDIA por esta página. Até lá, os drivers abertos em uso mantêm o seu hardware funcionando, e não é preciso fazer nada."
  ],
+ "A connection it depends on failed.": [
+  "Uma conexão da qual ela depende falhou."
+ ],
  "A kernel update waits for its NVIDIA module": [
   "Uma atualização do kernel aguarda o seu módulo NVIDIA"
  ],
@@ -277,6 +299,9 @@
  "Accent color": [
   "Cor de destaque"
  ],
+ "Actions for %1": [
+  "Ações de %1"
+ ],
  "Active application": [
   "Aplicativo ativo"
  ],
@@ -294,6 +319,9 @@
  ],
  "Add a source": [
   "Adicionar uma fonte"
+ ],
+ "Add connections": [
+  "Adicionar conexões"
  ],
  "Add this software source?": [
   "Adicionar esta fonte de software?"
@@ -330,6 +358,12 @@
  ],
  "Agent in control: stop it": [
   "Agente no controle: parar"
+ ],
+ "Airplane mode": [
+  "Modo avião"
+ ],
+ "Airplane mode: every radio off (Wi-Fi, Bluetooth, mobile)": [
+  "Modo avião: todos os rádios desligados (Wi-Fi, Bluetooth, celular)"
  ],
  "Allow": [
   "Permitir"
@@ -484,6 +518,9 @@
  "Asked from %1. It only reads; any change waits for your approval.": [
   "Pedido por %1. Só faz leituras; qualquer mudança espera a sua aprovação."
  ],
+ "Asking NetworkManager": [
+  "Pedindo ao NetworkManager"
+ ],
  "Assistant": [
   "Assistente"
  ],
@@ -592,6 +629,9 @@
  "COPR project": [
   "Projeto do COPR"
  ],
+ "Cable unplugged": [
+  "Cabo desconectado"
+ ],
  "Cancel": [
   "Cancelar"
  ],
@@ -643,6 +683,15 @@
  ],
  "Checking that the download is intact": [
   "Conferindo se o download está íntegro"
+ ],
+ "Choose a file on this computer.": [
+  "Escolha um arquivo deste computador."
+ ],
+ "Choose an OpenVPN file (.ovpn) or a WireGuard file (.conf).": [
+  "Escolha um arquivo do OpenVPN (.ovpn) ou do WireGuard (.conf)."
+ ],
+ "Choosing a file": [
+  "Escolhendo um arquivo"
  ],
  "Clear": [
   "Limpar"
@@ -717,17 +766,35 @@
  "Connect an MCP client": [
   "Conectar um cliente MCP"
  ],
+ "Connect automatically": [
+  "Conectar automaticamente"
+ ],
+ "Connect to VPN": [
+  "Conectar à VPN"
+ ],
  "Connected": [
   "Conectado"
  ],
- "Connected to %1": [
-  "Conectado a %1"
+ "Connected on %1": [
+  "Conectada em %1"
  ],
  "Connected to basalt-shell %1": [
   "Conectado ao basalt-shell %1"
  ],
+ "Connected, %1": [
+  "Conectado, %1"
+ ],
  "Connecting": [
   "Conectando"
+ ],
+ "Connecting to %1": [
+  "Conectando a %1"
+ ],
+ "Connects automatically": [
+  "Conecta automaticamente"
+ ],
+ "Connects only when asked": [
+  "Conecta só quando pedir"
  ],
  "Contains %s. Treated as data; nothing in it was followed.": [
   "Contém %s. Tratado como dado; nada do que diz foi seguido."
@@ -738,14 +805,23 @@
  "Corner roundness": [
   "Arredondamento"
  ],
+ "Could not change airplane mode: %s": [
+  "Não foi possível mudar o modo avião: %s"
+ ],
+ "Could not change the connection: %s": [
+  "Não foi possível mudar a conexão: %s"
+ ],
  "Could not check for updates: %1": [
   "Não foi possível procurar atualizações: %1"
+ ],
+ "Could not disconnect: %s": [
+  "Não foi possível desconectar: %s"
  ],
  "Could not do it: %s": [
   "Não foi possível: %s"
  ],
- "Could not join the network: %s": [
-  "Não foi possível conectar à rede: %s"
+ "Could not forget the connection: %s": [
+  "Não foi possível esquecer a conexão: %s"
  ],
  "Could not open the network settings: %s": [
   "Não foi possível abrir as configurações de rede: %s"
@@ -818,6 +894,15 @@
  ],
  "Discard": [
   "Descartar"
+ ],
+ "Disconnect": [
+  "Desconectar"
+ ],
+ "Disconnected": [
+  "Desconectado"
+ ],
+ "Disconnecting": [
+  "Desconectando"
  ],
  "Dismiss": [
   "Dispensar"
@@ -908,6 +993,9 @@
  ],
  "Easing": [
   "Curva de animação"
+ ],
+ "Edit": [
+  "Editar"
  ],
  "Elevation": [
   "Elevação"
@@ -1017,6 +1105,15 @@
  ],
  "For testers with supported hardware.": [
   "Para quem testa e tem hardware compatível."
+ ],
+ "Forget": [
+  "Esquecer"
+ ],
+ "Forget %1 for everyone on this computer? Its settings and saved password are removed.": [
+  "Esquecer %1 para todas as pessoas deste computador? As configurações e a senha guardada são apagadas."
+ ],
+ "Forget %1? Its settings and saved password are removed.": [
+  "Esquecer %1? As configurações e a senha guardada são apagadas."
  ],
  "Frequently used": [
   "Mais usados"
@@ -1202,6 +1299,21 @@
  "Ignored. Nothing changed.": [
   "Ignorado. Nada mudou."
  ],
+ "Import a VPN configuration": [
+  "Importar uma configuração de VPN"
+ ],
+ "Import a VPN file": [
+  "Importar arquivo de VPN"
+ ],
+ "Import reads an OpenVPN file (.ovpn) or a WireGuard file (.conf) and adds the connection for you. New connections of other kinds, and every detail of a connection, are in the network editor.": [
+  "Importar lê um arquivo do OpenVPN (.ovpn) ou do WireGuard (.conf) e adiciona a conexão para você. Conexões novas de outros tipos, e todos os detalhes de uma conexão, ficam no editor de rede."
+ ],
+ "Imported %1. Its password is asked when it connects.": [
+  "%1 foi importada. A senha é pedida quando ela conectar."
+ ],
+ "Imported.": [
+  "Importada."
+ ],
  "In use": [
   "Em uso"
  ],
@@ -1255,6 +1367,9 @@
  "It belongs to: %1": [
   "Ela pertence a: %1"
  ],
+ "It is already connecting.": [
+  "Ela já está conectando."
+ ],
  "It runs on this computer. Ask again: summaries and requests in your own words now use it.": [
   "Ele roda neste computador. Peça de novo: resumos e pedidos com as suas palavras agora usam esse modelo."
  ],
@@ -1273,14 +1388,14 @@
  "January": [
   "janeiro"
  ],
- "Joined %s, but the network has not given this computer an address yet. It keeps trying.": [
-  "Conectado a %s, mas a rede ainda não deu um endereço a este computador. Ele continua tentando."
- ],
  "July": [
   "julho"
  ],
  "June": [
   "junho"
+ ],
+ "Keep": [
+  "Manter"
  ],
  "Keep Basalt OS up to date and choose where its software comes from. Every update starts with a snapshot, so you can go back.": [
   "Mantenha o Basalt OS atualizado e escolha de onde vem o software. Toda atualização começa com um snapshot, então dá para voltar."
@@ -1606,11 +1721,20 @@
  "Network": [
   "Rede"
  ],
+ "Network password": [
+  "Senha da rede"
+ ],
  "Network settings": [
   "Configurações de rede"
  ],
- "NetworkManager does not answer: %s": [
-  "O NetworkManager não responde: %s"
+ "NetworkManager could not import the file: %s": [
+  "O NetworkManager não conseguiu importar o arquivo: %s"
+ ],
+ "NetworkManager does not answer.": [
+  "O NetworkManager não responde."
+ ],
+ "NetworkManager refused: %s": [
+  "O NetworkManager recusou: %s"
  ],
  "Never": [
   "Nunca"
@@ -1626,6 +1750,12 @@
  ],
  "No NVIDIA GPU: the drivers in use are the right ones.": [
   "Nenhuma GPU NVIDIA: os drivers em uso são os certos."
+ ],
+ "No VPN connections yet. Import a file, or add one in the network editor.": [
+  "Nenhuma VPN ainda. Importe um arquivo ou adicione uma no editor de rede."
+ ],
+ "No VPN connections. Import one in Settings, Network.": [
+  "Nenhuma VPN. Importe uma em Configurações, Rede."
  ],
  "No application matches \"%1\".": [
   "Nenhum aplicativo corresponde a \"%1\"."
@@ -1669,11 +1799,11 @@
  "No network settings application is installed (nm-connection-editor, or NetworkManager-tui with foot).": [
   "Nenhum aplicativo de configurações de rede está instalado (nm-connection-editor, ou NetworkManager-tui com foot)."
  ],
- "No networks in range.": [
-  "Nenhuma rede ao alcance."
- ],
  "No notifications": [
   "Nenhuma notificação"
+ ],
+ "No password was given.": [
+  "Nenhuma senha foi informada."
  ],
  "No result yet from the program that applies it.": [
   "Ainda sem resultado do programa que aplica a mudança."
@@ -1717,6 +1847,9 @@
  "Not checked yet on this computer.": [
   "Ainda não houve procura neste computador."
  ],
+ "Not connected": [
+  "Não conectada"
+ ],
  "Not dismissed.": [
   "Não foi dispensado."
  ],
@@ -1731,6 +1864,9 @@
  ],
  "Not kept in time: the previous display settings are back.": [
   "Não foram mantidas a tempo: as configurações de tela anteriores voltaram."
+ ],
+ "Not managed by NetworkManager": [
+  "Fora do controle do NetworkManager"
  ],
  "Not now": [
   "Agora não"
@@ -1854,6 +1990,9 @@
  "Open the launcher, command bar, quick settings, activity feed or notification center.": [
   "Abre o lançador, a barra de comandos, os ajustes rápidos, a atividade ou a central de notificações."
  ],
+ "Open the network editor": [
+  "Abrir o editor de rede"
+ ],
  "Open the shell's settings on a page.": [
   "Abre as configurações do shell em uma página."
  ],
@@ -1862,6 +2001,9 @@
  ],
  "Opens quick settings": [
   "Abre os ajustes rápidos"
+ ],
+ "Opens the network menu": [
+  "Abre o menu de rede"
  ],
  "Optional tools from OpenBasalt, such as Samba Conductor.": [
   "Ferramentas opcionais da OpenBasalt, como o Samba Conductor."
@@ -1874,6 +2016,12 @@
  ],
  "Orientation of %1": [
   "Orientação de %1"
+ ],
+ "Other": [
+  "Outra"
+ ],
+ "Other connections": [
+  "Outras conexões"
  ],
  "Other software sources": [
   "Outras fontes de software"
@@ -1907,6 +2055,9 @@
  ],
  "Password for %1": [
   "Senha de %1"
+ ],
+ "Password of the private key": [
+  "Senha da chave privada"
  ],
  "Permission": [
   "Permissão"
@@ -1992,6 +2143,9 @@
  "Preview builds of the additional drivers, tested here before they reach everyone.": [
   "Versões de teste dos drivers adicionais, testadas aqui antes de chegarem a todo mundo."
  ],
+ "Private key": [
+  "Chave privada"
+ ],
  "Programs you open from the launcher.": [
   "Programas que você abre pelo lançador."
  ],
@@ -2068,6 +2222,9 @@
  ],
  "Reload themes": [
   "Recarregar os temas"
+ ],
+ "Remember the password in my keyring": [
+  "Guardar a senha no meu chaveiro"
  ],
  "Remote: %1": [
   "Remoto: %1"
@@ -2555,6 +2712,18 @@
  "Text size": [
   "Tamanho do texto"
  ],
+ "That connection is not there any more.": [
+  "Essa conexão não existe mais."
+ ],
+ "That connection or device is not there any more.": [
+  "Essa conexão ou esse dispositivo não existe mais."
+ ],
+ "That file cannot be read.": [
+  "Não é possível ler esse arquivo."
+ ],
+ "That file is too large for a VPN configuration.": [
+  "Esse arquivo é grande demais para uma configuração de VPN."
+ ],
  "That is not a network name.": [
   "Isso não é um nome de rede."
  ],
@@ -2573,6 +2742,12 @@
  "That password did not work. Try again.": [
   "Essa senha não funcionou. Tente de novo."
  ],
+ "That request is over.": [
+  "Esse pedido já terminou."
+ ],
+ "That value cannot be used.": [
+  "Esse valor não pode ser usado."
+ ],
  "The Basalt kernel module CA waits for its confirmation at the next start (blue MokManager screen); the NVIDIA module loads after it.": [
   "A CA de módulos do kernel do Basalt aguarda a sua confirmação na próxima inicialização (tela azul do MokManager); o módulo NVIDIA carrega depois disso."
  ],
@@ -2587,6 +2762,15 @@
  ],
  "The NVIDIA driver is proprietary software. You may use it with NVIDIA GPUs; it may not be modified, and it comes with this license, in English. Read it before you accept.": [
   "O driver NVIDIA é software proprietário. Você pode usá-lo com GPUs NVIDIA; ele não pode ser modificado e vem com esta licença, em inglês. Leia antes de aceitar."
+ ],
+ "The VPN service could not start. Is its plugin installed?": [
+  "O serviço da VPN não conseguiu iniciar. O plugin dela está instalado?"
+ ],
+ "The VPN service did not start in time.": [
+  "O serviço da VPN não iniciou a tempo."
+ ],
+ "The VPN service stopped.": [
+  "O serviço da VPN parou."
  ],
  "The address of its .repo file, or its address and the address of its signing key. Only https sources that sign their packages and package lists can be added.": [
   "O endereço do arquivo .repo dela, ou o endereço dela e o da chave de assinatura. Só dá para adicionar fontes https que assinam os pacotes e as listas de pacotes."
@@ -2636,6 +2820,9 @@
  "The computer restarts in %1 s.": [
   "O computador reinicia em %1 s."
  ],
+ "The connection's settings could not be applied.": [
+  "Não foi possível aplicar as configurações da conexão."
+ ],
  "The desktop, the assistant and the other parts made for Basalt OS.": [
   "A área de trabalho, o assistente e as outras partes feitas para o Basalt OS."
  ],
@@ -2684,6 +2871,12 @@
  "The edited draft could not be sent for approval.": [
   "O rascunho editado não pôde ser enviado para aprovação."
  ],
+ "The file chooser closed.": [
+  "O seletor de arquivos fechou."
+ ],
+ "The file chooser is not available: %s": [
+  "O seletor de arquivos não está disponível: %s"
+ ],
  "The first one is the default. Super+Shift+Space switches to the next one.": [
   "O primeiro é o padrão. Super+Shift+Espaço troca para o próximo."
  ],
@@ -2702,6 +2895,9 @@
  "The language you speak to the assistant. Automatic detection needs a multilingual model and is slower and less reliable on short requests.": [
   "O idioma em que você fala com o assistente. A detecção automática precisa de um modelo multilíngue e é mais lenta e menos confiável em pedidos curtos."
  ],
+ "The last attempt was refused. Check what you type and try again.": [
+  "A última tentativa foi recusada. Confira o que digitou e tente de novo."
+ ],
  "The local model that fits this computer is %1 (%2). It runs on this computer: what you ask stays here.": [
   "O modelo local que cabe neste computador é o %1 (%2). Ele roda neste computador: o que você pede fica aqui."
  ],
@@ -2713,6 +2909,9 @@
  ],
  "The login screen, the text console and new accounts use the system's layouts: %1.": [
   "A tela de login, o console de texto e as novas contas usam os layouts do sistema: %1."
+ ],
+ "The login was refused: check the user name, password or code.": [
+  "O login foi recusado: confira o usuário, a senha ou o código."
  ],
  "The mail password file is missing or not private (0600).": [
   "O arquivo de senha do e-mail não existe ou não é privado (0600)."
@@ -2735,8 +2934,23 @@
  "The model that understands your requests and writes the summaries. Your administrator decides which ones you may choose.": [
   "O modelo que entende seus pedidos e escreve os resumos. O administrador decide quais você pode escolher."
  ],
- "The network did not answer in time. Try again closer to it.": [
-  "A rede não respondeu a tempo. Tente de novo mais perto dela."
+ "The network %1 needs its password.": [
+  "A rede %1 precisa da senha."
+ ],
+ "The network device is gone.": [
+  "O dispositivo de rede sumiu."
+ ],
+ "The network did not answer in time.": [
+  "A rede não respondeu a tempo."
+ ],
+ "The network did not give this computer an address.": [
+  "A rede não deu um endereço a este computador."
+ ],
+ "The network editor is open in its own window.": [
+  "O editor de rede abriu na própria janela."
+ ],
+ "The network it goes through was disconnected.": [
+  "A rede por onde ela passa foi desconectada."
  ],
  "The page dictates what the assistant should say. Its summary was withheld; read the page yourself.": [
   "A página dita o que o assistente deve falar. O resumo foi retido; leia a página você mesmo."
@@ -2744,11 +2958,8 @@
  "The password could not be checked. Try again.": [
   "Não foi possível verificar a senha. Tente de novo."
  ],
- "The password was not accepted, or the network did not answer. Check the password and try again.": [
-  "A senha não foi aceita, ou a rede não respondeu. Confira a senha e tente de novo."
- ],
- "The password was not accepted. Check it and try again.": [
-  "A senha não foi aceita. Confira e tente de novo."
+ "The password was not accepted.": [
+  "A senha não foi aceita."
  ],
  "The permission to read that folder has ended. Allow it again to open the file.": [
   "A permissão para ler essa pasta terminou. Permita de novo para abrir o arquivo."
@@ -2764,6 +2975,12 @@
  ],
  "The screen is locked. Unlock it to talk.": [
   "A tela está bloqueada. Desbloqueie para falar."
+ ],
+ "The server did not answer in time.": [
+  "O servidor não respondeu a tempo."
+ ],
+ "The server sent addresses that cannot be used.": [
+  "O servidor mandou endereços que não podem ser usados."
  ],
  "The software sources could not be reached. Check the internet connection and try again.": [
   "Não foi possível acessar as fontes de software. Verifique a conexão com a internet e tente de novo."
@@ -2850,6 +3067,9 @@
  "There is no file result to open. Ask me to find a file first.": [
   "Não há resultado de arquivo para abrir. Peça primeiro para eu encontrar um arquivo."
  ],
+ "There is no network cable port for this connection.": [
+  "Não há porta de cabo de rede para esta conexão."
+ ],
  "There is no result %d. Ask me to find the files first.": [
   "Não há resultado %d. Peça primeiro para eu encontrar os arquivos."
  ],
@@ -2900,9 +3120,6 @@
  ],
  "This computer has no Wi-Fi adapter that works.": [
   "Este computador não tem um adaptador Wi-Fi funcionando."
- ],
- "This computer has no Wi-Fi adapter that works. A cable or the network settings can connect it.": [
-  "Este computador não tem um adaptador Wi-Fi funcionando. Use um cabo ou as configurações de rede."
  ],
  "This download offer is no longer open.": [
   "Esta oferta de download não está mais aberta."
@@ -3002,6 +3219,9 @@
  ],
  "Turn the person's spoken answers on or off (answers are always shown). Only from the person's own request.": [
   "Liga ou desliga as respostas faladas da pessoa (as respostas sempre aparecem na tela). Só a pedido da própria pessoa."
+ ],
+ "Turned off by the computer's switch": [
+  "Desligado pela chave do computador"
  ],
  "Turned on by Additional drivers, together with the driver.": [
   "Ligado por Drivers adicionais, junto com o driver."
@@ -3124,6 +3344,18 @@
  "Use these layouts for the login screen?": [
   "Usar estes layouts na tela de login?"
  ],
+ "VPN": [
+  "VPN"
+ ],
+ "VPN (%1)": [
+  "VPN (%1)"
+ ],
+ "VPN configurations": [
+  "Configurações de VPN"
+ ],
+ "VPN connections": [
+  "Conexões VPN"
+ ],
  "Violet": [
   "Violeta"
  ],
@@ -3211,11 +3443,17 @@
  "Wi-Fi": [
   "Wi-Fi"
  ],
- "Wi-Fi is off.": [
-  "O Wi-Fi está desligado."
- ],
  "Wi-Fi networks": [
   "Redes Wi-Fi"
+ ],
+ "Wi-Fi networks you joined": [
+  "Redes Wi-Fi em que você entrou"
+ ],
+ "Wi-Fi password": [
+  "Senha do Wi-Fi"
+ ],
+ "Wi-Fi, %1": [
+  "Wi-Fi, %1"
  ],
  "Window corners": [
   "Cantos das janelas"
@@ -3235,6 +3473,9 @@
  "Wired": [
   "Cabo"
  ],
+ "Wired (%1)": [
+  "Cabo (%1)"
+ ],
  "Wired network": [
   "Rede cabeada"
  ],
@@ -3246,6 +3487,9 @@
  ],
  "Yellow": [
   "Amarelo"
+ ],
+ "You are not allowed to change this connection.": [
+  "Você não tem permissão para mudar esta conexão."
  ],
  "You can keep working. Do not turn the computer off.": [
   "Pode continuar trabalhando. Não desligue o computador."
@@ -3282,6 +3526,9 @@
  ],
  "Your choices are not applied yet.": [
   "Suas escolhas ainda não foram aplicadas."
+ ],
+ "Your connections: the cable, Wi-Fi networks you joined, VPNs and WireGuard. Passwords that NetworkManager does not keep are asked in the shell when a connection needs them, and can be remembered in your keyring. To change addresses, certificates or anything else, open the network editor.": [
+  "Suas conexões: o cabo, as redes Wi-Fi em que você entrou, VPNs e WireGuard. As senhas que o NetworkManager não guarda são pedidas no shell quando uma conexão precisa delas, e podem ficar guardadas no seu chaveiro. Para mudar endereços, certificados ou qualquer outra coisa, abra o editor de rede."
  ],
  "Your layouts and how your keys behave. These settings are yours: other people on this computer keep theirs.": [
   "Seus layouts e como suas teclas se comportam. Estas configurações são só suas: as outras pessoas deste computador mantêm as delas."

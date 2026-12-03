@@ -20,3 +20,16 @@ polkit.addRule(function(action, subject) {
         return polkit.Result.YES;
     }
 });
+
+// The login screen's display layout: when an administrator (group wheel)
+// in an active local session keeps a layout in Settings, Displays, the
+// desktop shell copies it for the login screen (basalt-greeter-displays,
+// which takes only a checked layout on its standard input). No password:
+// it happens on its own when the layout is kept. Nobody else may: the
+// login screen is shared by everyone who uses the computer.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.openbasalt.shell.greeter-displays" &&
+        subject.active && subject.local && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});
