@@ -58,6 +58,7 @@ Singleton {
     signal agentActivity(var data)    // a screenshot or an input step by an agent
     signal voiceResult(var data)      // the answer to a spoken request
     signal voiceSettings(var data)    // the person's voice and assistant settings changed
+    signal displaysChanged(var data)  // Settings, Displays: a change applied, kept or reverted, a monitor connected
 
     property int _next: 1
     property var _callbacks: ({})
@@ -248,6 +249,7 @@ Singleton {
             case "voice-result": bus.voiceResult(m.data); break;
             case "grants": bus.grants = m.data || []; break;
             case "voice-settings": bus.voiceSettings(m.data); break;
+            case "displays": bus.displaysChanged(m.data); break;
             case "models": bus.models = m.data || ({ offers: [], jobs: [], ask: "person" }); break;
             case "translator": bus.translatorAvailable = !!(m.data && m.data.available); break;
             case "keyboard": bus.keyboard = m.data || ({ labels: [], current: 0, live: false, names: [] }); break;

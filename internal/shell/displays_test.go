@@ -1,0 +1,311 @@
+package shell
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/compositor/fake"
+	"github.com/basalt-os/basalt-shell/internal/display"
+)
+
+func dmode(w, h, r int) compositor.DisplayMode {
+	return compositor.DisplayMode{Width: w, Height: h, Refresh: r}
+}
+
+// The laptop of the report that started Settings, Displays: a 16-inch
+// 2560x1600 panel that sway starts at scale 1, and a 27-inch 4K monitor.
+func laptopPanel() compositor.Display {
+	m := dmode(2560, 1600, 165000)
+	return compositor.Display{Name: "eDP-1", Make: "BOE", Model: "NE160QDM-NZ1", Serial: "", Enabled: true, Scale: 1, Transform: "normal",
+		Mode: m, Modes: []compositor.DisplayMode{m, dmode(2560, 1600, 60000), dmode(1920, 1200, 60000)}, Width: 2560, Height: 1600}
+}
+
+func monitor4K() compositor.Display {
+	m := dmode(3840, 2160, 60000)
+	return compositor.Display{Name: "DP-1", Make: "Dell Inc.", Model: "DELL U2720Q", Serial: "ABC123", Enabled: true, Scale: 1, Transform: "normal",
+		Mode: m, Modes: []compositor.DisplayMode{m, dmode(1920, 1080, 60000)}, X: 2560, Width: 3840, Height: 2160}
+}
+
+func dispCore(t *testing.T, ds ...compositor.Display) (*Core, *fake.Adapter, string) {
+	t.Helper()
+	c, fk, dir := newCore(t)
+	fk.Disps = ds
+	c.DisplayPhysicalSize = func(name string) (int, int) {
+		switch name {
+		case "eDP-1":
+			return 345, 215
+		case "DP-1", "HDMI-A-1":
+			return 598, 336
+		}
+		return 0, 0
+	}
+	return c, fk, dir
+}
+
+func displayOf(t *testing.T, fk *fake.Adapter, name string) compositor.Display {
+	t.Helper()
+	ds, _ := fk.Displays(context.Background())
+	for _, d := range ds {
+		if d.Name == name {
+			return d
+		}
+	}
+	t.Fatalf("no display %s", name)
+	return compositor.Display{}
+}
+
+func lastActivity(c *Core) string {
+	tail := c.Audit.Tail(1)
+	if len(tail) == 0 {
+		return ""
+	}
+	return tail[0].Text
+}
+
+func requestFor(ds []compositor.Display, edit func(ch []display.Choice)) display.Request {
+	r := display.Request{Arrangement: display.Detect(ds)}
+	for _, d := range ds {
+		r.Displays = append(r.Displays, display.Choice{Name: d.Name, Enabled: d.Enabled, Width: d.Mode.Width, Height: d.Mode.Height,
+			Refresh: d.Mode.Refresh, Scale: d.Scale, Transform: d.Transform})
+	}
+	if edit != nil {
+		edit(r.Displays)
+	}
+	return r
+}
+
+// A monitor never configured that starts at scale 1 gets a readable
+// scale when the session starts, and nothing is saved for it.
+func TestDisplaysDefaultScaleAtStart(t *testing.T) {
+	c, fk, dir := dispCore(t, laptopPanel())
+	c.ApplyDisplays(context.Background())
+	if d := displayOf(t, fk, "eDP-1"); d.Scale != 1.5 {
+		t.Fatalf("scale %v, want 1.5", d.Scale)
+	}
+	if !strings.Contains(lastActivity(c), "display settings restored") {
+		t.Errorf("activity: %q", lastActivity(c))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "xdg", "basalt", "displays.json")); err == nil {
+		t.Error("the default scale was saved")
+	}
+	info := c.DisplaysInfo(context.Background())
+	list := info["displays"].([]any)
+	d0 := list[0].(map[string]any)
+	if d0["auto_scale"] != true || d0["default_scale"] != 1.5 || d0["internal"] != true || d0["ppi"] != 189 {
+		t.Errorf("info: %v", d0)
+	}
+}
+
+// Apply, then keep: the change is saved by monitor identity and written
+// to the compositor's start-up list; a new session brings it back, also
+// with the monitors on other connectors.
+func TestDisplaysApplyKeepAndRestore(t *testing.T) {
+	ctx := context.Background()
+	c, fk, dir := dispCore(t, laptopPanel(), monitor4K())
+	ds, _ := c.displays(ctx)
+	req := requestFor(ds, func(ch []display.Choice) {
+		ch[0].Scale = 1.75
+		ch[1].Scale = 1.5
+	})
+	req.Arrangement = display.Arrangement{Direction: display.Column, Order: []string{"DP-1", "eDP-1"}}
+	info, err := c.SetDisplays(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pend, _ := info["pending"].(map[string]any)
+	if pend == nil || pend["seconds"].(int) < 19 {
+		t.Fatalf("not waiting to be kept: %v", info["pending"])
+	}
+	// Applied at once, placed one above the other, centered.
+	lap, mon := displayOf(t, fk, "eDP-1"), displayOf(t, fk, "DP-1")
+	if lap.Scale != 1.75 || mon.Scale != 1.5 || mon.X != 0 || mon.Y != 0 || lap.Y != 1440 || lap.X != (2560-1462)/2 {
+		t.Fatalf("applied: laptop %+v monitor %+v", lap, mon)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "xdg", "basalt", "displays.json")); err == nil {
+		t.Fatal("saved before it was kept")
+	}
+	if _, err := c.KeepDisplays(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(lastActivity(c), "display settings kept") {
+		t.Errorf("activity: %q", lastActivity(c))
+	}
+	if _, err := c.KeepDisplays(ctx); err == nil {
+		t.Error("kept twice")
+	}
+	if len(fk.Startup) != 2 || fk.Startup[0].Scale == 0 {
+		t.Errorf("start-up list: %+v", fk.Startup)
+	}
+	for _, s := range fk.Startup {
+		if s.ID == "Dell Inc. DELL U2720Q ABC123" && s.Scale != 1.5 {
+			t.Errorf("start-up scale of the monitor: %+v", s)
+		}
+	}
+
+	// The next session: same monitors, the 4K one on HDMI, at scale 1.
+	mon2 := monitor4K()
+	mon2.Name = "HDMI-A-1"
+	c2, fk2, _ := newCore(t)
+	c2.ConfigDir = c.ConfigDir
+	c2.DisplayPhysicalSize = c.DisplayPhysicalSize
+	fk2.Disps = []compositor.Display{laptopPanel(), mon2}
+	c2.ApplyDisplays(ctx)
+	lap, mon = displayOf(t, fk2, "eDP-1"), displayOf(t, fk2, "HDMI-A-1")
+	if lap.Scale != 1.75 || mon.Scale != 1.5 || lap.Y != 1440 || mon.Y != 0 {
+		t.Errorf("restored: laptop %+v monitor %+v", lap, mon)
+	}
+	// The laptop alone (the monitor unplugged): its own most recent
+	// settings, not the default.
+	fk2.Disps = fk2.Disps[:1]
+	c2.displaysCheck(ctx)
+	if lap := displayOf(t, fk2, "eDP-1"); lap.Scale != 1.75 || !lap.Enabled {
+		t.Errorf("laptop alone: %+v", lap)
+	}
+}
+
+// Revert by the person, and by the timeout: the previous configuration
+// comes back and nothing is saved.
+func TestDisplaysRevert(t *testing.T) {
+	ctx := context.Background()
+	c, fk, dir := dispCore(t, laptopPanel(), monitor4K())
+	ds, _ := c.displays(ctx)
+	before := displayOf(t, fk, "eDP-1")
+	_, err := c.SetDisplays(ctx, requestFor(ds, func(ch []display.Choice) {
+		ch[0].Width, ch[0].Height, ch[0].Refresh, ch[0].Scale = 1920, 1200, 60000, 1.25
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := displayOf(t, fk, "eDP-1"); d.Mode.Width != 1920 {
+		t.Fatalf("not applied: %+v", d)
+	}
+	// A second change while the first waits: still one revert to the start.
+	ds, _ = c.displays(ctx)
+	if _, err := c.SetDisplays(ctx, requestFor(ds, func(ch []display.Choice) { ch[0].Transform = "90" })); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.RevertDisplays(ctx); err != nil {
+		t.Fatal(err)
+	}
+	after := displayOf(t, fk, "eDP-1")
+	if after.Mode != before.Mode || after.Scale != 1 || after.Transform != "normal" {
+		t.Errorf("not reverted: %+v", after)
+	}
+	if !strings.Contains(lastActivity(c), "display settings reverted") {
+		t.Errorf("activity: %q", lastActivity(c))
+	}
+
+	// The timeout.
+	c.DisplaysKeep = 150 * time.Millisecond
+	events, stop := c.Subscribe()
+	defer stop()
+	ds, _ = c.displays(ctx)
+	if _, err := c.SetDisplays(ctx, requestFor(ds, func(ch []display.Choice) { ch[1].Enabled = false; ch[0].Scale = 2 })); err != nil {
+		t.Fatal(err)
+	}
+	if displayOf(t, fk, "DP-1").Enabled {
+		t.Fatal("the monitor was not turned off")
+	}
+	deadline := time.After(3 * time.Second)
+	reverted := false
+	for !reverted {
+		select {
+		case ev := <-events:
+			if ev.Event == "displays" {
+				if m, ok := ev.Data.(map[string]any); ok && m["pending"] == nil {
+					reverted = true
+				}
+			}
+		case <-deadline:
+			t.Fatal("not reverted after the timeout")
+		}
+	}
+	if d := displayOf(t, fk, "DP-1"); !d.Enabled || d.X != 2560 {
+		t.Errorf("the monitor did not come back: %+v", d)
+	}
+	if d := displayOf(t, fk, "eDP-1"); d.Scale != 1 {
+		t.Errorf("the laptop's scale did not come back: %+v", d)
+	}
+	if !strings.Contains(lastActivity(c), "not kept in time") {
+		t.Errorf("activity: %q", lastActivity(c))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "xdg", "basalt", "displays.json")); err == nil {
+		t.Error("a reverted change was saved")
+	}
+}
+
+// An arrangement alone does not wait to be kept; a refused request and a
+// compositor that fails change nothing.
+func TestDisplaysArrangementAndRefusals(t *testing.T) {
+	ctx := context.Background()
+	c, fk, dir := dispCore(t, laptopPanel(), monitor4K())
+	ds, _ := c.displays(ctx)
+	req := requestFor(ds, nil)
+	req.Arrangement.Order = []string{"DP-1", "eDP-1"}
+	info, err := c.SetDisplays(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info["pending"] != nil {
+		t.Error("an arrangement waits to be kept")
+	}
+	if d := displayOf(t, fk, "eDP-1"); d.X != 3840 {
+		t.Errorf("laptop not moved right: %+v", d)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "xdg", "basalt", "displays.json")); err != nil {
+		t.Error("an arrangement was not saved")
+	}
+
+	ds, _ = c.displays(ctx)
+	if _, err := c.SetDisplays(ctx, requestFor(ds, func(ch []display.Choice) { ch[0].Enabled, ch[1].Enabled = false, false })); err == nil {
+		t.Error("every display off accepted")
+	}
+	if !strings.Contains(lastActivity(c), "refused") {
+		t.Errorf("activity: %q", lastActivity(c))
+	}
+	fk.DispFail = errors.New("output config rejected")
+	if _, err := c.SetDisplays(ctx, requestFor(ds, func(ch []display.Choice) { ch[0].Scale = 2 })); err == nil || !strings.Contains(err.Error(), "nothing changed") {
+		t.Errorf("failure: %v", err)
+	}
+	if d := displayOf(t, fk, "eDP-1"); d.Scale != 1 {
+		t.Errorf("changed after a failure: %+v", d)
+	}
+	c.disp.mu.Lock()
+	p := c.disp.pending
+	c.disp.mu.Unlock()
+	if p != nil {
+		t.Error("a failed change waits to be kept")
+	}
+}
+
+// A monitor connected or removed while a change waits: the change is
+// undone and the new set gets its configuration.
+func TestDisplaysHotplugWhilePending(t *testing.T) {
+	ctx := context.Background()
+	c, fk, _ := dispCore(t, laptopPanel())
+	c.ApplyDisplays(ctx) // the default 1.5
+	ds, _ := c.displays(ctx)
+	if _, err := c.SetDisplays(ctx, requestFor(ds, func(ch []display.Choice) { ch[0].Scale = 2 })); err != nil {
+		t.Fatal(err)
+	}
+	fk.Disps = append(fk.Disps, monitor4K())
+	c.displaysCheck(ctx)
+	c.disp.mu.Lock()
+	p := c.disp.pending
+	c.disp.mu.Unlock()
+	if p != nil {
+		t.Error("still waiting after the monitors changed")
+	}
+	if d := displayOf(t, fk, "eDP-1"); d.Scale != 1.5 {
+		t.Errorf("laptop: %+v", d)
+	}
+	if d := displayOf(t, fk, "DP-1"); d.Scale != 1.5 {
+		t.Errorf("new 27-inch 4K monitor: default scale %v, want 1.5", d.Scale)
+	}
+}
