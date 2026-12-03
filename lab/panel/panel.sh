@@ -4,8 +4,11 @@
 # older one from /src-old when mounted), installs it into / the way a
 # package does (a new file over the old one), and drives a desktop
 # session of basalt (sway with its headless backend, started like a login
-# session, not basalt-session headless; MALLOC_PERTURB_ fills freed memory,
-# so a use after free crashes at once instead of some day) through sway's IPC, the shell's
+# session, not basalt-session headless). No MALLOC_PERTURB_: filling freed
+# memory hid the notification crash (the freed object then looked like one
+# already being deleted, which Qt skips). Qt Quick renders with OpenGL
+# (Mesa's llvmpipe), as on the owner's laptop: with Qt's software renderer
+# the crash did not show in the lab. through sway's IPC, the shell's
 # IPC and systemctl --user. Screenshots go to /out/panel-*.png.
 # Exit status 1 when a check fails.
 set -uo pipefail
@@ -132,8 +135,7 @@ install_stage() {
 start_session() {
   U systemd-run --user --quiet --unit=basalt-panel-session --collect \
     -E WLR_BACKENDS=headless -E WLR_RENDERER=pixman -E WLR_LIBINPUT_NO_DEVICES=1 -E WLR_HEADLESS_OUTPUTS=1 \
-    -E QT_QUICK_BACKEND=software -E LIBGL_ALWAYS_SOFTWARE=1 -E BASALT_SHELL_WEAK=1 -E LANG=en_US.UTF-8 \
-    -E MALLOC_PERTURB_=165 \
+    -E LIBGL_ALWAYS_SOFTWARE=1 -E BASALT_SHELL_WEAK=1 -E LANG=en_US.UTF-8 \
     /usr/bin/basalt-session sway
   check '[ -S $rt/wayland-1 ] && ui surfaces >/dev/null' "the desktop session is up (sway, headless backend)" 160
   sw -q output HEADLESS-1 resolution 1600x1000 position 0 0 scale 1

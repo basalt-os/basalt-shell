@@ -732,13 +732,16 @@ where the panel is now; `choices`, the displays with their names;
 `fallback`); `panel.set` only from the shell UI and not right after agent
 input.
 
-Surfaces that hang from the panel (quick settings, the notification
-center, notification popups, the power menu, the update notice) open on
-the focused display when it has a panel, else under the panel of the
-first display that has one. The launcher, the command bar and the voice
-cards open on the focused display (where the person works), under its
-panel only when it has one. The window menu and the dock's menus open
-where they were asked for, as before.
+Where a surface opens: one opened by a pointer click on a panel or the
+dock (or by Return while that panel has the keyboard) opens on the
+display that was clicked, whichever display holds the focused window.
+One opened by a key binding opens on the focused display: quick
+settings, the notification center, the power menu, notification popups
+and the update notice under its panel, or under the panel of the first
+display that has one when it has none; the launcher, the command bar and
+the voice cards on the focused display itself, under its panel only when
+it has one. The window menu opens at the clicked entry and the dock's
+menus at the clicked icon, as before.
 
 Every page names a display the same way, from the daemon
 (`display.Labels`, sent as `label` on the desktop state's outputs, on
