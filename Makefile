@@ -27,6 +27,7 @@ build:
 	$(GO) build $(GOFLAGS) -o $(BUILD)/basalt-vm-cursor ./cmd/basalt-vm-cursor
 	$(GO) build $(GOFLAGS) -o $(BUILD)/basalt-greetd-cancel ./cmd/basalt-greetd-cancel
 	$(GO) build $(GOFLAGS) -o $(BUILD)/basalt-greetd-ipc ./cmd/basalt-greetd-ipc
+	$(GO) build $(GOFLAGS) -o $(BUILD)/basalt-greeter-displays ./cmd/basalt-greeter-displays
 	$(GO) build $(GOFLAGS) -ldflags "-X main.version=$(VERSION)" -o $(BUILD)/basalt-voiced ./cmd/basalt-voiced
 	# The skills worker, four distinct builds (see install): each embeds its
 	# own program name, so no two files are identical.
@@ -100,6 +101,9 @@ install:
 	install -Dm644 config/systemd/basalt-session.target $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-session.target
 	install -Dm644 config/systemd/basalt-headless.service $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-headless.service
 	install -Dm755 libexec/assistant-read $(DESTDIR)$(LIBEXECDIR)/basalt-shell/assistant-read
+	# The login screen's copy of a kept display layout (pkexec, polkit
+	# action org.openbasalt.shell.greeter-displays).
+	install -Dm755 $(BUILD)/basalt-greeter-displays $(DESTDIR)$(LIBEXECDIR)/basalt-shell/basalt-greeter-displays
 	install -Dm644 config/polkit/org.openbasalt.shell.policy $(DESTDIR)$(POLKITDIR)/actions/org.openbasalt.shell.policy
 	install -Dm644 config/polkit/50-basalt-shell.rules $(DESTDIR)$(POLKITDIR)/rules.d/50-basalt-shell.rules
 	$(MAKE) install-greeter

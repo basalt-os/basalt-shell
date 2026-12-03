@@ -12,6 +12,8 @@ Singleton {
     property bool launcher: false
     property bool commandBar: false
     property bool quickSettings: false
+    // The panel's network popover (NetworkPopover.qml).
+    property bool network: false
     property bool drawer: false          // notifications and activity
     property string drawerTab: "notifications"
     property bool settings: false
@@ -64,7 +66,9 @@ Singleton {
     property bool polkitActive: false
     property bool confirmActive: false
     property bool chooserActive: false
-    readonly property bool modal: polkitActive || confirmActive || chooserActive
+    // A network password or code asked for NetworkManager (SecretDialog.qml).
+    property bool secretActive: false
+    readonly property bool modal: polkitActive || confirmActive || chooserActive || secretActive
     // The lock screen holds the session (Lock.qml): the daemon refuses
     // push to talk and agent input while it does.
     property bool locked: false
@@ -72,10 +76,12 @@ Singleton {
     // something on their own (a model download offer) wait for it to close
     // before they take the keyboard.
     readonly property bool surfaceOpen: launcher || commandBar || quickSettings || drawer || powerMenu || windowMenu !== null || panelFocus
+        || network
 
     function closeAll() {
         launcher = false; commandBar = false; quickSettings = false; drawer = false; windowMenu = null; powerMenu = false;
         panelFocus = false;
+        network = false;
     }
 
     // The panel takes the keyboard (on the screen with the focused
@@ -109,7 +115,7 @@ Singleton {
     function isOpen(surface) {
         return ({ launcher: launcher, commandbar: commandBar, quicksettings: quickSettings,
                   activity: drawer && drawerTab === "activity", notifications: drawer && drawerTab === "notifications",
-                  settings: settings, power: powerMenu })[surface] === true;
+                  settings: settings, power: powerMenu, network: network })[surface] === true;
     }
     // A surface opened from a control of another one: Escape comes back to
     // that control (from: "panel", "quicksettings"; key: its e2e name).
@@ -184,6 +190,7 @@ Singleton {
         case "notifications": drawerTab = "notifications"; drawer = true; break;
         case "settings": if (page) settingsPage = page; settings = true; break;
         case "power": powerMenu = true; break;
+        case "network": network = true; break;
         }
     }
     function toggle(surface) {
@@ -222,7 +229,7 @@ Singleton {
             return [r.x, r.y, it.width, it.height].map(v => Math.round(v)).join(" ");
         }
         function surfaces(): string {
-            return ["launcher", "commandbar", "quicksettings", "activity", "notifications", "settings", "power"]
+            return ["launcher", "commandbar", "quicksettings", "activity", "notifications", "settings", "power", "network"]
                 .filter(s => ui.isOpen(s)).concat(ui.windowMenu ? ["windowmenu"] : []).concat(ui.panelFocus ? ["panel"] : [])
                 .concat(ui.settings ? ["page:" + ui.settingsPage] : []).join(" ");
         }

@@ -25,6 +25,8 @@ ShellRoot {
     ChooserSheet {}
     Settings {}
     PolkitDialog {}
+    NetworkPopover {}
+    SecretDialog {}
     WindowMenu {}
     PowerMenu {}
     AgentFrame {}

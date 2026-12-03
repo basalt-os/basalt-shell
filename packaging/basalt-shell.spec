@@ -271,6 +271,8 @@ make selinux
 %install
 make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} LIBEXECDIR=%{_libexecdir}
 install -Dpm 0644 config/desktop/greetd.toml %{buildroot}%{_sysconfdir}/basalt/greetd.toml
+# The login screen's copy of display layouts (basalt-greeter-displays).
+install -dm 0755 %{buildroot}%{_sharedstatedir}/basalt-greeter
 install -Dpm 0644 config/desktop/greetd-basalt.conf %{buildroot}%{_unitdir}/greetd.service.d/50-basalt.conf
 install -Dpm 0644 config/desktop/80-basalt-desktop.preset %{buildroot}%{_presetdir}/80-basalt-desktop.preset
 # Launcher overrides of the Basalt session (bin/basalt-session puts this
@@ -416,6 +418,7 @@ fi
 %dir %{_sysconfdir}/basalt
 %config(noreplace) %{_sysconfdir}/basalt/greeter.conf
 %{_tmpfilesdir}/basalt-greeter.conf
+%attr(0755,root,root) %dir %{_sharedstatedir}/basalt-greeter
 
 %files -n basalt-greeter-selinux
 %{_datadir}/selinux/packages/%{selinuxtype}/basalt_greeter.pp.bz2

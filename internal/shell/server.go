@@ -272,6 +272,92 @@ func decode(raw json.RawMessage, v any) error {
 	return d.Decode(v)
 }
 
+// handleNetwork runs the person's network changes: the shell UI only,
+// never right after agent input, each one audited (never a password).
+func (ss *session) handleNetwork(ctx context.Context, req Request) (any, error) {
+	c := ss.s.Core
+	if err := ss.requireUI(); err != nil {
+		_, _ = c.Audit.Append("refuse", ss.actor(), "network change refused: not the shell UI", map[string]any{"pid": ss.pid, "op": req.Op})
+		return nil, err
+	}
+	if req.Op == "network.secrets.cancel" {
+		var a struct {
+			ID string `json:"id"`
+		}
+		_ = decode(req.Args, &a)
+		c.CancelSecrets(a.ID)
+		return map[string]any{"cancelled": true}, nil
+	}
+	if req.Op != "network.wifi.scan" && req.Op != "network.settings" && c.recentInput() {
+		return nil, errors.New("a change right after agent input is not accepted; choose again")
+	}
+	var a struct {
+		UUID     string            `json:"uuid"`
+		On       bool              `json:"on"`
+		SSID     string            `json:"ssid"`
+		Password string            `json:"password"`
+		Path     string            `json:"path"`
+		ID       string            `json:"id"`
+		Values   map[string]string `json:"values"`
+		Remember bool              `json:"remember"`
+	}
+	if err := decode(req.Args, &a); err != nil {
+		return nil, err
+	}
+	switch req.Op {
+	case "network.connect":
+		return c.NetworkConnect(ctx, a.UUID)
+	case "network.disconnect":
+		return c.NetworkDisconnect(ctx, a.UUID)
+	case "network.forget":
+		return c.NetworkForget(ctx, a.UUID)
+	case "network.autoconnect":
+		return c.NetworkAutoconnect(ctx, a.UUID, a.On)
+	case "network.wifi.connect":
+		// The password goes to NetworkManager, never to the log.
+		return c.WifiConnect(ctx, a.SSID, a.Password)
+	case "network.wifi.radio":
+		return c.WifiRadio(ctx, a.On)
+	case "network.wifi.scan":
+		if err := c.WifiScan(ctx); err != nil {
+			return nil, err
+		}
+		return c.NetworkState(), nil
+	case "network.airplane":
+		return c.SetAirplane(ctx, a.On)
+	case "network.import":
+		// A file the person picked: in the portal's file chooser when no
+		// path is given.
+		p := a.Path
+		if p == "" {
+			var err error
+			if p, err = c.PickVPNFile(ctx); err != nil {
+				return nil, err
+			}
+			if p == "" {
+				return map[string]any{"cancelled": true}, nil
+			}
+		}
+		return c.ImportVPN(ctx, p)
+	case "network.settings":
+		// The network settings application (nm-connection-editor, on
+		// one connection with uuid), or nmtui in a terminal.
+		kind, err := c.OpenNetworkSettings(ctx, a.UUID)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"opened": kind}, nil
+	case "network.secrets.answer":
+		// The person's password or code for NetworkManager: from the
+		// shell UI's dialog, to the agent, nowhere else.
+		if err := c.AnswerSecrets(a.ID, a.Values, a.Remember); err != nil {
+			return nil, err
+		}
+		return map[string]any{"answered": true}, nil
+	}
+	return nil, errors.New("unknown network operation")
+}
+
 func (ss *session) requireUI() error {
 	if ss.role != RoleUI {
 		return errors.New("only the shell UI may do this (agents propose, the person confirms)")
@@ -747,63 +833,23 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return p, nil
-	case "network.wifi":
-		// Quick settings: the Wi-Fi networks in range (the shell UI only:
-		// what is around the person is not for agents).
+	case "network.status":
+		// The coarse network status, for anyone: online or not, over what
+		// kind of link, whether a VPN is up. No names, networks or
+		// addresses.
+		return c.NetworkStatus(), nil
+	case "network.state":
+		// The panel, quick settings and Settings, Network: connections,
+		// networks in range, VPNs (the shell UI only: what is around the
+		// person and the connections they use are not for agents).
 		if err := ss.requireUI(); err != nil {
 			return nil, err
 		}
-		var a struct {
-			Rescan bool `json:"rescan"`
-		}
-		_ = decode(req.Args, &a)
-		return c.Wifi(ctx, a.Rescan), nil
-	case "network.wifi.connect":
-		// Joining a network: only the person, in quick settings. The
-		// password goes to nmcli's standard input, never to the log.
-		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), "wifi refused: not the shell UI", map[string]any{"pid": ss.pid})
-			return nil, err
-		}
-		if c.recentInput() {
-			return nil, errors.New("a change right after agent input is not accepted; choose again")
-		}
-		var a struct {
-			SSID     string `json:"ssid"`
-			Password string `json:"password"`
-		}
-		if err := decode(req.Args, &a); err != nil {
-			return nil, err
-		}
-		if err := c.WifiConnect(ctx, a.SSID, a.Password); err != nil {
-			return nil, err
-		}
-		return c.Wifi(ctx, false), nil
-	case "network.wifi.radio":
-		if err := ss.requireUI(); err != nil {
-			return nil, err
-		}
-		var a struct {
-			On bool `json:"on"`
-		}
-		if err := decode(req.Args, &a); err != nil {
-			return nil, err
-		}
-		if err := c.WifiRadio(ctx, a.On); err != nil {
-			return nil, err
-		}
-		return c.Wifi(ctx, false), nil
-	case "network.settings":
-		// The network settings application (nm-connection-editor), or
-		// nmtui in a terminal; an error when neither can start.
-		if err := ss.requireUI(); err != nil {
-			return nil, err
-		}
-		kind, err := c.OpenNetworkSettings(ctx)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"opened": kind}, nil
+		return map[string]any{"state": c.NetworkState(), "prompts": c.NetworkPrompts()}, nil
+	case "network.connect", "network.disconnect", "network.forget", "network.autoconnect",
+		"network.wifi.connect", "network.wifi.radio", "network.wifi.scan", "network.airplane",
+		"network.import", "network.settings", "network.secrets.answer", "network.secrets.cancel":
+		return ss.handleNetwork(ctx, req)
 	case "fallback.state":
 		// Settings, About: GNOME as the fallback and which login screen
 		// starts.

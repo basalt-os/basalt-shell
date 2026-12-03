@@ -134,10 +134,18 @@ func run(ctx context.Context) error {
 	// The person's keyboard (Settings, Keyboard) over the system's.
 	core.ApplyKeyboard(ctx)
 	// The person's displays (Settings, Displays), or readable default
-	// scales for monitors never configured.
+	// scales for monitors never configured; an administrator's kept
+	// layouts are also copied for the login screen.
+	core.GreeterCopy = os.Getenv("BASALT_SHELL_GREETER_COPY") != "0"
 	core.ApplyDisplays(ctx)
 	go core.Watch(ctx)
 	go core.WatchVoice(ctx)
+	if os.Getenv("BASALT_SHELL_NETWORK") != "0" {
+		// NetworkManager's state for the panel and Settings, Network;
+		// in a session with a person, also the secret agent that asks
+		// for VPN and Wi-Fi passwords in the shell.
+		go core.WatchNetwork(ctx, os.Getenv("BASALT_HEADLESS") != "1")
+	}
 	if os.Getenv("BASALT_HEADLESS") != "1" {
 		// Additional drivers: tell the person when the NVIDIA driver fell
 		// back to nouveau, or a kernel waits for its module.
