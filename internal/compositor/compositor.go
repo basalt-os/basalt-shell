@@ -331,6 +331,20 @@ type DisplaysStartup interface {
 	SetDisplaysStartup(list []DisplayStartup) error
 }
 
+// KeyBinding is one of the person's key shortcuts (internal/shortcuts):
+// keys written "Super+Shift+S" (modifiers Super, Ctrl, Alt, Shift, then an
+// XKB key name) and the program and arguments it runs.
+type KeyBinding struct {
+	Keys    string   `json:"keys"`
+	Command []string `json:"command"`
+}
+
+// Shortcuts is implemented by backends that bind the person's shortcuts
+// in the running session and in the file the next session starts with.
+type Shortcuts interface {
+	SetShortcuts(ctx context.Context, list []KeyBinding) error
+}
+
 // ErrUnsupported is returned for an operation a backend cannot do.
 var ErrUnsupported = errors.New("not supported by this compositor")
 

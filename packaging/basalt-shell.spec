@@ -70,7 +70,8 @@ Recommends:     swayidle
 Requires:       swaylock
 # Brightness keys and the quick settings slider (basalt-brightness).
 Requires:       brightnessctl
-Recommends:     wl-clipboard
+# The screenshot tool copies to the clipboard (Enter, its default).
+Requires:       wl-clipboard
 Recommends:     cliphist
 Recommends:     slurp
 Recommends:     foot
@@ -375,6 +376,7 @@ fi
 %exclude %{_datadir}/basalt-shell/niri/
 %{_datadir}/wayland-sessions/basalt-sway.desktop
 %{_datadir}/applications/org.basalt.Settings.desktop
+%{_datadir}/applications/org.basalt.Screenshot.desktop
 %config(noreplace) %{_sysconfdir}/xdg/xdg-desktop-portal/sway-portals.conf
 %{_userunitdir}/basalt-session.target
 %{_userunitdir}/basalt-headless.service

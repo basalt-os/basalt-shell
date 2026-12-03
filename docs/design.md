@@ -873,6 +873,15 @@ The launcher, before anything is typed, lists the six applications used
 most (the pins fill the group while there are few launches), then every
 application under its first letter.
 
+## Screenshots
+
+Print opens the shell's screenshot tool: the daemon freezes every
+display at its native resolution, the shell UI shows the frozen frames
+and the drawing tools, the daemon composes, hides, copies and saves. It
+is the person's tool only (the shell UI's role; agents keep
+`screen_capture`). Details, the comparison with flameshot, satty and
+swappy, and the security rules: [screenshots.md](screenshots.md).
+
 ## Design tokens
 
 One flat, closed set of tokens (`internal/theme/tokens.go`), each with a

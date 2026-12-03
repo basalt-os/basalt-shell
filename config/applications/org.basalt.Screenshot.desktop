@@ -1,0 +1,17 @@
+[Desktop Entry]
+# The shell's screenshot tool, listed in the launcher like an app (also
+# Print, Shift+Print and Alt+Print). Only in the Basalt session: it talks
+# to the running Basalt shell. "later" waits for the launcher to close,
+# so it is not in the picture.
+Type=Application
+Name=Screenshot
+Name[pt_BR]=Captura de tela
+Comment=Select an area, draw on it, copy or save it
+Comment[pt_BR]=Selecione uma área, desenhe nela, copie ou salve
+Keywords=screenshot;screen;capture;print;snip;annotate;
+Keywords[pt_BR]=captura;tela;print;imprimir tela;recorte;anotar;
+Icon=applets-screenshooter
+Exec=basalt-shell-ui ipc call screenshot later region
+Categories=Utility;
+OnlyShowIn=Basalt;
+NoDisplay=false

@@ -71,6 +71,14 @@ Dock sets it always visible or hiding under windows, its edge, the icon
 size and the displays it shows on
 ([docs/design.md](docs/design.md#dock)).
 
+Print freezes every display and opens the screenshot tool: select an
+area (across displays at different scales, at their native pixels), a
+window or the whole display, draw arrows, shapes, text and numbered
+steps, blur or pixelate what is private, then copy it, save it to
+`~/Pictures/Screenshots` or both; Shift+Print and Alt+Print start on the
+display or the focused window, and Settings, Keyboard changes the keys
+([docs/screenshots.md](docs/screenshots.md)).
+
 The shell runs on sway (the default; on SwayFX, when installed, with
 rounded corners, shadows, blur and dimmed inactive windows from the
 theme's tokens, turned off on weak hardware; also headless, without a

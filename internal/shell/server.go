@@ -174,7 +174,9 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 		if err != nil {
 			return
 		}
-		if len(line) > 1<<20 {
+		// 1 MiB a request; the shell UI may send more (a screenshot's
+		// drawings layer, a PNG in base64).
+		if len(line) > 1<<20 && (ss.role != RoleUI || len(line) > 48<<20) {
 			return
 		}
 		var req Request
@@ -1109,6 +1111,10 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			return map[string]any{"ok": false, "records": n, "error": err.Error()}, nil
 		}
 		return map[string]any{"ok": true, "records": n}, nil
+	}
+	if strings.HasPrefix(req.Op, "shot.") || strings.HasPrefix(req.Op, "shortcuts.") {
+		// The screenshot tool and the key shortcuts (screenshot.go).
+		return ss.shotOp(ctx, req)
 	}
 	log.Printf("unknown op %q from %s", req.Op, ss.actor())
 	return nil, fmt.Errorf("unknown op %q", req.Op)

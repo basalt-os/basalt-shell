@@ -207,6 +207,10 @@ type Core struct {
 	placed map[string]placement
 	// dock is the dock's settings, pins and window history (dock.go).
 	dock dockState
+	// shot is the screenshot tool and the key shortcuts (screenshot.go);
+	// ShotDirOverride replaces its frames' directory (tests).
+	shot            shotState
+	ShotDirOverride string
 }
 
 // placement is a window the shell maximized or snapped.

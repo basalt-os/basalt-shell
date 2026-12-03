@@ -116,6 +116,9 @@
  "%1 uses a company login (802.1X) or WEP: join it in the network settings.": [
   "%1 usa login de empresa (802.1X) ou WEP: conecte nas configurações de rede."
  ],
+ "%1 uses a company login (802.1X): join it in the network settings.": [
+  "%1 usa login corporativo (802.1X): conecte nas configurações de rede."
+ ],
  "%1 was added outside these settings (%2); it is shown, not changed here.": [
   "%1 foi adicionada fora destes ajustes (%2); ela aparece aqui, mas não é alterada aqui."
  ],
@@ -208,14 +211,32 @@
  "%s does not exist any more": [
   "%s não existe mais"
  ],
+ "%s is already a key of the desktop.": [
+  "%s já é uma tecla da área de trabalho."
+ ],
+ "%s is not a key a shortcut can use.": [
+  "%s não é uma tecla que um atalho possa usar."
+ ],
+ "%s is not a modifier (Super, Ctrl, Alt, Shift).": [
+  "%s não é um modificador (Super, Ctrl, Alt, Shift)."
+ ],
  "%s is outside the folder you allowed": [
   "%s está fora da pasta que você permitiu"
  ],
  "%s is outside the folders you allowed.": [
   "%s está fora das pastas que você permitiu."
  ],
+ "%s is there twice.": [
+  "%s aparece duas vezes."
+ ],
+ "%s is used by two shortcuts.": [
+  "%s está em dois atalhos."
+ ],
  "%s needs a password.": [
   "%s pede uma senha."
+ ],
+ "%s types text: add Super, Ctrl or Alt.": [
+  "%s digita texto: acrescente Super, Ctrl ou Alt."
  ],
  "%s uses a company login (802.1X) or WEP: join it in the network settings.": [
   "%s usa login corporativo (802.1X) ou WEP: conecte nas configurações de rede."
@@ -241,6 +262,9 @@
  ],
  ", ": [
   ", "
+ ],
+ "1 to 8": [
+  "1 a 8"
  ],
  "A COPR project": [
   "Um projeto do COPR"
@@ -280,6 +304,9 @@
  ],
  "A screenshot of a screen or of one window, for the agent that asked.": [
   "Uma captura de uma tela ou de uma janela, para o agente que pediu."
+ ],
+ "A shortcut is a few keys, like Shift+Print.": [
+  "Um atalho são poucas teclas, como Shift+Print."
  ],
  "A snapshot is taken first. The next start checks the driver; if it fails, the start after it uses nouveau again and you can return to the snapshot.": [
   "Primeiro é tirado um snapshot. A próxima inicialização verifica o driver; se ele falhar, a inicialização seguinte volta a usar o nouveau e você pode voltar ao snapshot."
@@ -401,6 +428,9 @@
  "An administrator's password is needed for downloads on this computer.": [
   "Downloads neste computador precisam da senha de um administrador."
  ],
+ "An agent just used the keyboard; press the key again.": [
+  "Um agente acabou de usar o teclado; pressione a tecla de novo."
+ ],
  "An app": [
   "Um app"
  ],
@@ -427,6 +457,9 @@
  ],
  "Answer language": [
   "Idioma das respostas"
+ ],
+ "Answer the open dialog first, then take the screenshot.": [
+  "Responda primeiro a janela aberta e depois faça a captura."
  ],
  "Answers are shown, not spoken: no voice for %s is installed.": [
   "As respostas aparecem na tela, sem fala: nenhuma voz para %s está instalada."
@@ -497,6 +530,12 @@
  "Arrangement": [
   "Disposição"
  ],
+ "Arrow": [
+  "Seta"
+ ],
+ "Arrow keys": [
+  "Setas do teclado"
+ ],
  "As %1": [
   "Como %1"
  ],
@@ -560,6 +599,9 @@
  "Available actions": [
   "Ações disponíveis"
  ],
+ "Back to %1": [
+  "Voltar para %1"
+ ],
  "Background": [
   "Fundo"
  ],
@@ -602,14 +644,23 @@
  "Blue": [
   "Azul"
  ],
+ "Blur": [
+  "Desfocar"
+ ],
  "Blur behind translucent surfaces": [
   "Desfoque atrás de superfícies translúcidas"
+ ],
+ "Blur, pixelate (hides what is under it)": [
+  "Desfocar, pixelizar (esconde o que está embaixo)"
  ],
  "Border": [
   "Borda"
  ],
  "Border width": [
   "Largura da borda"
+ ],
+ "Both": [
+  "Os dois"
  ],
  "Both Alt keys": [
   "As duas teclas Alt"
@@ -634,6 +685,9 @@
  ],
  "Cancel": [
   "Cancelar"
+ ],
+ "Cancel (Escape)": [
+  "Cancelar (Esc)"
  ],
  "Cancel drops the words.": [
   "Cancelar descarta as palavras."
@@ -687,6 +741,9 @@
  "Choose a file on this computer.": [
   "Escolha um arquivo deste computador."
  ],
+ "Choose a row's keys, then press the new ones. Backspace turns a shortcut off, Escape keeps it.": [
+  "Escolha as teclas de uma linha e pressione as novas. Backspace desliga o atalho, Esc mantém o atual."
+ ],
  "Choose an OpenVPN file (.ovpn) or a WireGuard file (.conf).": [
   "Escolha um arquivo do OpenVPN (.ovpn) ou do WireGuard (.conf)."
  ],
@@ -698,6 +755,9 @@
  ],
  "Clear all notifications": [
   "Limpar todas as notificações"
+ ],
+ "Click": [
+  "Clique"
  ],
  "Close": [
   "Fechar"
@@ -712,8 +772,17 @@
  "Close a window": [
   "Fechar uma janela"
  ],
+ "Close the password dialog first: the screenshot tool does not open over it.": [
+  "Feche primeiro a janela de senha: a captura de tela não abre por cima dela."
+ ],
  "Color": [
   "Cor"
+ ],
+ "Color %1": [
+  "Cor %1"
+ ],
+ "Colors": [
+  "Cores"
  ],
  "Coming with the approval gate's schedules. Until then, security updates are shown here first.": [
   "Chega com os agendamentos do portão de aprovações. Até lá, as atualizações de segurança aparecem aqui primeiro."
@@ -778,6 +847,9 @@
  "Connected on %1": [
   "Conectada em %1"
  ],
+ "Connected to %1": [
+  "Conectado a %1"
+ ],
  "Connected to basalt-shell %1": [
   "Conectado ao basalt-shell %1"
  ],
@@ -802,6 +874,21 @@
  "Cool slate and sea blue, tighter corners, panel at the bottom.": [
   "Ardósia fria e azul do mar, cantos mais retos, painel embaixo."
  ],
+ "Copy": [
+  "Copiar"
+ ],
+ "Copy (Return)": [
+  "Copiar (Enter)"
+ ],
+ "Copy and save": [
+  "Copiar e salvar"
+ ],
+ "Copy and save (Shift+Return)": [
+  "Copiar e salvar (Shift+Enter)"
+ ],
+ "Copy to the clipboard": [
+  "Copiar para a área de transferência"
+ ],
  "Corner roundness": [
   "Arredondamento"
  ],
@@ -822,6 +909,9 @@
  ],
  "Could not forget the connection: %s": [
   "Não foi possível esquecer a conexão: %s"
+ ],
+ "Could not join the network: %s": [
+  "Não foi possível conectar à rede: %s"
  ],
  "Could not open the network settings: %s": [
   "Não foi possível abrir as configurações de rede: %s"
@@ -976,6 +1066,12 @@
  "Downloading the speech model: %1 of %2 MB": [
   "Baixando o modelo de fala: %1 de %2 MB"
  ],
+ "Drag": [
+  "Arrastar"
+ ],
+ "Drag to select an area, click a window, or press Space for the whole display. Escape cancels.": [
+  "Arraste para selecionar uma área, clique numa janela ou pressione Espaço para a tela inteira. Esc cancela."
+ ],
  "Driver in use: %1": [
   "Driver em uso: %1"
  ],
@@ -999,6 +1095,9 @@
  ],
  "Elevation": [
   "Elevação"
+ ],
+ "Ellipse": [
+  "Elipse"
  ],
  "End": [
   "Encerrar"
@@ -1202,6 +1301,9 @@
  "Hide when a window covers it": [
   "Esconder quando uma janela o cobrir"
  ],
+ "Highlighter": [
+  "Marca-texto"
+ ],
  "Hold Super+V, or the microphone button in the panel, and speak.": [
   "Segure Super+V, ou o botão do microfone no painel, e fale."
  ],
@@ -1388,6 +1490,9 @@
  "January": [
   "janeiro"
  ],
+ "Joined %s, but the network has not given this computer an address yet. It keeps trying.": [
+  "Conectado a %s, mas a rede ainda não deu um endereço a este computador. Ele continua tentando."
+ ],
  "July": [
   "julho"
  ],
@@ -1438,6 +1543,9 @@
  ],
  "Keyboard layouts": [
   "Layouts de teclado"
+ ],
+ "Keys (F1)": [
+  "Teclas (F1)"
  ],
  "Landscape": [
   "Paisagem"
@@ -1504,6 +1612,9 @@
  ],
  "Light": [
   "Claro"
+ ],
+ "Line": [
+  "Linha"
  ],
  "Listening for the assistant. Release to send (%1 s)": [
   "Ouvindo para o assistente. Solte para enviar (%1 s)"
@@ -1688,6 +1799,9 @@
  "Move right": [
   "Mover para a direita"
  ],
+ "Move the selection (Ctrl: by 10)": [
+  "Mover a seleção (Ctrl: de 10 em 10)"
+ ],
  "Move to": [
   "Mover para"
  ],
@@ -1732,6 +1846,9 @@
  ],
  "NetworkManager does not answer.": [
   "O NetworkManager não responde."
+ ],
+ "NetworkManager does not answer: %s": [
+  "O NetworkManager não responde: %s"
  ],
  "NetworkManager refused: %s": [
   "O NetworkManager recusou: %s"
@@ -1798,6 +1915,9 @@
  ],
  "No network settings application is installed (nm-connection-editor, or NetworkManager-tui with foot).": [
   "Nenhum aplicativo de configurações de rede está instalado (nm-connection-editor, ou NetworkManager-tui com foot)."
+ ],
+ "No networks in range.": [
+  "Nenhuma rede ao alcance."
  ],
  "No notifications": [
   "Nenhuma notificação"
@@ -1927,6 +2047,9 @@
  "Now: animations on": [
   "Agora: animações ligadas"
  ],
+ "Numbered step": [
+  "Passo numerado"
+ ],
  "October": [
   "outubro"
  ],
@@ -1980,6 +2103,9 @@
  ],
  "Open apps: %1. Save your work first: unsaved changes in them may be lost.": [
   "Apps abertos: %1. Salve seu trabalho antes: alterações não salvas neles podem ser perdidas."
+ ],
+ "Open folder": [
+  "Abrir pasta"
  ],
  "Open network": [
   "Rede aberta"
@@ -2059,6 +2185,15 @@
  "Password of the private key": [
   "Senha da chave privada"
  ],
+ "Paste it with Ctrl+V.": [
+  "Cole com Ctrl+V."
+ ],
+ "Pen": [
+  "Caneta"
+ ],
+ "Pen, highlighter, text, numbered step": [
+  "Caneta, marca-texto, texto, passo numerado"
+ ],
  "Permission": [
   "Permissão"
  ],
@@ -2079,6 +2214,9 @@
  ],
  "Pinned to the dock": [
   "Fixado no dock"
+ ],
+ "Pixelate": [
+  "Pixelizar"
  ],
  "Plain text, no attachment. You can change the subject and the text; exactly this is sent, and only when you press Send.": [
   "Texto simples, sem anexo. Você pode mudar o assunto e o texto; é enviado exatamente isto, e só quando você toca em Enviar."
@@ -2118,6 +2256,9 @@
  ],
  "Power off the computer now?": [
   "Desligar o computador agora?"
+ ],
+ "Press the new keys": [
+  "Pressione as novas teclas"
  ],
  "Press to start and stop": [
   "Apertar para começar e parar"
@@ -2199,8 +2340,14 @@
  "Recommended: NVIDIA driver %1 (proprietary)": [
   "Recomendado: driver NVIDIA %1 (proprietário)"
  ],
+ "Rectangle": [
+  "Retângulo"
+ ],
  "Red": [
   "Vermelho"
+ ],
+ "Redo (Ctrl+Shift+Z)": [
+  "Refazer (Ctrl+Shift+Z)"
  ],
  "Reduced": [
   "Reduzido"
@@ -2280,6 +2427,9 @@
  "Reset tokens": [
   "Restaurar tokens"
  ],
+ "Resize the selection": [
+  "Mudar o tamanho da seleção"
+ ],
  "Resolution": [
   "Resolução"
  ],
@@ -2325,6 +2475,12 @@
  "Retry now": [
   "Tentar agora"
  ],
+ "Return copies, Ctrl+S saves, Shift+Return does both, Escape cancels. F1: all keys.": [
+  "Enter copia, Ctrl+S salva, Shift+Enter faz os dois, Esc cancela. F1: todas as teclas."
+ ],
+ "Return or Ctrl+C": [
+  "Enter ou Ctrl+C"
+ ],
  "Revert": [
   "Reverter"
  ],
@@ -2346,8 +2502,17 @@
  "Same as speech": [
   "O mesmo da fala"
  ],
+ "Save": [
+  "Salvar"
+ ],
+ "Save (Ctrl+S)": [
+  "Salvar (Ctrl+S)"
+ ],
  "Save as theme": [
   "Salvar como tema"
+ ],
+ "Save to ~/Pictures/Screenshots": [
+  "Salvar em ~/Pictures/Screenshots"
  ],
  "Saved": [
   "Salva"
@@ -2357,6 +2522,9 @@
  ],
  "Saved, but the compositor did not take them: %s": [
   "Salvo, mas o compositor não aceitou: %s"
+ ],
+ "Saved. %1 works at once.": [
+  "Salvo. %1 já funciona."
  ],
  "Saved. It applies to your next request.": [
   "Salvo. Vale a partir do seu próximo pedido."
@@ -2375,6 +2543,33 @@
  ],
  "Scale of %1": [
   "Escala de %1"
+ ],
+ "Screenshot": [
+  "Captura de tela"
+ ],
+ "Screenshot copied": [
+  "Captura de tela copiada"
+ ],
+ "Screenshot copied and saved": [
+  "Captura de tela copiada e salva"
+ ],
+ "Screenshot keys": [
+  "Teclas da captura de tela"
+ ],
+ "Screenshot of an area, with drawing tools": [
+  "Captura de uma área, com ferramentas de desenho"
+ ],
+ "Screenshot of the focused window": [
+  "Captura da janela em foco"
+ ],
+ "Screenshot of the whole display": [
+  "Captura da tela inteira"
+ ],
+ "Screenshot saved": [
+  "Captura de tela salva"
+ ],
+ "Screenshot tools": [
+  "Ferramentas da captura de tela"
  ],
  "Scrim behind sheets": [
   "Véu atrás das folhas"
@@ -2405,6 +2600,21 @@
  ],
  "Security updates only": [
   "Só as de segurança"
+ ],
+ "Select an area, across displays too": [
+  "Selecionar uma área, também entre telas"
+ ],
+ "Select and move": [
+  "Selecionar e mover"
+ ],
+ "Select the whole display": [
+  "Selecionar a tela inteira"
+ ],
+ "Select the window under the pointer": [
+  "Selecionar a janela sob o ponteiro"
+ ],
+ "Select, arrow, line, rectangle, ellipse": [
+  "Selecionar, seta, linha, retângulo, elipse"
  ],
  "Send": [
   "Enviar"
@@ -2471,6 +2681,18 @@
  ],
  "Sheet radius": [
   "Raio das folhas"
+ ],
+ "Shift while drawing": [
+  "Shift ao desenhar"
+ ],
+ "Shift+Return": [
+  "Shift+Enter"
+ ],
+ "Shift+arrow keys": [
+  "Shift+setas"
+ ],
+ "Shortcuts": [
+  "Atalhos"
  ],
  "Show a desktop notification from the assistant.": [
   "Mostra uma notificação na área de trabalho, vinda do assistente."
@@ -2562,6 +2784,9 @@
  "Source removed.": [
   "Fonte removida."
  ],
+ "Space": [
+  "Espaço"
+ ],
  "Spacing": [
   "Espaçamento"
  ],
@@ -2621,6 +2846,9 @@
  ],
  "Stop the agent": [
   "Parar o agente"
+ ],
+ "Straight angles, squares and circles": [
+  "Ângulos retos, quadrados e círculos"
  ],
  "Subject": [
   "Assunto"
@@ -2709,6 +2937,9 @@
  "Text on accent": [
   "Texto sobre o destaque"
  ],
+ "Text on the screenshot": [
+  "Texto na captura de tela"
+ ],
  "Text size": [
   "Tamanho do texto"
  ],
@@ -2723,6 +2954,9 @@
  ],
  "That file is too large for a VPN configuration.": [
   "Esse arquivo é grande demais para uma configuração de VPN."
+ ],
+ "That is already this shortcut.": [
+  "Esse já é este atalho."
  ],
  "That is not a network name.": [
   "Isso não é um nome de rede."
@@ -2808,6 +3042,9 @@
  "The check for updates could not reach every repository: %s": [
   "A verificação de atualizações não alcançou todos os repositórios: %s"
  ],
+ "The compositor did not take them: %1": [
+  "O compositor não aceitou: %1"
+ ],
  "The compositor did not take these display settings, so nothing changed: %s": [
   "O compositor não aceitou estas configurações de tela, então nada mudou: %s"
  ],
@@ -2877,6 +3114,9 @@
  "The file chooser is not available: %s": [
   "O seletor de arquivos não está disponível: %s"
  ],
+ "The file could not be saved:": [
+  "Não foi possível salvar o arquivo:"
+ ],
  "The first one is the default. Super+Shift+Space switches to the next one.": [
   "O primeiro é o padrão. Super+Shift+Espaço troca para o próximo."
  ],
@@ -2943,6 +3183,9 @@
  "The network did not answer in time.": [
   "A rede não respondeu a tempo."
  ],
+ "The network did not answer in time. Try again closer to it.": [
+  "A rede não respondeu a tempo. Tente de novo mais perto dela."
+ ],
  "The network did not give this computer an address.": [
   "A rede não deu um endereço a este computador."
  ],
@@ -2958,8 +3201,14 @@
  "The password could not be checked. Try again.": [
   "Não foi possível verificar a senha. Tente de novo."
  ],
+ "The password was not accepted, or the network did not answer. Check the password and try again.": [
+  "A senha não foi aceita, ou a rede não respondeu. Confira a senha e tente de novo."
+ ],
  "The password was not accepted.": [
   "A senha não foi aceita."
+ ],
+ "The password was not accepted. Check it and try again.": [
+  "A senha não foi aceita. Confira e tente de novo."
  ],
  "The permission to read that folder has ended. Allow it again to open the file.": [
   "A permissão para ler essa pasta terminou. Permita de novo para abrir o arquivo."
@@ -2973,8 +3222,20 @@
  "The request was not approved (%s).": [
   "O pedido não foi aprovado (%s)."
  ],
+ "The screen could not be captured:": [
+  "Não foi possível capturar a tela:"
+ ],
+ "The screen is locked.": [
+  "A tela está bloqueada."
+ ],
  "The screen is locked. Unlock it to talk.": [
   "A tela está bloqueada. Desbloqueie para falar."
+ ],
+ "The screenshot could not be copied:": [
+  "Não foi possível copiar a captura de tela:"
+ ],
+ "The screenshot could not be finished": [
+  "Não foi possível concluir a captura de tela"
  ],
  "The server did not answer in time.": [
   "O servidor não respondeu a tempo."
@@ -3091,14 +3352,29 @@
  "These settings are yours only. They do not change the language of the desktop: you can speak to the assistant and get answers in another language.": [
   "Estas configurações são só suas. Elas não mudam o idioma da área de trabalho: você pode falar com o assistente e receber respostas em outro idioma."
  ],
+ "These shortcuts cannot be used: %s": [
+  "Estes atalhos não podem ser usados: %s"
+ ],
  "These updates include core parts of the system, so they install while the computer restarts, before the desktop starts. A snapshot is taken before and after.": [
   "Estas atualizações incluem partes centrais do sistema, então são instaladas enquanto o computador reinicia, antes de a área de trabalho abrir. Um snapshot é feito antes e depois."
  ],
  "They are downloaded and install while the computer restarts, before the desktop starts. Save your work first.": [
   "Elas já foram baixadas e são instaladas enquanto o computador reinicia, antes de a área de trabalho abrir. Salve seu trabalho antes."
  ],
+ "Thicker (])": [
+  "Mais grosso (])"
+ ],
+ "Thickness %1 of 5": [
+  "Espessura %1 de 5"
+ ],
  "Thinking": [
   "Pensando"
+ ],
+ "Thinner ([)": [
+  "Mais fino ([)"
+ ],
+ "Thinner, thicker (or the mouse wheel)": [
+  "Mais fino, mais grosso (ou a roda do mouse)"
  ],
  "This NVIDIA GPU is not in the list of the NVIDIA driver Basalt OS ships; it may be newer than that driver. Nothing is recommended.": [
   "Esta GPU NVIDIA não está na lista do driver NVIDIA que o Basalt OS distribui; ela pode ser mais nova que o driver. Nada é recomendado."
@@ -3121,6 +3397,9 @@
  "This computer has no Wi-Fi adapter that works.": [
   "Este computador não tem um adaptador Wi-Fi funcionando."
  ],
+ "This computer has no Wi-Fi adapter that works. A cable or the network settings can connect it.": [
+  "Este computador não tem um adaptador Wi-Fi funcionando. Use um cabo ou as configurações de rede."
+ ],
  "This download offer is no longer open.": [
   "Esta oferta de download não está mais aberta."
  ],
@@ -3133,6 +3412,9 @@
  "This question expired. Ask it again from the app.": [
   "Esta pergunta expirou. Pergunte de novo pelo app."
  ],
+ "This screenshot is no longer open.": [
+  "Esta captura de tela não está mais aberta."
+ ],
  "This start uses nouveau instead of the NVIDIA driver": [
   "Esta inicialização usa o nouveau no lugar do driver NVIDIA"
  ],
@@ -3144,6 +3426,9 @@
  ],
  "Those files are already in %s.": [
   "Esses arquivos já estão em %s."
+ ],
+ "Those keys already open the screenshot tool (%1). Choose others.": [
+  "Essas teclas já abrem a captura de tela (%1). Escolha outras."
  ],
  "Tide": [
   "Maré"
@@ -3223,6 +3508,9 @@
  "Turned off by the computer's switch": [
   "Desligado pela chave do computador"
  ],
+ "Turned off.": [
+  "Desligado."
+ ],
  "Turned on by Additional drivers, together with the driver.": [
   "Ligado por Drivers adicionais, junto com o driver."
  ],
@@ -3266,6 +3554,9 @@
  "Typography": [
   "Tipografia"
  ],
+ "Undo (Ctrl+Z)": [
+  "Desfazer (Ctrl+Z)"
+ ],
  "Undo the last update": [
   "Desfazer a última atualização"
  ],
@@ -3274,6 +3565,9 @@
  ],
  "Undo the update": [
   "Desfazer a atualização"
+ ],
+ "Undo, redo": [
+  "Desfazer, refazer"
  ],
  "Undoing the update": [
   "Desfazendo a atualização"
@@ -3442,6 +3736,9 @@
  ],
  "Wi-Fi": [
   "Wi-Fi"
+ ],
+ "Wi-Fi is off.": [
+  "O Wi-Fi está desligado."
  ],
  "Wi-Fi networks": [
   "Redes Wi-Fi"
