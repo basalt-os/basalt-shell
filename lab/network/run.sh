@@ -40,6 +40,13 @@ wait_for() { # wait_for SECONDS CMD...: until CMD succeeds
   return 1
 }
 ui() { person "basalt-shell-ui ipc call shell $*"; }
+# add_monitor WHO: the headless output HEADLESS-1, 2560x1080.
+add_monitor() {
+  "$1" "swaymsg -t get_outputs -r" | grep -q HEADLESS-1 || "$1" "swaymsg create_output" >/dev/null
+  sleep 2
+  "$1" "swaymsg output HEADLESS-1 mode 2560x1080" >/dev/null
+  sleep 2
+}
 key() { person "wtype $*"; }
 focused() { ui focused 2>/dev/null; }
 # focus_to PREFIX TARGET: Tab to the group whose control starts with
@@ -63,6 +70,11 @@ avc() { vm "ausearch -m avc -ts boot 2>/dev/null | grep -E 'basalt_greeter|basal
 greeter_run() {
   echo "== the login screen's display layout"
   wait_for 60 greeter "swaymsg -t get_outputs" || { fail "the login screen is not up"; return; }
+  # A second monitor: QEMU's second virtio-gpu head stays disconnected
+  # without a display client that enables it, so sway's own headless
+  # output stands in for it (an output without an identity: the layout
+  # names it by its connector), 2560x1080 like an ultrawide monitor.
+  add_monitor greeter
   greeter "swaymsg -t get_outputs -r" >"$out/greeter-outputs-before.json"
   local names; names=$(python3 -c 'import json,sys; print(" ".join(o["name"] for o in json.load(open(sys.argv[1]))))' "$out/greeter-outputs-before.json")
   echo "  outputs: $names"
@@ -85,11 +97,16 @@ layout = {"displays": [
     {"key": keys[1], "enabled": True, "width": m1["width"], "height": m1["height"], "refresh": m1["refresh"], "scale": 1, "transform": "normal", "x": x1, "y": 0}]}
 print(json.dumps({"version": 1, "layouts": [layout]}, indent=2))
 PY
-  vm "install -d -o basalt -g basalt /home/basalt/.config/basalt && cat >/home/basalt/.config/basalt/displays.json && chown basalt:basalt /home/basalt/.config/basalt/displays.json && restorecon -R /home/basalt/.config" <"$out/displays.json"
+  vm "runuser -u basalt -- mkdir -p /home/basalt/.config/basalt && runuser -u basalt -- sh -c 'cat >/home/basalt/.config/basalt/displays.json'" <"$out/displays.json"
   vm "rm -f /var/lib/basalt-greeter/displays.json"
   # Log in on the login screen (the keyring opens with the password).
   type_vm --enter "$(cat "$top/user.pass")"
   if wait_for 90 vm "test -S /run/user/\$(id -u basalt)/basalt-shell/shell.sock"; then pass "logged in, the shell's daemon runs"; else fail "the session did not start"; return; fi
+  sleep 5
+  # The same second monitor in the session: the daemon applies the kept
+  # layout of this set of monitors, and copies it for the login screen.
+  add_monitor person
+  person "swaymsg -t get_outputs -r" >"$out/session-outputs.json"
   if wait_for 60 vm "test -s /var/lib/basalt-greeter/displays.json"; then
     pass "the kept layout was copied for the login screen (daemon, pkexec, polkit, helper)"
   else
@@ -112,6 +129,11 @@ PY
   person "swaymsg exit" >/dev/null 2>&1
   sleep 3
   wait_for 60 greeter "swaymsg -t get_outputs" || { fail "the login screen did not come back"; return; }
+  sleep 3
+  greeter "swaymsg -t get_outputs -r" >"$out/greeter-outputs-one.json"
+  # The monitor connected while the login screen shows: it applies the
+  # layout kept for the two.
+  add_monitor greeter
   sleep 4
   greeter "swaymsg -t get_outputs -r" >"$out/greeter-outputs-after.json"
   python3 - "$out/greeter-outputs-after.json" "$out/displays.json" <<'PY' && pass "the login screen applied the kept layout, the card's display has the focus" || fail "the login screen's outputs differ from the layout"
