@@ -37,7 +37,7 @@ func newFakeNM() *fakeNM {
 	f.conns["/C/2"] = Settings{"connection": {"id": "Home", "uuid": "u-home", "type": "802-11-wireless", "autoconnect": true},
 		"802-11-wireless": {"ssid": []byte("Home")}, "802-11-wireless-security": {"key-mgmt": "wpa-psk"}}
 	f.conns["/C/3"] = Settings{"connection": {"id": "Office", "uuid": "u-office", "type": "vpn", "autoconnect": false, "permissions": []any{"user:person:"}},
-		"vpn": {"service-type": "org.freedesktop.NetworkManager.openvpn", "data": map[string]any{"remote": "192.0.2.1", "password-flags": "1", "challenge-response-flags": "2"}},
+		"vpn":  {"service-type": "org.freedesktop.NetworkManager.openvpn", "data": map[string]any{"remote": "192.0.2.1", "password-flags": "1", "challenge-response-flags": "2"}},
 		"ipv4": {"method": "auto", "dns": []any{uint32(0x01020304)}, "dns-data": []any{"4.3.2.1"}, "addresses": []any{}, "address-data": []any{}}}
 	f.conns["/C/4"] = Settings{"connection": {"id": "Lab L2TP", "uuid": "u-l2tp", "type": "vpn", "autoconnect": false},
 		"vpn": {"service-type": "org.freedesktop.NetworkManager.l2tp", "data": map[string]any{"gateway": "192.0.2.2", "password-flags": "0"}}}
