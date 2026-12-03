@@ -97,7 +97,8 @@ ColumnLayout {
         sheetOpen = false;
         const kind = pkind;
         busy = kind; running = null; applyOK = false; statusError = false;
-        status = Tr.t("Waiting for your password.");
+        // The progress card says it for the install, remove and rollback.
+        status = kind === "mok" || kind === "channel" ? Tr.t("Waiting for your password.") : "";
         Bus.assistantApply(proposal.id, proposal.code, (ok, res) => {
             const good = ok && res.ok;
             busy = ""; proposal = null; pkind = "";
