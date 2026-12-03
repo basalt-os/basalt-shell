@@ -915,7 +915,9 @@ cover the same actions without any of those risks.
 
 Window states (`window.set_state`), the same everywhere: maximize and
 snap to a half are floating placements on the usable area, the output
-minus the panel's exclusive zone and nothing else: a maximized window
+minus the panel's exclusive zone and an always shown dock's (sway's
+workspace area; where the compositor reports none, as niri, the daemon
+subtracts both): a maximized window
 reaches the screen edges and the panel's hairline, and two halves keep
 the `window.gaps` gap only between them (the shell keeps the size before
 and reports `state` until the window is moved). A maximized window with
@@ -931,10 +933,18 @@ windows of the visible workspace and the minimized ones: click focuses,
 minimizes the focused one or restores a minimized one; middle click
 closes; hovering an entry shows its close button; right click opens the
 window menu (minimize, maximize, snap, float or tile, move to workspace
-1 to 5, close; English and Brazilian Portuguese), also on a right click
-on a sway title bar and with Super+Alt+Space. The menu opens under the
-window's title bar, from its rectangle asked of the compositor at that
-moment. Keys: Super+Up maximize or
+1 to 5, a small window grid, close; English and Brazilian Portuguese),
+also on a right click on a sway title bar and with Super+Alt+Space.
+Opened with the mouse, the menu opens at the pointer: the panel entry's
+right click gives its position; a right click on a sway title bar runs a
+key binding that does not say where the pointer is (sway's IPC has no
+pointer position), so the menu's surface, which covers the display, takes
+it from the pointer entering it as it maps under the pointer, and falls
+back to the title bar after 300 ms. From the keyboard it opens under the
+title bar (its rectangle asked of the compositor at that moment) or the
+panel entry. Either way it flips to the other side of that point when it
+would not fit and stays whole on the display, in logical pixels, so it
+is the same on displays of any scale. Keys: Super+Up maximize or
 restore, Super+Left / Super+Right snap, Super+Down restore or minimize,
 Super+H minimize; focus moves with Super+Alt+arrows. The command bar
 understands "minimize firefox", "maximize", "snap terminal to the left",
@@ -969,6 +979,64 @@ the clock and scrolls with the mouse wheel or a drag, keeping the
 focused window's entry in view. Its entries stay keyboard stops of the
 panel: Left and Right reach the ones scrolled out, and the list scrolls
 to the entry with the keyboard focus.
+
+## Window grid
+
+The work area of a display (the output minus the panel and an always
+shown dock) divided into cells, 3x3 by default, places the focused
+window with the keypad: Super and a digit put it on the cell at that
+digit's place on the keypad, and a second digit while Super is still
+held makes it cover the block from the first cell to that one.
+
+| Keys | What it does |
+|---|---|
+| Super+7, 8, 9 / 4, 5, 6 / 1, 2, 3 (keypad) | the top, middle or bottom row's left, middle or right cell |
+| Super+7 then 9 | the top row (4 then 6 the middle row, 7 then 1 the left column, 1 then 9 the whole area, 7 then 5 the top left 2x2 block) |
+| Super+0 (keypad) | restore the size before the grid, snap or maximize |
+| Super+Enter (keypad) | maximize, again to restore |
+| Super+plus, Super+minus (keypad) | one column wider or narrower, keeping the screen edge the window is against |
+| Super+Ctrl+7, 8, 9 / U, I, O / J, K, L | the same cells without a keypad (the keypad printed on many laptop keys); Super+Ctrl+M restores |
+
+Both keysyms of each keypad key are bound (KP_7 and KP_Home), so the keys
+work with Num Lock on and off. Placements are `window.set_state` with
+the state `grid` and `cells` "column,row,width,height" on the display's
+grid, like the snapped halves: floating, in logical pixels on the
+display's own work area (correct on displays of different scales), the
+`window.gaps` gap only between cells (two columns are exactly the snapped
+halves), the geometry from before the first placement kept for restore,
+and `state` "grid" reported until the window is moved. Agents and the
+command bar reach it through the same action and the same confirmation.
+
+Settings, Windows: the grid on or off (`window.grid`), its columns and
+rows (`window.gridColumns`, `window.gridRows`, 1 to 8 and 1 to 4), and
+the columns of wide displays (`window.gridWideColumns`, for displays at
+least twice as wide as tall, such as a 2560x1080 ultrawide). On a grid
+that is not 3 wide the keypad's columns reach the first, the middle (two
+middle ones when the count is even) and the last column, and plus and
+minus reach the others; the window menu's grid has every cell (a click,
+or a drag from one cell to another).
+
+The sequence (package `internal/wingrid`, daemon `internal/shell/grid.go`):
+the keys go to the shell UI (`ipc call shell grid KEY`) and on to the
+daemon (`grid.key`, shell UI only), which keeps the first digit, the
+window and the time. A digit within 1.2 s of the last one extends; after
+that, or after the sequence ended, a digit starts again. While it lasts a
+light grid over that display shows the chosen cells (`GridOverlay.qml`;
+no input, no keyboard; it fades with the motion tokens, at once when
+motion is reduced).
+
+On sway the first digit also enters the `basalt-grid` binding mode,
+where the digits extend. sway cannot report Super's release there: it
+arms a `--release` binding on a key press, and Super was pressed before
+the mode began. So sway itself leaves the mode on the next press of
+Super (a new sequence, or any other Super shortcut, then works as
+usual), on Escape and on the keys that end a sequence, and the daemon
+leaves it 1.2 s after the last digit, only if sway is still in it (the
+voice mode is never touched). The keyboard is never left in the mode,
+even when the shell is not running. Super released between two digits
+starts a new sequence, since the second digit comes with a new press of
+Super. niri has no binding modes or release bindings: the same keys, and
+the sequence ends by its timeout.
 
 ## Regular applications
 
