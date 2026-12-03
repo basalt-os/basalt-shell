@@ -107,6 +107,14 @@ click_at() {
   S /tmp/vclick $(layout) $((x + dx)) "$3" "${4:-left}"
   sleep 1.5
 }
+# settings_scroll N: the wheel over the Settings window's page.
+settings_scroll() {
+  local r
+  r=$(sw -t get_tree -r | jq -r '[.. | objects | select(.name? == "Settings" and .pid? != null)][0].rect | "\(.x + .width * 2 / 3 | floor) \(.y + .height / 2 | floor)"')
+  # shellcheck disable=SC2046,SC2086 # "W H" and "X Y"
+  [ -n "$r" ] && [ "$r" != "null null" ] && S /tmp/vclick $(layout) $r "scroll:$1"
+  sleep 1
+}
 # on OUTPUT SURFACE: the surface's card is on OUTPUT, inside its rectangle.
 on() {
   local got name x y w h ox oy ow oh
@@ -186,7 +194,11 @@ if [ -d /src-old ]; then
   sleep 6
   # The older UI watched its files: it loaded the new QML by itself (the
   # reported bug); the new QML answers ipc version.
-  if [ -n "$(ui version)" ]; then say "info  the older UI reloaded the new QML by itself (the reported bug): $(ui version)"; else say "info  the older UI did not reload"; fi
+  v=$(ui version)
+  case $v in
+    ui=*) say "info  an older UI reloaded the new QML by itself (the reported bug): $v" ;;
+    *) say "info  the older UIs did not load the new QML here (ipc version: ${v:-no answer}); $(qs_pids | wc -l) of them still run" ;;
+  esac
   shot 01-old-ui-after-upgrade
   out=$(S basalt-shell-ui restart 2>&1)
   say "      basalt-shell-ui restart: $out"
@@ -291,6 +303,7 @@ say "      names: displays page $(ctl displays.state | jq -c '[.displays[] | .la
 check '[ "$(ctl displays.state | jq -c "[.displays[] | .label]")" = "$(ctl panel.state | jq -c "[.choices[] | .label]")" ] && [ "$(ctl panel.state | jq -c "[.choices[] | .label]")" = "$(ctl desktop | jq -c "[.outputs[] | .label]")" ]' "the Displays page, the panel's choice and the dock's displays use the same names"
 check '! ctl panel.set "{\"display\":\"HEADLESS-2\"}" >/dev/null' "an agent cannot move the panel"
 ui settingsPage appearance >/dev/null; sleep 2
+settings_scroll 12
 shot_all 05-appearance-panel-choice
 ui setPanelDisplay HEADLESS-2 >/dev/null
 check '[[ $(ui panels) == "panels=HEADLESS-2 "* ]]' "the panel only on HEADLESS-2: $(ui panels)"
@@ -327,7 +340,9 @@ check '[ "$(ctl panel.state | jq -r ".fallback, .display" | tr "\n" " ")" = "tru
 check '[ "$(ws_rect HEADLESS-1 | cut -d" " -f2)" -gt 0 ]' "HEADLESS-1 reserves the panel's space again: $(ws_rect HEADLESS-1)"
 check 'active basalt-shell-ui.service && [ "$(foots)" = 2 ]' "nothing lost: the UI runs, the windows are open"
 shot 10-after-unplug
+sw -q '[title="Settings"]' focus 2>/dev/null
 ui settingsPage appearance >/dev/null; sleep 2
+settings_scroll 12
 shot_all 11-appearance-fallback-note
 ui close >/dev/null
 
