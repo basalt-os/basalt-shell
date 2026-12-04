@@ -155,7 +155,11 @@ k Return; sleep 1.5
 check '[ "$(out HEADLESS-1 .scale)" = 1.25 ]' "Apply: scale 1.25"
 expect displays-revert "the sheet opens on Revert"
 t0=$(date +%s)
-close_settings
+# The window's close (its title bar, Super+Q): the sheet holds the
+# keyboard, so Ctrl+W does not reach the window here.
+for p in $(pgrep -u "$(id -u)" -x quickshell); do
+  { tr '\0' '\n' <"/proc/$p/environ"; } 2>/dev/null | grep -qx BASALT_APP=settings && swaymsg "[pid=$p] kill" >/dev/null
+done
 check '! basalt-settings ipc call settings page >/dev/null 2>&1' "Settings closed (its process ended) during the countdown"
 for _ in $(seq 1 60); do
   [ "$(out HEADLESS-1 .scale)" = 1.0 ] && break
