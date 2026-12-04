@@ -161,9 +161,10 @@ func (l *limits) refused(p Peer, reserved bool) {
 	l.lastRefused, l.refusedN = time.Now(), 0
 }
 
-// reservedPeer says whether a peer draws on the shell UI's reserve: a
-// peer the UI check would let take the ui role. Without a real check
-// (insecure mode: development and tests) every peer does.
+// reservedPeer says whether a peer draws on the person's reserve: a peer
+// the checks would let take the ui role (the shell UI) or the settings
+// role (the Settings program). Without a real check (insecure mode:
+// development and tests) every peer does.
 func (s *Server) reservedPeer(p Peer) bool {
 	if s.uiPeer != nil {
 		return s.uiPeer(p)
@@ -171,7 +172,7 @@ func (s *Server) reservedPeer(p Peer) bool {
 	if s.UI.Mode == UICheckInsecure {
 		return true
 	}
-	return s.UI.Allows(p) == nil
+	return s.UI.Allows(p) == nil || s.settingsCheck().Allows(p) == nil
 }
 
 // acquire takes a request slot of this connection and of its pool; the

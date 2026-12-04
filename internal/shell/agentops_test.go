@@ -148,6 +148,8 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		"grants": none, "grant.revoke": none, "audit.verify": none,
 		"shot.begin": none, "shot.plan": none, "shot.finish": {map[string]any{"id": "x"}}, "shot.cancel": none,
 		"shortcuts.state": none, "shortcuts.set": none,
+		"settings.launch": {map[string]any{"page": "network"}}, "settings.close": none, "settings.focus": none,
+		"settings.confirm": none, "settings.confirmed": none, "settings.relay": none, "ui.relay": {map[string]any{"kind": "recorded", "key": "region"}},
 		// Last: it ends agent B's control session.
 		"control.stop": none,
 	}

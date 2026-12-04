@@ -368,6 +368,7 @@ fi
 %{_bindir}/basalt-shelld
 %{_bindir}/basalt-voiced
 %{_bindir}/basalt-shell-ui
+%{_bindir}/basalt-settings
 %{_bindir}/basalt-session
 %{_bindir}/basalt-lock
 %{_bindir}/basalt-brightness

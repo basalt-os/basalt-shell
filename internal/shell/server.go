@@ -45,6 +45,8 @@ type Reply struct {
 const (
 	RoleUI    = "ui"    // the shell's own UI (Quickshell): may confirm, may act directly
 	RoleAgent = "agent" // anything else: MCP servers, scripts; writes become proposals
+	// RoleSettings (settingsapp.go) is the Settings program: the person's
+	// own settings changes, never a confirmation.
 )
 
 // Server serves the local IPC socket.
@@ -67,6 +69,46 @@ type Server struct {
 	// LineTimeout bounds how long a request line of an agent may take
 	// from its first byte (0: lineTimeout).
 	LineTimeout time.Duration
+	// Settings decides which peers may take the settings role (the
+	// Settings program, basalt_settings_t); its zero value follows UI's
+	// mode (settingsCheck).
+	Settings     UICheck
+	settingsSess *session
+}
+
+// settingsCheck is the check for the settings role: the same mode as the
+// ui role's, with the Settings program's domain.
+func (s *Server) settingsCheck() UICheck {
+	if s.Settings.Mode != "" {
+		return s.Settings
+	}
+	return UICheck{Mode: s.UI.Mode, Types: DefaultSettingsTypes, Executables: s.UI.Executables, Reason: s.UI.Reason}
+}
+
+// claimSettings makes ss the one Settings connection (one Settings
+// program per session; the same process reconnecting replaces its old
+// connection).
+func (s *Server) claimSettings(ss *session) bool {
+	s.uiMu.Lock()
+	defer s.uiMu.Unlock()
+	if s.settingsSess != nil && s.settingsSess != ss {
+		if s.settingsSess.pid != ss.pid {
+			return false
+		}
+		s.settingsSess.conn.Close()
+	}
+	s.settingsSess = ss
+	return true
+}
+
+func (s *Server) releaseSettings(ss *session) bool {
+	s.uiMu.Lock()
+	defer s.uiMu.Unlock()
+	if s.settingsSess == ss {
+		s.settingsSess = nil
+		return true
+	}
+	return false
 }
 
 // DefaultSocket is $XDG_RUNTIME_DIR/basalt-shell/shell.sock.
@@ -198,17 +240,20 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 			unsub()
 		}
 		s.releaseUI(ss)
+		if s.releaseSettings(ss) {
+			s.Core.setSettingsPID(0)
+		}
 	}()
 	for {
 		// Waiting for the next request costs nothing; once its first
 		// byte arrives, the whole line must follow within lineTimeout
-		// (not for the shell UI), so a peer cannot hold a half-sent
+		// (not for the shell UI or Settings), so a peer cannot hold a half-sent
 		// request open.
 		_ = conn.SetReadDeadline(time.Time{})
 		if _, err := r.Peek(1); err != nil {
 			return
 		}
-		if ss.role != RoleUI {
+		if !ss.person() {
 			_ = conn.SetReadDeadline(time.Now().Add(s.lineTimeout()))
 		}
 		// A bound before the newline: the line is never held beyond it,
@@ -235,8 +280,37 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 				ss.client = sanitizeClient(a.Client)
 				ss.helloed = true
 			}
+			if a.Role == RoleSettings {
+				err := s.settingsCheck().Allows(p)
+				if err == nil && ss.role != RoleAgent && ss.role != RoleSettings {
+					err = errors.New("this connection already has a role")
+				}
+				if err == nil && ss.role != RoleSettings && !s.claimSettings(ss) {
+					err = errors.New("Settings is already running")
+				}
+				if err != nil {
+					_, _ = s.Core.Audit.Append(actSettingsRoleRefused, "refuse", ss.actor(), "settings role refused: "+err.Error(),
+						map[string]any{"pid": p.PID, "exe": p.Exe, "context": p.Context, "ui_check": s.UI.Mode})
+					ss.send(Reply{ID: req.ID, Error: "the settings role is reserved for the Settings program (" + err.Error() + ")"})
+					continue
+				}
+				ss.role = RoleSettings
+				if unsub == nil {
+					ch, cancel := s.Core.subscribeSettings()
+					unsub = cancel
+					go func() {
+						for ev := range ch {
+							ss.send(ev)
+						}
+					}()
+				}
+				s.Core.setSettingsPID(p.PID)
+			}
 			if a.Role == RoleUI {
 				err := s.UI.Allows(p)
+				if err == nil && ss.role == RoleSettings {
+					err = errors.New("this connection already has a role")
+				}
 				if err == nil && ss.role != RoleUI && !s.claimUI(ss) {
 					err = errors.New("another shell UI is already connected")
 				}
@@ -334,6 +408,9 @@ func (ss *session) actor() string {
 	if ss.role == RoleUI {
 		return "ui"
 	}
+	if ss.role == RoleSettings {
+		return "settings"
+	}
 	c := ss.client
 	if c == "" {
 		c = "unnamed"
@@ -380,7 +457,13 @@ func decode(raw json.RawMessage, v any) error {
 // never right after agent input, each one audited (never a password).
 func (ss *session) handleNetwork(ctx context.Context, req Request) (any, error) {
 	c := ss.s.Core
-	if err := ss.requireUI(); err != nil {
+	check := ss.requirePerson
+	if strings.HasPrefix(req.Op, "network.secrets.") {
+		// The answers to NetworkManager's secret requests come from the
+		// shell UI's dialog only.
+		check = ss.requireUI
+	}
+	if err := check(); err != nil {
 		_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "network change refused: not the shell UI", map[string]any{"pid": ss.pid, "op": req.Op})
 		return nil, err
 	}
@@ -469,6 +552,18 @@ func (ss *session) requireUI() error {
 	return nil
 }
 
+// person reports a connection of the person's own programs: the shell UI
+// or the Settings program. Both make the person's settings changes; only
+// the shell UI confirms (requireUI).
+func (ss *session) person() bool { return ss.role == RoleUI || ss.role == RoleSettings }
+
+func (ss *session) requirePerson() error {
+	if !ss.person() {
+		return errors.New("only the shell UI or Settings may do this (agents propose, the person confirms)")
+	}
+	return nil
+}
+
 // Catalog describes the actions for clients. Titles and descriptions stay
 // English (agents and the MCP schema read them); the shell UI shows them
 // with Tr.t in the session's language, and the catalog test requires a
@@ -507,10 +602,12 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			// on a model offer) never reached the gate.
 			"gate": c.Gate(),
 			// The dock: its settings, pins and items (dock.go).
-			"dock": ss.settingsFor(c.DockState(ctx, ss.role == RoleUI)),
+			"dock": ss.settingsFor(c.DockState(ctx, ss.person())),
 			// Where the panel shows (panel.go) and a shell upgraded under
 			// the running session (update.go).
 			"panel": ss.panelFor(c.PanelState(ctx)), "update": c.UpdateState(),
+			// Settings runs as its own program (settingsapp.go).
+			"settings_open": c.SettingsOpen(), "settings_page": c.SettingsPage(),
 		}, nil
 	case "desktop":
 		return c.Refresh(ctx), nil
@@ -598,7 +695,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return ss.proposalFor(p), nil
 
 	case "execute":
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		// The person's direct actions (the power menu's log out, restart
@@ -614,7 +711,16 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
 		}
-		pr, err := c.Execute(ctx, "ui", a.Calls)
+		if ss.role == RoleSettings {
+			// Settings runs only its pages' own controls directly.
+			for _, call := range a.Calls {
+				if !settingsExecActions[call.Action] {
+					_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), call.Action+" refused: not a Settings control", map[string]any{"pid": ss.pid, "op": "execute"})
+					return nil, fmt.Errorf("%s is not run from Settings", call.Action)
+				}
+			}
+		}
+		pr, err := c.Execute(ctx, ss.actor(), a.Calls)
 		if err != nil {
 			return nil, err
 		}
@@ -699,7 +805,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		return c.AskOpen(ss.meta("ipc", a.Text), ss.client, a.Text, a.System)
 	case "theme.save_as":
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		if err := c.refuseAfterInput("theme.save_as"); err != nil {
@@ -718,7 +824,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		c.Broadcast("theme", c.Theme())
 		return map[string]any{"id": f.ID}, nil
 	case "reload":
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		if err := c.Themes.Load(); err != nil {
@@ -764,7 +870,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return nil, c.Chosen(a.ID, a.Choice)
 	case "assistant.pending":
 		ps, err := c.AssistantPending(ctx)
-		if err != nil || ss.role == RoleUI {
+		if err != nil || ss.person() {
 			return ps, err
 		}
 		return assistantForAgents(ps), nil
@@ -784,8 +890,8 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		return map[string]any{"ok": true}, nil
 	case "assistant.show":
-		// A report in full: the person's (Settings, Activity).
-		if err := ss.requireUI(); err != nil {
+		// A report in full: the person's (the shell UI, Settings).
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		var a struct {
@@ -849,7 +955,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// person, in Settings: the password goes to the shell UI alone, is
 		// never logged or stored, and the enrollment is applied like any
 		// other proposal (the approval gate always asks for it).
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "drivers.mok refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
@@ -875,7 +981,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// confirmation sheet and applies it with assistant.apply (or the
 		// approval gate). Only the person, in Settings: an agent never
 		// accepts the NVIDIA license or starts the install.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
@@ -966,7 +1072,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return raw, err
 	case "updates.check":
 		// update.check: refresh the package lists (nothing is installed).
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		if c.Assistant == nil || !c.Assistant.Available() {
@@ -984,7 +1090,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// repo.enable, repo.disable, source.add, source.remove); the page
 		// shows it and applies it with assistant.apply, or the approval
 		// gate decides it, like any other proposal.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		if c.recentInput() {
@@ -1029,7 +1135,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// The panel, quick settings and Settings, Network: connections,
 		// networks in range, VPNs (the shell UI only: what is around the
 		// person and the connections they use are not for agents).
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		return map[string]any{"state": c.NetworkState(), "prompts": c.NetworkPrompts()}, nil
@@ -1040,7 +1146,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "fallback.state":
 		// Settings, About: GNOME as the fallback and which login screen
 		// starts.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		return c.FallbackState(), nil
@@ -1049,7 +1155,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// desktop.fallback proposal; the page shows it and applies it with
 		// assistant.apply (or the approval gate). The shell never runs
 		// systemctl enable or disable.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "fallback refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
@@ -1074,7 +1180,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return c.KeyboardIndicator(ctx), nil
 	case "keyboard.set":
 		// Only the person, in Settings, changes their keyboard.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "keyboard settings refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
@@ -1111,7 +1217,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// assistant's keyboard.system proposal; the page shows it and
 		// applies it with assistant.apply (or the approval gate), like
 		// any other system change. The shell never runs localectl.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		if c.recentInput() {
@@ -1122,15 +1228,16 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// Settings, Displays: the connected displays, their modes, scales
 		// and arrangement, and a change waiting to be kept (read only).
 		// Agents get the view the Output type gives clients: labels, not
-		// the monitors' make, model and serial number.
-		if ss.role != RoleUI {
+		// the monitors' make, model and serial number. Settings (its
+		// Displays page) gets the full state, as the shell UI.
+		if !ss.person() {
 			return displaysForAgents(c.DisplaysInfo(ctx)), nil
 		}
 		return c.DisplaysInfo(ctx), nil
 	case "displays.apply":
 		// Only the person, in Settings, changes the displays. A risky
 		// change waits for displays.keep and goes back by itself.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "display settings refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
@@ -1145,7 +1252,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "displays.main":
 		// The main display (number 1, the login card's): the person, in
 		// Settings, never an agent.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "main display refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
@@ -1162,7 +1269,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "displays.keep":
 		// "Keep changes" on the page's sheet: the person, never an agent
 		// typing into the shell.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "display settings kept refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
@@ -1171,14 +1278,14 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		return c.KeepDisplays(ctx)
 	case "displays.revert":
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		return c.RevertDisplays(ctx)
 	case "panel.state", "panel.set":
 		// The panel's displays (panel.go): anyone reads them; only the
 		// shell UI changes them.
-		res, err := c.panelOp(ctx, req.Op, ss.role == RoleUI, ss.actor(), req.Args)
+		res, err := c.panelOp(ctx, req.Op, ss.person(), ss.actor(), req.Args)
 		if m, ok := res.(map[string]any); ok {
 			return ss.panelFor(m), err
 		}
@@ -1187,7 +1294,10 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return c.UpdateState(), nil
 	case "dock.state", "dock.set", "dock.pin", "dock.unpin", "dock.move", "dock.activate", "dock.launch", "dock.close":
 		// The dock (dock.go): anyone reads it; only the shell UI changes it.
-		res, err := c.dockOp(ctx, req.Op, ss.role == RoleUI, ss.actor(), req.Args)
+		// Settings changes the dock's settings (dock.set), never the
+		// dock's own clicks.
+		person := ss.role == RoleUI || (ss.role == RoleSettings && (req.Op == "dock.state" || req.Op == "dock.set"))
+		res, err := c.dockOp(ctx, req.Op, person, ss.actor(), req.Args)
 		if m, ok := res.(map[string]any); ok {
 			return ss.settingsFor(m), err
 		}
@@ -1313,14 +1423,14 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "voice.settings":
 		// The person's voice and assistant settings, for the Settings
 		// window only.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
 		return c.VoiceSettings(ctx), nil
 	case "voice.settings.set":
 		// Only the person, in the Settings window, changes them; values
 		// outside the administrator's policy are refused.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "voice settings refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
@@ -1342,7 +1452,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// The consented model downloads (zero setup): only the person, in
 		// the shell UI, agrees to a download or removes a model; an agent
 		// can neither start one nor see the offers.
-		if err := ss.requireUI(); err != nil {
+		if err := ss.requirePerson(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
@@ -1352,7 +1462,17 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 				return nil, err
 			}
 		}
-		return c.modelsOp(ctx, req.Op, req.Args)
+		res, err := c.modelsOp(ctx, req.Op, req.Args)
+		if err == nil && ss.role == RoleSettings && req.Op == "models.download" {
+			// Where the approval gate asks, Settings cannot approve: it
+			// asks the shell (settings.confirm), for this request only.
+			if m, ok := res.(map[string]any); ok {
+				if gi, ok := m["gate"].(*GateInfo); ok && gi != nil && gi.Decision == "asked" {
+					c.noteSettingsGate(gi.ID, i18n.G("Download the model %s", fmt.Sprint(m["target"])))
+				}
+			}
+		}
+		return res, err
 	case "grants":
 		// Agents: the kinds and how long they last, not what they name.
 		return ss.grantsFor(), nil
@@ -1371,6 +1491,102 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		n := c.Skills.Store.Revoke(a.ID)
 		_, _ = c.Audit.Append(actGrant, "apply", "ui", fmt.Sprintf("revoked %d grants", n), map[string]any{"id": a.ID})
 		return n, nil
+	case "settings.launch":
+		// Settings on a page, from the shell UI (a panel or quick settings
+		// button, a key binding, a notification, ipc): the running
+		// Settings program goes to it, else it starts (settingsapp.go).
+		if err := ss.requireUI(); err != nil {
+			return nil, err
+		}
+		var a struct {
+			Page string `json:"page"`
+		}
+		_ = decode(req.Args, &a)
+		if err := c.OpenSettings(ctx, a.Page); err != nil {
+			return nil, err
+		}
+		return map[string]any{"open": true}, nil
+	case "settings.close":
+		// The Super+comma toggle while Settings is open.
+		if err := ss.requireUI(); err != nil {
+			return nil, err
+		}
+		c.CloseSettings()
+		return map[string]any{"open": false}, nil
+	case "settings.focus":
+		if ss.role != RoleSettings {
+			return nil, errors.New("only Settings may do this")
+		}
+		c.focusSettings(ctx)
+		return nil, nil
+	case "settings.confirm":
+		// What Settings cannot confirm itself: the person confirms it on
+		// the shell UI's sheet, the shell UI runs it, the result comes back.
+		if ss.role != RoleSettings {
+			return nil, errors.New("only Settings may do this")
+		}
+		var a struct {
+			Kind string `json:"kind"`
+			ID   string `json:"id"`
+			Code string `json:"code"`
+		}
+		if err := decode(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return c.settingsConfirm(ctx, a.Kind, a.ID, a.Code)
+	case "settings.confirmed":
+		if err := ss.requireUI(); err != nil {
+			return nil, err
+		}
+		var a struct {
+			ID      string         `json:"id"`
+			Approve bool           `json:"approve"`
+			Result  map[string]any `json:"result"`
+		}
+		if err := decode(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return nil, c.settingsConfirmed(a.ID, a.Approve, a.Result)
+	case "settings.relay":
+		// Settings tells the shell UI: it records a key shortcut (the
+		// shell's key bindings then tell it the key), or the restart into
+		// staged updates (the shell's power menu countdown).
+		if ss.role != RoleSettings {
+			return nil, errors.New("only Settings may do this")
+		}
+		var a struct {
+			Kind string `json:"kind"`
+			On   bool   `json:"on"`
+			Page string `json:"page"`
+		}
+		_ = decode(req.Args, &a)
+		switch a.Kind {
+		case "page":
+			return nil, c.settingsPage(a.Page)
+		case "recorder":
+			c.settingsRecorder(a.On)
+		case "power-update":
+			c.Broadcast("ui", map[string]any{"open": "power-update"})
+		default:
+			return nil, errors.New("unknown relay")
+		}
+		return nil, nil
+	case "ui.relay":
+		// The shell UI tells Settings the key a binding saw while Settings
+		// records a shortcut.
+		if err := ss.requireUI(); err != nil {
+			return nil, err
+		}
+		var a struct {
+			Kind string `json:"kind"`
+			Key  string `json:"key"`
+		}
+		_ = decode(req.Args, &a)
+		if a.Kind != "recorded" || !oneOf(a.Key, "region", "display", "window", "grid", "dock") {
+			return nil, errors.New("unknown relay")
+		}
+		c.sendSettings("settings-recorded", map[string]any{"key": a.Key})
+		return nil, nil
 	case "audit.verify":
 		n, err := audit.Verify(c.Audit.Path())
 		if err != nil {
@@ -1408,7 +1624,7 @@ func grantsOf(c *Core) any {
 // modelsFor is the model downloads' state for the shell UI, nothing for
 // agents.
 func (ss *session) modelsFor() any {
-	if ss.role != RoleUI {
+	if !ss.person() {
 		return nil
 	}
 	return modelsOf(ss.s.Core)

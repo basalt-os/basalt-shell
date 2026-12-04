@@ -54,7 +54,7 @@ type AgentGrant struct {
 // grantsFor is the grants as this connection reads them.
 func (ss *session) grantsFor() any {
 	g := grantsOf(ss.s.Core)
-	if ss.role == RoleUI {
+	if ss.person() {
 		return g
 	}
 	out := []AgentGrant{}
@@ -69,7 +69,7 @@ func (ss *session) grantsFor() any {
 // voiceFor is the voice status op's result for this connection.
 func (ss *session) voiceFor() map[string]any {
 	c := ss.s.Core
-	if ss.role == RoleUI {
+	if ss.person() {
 		return map[string]any{"voice": c.VoiceStatus(), "dictation": c.DictationState()}
 	}
 	return map[string]any{"voice": voiceForAgents(c.VoiceStatus()), "dictation": dictationForAgents(c.DictationState())}
@@ -80,7 +80,7 @@ func (ss *session) voiceFor() map[string]any {
 // reason it gave the person.
 func (ss *session) controlFor() *Control {
 	ct := ss.s.Core.ControlState()
-	if ct == nil || ss.role == RoleUI || ct.Actor == ss.actor() {
+	if ct == nil || ss.person() || ct.Actor == ss.actor() {
 		return ct
 	}
 	ct.Reason = ""
@@ -90,7 +90,7 @@ func (ss *session) controlFor() *Control {
 // panelFor drops the kept monitor's identity (its make, model and serial
 // number) and the settings file's problems for agents.
 func (ss *session) panelFor(st map[string]any) map[string]any {
-	if ss.role == RoleUI {
+	if ss.person() {
 		return st
 	}
 	out := make(map[string]any, len(st))
@@ -106,7 +106,7 @@ func (ss *session) panelFor(st map[string]any) map[string]any {
 // settingsFor drops the problems and errors of a settings view (they can
 // quote the person's files) for agents.
 func (ss *session) settingsFor(st map[string]any) map[string]any {
-	if ss.role == RoleUI {
+	if ss.person() {
 		return st
 	}
 	out := make(map[string]any, len(st))

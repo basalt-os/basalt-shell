@@ -883,6 +883,9 @@
  "Confirm": [
   "Confirmar"
  ],
+ "Confirm the change you asked for in Settings": [
+  "Confirme a mudança que você pediu nas Configurações"
+ ],
  "Confirmations: checked by program name only (%1)": [
   "Confirmações: verificadas só pelo nome do programa (%1)"
  ],
@@ -1012,6 +1015,9 @@
  "Decline": [
   "Recusar"
  ],
+ "Declined: nothing was changed.": [
+  "Recusado: nada foi alterado."
+ ],
  "Default": [
   "Padrão"
  ],
@@ -1125,6 +1131,9 @@
  ],
  "Download the local model": [
   "Baixar o modelo local"
+ ],
+ "Download the model %s": [
+  "Baixar o modelo %s"
  ],
  "Download the model %s (%d MB) from %s. It is checked against its published checksum before use, by a system service that cannot read your files.": [
   "Baixar o modelo %s (%d MB) de %s. Ele é conferido com o checksum publicado antes do uso, por um serviço do sistema que não lê os seus arquivos."
@@ -2102,6 +2111,9 @@
  "Not checked yet on this computer.": [
   "Ainda não houve procura neste computador."
  ],
+ "Not confirmed in time: nothing was changed.": [
+  "Não confirmado a tempo: nada foi alterado."
+ ],
  "Not connected": [
   "Não conectada"
  ],
@@ -2155,6 +2167,9 @@
  ],
  "Nothing was changed, or not everything worked: %1": [
   "Nada foi alterado, ou nem tudo deu certo: %1"
+ ],
+ "Nothing was changed.": [
+  "Nada foi alterado."
  ],
  "Nothing was changed: the approval was not given.": [
   "Nada foi alterado: a aprovação não foi dada."
@@ -2865,6 +2880,12 @@
  "Settings": [
   "Configurações"
  ],
+ "Settings (basalt-settings) is not installed": [
+  "As Configurações (basalt-settings) não estão instaladas"
+ ],
+ "Settings could not take its role in the shell's daemon: changes are refused. Restart the shell, or reinstall it.": [
+  "As Configurações não conseguiram seu papel no daemon do shell: as mudanças são recusadas. Reinicie o shell ou reinstale-o."
+ ],
  "Settings pages": [
   "Páginas dos Ajustes"
  ],
@@ -3536,6 +3557,9 @@
  ],
  "The server sent addresses that cannot be used.": [
   "O servidor mandou endereços que não podem ser usados."
+ ],
+ "The shell is not running: nothing was changed.": [
+  "O shell não está em execução: nada foi alterado."
  ],
  "The shell's daemon restarted. Try again.": [
   "O serviço do shell reiniciou. Tente de novo."

@@ -5,8 +5,10 @@ import QtQuick
 import Quickshell
 
 // Basalt shell: panel, dock, launcher, command bar, notifications, quick
-// settings, activity, settings, confirmation sheets and the lock screen,
-// all drawn from the design tokens served by the basalt-shell daemon.
+// settings, activity, confirmation sheets and the lock screen, all drawn
+// from the design tokens served by the basalt-shell daemon. Settings is a
+// program of its own (settings.qml, basalt-settings): it runs only while
+// its window is open.
 ShellRoot {
     Variants {
         model: Quickshell.screens
@@ -28,7 +30,6 @@ ShellRoot {
     Popups {}
     ConfirmSheet {}
     ChooserSheet {}
-    Settings {}
     PolkitDialog {}
     NetworkPopover {}
     SecretDialog {}

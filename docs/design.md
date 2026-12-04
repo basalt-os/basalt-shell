@@ -67,6 +67,10 @@ session runs on SwayFX where Basalt OS ships it (same i3 IPC).
   through `basalt-shell-ui-launch`, the entry point of the UI's SELinux
   domain. The UI holds no logic that changes the desktop: it asks the
   daemon.
+- `basalt-settings` is Settings, a Quickshell program of its own with the
+  same QML that runs only while its window is open (SELinux:
+  `basalt_settings_t`, daemon role `settings`: the person's own settings
+  changes, never a confirmation). See "Settings, a program of its own".
 - `basalt-shell mcp` is an MCP server (protocol 2025-06-18, stdio). It is
   just another client of the daemon's socket, with the agent role.
 - `basalt-shell ctl OP [JSON]` and `basalt-shell propose ACTION [JSON]` are
@@ -1395,6 +1399,68 @@ the sequence ends by its timeout.
 | Keyboard layouts | the session starts with the system's layouts (XKB_DEFAULT_* from /etc/X11/xorg.conf.d/00-keyboard.conf, as the login screen does), then the person's own from Settings, Keyboard (below); Super+Shift+Space switches to the next one |
 | Java (JetBrains IDEs) | native Wayland by default in the 2026 IDEs; new windows are kept inside the usable area (above) |
 
+## Settings, a program of its own
+
+Decided 2026-12-04, after measuring the shell UI (docs/performance.md):
+Settings is not part of the shell UI's process. It is `basalt-settings`,
+a Quickshell program with the shell's own QML (`settings.qml` as its root,
+the same theme, translation catalog and components), that starts when
+Settings opens and ends when its window closes. The pages were built at
+the shell UI's start even when never opened; the next pages (snapshots,
+Bluetooth, mouse and touchpad, an app center) land in this program, not
+in the always-on shell. The screenshot tool and the app center can later
+move out the same way: a root QML file, a launcher, a daemon role.
+
+How it fits:
+
+| Part | Where |
+|---|---|
+| Program | `basalt-settings [PAGE]` (bin/), which runs `basalt-settings-launch` (libexec/basalt-shell): the only entry point of the SELinux domain `basalt_settings_t`. Like the UI's launcher it pins Quickshell from the system, the QML installed next to it, and an environment without plugin, import or preload paths (internal/uilaunch); it sets `BASALT_APP=settings`, which the QML reads (App.qml) |
+| Window | a normal toplevel; Quickshell names every window `org.quickshell` (0.2.1 has no per program application id), and Settings is its only regular window, so the desktop entry `org.basalt.Settings` keeps `StartupWMClass=org.quickshell` for the dock. The entry's id stays the same, so dock pins and the input guard's list keep working |
+| One per display | the launcher takes `$XDG_RUNTIME_DIR/basalt-settings.DISPLAY.lock` and writes its pid there; a second launch on the same display sends `settings open PAGE` to the running one over Quickshell's IPC and ends. The daemon brokers the shell's own requests: `settings.launch` goes to the running program (event `settings-page`, and the daemon focuses its window by pid) or starts it |
+| Started by | the daemon, as a transient service of the user manager (`app-basalt-org.basalt.Settings-*.service`, launch.go), never as a child of the daemon or the shell UI: a restart of the shell does not close Settings |
+| Entry points | the panel's and quick settings' buttons, Super+comma (a toggle: the daemon closes the program), the launcher and the dock (the desktop entry, `Exec=basalt-settings`), notifications that open a page, `basalt-shell-ui ipc call shell settingsPage PAGE`, the update notice, and the typed action `settings.open` (an agent's, after the person confirms): all reach `settings.launch` or the program directly |
+| Daemon role | `settings` (below) |
+| Stays in the shell UI | confirmation sheets, the network's password dialog, polkit's password dialog, the chooser, the power menu's countdown, the lock screen. The keep-or-revert timer of Displays is the daemon's (displays.go): closing Settings, or Settings crashing, during the countdown reverts the change when the time runs out, as before |
+
+The settings role. The daemon grants it to a peer of the same user in
+`basalt_settings_t` running Quickshell (`selinux` mode), to Quickshell by
+program name in `exe` mode, and to one connection at a time (as the ui
+role). It may read what the pages show and make the person's own
+settings changes, the ones the shell UI made when the pages lived there:
+`execute` of the appearance and windows controls only (`theme.*`,
+`motion.set`, `windows.arrange`), `theme.save_as`, `reload`, `keyboard.set`,
+`keyboard.system`, `displays.*`, `panel.set`, `dock.set`, `shortcuts.set`,
+`network.*` except the secret answers, `voice.settings.set`, `models.*`,
+and storing the system assistant's proposals (`drivers.*`, `updates.*`,
+`channels.propose`, `fallback.propose`). It receives the events its pages
+show (desktop, theme, displays, keyboard, dock, panel, voice settings,
+models, network, update) and not proposals, the activity log,
+notifications, choices, agent activity, push to talk or the network's
+secret requests. It may not confirm: `decide`, `edit`, `chosen`,
+`assistant.apply`, `assistant.submit`, the approval gate, the secret
+answers and push to talk stay the shell UI's.
+
+What Settings cannot confirm goes to the shell. Applying a system
+assistant proposal (Additional drivers, Updates, Keyboard's login screen
+layouts, the login screen of About) and a model download the approval
+gate asks about are sent as `settings.confirm`; the daemon shows the
+person a confirmation on the shell UI's sheet, with the assistant's own
+title and evidence lines for the proposal (not a text from Settings), and
+the code the assistant gives for it. The shell UI then applies it exactly
+as it did before (polkit's password, or its decision at the gate as the
+desktop decider) and answers `settings.confirmed` with the result, which
+the daemon hands back to the page. The daemon accepts gate requests only
+when it made them for this Settings program's own model downloads. While
+Settings records a key shortcut, the shell's key bindings tell it the key
+through the daemon (`settings.relay`, `ui.relay`).
+
+| Op | Who | What |
+|---|---|---|
+| `settings.launch`, `settings.close` | ui | open Settings on a page, close it |
+| `settings.focus`, `settings.confirm`, `settings.relay` | settings | focus its window; ask the shell for a confirmation; tell the shell its page, a shortcut recording, the restart into staged updates |
+| `settings.confirmed`, `ui.relay` | ui | the person's answer to `settings.confirm` and its result; the key a binding saw |
+
 ## Session
 
 `basalt-session sway|niri|headless` sets the toolkit environment and
@@ -1798,7 +1864,7 @@ killed while locked, the swaylock fallback).
 ## Packaging
 
 `basalt-shell` RPM (spec in `packaging/`): daemon, client, UI launcher,
-QML, themes, session files, portal configuration, polkit policy and
+Settings (`basalt-settings` and its launcher), QML, themes, session files, portal configuration, polkit policy and
 helper; `basalt-shell-selinux`: the `basalt_agent_base` and
 `basalt_shell` modules. Every dependency (sway, Quickshell, niri,
 xwayland-satellite, the portals, grim, wtype, wayvnc, qt5ct, qt6ct,

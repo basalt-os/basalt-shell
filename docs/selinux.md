@@ -10,6 +10,7 @@ enforced, what was tested and what it does not cover.
 |---|---|---|
 | `basalt_shell_t` | executing `/usr/bin/basalt-shelld` (`basalt_shell_exec_t`) | the daemon: owns desktop state and every change, checks each peer of its socket |
 | `basalt_shell_ui_t` | executing `/usr/libexec/basalt-shell/basalt-shell-ui-launch` (`basalt_shell_ui_exec_t`) | the shell UI (Quickshell). The only domain whose connections may confirm |
+| `basalt_settings_t` | executing `/usr/libexec/basalt-shell/basalt-settings-launch` (`basalt_settings_exec_t`) | Settings (Quickshell), only while its window is open: the person's own settings changes, never a confirmation (below) |
 | `basalt_agent_mcp_t` | executing `/usr/bin/basalt-shell` (`basalt_agent_mcp_exec_t`) | the shell's MCP server and command line: an agent domain |
 
 Files: the daemon's socket directory `$XDG_RUNTIME_DIR/basalt-shell` (and
@@ -33,7 +34,10 @@ not by what the client claims:
   `basalt_shell_ui_t` and its executable is Quickshell;
 - one UI connection at a time: a second process asking for the `ui` role
   while the shell UI is connected is refused (the same process
-  reconnecting replaces its old connection).
+  reconnecting replaces its old connection);
+- the `settings` role (Settings' own changes, no confirmation) is granted
+  the same way to `basalt_settings_t` running Quickshell, one connection
+  at a time.
 
 Every other connection is an agent: it can read, propose and wait. Each
 refusal is written to the activity log with the peer's pid, program and
@@ -444,6 +448,44 @@ seconds), as a confirmation is:
 
 A unit test keeps the refused keys and the shipped sway and niri
 configurations in step.
+
+## Settings, a program of its own
+
+Settings runs as its own program (design.md, "Settings, a program of its
+own") in `basalt_settings_t`, entered only by executing its launcher,
+which pins what runs there as the UI's launcher does. Who can reach that
+domain: the person's session (`unconfined_t`, `unconfined_run_to`), which
+is how the user manager starts it for the shell and the launcher, and
+nothing else; `sesearch -T -t basalt_settings_exec_t` shows only
+`unconfined_t`. The module adds `neverallow` rules: no agent domain may
+transition into, trace, connect to or run the launcher of
+`basalt_settings_t`, and no domain of the voice and skill family may
+become or trace it. Like the UI's domain it is `unconfined_domain` for
+now: its type is its identity, the boundary is the daemon's role check.
+
+What the domain gets is narrower than the UI's: the daemon gives
+`basalt_settings_t` the `settings` role, never `ui`. It cannot decide a
+proposal, answer a choice, apply a system assistant proposal, decide at
+the approval gate (the gate's deciders do not include it, and it is not
+given the gate's socket) or answer the network's secret requests. Where
+a page needs one of those, the person confirms on the shell UI's sheet
+and the shell UI acts (`settings.confirm`). So an agent cannot start a
+Settings process that can confirm or apply anything (it cannot enter the
+domain at all), and Settings adds no one to who can answer a
+confirmation. A copy of Settings' QML started directly with Quickshell
+runs in the caller's domain and gets the agent role.
+
+Tests (lab VM, Fedora 44, enforcing, `lab/settings/vm.sh`):
+
+| Test | Result |
+|---|---|
+| Settings opened from the shell, from a terminal and from its desktop entry | `basalt_settings_t`, role `settings`, in its own `app-basalt-org.basalt.Settings-*.service` |
+| an `unconfined_t` process asks for the settings role | refused: domain `unconfined_t` |
+| Settings' QML started directly with Quickshell | runs in `unconfined_t`, gets the agent role |
+| `basalt-shell ctl settings.launch`, `settings.confirm` (`basalt_agent_mcp_t`) | refused |
+| `sesearch`: agent domains executing the launcher, transitioning into or tracing `basalt_settings_t` | no rule |
+| Settings open across `basalt-shell-ui restart` | the same process, back with the settings role |
+| AVC denials for the shell's domains during the run | 0 |
 
 ## Limits
 
