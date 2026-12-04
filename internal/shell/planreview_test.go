@@ -28,7 +28,7 @@ func TestPlanPinsWhatTheSheetNames(t *testing.T) {
 		t.Fatalf("the sheet says %q", pr.Steps[1])
 	}
 	args := pr.Calls[1].Args
-	if args["workspace"] != "2" || fmt.Sprint(args["windows"]) != "[5]" {
+	if args["workspace"] != "#11" || fmt.Sprint(args["windows"]) != "[5]" {
 		t.Fatalf("pinned %v", args)
 	}
 	got, err := c.DecidePlan(ctx, pr.ID, true, "ui", nil, pr.PlanHash)
@@ -86,7 +86,13 @@ func TestPlanStepTexts(t *testing.T) {
 		if _, err := c.ProposePlan(ctx, m, []Call{{Action: "notification.show", Args: map[string]any{"summary": bad}}}); err == nil {
 			t.Errorf("summary %q accepted", bad)
 		}
-		if _, err := c.Propose(ctx, m, []Call{{Action: "notification.show", Args: map[string]any{"summary": bad}}}); err == nil {
+		_, err := c.Propose(ctx, m, []Call{{Action: "notification.show", Args: map[string]any{"summary": bad}}})
+		if strings.Contains(bad, "\n") {
+			// A single request's line break becomes a space (pasted text).
+			if err != nil {
+				t.Errorf("summary %q refused on its own: %v", bad, err)
+			}
+		} else if err == nil {
 			t.Errorf("summary %q accepted on its own", bad)
 		}
 	}
@@ -191,7 +197,7 @@ func TestPlanFocusRules(t *testing.T) {
 	for name, steps := range map[string][]Call{
 		"shell.open":         {{Action: "shell.open", Args: map[string]any{"surface": "commandbar"}}},
 		"focus not last":     {{Action: "window.focus", Args: map[string]any{"window": "2"}}, {Action: "workspace.switch", Args: map[string]any{"workspace": "1"}}},
-		"focus not the plan": {{Action: "workspace.switch", Args: map[string]any{"workspace": "1"}}, {Action: "window.focus", Args: map[string]any{"window": "2"}}},
+		"focus not the plan": {{Action: "workspace.switch", Args: map[string]any{"workspace": "2"}}, {Action: "window.focus", Args: map[string]any{"window": "2"}}},
 	} {
 		if _, err := c.ProposePlan(ctx, m, steps); err == nil {
 			t.Errorf("%s accepted", name)
@@ -232,7 +238,7 @@ func TestPlanGateRule(t *testing.T) {
 	if p := waitStatus(t, c, pr.ID); p.Status != StatusRefused {
 		t.Fatalf("a plan approved by a rule: %s", p.Status)
 	}
-	pr = planAgent(t, c, []Call{{Action: "window.set_floating", Args: map[string]any{"window": "2", "floating": true}}})
+	pr = planAgent(t, c, []Call{{Action: "window.set_floating", Args: map[string]any{"window": "2", "floating": false}}})
 	found := false
 	for _, r := range f.find("propose") {
 		for _, l := range r.Preview.Lines {

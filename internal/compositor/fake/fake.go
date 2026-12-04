@@ -48,7 +48,11 @@ type Adapter struct {
 	// SpawnWorkspace is the workspace a spawned window maps on ("" : the
 	// first one, "10").
 	SpawnWorkspace string
-	subs           []chan compositor.Event
+	// Niri: behave as niri does with workspaces (Name "niri"): one that a
+	// window leaves empty, and is not shown, goes away, and the ones after
+	// it on the same output move up by one (their numbers change).
+	Niri bool
+	subs []chan compositor.Event
 }
 
 // Lock and Unlock guard the fields for a test that changes the desktop
@@ -100,7 +104,12 @@ func (a *Adapter) SetVoiceKeys(_ context.Context, on bool) error {
 	return nil
 }
 
-func (a *Adapter) Name() string                   { return "fake" }
+func (a *Adapter) Name() string {
+	if a.Niri {
+		return "niri"
+	}
+	return "fake"
+}
 func (a *Adapter) Version(context.Context) string { return "fake 1" }
 func (a *Adapter) Caps() compositor.Caps {
 	return compositor.Caps{Floating: true, MoveResize: true, FloatByDefault: true, LiveCorners: true, LiveBorders: true, Events: true, Pointer: true, Minimize: true, TitleBars: true}
@@ -193,8 +202,55 @@ func (a *Adapter) MoveToWorkspace(_ context.Context, id string, ws compositor.Wo
 	if err != nil {
 		return err
 	}
+	from := a.Wins[i].Workspace
+	if ws.ID == "" {
+		// By name or number (a workspace created on demand).
+		for _, s := range a.Spaces {
+			if s.Name == ws.Name || ws.Index > 0 && s.Index == ws.Index {
+				ws = s
+			}
+		}
+		if ws.ID == "" {
+			ws.ID = "n" + strconv.Itoa(len(a.Spaces)+20)
+			if ws.Name == "" {
+				ws.Name = strconv.Itoa(ws.Index)
+			}
+			a.Spaces = append(a.Spaces, ws)
+		}
+	}
 	a.Wins[i].Workspace = ws.ID
+	if a.Niri {
+		a.dropEmpty(from)
+	}
 	return nil
+}
+
+// dropEmpty removes a workspace no window is on and that is not shown, and
+// numbers the ones after it on its output again (niri).
+func (a *Adapter) dropEmpty(id string) {
+	at := -1
+	for j, s := range a.Spaces {
+		if s.ID == id && !s.Focused && !s.Visible {
+			at = j
+		}
+	}
+	if at < 0 {
+		return
+	}
+	for _, w := range a.Wins {
+		if w.Workspace == id {
+			return
+		}
+	}
+	gone := a.Spaces[at]
+	a.Spaces = append(a.Spaces[:at], a.Spaces[at+1:]...)
+	for j := range a.Spaces {
+		s := &a.Spaces[j]
+		if s.Output == gone.Output && s.Index > gone.Index {
+			s.Index--
+			s.Name = strconv.Itoa(s.Index)
+		}
+	}
 }
 func (a *Adapter) SwitchWorkspace(_ context.Context, ws compositor.Workspace) error {
 	a.rec("workspace " + ws.Name)

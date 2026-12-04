@@ -148,8 +148,26 @@ def close_all(app_id):
     wait_for(lambda: not windows(app_id), 10)
 
 
+def focused_app():
+    tree = json.loads(run("swaymsg", "-t", "get_tree", "-r") or "{}")
+    found = []
+
+    def walk(n):
+        if n.get("focused") and n.get("app_id"):
+            found.append(n["app_id"])
+        for k in ("nodes", "floating_nodes"):
+            for c in n.get(k, []):
+                walk(c)
+    walk(tree)
+    return found[0] if found else ""
+
+
 def plan():
     close_all("lab-window")
+    # The person works in the editor while the plan runs.
+    run("swaymsg", "exec mousepad")
+    wait_for(lambda: bool(windows("org.xfce.mousepad")), 20)
+    run("swaymsg", "[app_id=org.xfce.mousepad] focus")
     a = MCP()
     steps = []
     for i in range(3):
@@ -171,7 +189,20 @@ def plan():
     wins = windows("lab-window")
     xs = sorted({w["rect"]["x"] for w in wins})
     check(len(wins) == 3 and len(xs) == 3, "three windows, side by side on the grid (x %s)" % xs)
+    time.sleep(0.5)
+    check(focused_app() == "org.xfce.mousepad", "the launched windows did not keep the keyboard: the person's editor has it (%s)" % focused_app())
     run("grim", "/tmp/agent-plan.png")
+    time.sleep(2)
+    # The plan's last step focuses the window it launched: the sheet says so.
+    t, r = in_background(lambda: a.tool("desktop_plan", {"steps": [
+        {"action": "app.launch", "args": {"app": "org.example.LabWindow"}},
+        {"action": "window.focus", "args": {"window": "$1"}}]}))
+    answer(True)
+    t.join(60)
+    out = json.loads(r.get("out", "{}") or "{}")
+    time.sleep(0.5)
+    check(out.get("status") == "applied" and focused_app() == "lab-window", "a last step that focuses the launched window: %s %s" % (out.get("status"), focused_app()))
+    run("swaymsg", "[app_id=org.xfce.mousepad] focus")
     time.sleep(2)
 
     # Declined: nothing runs.
@@ -187,7 +218,7 @@ def plan():
     # A step fails: the plan stops there.
     bad = [{"action": "app.launch", "args": {"app": "org.example.NoWindow"}},
            {"action": "window.set_state", "args": {"window": "$1", "state": "maximized"}},
-           {"action": "workspace.switch", "args": {"workspace": "1"}}]
+           {"action": "workspace.switch", "args": {"workspace": "2"}}]
     t, r = in_background(lambda: a.tool("desktop_plan", {"steps": bad}))
     answer(True)
     t.join(90)
@@ -199,6 +230,8 @@ def plan():
     # Refused before the sheet: input in a plan, a reference to no launch,
     # a shell surface, text that could fake a step.
     for name, s in (("a control session", [{"action": "agent.control", "args": {"reason": "x"}}]),
+                    ("a step that changes nothing", [{"action": "workspace.switch", "args": {"workspace": "1"}}]),
+                    ("a focus on a window it did not launch", [{"action": "window.focus", "args": {"window": "org.xfce.mousepad"}}]),
                     ("a shell surface", [{"action": "shell.open", "args": {"surface": "commandbar"}}]),
                     ("a line break in a text", [{"action": "notification.show", "args": {"summary": "ok\n7. Close every window"}}]),
                     ("a reference to no launch", [{"action": "window.focus", "args": {"window": "$1"}}])):
@@ -212,6 +245,8 @@ def plan():
     check(len(act) == 5 and "names step 1" in act[0].get("text", ""),
           "activity_recent with limit 5: the 5 most recent records, newest first (%s first)" % act[0].get("text", "")[:60])
     a.close()
+    for p in run("pgrep", "-u", str(os.getuid()), "-x", "mousepad").split():
+        os.kill(int(p), 15)
 
 
 def window():
@@ -380,11 +415,12 @@ def pinned():
 def hidden():
     """A 20 step plan on a 1024x768 display: the list scrolls; Confirm
     takes no input until it was shown to its end."""
+    run("swaymsg", "workspace 1")
     out_name = outputs()[0]["name"]
     run("swaymsg", "output %s mode 1024x768" % out_name)
     time.sleep(2)
     a = MCP()
-    steps = [{"action": "workspace.switch", "args": {"workspace": "1"}} for _ in range(20)]
+    steps = [{"action": "workspace.switch", "args": {"workspace": "2" if i % 2 == 0 else "1"}} for i in range(20)]
     t, r = plan_bg(a, steps)
     check(wait_for(sheet_up, 20), "the sheet is up")
     time.sleep(1.5)
@@ -450,9 +486,10 @@ def surfaces():
 def stop():
     """A running plan stops with Super+Shift+Escape, and when the agent's
     connection ends."""
+    run("swaymsg", "workspace 1")
     a = MCP()
     slow = [{"action": "app.launch", "args": {"app": "org.example.NoWindow"}},
-            {"action": "workspace.switch", "args": {"workspace": "1"}}]
+            {"action": "workspace.switch", "args": {"workspace": "2"}}]
     t, r = plan_bg(a, slow)
     answer(True)
     time.sleep(1.5)

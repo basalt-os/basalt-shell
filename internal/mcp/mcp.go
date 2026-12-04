@@ -264,7 +264,7 @@ func (s *Server) tools() []tool {
 			"A later step names the window an earlier app.launch step opened as \"$N\" (N counts the steps from 1), so launching and placing needs one request: " +
 			"[{\"action\":\"app.launch\",\"args\":{\"app\":\"org.gnome.TextEditor\"}}, {\"action\":\"window.set_state\",\"args\":{\"window\":\"$1\",\"state\":\"grid\",\"cells\":\"0,0\"}}]. " +
 			"Every value is fixed when you ask, as the sheet shows it: a step without a workspace uses the one focused at that point of the plan, an arrangement the windows on it then. " +
-			"window_focus only as the last step and only for a window the plan launched or placed; a launch whose window does not appear fails the plan. " +
+			"window_focus only as the last step and only for a window the plan launched; no step that changes nothing; no terminals or system tools as launches; a launch whose window does not appear fails the plan, and its window does not keep the keyboard. " +
 			"At most 20 steps; no input, screenshots, shell surfaces, theme changes or critical notifications (ask for those on their own); texts without line breaks or invisible characters.",
 		InputSchema: obj(map[string]any{
 			"steps": map[string]any{"type": "array", "description": "the steps, in order", "items": obj(map[string]any{

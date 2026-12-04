@@ -27,10 +27,13 @@ screen.
 bash /root/src/lab/agent/vm.sh /root/src /root/agent-out
 ```
 
-## The run (2026-12-04, second round)
+## The run (2026-12-04, third round)
 
 Fedora 44, sway 1.11, Quickshell 0.2.1, virtio-vga without a GPU,
-SELinux enforcing, the shell built from this tree: 48 checks, all pass.
+SELinux enforcing, the shell built from this tree: 44 checks, all pass.
+The lab's window is a small GTK 4 program (`/usr/local/bin/lab-window`,
+app id `lab-window`, desktop id `org.example.LabWindow`): a plan does not
+launch terminals.
 
 ```
 == plan
@@ -38,31 +41,27 @@ PASS a plan of 6 steps (3 launches, 3 placements) ran: applied
 PASS one confirmation for the whole plan (sheets seen: 1)
 PASS a result for each step: ['done', 'done', 'done', 'done', 'done', 'done']
 PASS three windows, side by side on the grid (x [0, 642, 1284])
+PASS the launched windows did not keep the keyboard: the person's editor has it (org.xfce.mousepad)
+PASS a last step that focuses the launched window: applied lab-window
 PASS a declined plan runs nothing (declined)
 PASS a plan stops at the step that fails: failed ['failed', 'skipped', 'skipped'] (no window of org.example.NoWindow appeared)
-PASS a plan with a control session, a shell surface, a line break in a text, a reference to no launch is refused
+PASS a plan with a control session, a step that changes nothing, a focus on a window it did not launch,
+     a shell surface, a line break in a text, a reference to no launch is refused
 PASS the activity log has a record per step
 PASS activity_recent with limit 5: the 5 most recent records, newest first
 == pinned
-PASS the sheet names workspace 2 and its 2 windows: ['Arrange 2 windows of workspace 2: columns']
+PASS the sheet names workspace 2 and its 2 windows: ['Arrange 2 windows of workspace 2 (lab-window, lab-window): columns']
 PASS workspace 1's window did not move
 == window
-PASS an ambiguous desktop id lists the windows: 3 windows match "org.example.LabWindow": lab-window (id 26), lab-window (id 27), lab-window (id 28); give the window id
-PASS window_set_state by the desktop id (window app id lab-window): applied
+PASS an ambiguous desktop id lists the windows; window_set_state by the desktop id: applied
 == hidden
-PASS Confirm takes no input before the list was scrolled
-PASS the plan still waits for the person
-PASS the list takes the keyboard (Shift+Tab)
-PASS confirmed once the last steps were shown: applied
+PASS Confirm takes no input before the list was scrolled; the list takes the keyboard (Shift+Tab);
+     confirmed once the last steps were shown: applied
 == control
-PASS the first key right after the grant
-PASS typing is cut when Settings opens mid-text
-PASS no input into Settings
+PASS the first key right after the grant; typing is cut when Settings opens mid-text; no input into Settings
 == surfaces
   launcher open: sway reports focused: no window
-PASS launcher open: agent input refused: a panel or menu of the shell has the keyboard
-  (the same for the command bar, quick settings and the notification center)
-PASS all closed: input into the editor again
+PASS launcher, command bar, quick settings, notification center open: agent input refused; all closed: input again
 == stop
 PASS Super+Shift+Escape stops the running plan: stopped by the person
 PASS the plan stops when the agent's connection ends

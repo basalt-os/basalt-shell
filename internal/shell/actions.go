@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/basalt-os/basalt-shell/internal/apps"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
 	"github.com/basalt-os/basalt-shell/internal/dock"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
@@ -72,6 +75,38 @@ type step struct {
 	end func(status string)
 }
 
+// launchWords are a launch's words on a sheet: the exact desktop id first
+// (it cannot be pushed out of sight by a long name), then the entry's name,
+// cleaned and cut, and whether the entry is the person's own (in the home
+// folder, where any program of theirs can write one).
+func launchWords(app apps.App, ws string) string {
+	id, name := shownText(app.ID, 80), shownText(app.Name, 60)
+	home := appFromHome(app)
+	ws = shownText(ws, 30)
+	switch {
+	case ws == "" && !home:
+		return i18n.G("Launch %s (named \"%s\")", id, name)
+	case ws == "":
+		return i18n.G("Launch %s (named \"%s\", from your home folder)", id, name)
+	case !home:
+		return i18n.G("Launch %s (named \"%s\") on workspace %s", id, name, ws)
+	}
+	return i18n.G("Launch %s (named \"%s\", from your home folder) on workspace %s", id, name, ws)
+}
+
+// appFromHome reports a desktop entry in the person's home folder.
+func appFromHome(app apps.App) bool {
+	if app.Path == "" {
+		return false
+	}
+	for _, dir := range []string{os.Getenv("XDG_DATA_HOME"), os.Getenv("HOME")} {
+		if dir != "" && strings.HasPrefix(filepath.Clean(app.Path), filepath.Clean(dir)+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // detailOf is the start of an agent's longer text as a sheet shows it on
 // one line: line breaks as a visible mark, cut with a count of what is not
 // shown.
@@ -107,6 +142,9 @@ type planner struct {
 	// plan: planning a step of a plan (plan.go): stricter texts; strict:
 	// window references are exact ids (or a launched window, bound).
 	plan, strict bool
+	// keepFocus: a launch gives the keyboard back to the window that had
+	// it when its own window takes it (a plan's launches).
+	keepFocus bool
 	// launchWait: app.launch waits this long for the new window (agents'
 	// requests and plans; 0: the person's own launch returns at once).
 	launchWait time.Duration
@@ -216,6 +254,16 @@ func (p *planner) deskID() func(compositor.Window) string {
 
 func (p *planner) workspace(ref any) (compositor.Workspace, error) {
 	s := strings.TrimSpace(fmt.Sprint(ref))
+	if id, ok := strings.CutPrefix(s, "#"); ok {
+		// A plan's pinned workspace: by its stable id only (niri numbers
+		// its workspaces by position, and the numbers change).
+		for _, w := range p.spaces {
+			if w.ID == id {
+				return w, nil
+			}
+		}
+		return compositor.Workspace{}, fmt.Errorf("workspace %s is gone", shownText(s, 20))
+	}
 	if w, ok := compositor.FindWorkspace(p.spaces, s); ok {
 		return w, nil
 	}
@@ -465,11 +513,12 @@ var Actions = []*ActionDef{
 			if err != nil {
 				return step{}, err
 			}
-			sum := i18n.G("Launch %s (%s)", app.Name, app.ID)
+			wsName := ""
 			if argStr(a, "workspace") != "" {
-				sum = i18n.G("Launch %s (%s) on workspace %s", app.Name, app.ID, ws.Name)
+				wsName = ws.Name
 			}
-			wait := p.launchWait
+			sum := launchWords(app, wsName)
+			wait, keep := p.launchWait, p.keepFocus
 			return step{Summary: sum, run: func(ctx context.Context) (any, error) {
 				if wait <= 0 {
 					// The person's own launch (the launcher, the command
@@ -483,7 +532,7 @@ var Actions = []*ActionDef{
 				}
 				// An agent's: wait for the window, keep it where the person
 				// is (or where the agent said), give its id back.
-				return p.c.launchPlaced(ctx, app, argv, ws, wait)
+				return p.c.launchPlaced(ctx, app, argv, ws, wait, keep)
 			}}, nil
 		},
 	},
@@ -620,19 +669,25 @@ var Actions = []*ActionDef{
 		},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
 			sum, body, urg := argStr(a, "summary"), argStr(a, "body"), argStr(a, "urgency")
+			if !p.plan {
+				// A single request's texts as pasted: carriage returns and
+				// tabs become line breaks and spaces (a plan takes its texts
+				// as they are, and refuses these).
+				sum, body = strings.TrimSpace(plainText(sum, true)), plainText(body, false)
+			}
 			if sum == "" || len(sum) > 200 || len(body) > 2000 {
 				return step{}, errors.New("summary is required (at most 200 characters), body at most 2000")
 			}
 			// The agent's words go on the sheet quoted, apart from the
 			// shell's (steptext.go): one line, nothing that fakes a step.
-			if why := textRefused("summary", sum, 200); why != "" {
+			if why := quoteRefused("summary", sum, 200); why != "" {
 				return step{}, errors.New(why)
 			}
 			bodyCheck := strings.ReplaceAll(body, "\n", " ")
 			if p.plan {
 				bodyCheck = body // a plan's texts hold no line breaks at all
 			}
-			if why := textRefused("body", bodyCheck, 2000); why != "" {
+			if why := quoteRefused("body", bodyCheck, 2000); why != "" {
 				return step{}, errors.New(why)
 			}
 			if urg == "" {
@@ -827,7 +882,19 @@ func planArrange(ctx context.Context, p *planner, a map[string]any) (step, error
 			rects[i] = compositor.Rect{X: area.X + (area.W-w)/2, Y: area.Y + (area.H-h)/2, W: w, H: h}
 		}
 	}
-	summary := i18n.G("Arrange %d windows of workspace %s: %s", n, ws.Name, layout)
+	// The windows it moves, by app, so the sheet says which.
+	var names []string
+	for i, w := range wins {
+		if i == 3 {
+			break
+		}
+		names = append(names, shownText(w.AppID, 30))
+	}
+	which := strings.Join(names, ", ")
+	if n > 3 {
+		which += " " + i18n.G("and %d more", n-3)
+	}
+	summary := i18n.G("Arrange %d windows of workspace %s (%s): %s", n, shownText(ws.Name, 30), which, layout)
 	return step{Summary: summary, run: func(ctx context.Context) (any, error) {
 		for i, w := range wins {
 			var err error
@@ -856,6 +923,7 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 	if err != nil {
 		return step{}, err
 	}
+	plan := p.plan
 	state := argStr(a, "state")
 	if !oneOf(state, windowStates...) {
 		return step{}, fmt.Errorf("state must be one of %s", strings.Join(windowStates, ", "))
@@ -903,6 +971,9 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 			}
 			if err := p.c.Comp.MoveResize(ctx, w.ID, pl.Before); err != nil {
 				return nil, err
+			}
+			if plan {
+				return nil, nil // a plan's placement leaves the keyboard where it is
 			}
 			return nil, p.c.Comp.Focus(ctx, w.ID)
 		}}, nil
@@ -989,6 +1060,11 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 		}
 		if err := p.c.Comp.MoveResize(ctx, w.ID, r); err != nil {
 			return nil, err
+		}
+		if plan {
+			// A plan's placement leaves the keyboard where it is (the
+			// person may be typing elsewhere while it runs).
+			return nil, nil
 		}
 		return nil, p.c.Comp.Focus(ctx, w.ID)
 	}}, nil

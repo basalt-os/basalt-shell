@@ -21,6 +21,25 @@ P() { runuser -u basalt -- env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 S
 
 [ "$(getenforce)" = Enforcing ] && echo "PASS SELinux enforcing" || { echo "FAIL SELinux is not enforcing"; fails=$((fails + 1)); }
 
+# The lab's window: a small GTK 4 program whose app id (lab-window) is not
+# its desktop id (a plan does not launch terminals).
+rpm -q python3-gobject gtk4 >/dev/null 2>&1 || dnf -y -q install python3-gobject gtk4 >/dev/null 2>&1
+cat >/usr/local/bin/lab-window <<'PY'
+#!/usr/bin/python3
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import GLib, Gio, Gtk
+GLib.set_prgname("lab-window")
+app = Gtk.Application(flags=Gio.ApplicationFlags.NON_UNIQUE)
+def activate(a):
+    w = Gtk.ApplicationWindow(application=a, title="lab-window")
+    w.set_default_size(420, 300)
+    w.set_child(Gtk.Label(label="lab window"))
+    w.present()
+app.connect("activate", activate)
+app.run(None)
+PY
+chmod 755 /usr/local/bin/lab-window
 # The lab's applications: like Google Chrome (desktop id
 # com.google.Chrome, windows with the app id google-chrome), and one that
 # never opens a window.
@@ -30,7 +49,7 @@ cat >"$apps/org.example.LabWindow.desktop" <<'D'
 [Desktop Entry]
 Type=Application
 Name=Lab Window
-Exec=foot --app-id=lab-window --title=lab-window
+Exec=/usr/local/bin/lab-window
 StartupWMClass=lab-window
 D
 cat >"$apps/org.example.NoWindow.desktop" <<'D'

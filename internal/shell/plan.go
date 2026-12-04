@@ -108,6 +108,9 @@ type planState struct {
 	launches map[int]launchPin
 	// shown: each window's label as the sheet showed it.
 	shown map[string]string
+	// expect: for each step, where the launched windows it names ("$N")
+	// are when it runs (the workspace id, as the earlier steps leave them).
+	expect map[int]map[int]string
 }
 
 // PlanStepResult is what became of one step of a plan.
@@ -119,6 +122,10 @@ type PlanStepResult struct {
 	Error   string `json:"error,omitempty"`
 	// Window: the window a launch opened (later steps name it "$N").
 	Window string `json:"window,omitempty"`
+	// ByApp: that window was found by its application, not by the
+	// launched program (an app that hands a launch to its running
+	// instance); a plan does not close such a window.
+	ByApp bool `json:"by_app,omitempty"`
 }
 
 // stepRef is the step a "$N" window reference names (0-based), or -1.
@@ -140,8 +147,14 @@ func placeholder(app apps.App, step int, ws compositor.Workspace) compositor.Win
 	return compositor.Window{ID: "$" + strconv.Itoa(step+1), AppID: app.Name, Workspace: ws.ID, Floating: true}
 }
 
-// wsRef is how a pinned step names a workspace.
+// wsRef is how a pinned step names a workspace: by its stable id ("#ID";
+// niri numbers workspaces by position, and the numbers change when one
+// empties), or by name or number for one that does not exist yet (sway
+// creates a numbered workspace on demand).
 func wsRef(ws compositor.Workspace) string {
+	if ws.ID != "" && !strings.HasPrefix(ws.ID, "new:") {
+		return "#" + ws.ID
+	}
 	if ws.Name != "" {
 		return ws.Name
 	}
@@ -217,7 +230,30 @@ func resolveApp(list []apps.App, ref string) (apps.App, error) {
 // pinStep fills a step's defaults and fixes what it refers to, against the
 // desktop as the plan's earlier steps leave it (p), so that the step acts
 // on what the sheet names and nothing is looked up when it runs.
-func (c *Core) pinStep(p *planner, ps *planState, i int, name string, a map[string]any) error {
+func (c *Core) pinStep(p *planner, ps *planState, i int, name string, a map[string]any, initial []compositor.Workspace) error {
+	// A workspace the agent names (a number, a name) is the one it saw when
+	// it asked, pinned by its id; its words are its number at that point of
+	// the plan (niri numbers again when one empties). One that is gone by
+	// then is refused; one that never existed is created on demand.
+	namedWS := func(ref any) (compositor.Workspace, error) {
+		s := strings.TrimSpace(fmt.Sprint(ref))
+		if !strings.HasPrefix(s, "#") {
+			if w0, ok := compositor.FindWorkspace(initial, s); ok {
+				for _, w := range p.spaces {
+					if w.ID == w0.ID {
+						return w, nil
+					}
+				}
+				if p.c.Comp.Name() != "niri" {
+					// sway creates a numbered or named workspace again on
+					// demand: pinned by its name.
+					return compositor.Workspace{Index: w0.Index, Name: w0.Name}, nil
+				}
+				return compositor.Workspace{}, fmt.Errorf("workspace %s is gone by this step (it was left empty)", shownText(s, 20))
+			}
+		}
+		return p.workspace(ref)
+	}
 	launchRef := func(ref any) error {
 		n := stepRef(ref)
 		if _, ok := ps.launches[n]; !ok || n >= i {
@@ -273,14 +309,14 @@ func (c *Core) pinStep(p *planner, ps *planState, i int, name string, a map[stri
 		if _, err := pinWindow(); err != nil {
 			return err
 		}
-		ws, err := p.workspace(a["workspace"])
+		ws, err := namedWS(a["workspace"])
 		if err != nil {
 			return err
 		}
 		a["workspace"] = wsRef(ws)
 		return nil
 	case "workspace.switch":
-		ws, err := p.workspace(a["workspace"])
+		ws, err := namedWS(a["workspace"])
 		if err != nil {
 			return err
 		}
@@ -290,7 +326,7 @@ func (c *Core) pinStep(p *planner, ps *planState, i int, name string, a map[stri
 		var ws compositor.Workspace
 		var err error
 		if ref := argStr(a, "workspace"); ref != "" {
-			ws, err = p.workspace(ref)
+			ws, err = namedWS(ref)
 		} else {
 			ws, err = focusedWS()
 		}
@@ -333,9 +369,12 @@ func (c *Core) pinStep(p *planner, ps *planState, i int, name string, a map[stri
 		if err != nil {
 			return err
 		}
+		if why := launchRefused(app); why != "" {
+			return errors.New(why)
+		}
 		var ws compositor.Workspace
 		if ref := argStr(a, "workspace"); ref != "" {
-			ws, err = p.workspace(ref)
+			ws, err = namedWS(ref)
 		} else {
 			ws, err = focusedWS()
 		}
@@ -359,9 +398,83 @@ func (c *Core) pinStep(p *planner, ps *planState, i int, name string, a map[stri
 	return fmt.Errorf("%s cannot be part of a plan", name)
 }
 
+// launchRefused says why a plan may not launch app, or "": terminals and
+// system tools, the apps an agent's input is refused into (inputguard.go):
+// a plan would put one under the person's keyboard.
+func launchRefused(app apps.App) string {
+	for _, k := range []string{app.ID, app.WMClass, execBase(app.Exec)} {
+		if k != "" && inputBlockedApp(k) != "" {
+			return fmt.Sprintf("%s is a terminal or a system tool; a plan does not launch one", app.ID)
+		}
+	}
+	for _, c := range app.Categories {
+		if c == "TerminalEmulator" {
+			return fmt.Sprintf("%s is a terminal; a plan does not launch one", app.ID)
+		}
+	}
+	return ""
+}
+
+// execBase is the program's file name in a desktop entry's Exec.
+func execBase(exec string) string {
+	for _, f := range strings.Fields(exec) {
+		f = strings.Trim(f, `"'`)
+		if f == "env" || strings.Contains(f, "=") {
+			continue
+		}
+		if i := strings.LastIndexByte(f, '/'); i >= 0 {
+			f = f[i+1:]
+		}
+		return f
+	}
+	return ""
+}
+
+// noop says why step a changes nothing on the plan's working desktop, or
+// "": such a step is refused (it would only make a window count as one the
+// plan acted on).
+func noop(p *planner, name string, a map[string]any) string {
+	w, _ := p.window(a["window"])
+	switch name {
+	case "window.set_floating":
+		if on, _ := argBool(a, "floating"); w.ID != "" && w.Floating == on {
+			return "the window is already so"
+		}
+	case "window.to_workspace":
+		if ws, err := p.workspace(a["workspace"]); err == nil && w.ID != "" && ws.ID != "" && w.Workspace == ws.ID {
+			return "the window is already on that workspace"
+		}
+	case "workspace.switch":
+		if ws, err := p.workspace(a["workspace"]); err == nil && ws.Focused {
+			return "that workspace is already shown"
+		}
+	case "window.move":
+		x, _ := argInt(a, "x")
+		y, _ := argInt(a, "y")
+		wd, _ := argInt(a, "width")
+		ht, _ := argInt(a, "height")
+		if w.ID != "" && w.Floating && w.Rect == (compositor.Rect{X: x, Y: y, W: wd, H: ht}) {
+			return "the window is already there"
+		}
+	case "window.set_state":
+		st := argStr(a, "state")
+		if w.ID != "" && !strings.HasPrefix(w.ID, "$") {
+			p.c.mu.Lock()
+			_, placed := p.c.placed[w.ID]
+			p.c.mu.Unlock()
+			if st == "normal" && w.State != "minimized" && !placed || st != "normal" && st != "grid" && w.State == st {
+				return "the window is already in that state"
+			}
+		}
+	}
+	return ""
+}
+
 // simulate leaves the plan's working desktop as step i would: a launch
 // adds its window, a switch moves the focus, a window moves to another
-// workspace or closes. Later steps are planned (and pinned) against it.
+// workspace or closes, floats or takes a place; a workspace left empty and
+// not shown goes away (sway and niri remove it; niri numbers the ones
+// after it again). Later steps are planned (and pinned) against it.
 func simulate(p *planner, ps *planState, i int, name string, a map[string]any) {
 	find := func(id string) int {
 		for k, w := range p.windows {
@@ -371,15 +484,32 @@ func simulate(p *planner, ps *planState, i int, name string, a map[string]any) {
 		}
 		return -1
 	}
+	k := find(argStr(a, "window"))
 	switch name {
 	case "app.launch":
 		l := ps.launches[i]
 		p.windows = append(p.windows, placeholder(l.App, i, l.WS))
 	case "workspace.switch":
 		ws, _ := p.workspace(a["workspace"])
-		for k := range p.spaces {
-			p.spaces[k].Focused = p.spaces[k].ID == ws.ID
+		left := ""
+		for _, sp := range p.spaces {
+			if sp.Focused {
+				left = sp.ID
+			}
 		}
+		if ws.ID == "" {
+			// A workspace created on demand.
+			ws.ID = "new:" + wsRef(ws)
+			p.spaces = append(p.spaces, ws)
+		}
+		for j := range p.spaces {
+			p.spaces[j].Focused = p.spaces[j].ID == ws.ID
+			if p.spaces[j].Output == ws.Output || p.spaces[j].ID == left {
+				p.spaces[j].Visible = p.spaces[j].ID == ws.ID
+			}
+		}
+		// The workspace left behind goes away when it is empty.
+		dropEmpty(p, left)
 	case "window.to_workspace":
 		ws, _ := p.workspace(a["workspace"])
 		if ws.ID == "" {
@@ -387,12 +517,70 @@ func simulate(p *planner, ps *planState, i int, name string, a map[string]any) {
 			ws.ID = "new:" + wsRef(ws)
 			p.spaces = append(p.spaces, ws)
 		}
-		if k := find(argStr(a, "window")); k >= 0 {
+		if k >= 0 {
+			from := p.windows[k].Workspace
 			p.windows[k].Workspace = ws.ID
+			dropEmpty(p, from)
 		}
 	case "window.close":
-		if k := find(argStr(a, "window")); k >= 0 {
+		if k >= 0 {
+			from := p.windows[k].Workspace
 			p.windows = append(p.windows[:k], p.windows[k+1:]...)
+			dropEmpty(p, from)
+		}
+	case "window.set_floating":
+		if k >= 0 {
+			p.windows[k].Floating, _ = argBool(a, "floating")
+		}
+	case "window.move":
+		if k >= 0 {
+			x, _ := argInt(a, "x")
+			y, _ := argInt(a, "y")
+			wd, _ := argInt(a, "width")
+			ht, _ := argInt(a, "height")
+			p.windows[k].Floating, p.windows[k].Rect = true, compositor.Rect{X: x, Y: y, W: wd, H: ht}
+		}
+	case "window.set_state":
+		if k >= 0 {
+			st := argStr(a, "state")
+			if st == "normal" {
+				st = ""
+			}
+			p.windows[k].State = st
+		}
+	}
+}
+
+// dropEmpty removes the workspace id from the plan's working desktop when
+// no window is left on it and it is not shown; on niri the workspaces
+// after it on the same output move up by one (their numbers change).
+func dropEmpty(p *planner, id string) {
+	at := -1
+	for j, s := range p.spaces {
+		if s.ID == id {
+			at = j
+		}
+	}
+	if at < 0 || p.spaces[at].Focused || p.spaces[at].Visible {
+		return
+	}
+	for _, w := range p.windows {
+		if w.Workspace == id {
+			return
+		}
+	}
+	gone := p.spaces[at]
+	p.spaces = append(p.spaces[:at], p.spaces[at+1:]...)
+	if p.c == nil || p.c.Comp.Name() != "niri" {
+		return
+	}
+	for j := range p.spaces {
+		s := &p.spaces[j]
+		if s.Output == gone.Output && s.Index > gone.Index {
+			if s.Name == strconv.Itoa(s.Index) {
+				s.Name = strconv.Itoa(s.Index - 1)
+			}
+			s.Index--
 		}
 	}
 }
@@ -413,13 +601,14 @@ func (c *Core) ProposePlan(ctx context.Context, m Meta, calls []Call) (*Proposal
 	}
 	p := c.planner(ctx)
 	p.meta, p.plan = m, true
-	ps := &planState{launches: map[int]launchPin{}, shown: map[string]string{}}
+	ps := &planState{launches: map[int]launchPin{}, shown: map[string]string{}, expect: map[int]map[int]string{}}
 	for _, w := range p.windows {
 		ps.shown[w.ID] = label(w)
 	}
 	pr := &Proposal{base: p.settings.Clone()}
-	// placed: windows this plan launched or placed (window.focus may
-	// name only those).
+	initial := append([]compositor.Workspace(nil), p.spaces...)
+	// placed: windows this plan launched (window.focus may name only
+	// those).
 	placed := map[string]bool{}
 	for i, call := range calls {
 		def, ok := ActionByName(call.Action)
@@ -440,17 +629,35 @@ func (c *Core) ProposePlan(ctx context.Context, m Meta, calls []Call) (*Proposal
 			return refuse(fmt.Errorf("step %d: %s", i+1, why))
 		}
 		p.strict = false
-		if err := c.pinStep(p, ps, i, def.Name, args); err != nil {
+		if err := c.pinStep(p, ps, i, def.Name, args, initial); err != nil {
 			return refuse(fmt.Errorf("step %d: %s: %w", i+1, def.Name, err))
 		}
 		if def.Name == "window.focus" {
 			// Taking the keyboard at a moment the agent picks: only at the
-			// end, and only for a window of the plan.
+			// end, and only for a window the plan itself launched.
 			if i != len(calls)-1 {
 				return refuse(fmt.Errorf("step %d: window.focus may only be the last step of a plan", i+1))
 			}
 			if !placed[argStr(args, "window")] {
-				return refuse(fmt.Errorf("step %d: window.focus may only name a window this plan launched or placed", i+1))
+				return refuse(fmt.Errorf("step %d: window.focus may only name a window this plan launched", i+1))
+			}
+		}
+		if why := noop(p, def.Name, args); why != "" {
+			return refuse(fmt.Errorf("step %d: %s changes nothing (%s)", i+1, def.Name, why))
+		}
+		// Where the launched windows this step names are when it runs.
+		refs := []any{args["window"]}
+		if list, ok := args["windows"].([]any); ok {
+			refs = append(refs, list...)
+		}
+		for _, ref := range refs {
+			if n := stepRef(ref); n >= 0 {
+				if w, err := p.window(ref); err == nil {
+					if ps.expect[i] == nil {
+						ps.expect[i] = map[int]string{}
+					}
+					ps.expect[i][n] = w.Workspace
+				}
 			}
 		}
 		p.strict = true
@@ -464,15 +671,8 @@ func (c *Core) ProposePlan(ctx context.Context, m Meta, calls []Call) (*Proposal
 		if st.end != nil {
 			pr.ends = append(pr.ends, st.end)
 		}
-		switch def.Name {
-		case "app.launch":
+		if def.Name == "app.launch" {
 			placed["$"+strconv.Itoa(i+1)] = true
-		case "window.move", "window.set_state", "window.to_workspace", "window.set_floating":
-			placed[argStr(args, "window")] = true
-		case "windows.arrange":
-			for _, id := range args["windows"].([]any) {
-				placed[fmt.Sprint(id)] = true
-			}
 		}
 		simulate(p, ps, i, def.Name, args)
 	}
@@ -619,7 +819,18 @@ func (c *Core) runPlan(ctx context.Context, pr *Proposal) ([]PlanStepResult, err
 	}()
 	ps := pr.plan
 	results := make([]PlanStepResult, len(ps.calls))
-	launched := map[int]compositor.Window{}
+	launched := map[int]launchedWin{}
+	// The window the person has the keyboard in: a window the plan
+	// launched does not keep it (it takes it when it maps, on sway and
+	// niri), unless the last step focuses it.
+	personFocus := ""
+	for _, w := range c.Refresh(ctx).Windows {
+		if w.Focused {
+			personFocus = w.ID
+		}
+	}
+	last := ps.calls[len(ps.calls)-1]
+	finalFocus := last.Action == "window.focus"
 	budget := planLaunchBudget
 	var failed error
 	for i, call := range ps.calls {
@@ -654,6 +865,9 @@ func (c *Core) runPlan(ctx context.Context, pr *Proposal) ([]PlanStepResult, err
 		}
 		_, _ = c.Audit.Append(actPlanStep, res.Status, pr.Actor, fmt.Sprintf("plan step %d: %s", i+1, res.Summary),
 			map[string]any{"proposal": pr.ID, "actor": pr.Actor, "step": i + 1, "status": res.Status, "error": res.Error})
+		if !(finalFocus && i == len(ps.calls)-1) {
+			c.keepPersonFocus(ctx, personFocus, launched)
+		}
 	}
 	for _, r := range results {
 		if r.Status == "skipped" {
@@ -666,7 +880,14 @@ func (c *Core) runPlan(ctx context.Context, pr *Proposal) ([]PlanStepResult, err
 
 // runStep plans step i again from its pinned values and runs it. It counts
 // as agent input: the shell UI's own actions are refused right after it.
-func (c *Core) runStep(ctx context.Context, pr *Proposal, i int, call Call, launched map[int]compositor.Window, budget time.Duration, res *PlanStepResult) error {
+// launchedWin is a launch step's window, and whether it was found only by
+// its application.
+type launchedWin struct {
+	compositor.Window
+	byApp bool
+}
+
+func (c *Core) runStep(ctx context.Context, pr *Proposal, i int, call Call, launched map[int]launchedWin, budget time.Duration, res *PlanStepResult) error {
 	ps := pr.plan
 	def, _ := ActionByName(call.Action)
 	p := c.planner(ctx)
@@ -686,15 +907,21 @@ func (c *Core) runStep(ctx context.Context, pr *Proposal, i int, call Call, laun
 		if !ok {
 			return compositor.Window{}, true, fmt.Errorf("the window of step %d did not appear", n+1)
 		}
+		if lw.byApp && call.Action == "window.close" {
+			// Found by its app, not by the launched program: it may be one
+			// the person opened meanwhile.
+			return compositor.Window{}, true, fmt.Errorf("the window of step %d was found by its application, not by the launched program; a plan does not close it", n+1)
+		}
 		for _, w := range p.windows {
 			if w.ID != lw.ID {
 				continue
 			}
 			l := ps.launches[n]
-			if l.WS.ID != "" && w.Workspace != l.WS.ID {
-				return compositor.Window{}, true, fmt.Errorf("the window of step %d is no longer on workspace %s", n+1, wsRef(l.WS))
+			if want := ps.expect[i][n]; want != "" && !strings.HasPrefix(want, "new:") && w.Workspace != want {
+				return compositor.Window{}, true, fmt.Errorf("the window of step %d is not on the workspace the plan put it on", n+1)
 			}
-			w.Shown = label(placeholder(l.App, n, l.WS))
+			ph := placeholder(l.App, n, l.WS)
+			w.Shown, w.AppID = label(ph), ph.AppID
 			return w, true, nil
 		}
 		return compositor.Window{}, true, fmt.Errorf("the window of step %d is gone", n+1)
@@ -709,6 +936,10 @@ func (c *Core) runStep(ctx context.Context, pr *Proposal, i int, call Call, laun
 			return errors.New("the plan's launches waited too long for their windows")
 		}
 		p.launchWait = min(launchWindowWait, budget)
+		// Its window does not take the keyboard from the person, unless
+		// the plan's last step focuses it (which the sheet says).
+		last := ps.calls[len(ps.calls)-1]
+		p.keepFocus = !(last.Action == "window.focus" && stepRef(last.Args["window"]) == i)
 	}
 	done := c.inputStart()
 	defer done()
@@ -731,11 +962,29 @@ func (c *Core) runStep(ctx context.Context, pr *Proposal, i int, call Call, laun
 			err = fmt.Errorf("no window of %s appeared", call.Args["app"])
 		}
 		if lr.Window.ID != "" {
-			launched[i] = lr.Window
-			res.Window = lr.Window.ID
+			launched[i] = launchedWin{Window: lr.Window, byApp: lr.ByApp}
+			res.Window, res.ByApp = lr.Window.ID, lr.ByApp
 		}
 	}
 	return err
+}
+
+// keepPersonFocus gives the keyboard back to the person's window when a
+// window the plan launched has it.
+func (c *Core) keepPersonFocus(ctx context.Context, person string, launched map[int]launchedWin) {
+	if person == "" || ctx.Err() != nil {
+		return
+	}
+	mine := map[string]bool{}
+	for _, l := range launched {
+		mine[l.ID] = true
+	}
+	for _, w := range c.Refresh(ctx).Windows {
+		if w.Focused && mine[w.ID] {
+			_ = c.Comp.Focus(ctx, person)
+			return
+		}
+	}
 }
 
 // appByID is the installed application with exactly this desktop id.
@@ -805,11 +1054,15 @@ var launchByAppGrace = 3 * time.Second
 // give no way to choose the workspace of a window started outside their
 // own exec (sway and niri place it on the focused workspace when it maps),
 // so the shell moves it after it maps.
-func (c *Core) launchPlaced(ctx context.Context, app apps.App, argv []string, ws compositor.Workspace, wait time.Duration) (launchResult, error) {
+func (c *Core) launchPlaced(ctx context.Context, app apps.App, argv []string, ws compositor.Workspace, wait time.Duration, keepFocus bool) (launchResult, error) {
 	res := launchResult{App: app.ID, Workspace: ws.Name}
 	before := map[string]bool{}
+	prev := ""
 	for _, w := range c.Refresh(ctx).Windows {
 		before[w.ID] = true
+		if w.Focused {
+			prev = w.ID
+		}
 	}
 	unit, err := c.launchUnit(ctx, app.ID, argv)
 	if err != nil {
@@ -847,20 +1100,37 @@ func (c *Core) launchPlaced(ctx context.Context, app apps.App, argv []string, ws
 		}
 		if got.ID != "" {
 			res.Window, res.WindowID = got, got.ID
+			if keepFocus && got.Focused && prev != "" && prev != got.ID {
+				// The new window took the keyboard when it mapped (sway and
+				// niri focus a new window on the focused workspace, and
+				// neither lets a program started outside their own exec
+				// map without it): it goes back to the window that had it.
+				if err := context.Cause(ctx); ctx.Err() != nil {
+					return res, err
+				}
+				_ = c.Comp.Focus(ctx, prev)
+			}
 			if ws.ID != "" && got.Workspace != ws.ID {
+				if ctx.Err() != nil {
+					return res, context.Cause(ctx)
+				}
 				if err := c.Comp.MoveToWorkspace(ctx, got.ID, ws); err != nil {
 					return res, err
 				}
 				res.Moved = true
 				// The focus only when the person is still on that
-				// workspace: never pull them back to it.
+				// workspace (never pull them back to it), and not for a
+				// plan's launch.
 				focused := ""
 				for _, s := range d.Workspaces {
 					if s.Focused {
 						focused = s.ID
 					}
 				}
-				if focused == ws.ID {
+				if focused == ws.ID && !keepFocus {
+					if ctx.Err() != nil {
+						return res, context.Cause(ctx)
+					}
 					_ = c.Comp.Focus(ctx, got.ID)
 				}
 				for _, w := range c.Refresh(ctx).Windows {

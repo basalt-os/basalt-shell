@@ -330,14 +330,25 @@ What a plan may hold:
   (the command bar, the launcher) or anything planned only from the
   person's words;
 - `window.focus` only as the last step, and only for a window the plan
-  itself launched or placed;
+  itself launched (the sheet says "Focus the new X window of step N");
+- no step that changes nothing (a window floated that already floats, a
+  workspace shown that is already shown): it is refused when the plan is
+  made;
+- no terminal or system tool as `app.launch` (the apps an agent's input is
+  refused into): a plan would put one under the person's keyboard;
 - at most 20 steps (they fit a 1080-line screen without scrolling); a
   confirmed plan runs for at most 90 seconds, and its launches wait for
   their windows 30 seconds in all;
 - no critical notification; an agent's texts (a notification's summary
   and body, window and workspace references) are refused when they hold
-  control characters, line breaks, bidirectional or zero-width
-  characters.
+  control characters, line breaks, invisible or blank characters (every
+  default-ignorable code point, fillers such as U+3164 or U+2800, spaces
+  other than the ordinary and the no-break one), a variation selector or
+  a zero-width joiner out of place (they stay between letters and inside
+  emoji), or more than two combining marks on one letter; a quoted text
+  may not start like a step number in any script ("7.", "７.", "⑦."). A
+  single request's pasted carriage returns and tabs become line breaks
+  and spaces.
 
 What the sheet shows is what runs:
 
@@ -345,9 +356,13 @@ What the sheet shows is what runs:
   it (a launch adds its window, a switch moves the focus, a window sent
   to another workspace is there), and every value that would otherwise be
   read when it runs is written into the step: the window's id (from a
-  title, an app id, a desktop id or "focused"), the workspace (an
-  arrangement or a launch without one: the focused one at that point of
-  the plan), the windows an arrangement places, the app's exact desktop
+  title, an app id, a desktop id or "focused"), the workspace by its
+  stable id (a number or name the agent gives is the workspace it saw when
+  it asked; the words show its number at that point of the plan, as niri
+  numbers workspaces again when one empties; one that is gone by then is
+  refused), an arrangement or a launch without a workspace: the focused one
+  at that point of the plan, the windows an arrangement places (named on
+  the sheet by app, three and "and N more"), the app's exact desktop
   entry (a name that matches several apps is refused), the size of a
   move, the notification's urgency, the page. A later step names the
   window an earlier launch opened as `$N` (N counts the steps from 1):
@@ -362,9 +377,18 @@ What the sheet shows is what runs:
   showed), else the step fails. `$N` is the window of the launched
   process (the systemd unit the launch runs in, from the process id the
   compositor reports); only when none appears in 3 seconds is a single
-  new window of the same app taken (an app that hands a launch to its
-  running instance), and several are refused. A launch whose window
-  never appears fails the plan;
+  window of the same app that did not exist before the launch taken (an
+  app that hands a launch to its running instance), the step's result
+  says so (`by_app`), and a plan does not close such a window (it may be
+  one the person opened meanwhile); several are refused. A launch whose
+  window never appears fails the plan. A launched window that takes the
+  keyboard when it maps (sway and niri focus a new window on the focused
+  workspace, and neither lets a program started outside their own exec
+  map without it) gives it back to the window that had it, unless the
+  plan's last step focuses it;
+- a launch's words name the exact desktop id first, then the entry's name
+  (cleaned and cut), and say "from your home folder" for an entry there
+  (any program of the person's can write one);
 - the steps are shown one per line, numbered, with the shell's words; an
   agent's text is shown apart, quoted, on a line of its own, a
   notification's body cut with a count of what is not shown; a step that
@@ -372,8 +396,12 @@ What the sheet shows is what runs:
   such characters and cut;
 - when the steps do not all fit, the list has a scroll bar, scrolls with
   the keyboard (Up, Down, Page Up, Page Down, Home, End) and says how
-  many steps are below, and Confirm takes no input until the list has
-  been shown to its end;
+  many steps are below (counted from where the rows are), and Confirm
+  takes no input until the list has been shown to its end. That is
+  decided for each request anew, only once its own list was laid out
+  (the rows are built again for every request) and from the scroll
+  position then; `shell/tests/qml` checks it under Quickshell, offscreen
+  (`make test-qml`);
 - the approval is bound to the plan's hash, which covers every pinned
   value, every word shown (steps, quoted texts) and each launch's
   program: `decide` carries the hash of the plan the sheet showed and the

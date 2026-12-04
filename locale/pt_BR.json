@@ -596,8 +596,8 @@
  "April": [
   "abril"
  ],
- "Arrange %d windows of workspace %s: %s": [
-  "Organizar %d janelas da área de trabalho %s: %s"
+ "Arrange %d windows of workspace %s (%s): %s": [
+  "Organizar %d janelas da área de trabalho %s (%s): %s"
  ],
  "Arrange the windows of a workspace: grid, columns, rows, cascade, center (floating placements), tile (hand them to the compositor's tiling) or float (all floating, cascaded).": [
   "Organiza as janelas de uma área de trabalho: grade, colunas, linhas, cascata, centralizar (posições flutuantes), lado a lado (entrega ao lado a lado do compositor) ou flutuar (todas flutuantes, em cascata)."
@@ -1848,11 +1848,17 @@
  "Later": [
   "Depois"
  ],
- "Launch %s (%s)": [
-  "Abrir %s (%s)"
+ "Launch %s (named \"%s\")": [
+  "Abrir %s (chamado \"%s\")"
  ],
- "Launch %s (%s) on workspace %s": [
-  "Abrir %s (%s) na área de trabalho %s"
+ "Launch %s (named \"%s\") on workspace %s": [
+  "Abrir %s (chamado \"%s\") na área de trabalho %s"
+ ],
+ "Launch %s (named \"%s\", from your home folder)": [
+  "Abrir %s (chamado \"%s\", da sua pasta pessoal)"
+ ],
+ "Launch %s (named \"%s\", from your home folder) on workspace %s": [
+  "Abrir %s (chamado \"%s\", da sua pasta pessoal) na área de trabalho %s"
  ],
  "Launch %s: %s": [
   "Abrir %s: %s"
@@ -4677,6 +4683,9 @@
  ],
  "and %1 more": [
   "e mais %1"
+ ],
+ "and %d more": [
+  "e mais %d"
  ],
  "arrange windows side by side": [
   "organize as janelas lado a lado"
