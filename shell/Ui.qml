@@ -48,6 +48,9 @@ Singleton {
     property bool dockFocus: false
     property var dockMenu: null
     property var dockStates: ({})
+    // Settings, Additional drivers as it shows now, for the lab
+    // (lab/drivers/page.sh): its view, the reason, the change it follows.
+    property string driversView: ""
     // The dock windows by screen (ipc dockIcons).
     property var dockWindows: ({})
 
@@ -398,6 +401,9 @@ Singleton {
             const r = it.mapToItem(null, 0, 0);
             return [r.x, r.y, it.width, it.height].map(v => Math.round(v)).join(" ");
         }
+        // For the lab: Settings, Additional drivers ("VIEW REASON BUSY
+        // install=shown|hidden").
+        function driversView(): string { return ui.driversView; }
         function surfaces(): string {
             return ["launcher", "commandbar", "quicksettings", "activity", "notifications", "settings", "power", "network"]
                 .filter(s => ui.isOpen(s)).concat(ui.windowMenu ? ["windowmenu"] : []).concat(ui.panelFocus ? ["panel"] : [])

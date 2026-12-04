@@ -55,6 +55,12 @@ ColumnLayout {
     readonly property string view: D.view(info, busy, done)
     readonly property string mok: D.mokPhase(pg, info ? info.mok_attempt : null, otp, mokQueued)
     readonly property bool mokStep: pg !== null && pg.state === "ready" && mok !== "not-needed"
+    // What the page shows, for the lab (Ui.driversView).
+    Binding {
+        target: Ui; property: "driversView"; when: ds.visible
+        value: [ds.view, ds.pg && ds.pg.reason ? ds.pg.reason : "-", ds.busy || "-",
+                "install=" + (ds.view === "ready" ? "shown" : "hidden")].join(" ")
+    }
     readonly property bool testingChannel: pg !== null && pg.channel === "basalt-nonfree-testing"
 
     function load() {
