@@ -107,7 +107,9 @@ wins() { tree | jq --arg a "$1" '[.. | objects | select(.app_id? == $a)] | lengt
 app_state() { basalt-shell ctl toplevels 2>/dev/null | jq -r --arg a "$1" '[.[] | select(.app_id == $a) | (.state // "normal")] | join(",")'; }
 ws_rect() { swaymsg -t get_workspaces -r | jq -r --arg o "${1:-HEADLESS-1}" '.[] | select(.output == $o and .visible) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"'; }
 out_rect() { swaymsg -t get_outputs -r | jq -r --arg o "$1" '.[] | select(.name == $o) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"'; }
-activity() { basalt-shell ctl activity '{"n":60}' 2>/dev/null; }
+# The person's activity log of the headless session, read as written:
+# agents (basalt-shell ctl) read a coarse view of other records.
+activity() { tail -n 60 "${BASALT_SHELL_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/basalt-shell-headless}/audit.jsonl" 2>/dev/null; }
 open_dock_page() {
   ui settingsPage dock >/dev/null; sleep 1.5
   check '[[ $(ui surfaces) == *"page:dock"* ]]' "Settings opens on Dock"

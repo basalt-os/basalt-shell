@@ -99,7 +99,9 @@ to_apply() {
   done
   [[ $(ui focused) == displays-reset ]] && k Right
 }
-activity() { basalt-shell ctl activity '{"n":40}' 2>/dev/null; }
+# The person's activity log of the headless session, read as written:
+# agents (basalt-shell ctl) read a coarse view of other records.
+activity() { tail -n 40 "${BASALT_SHELL_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/basalt-shell-headless}/audit.jsonl" 2>/dev/null; }
 open_page() {
   ui settingsPage displays >/dev/null; sleep 1.5
   check '[[ $(ui surfaces) == *"page:displays"* ]]' "Settings opens on Displays"

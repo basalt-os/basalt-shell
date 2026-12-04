@@ -161,8 +161,10 @@ check 'has "$swayconf" "grp:alt_shift_toggle,ctrl:nocaps"' "sway's start-up file
 shot 07-keys
 ind=$(basalt-shell ctl keyboard.indicator 2>/dev/null | tr -d ' \n')
 check '[[ $ind == *"\"labels\":[\"BR\",\"US\"]"* ]]' "the panel's indicator: BR, US ($ind)"
-check 'basalt-shell ctl activity "{\"n\":30}" 2>/dev/null | grep -q "keyboard settings"' "the changes are in the activity log"
-check '! basalt-shell ctl activity "{\"n\":30}" 2>/dev/null | grep -q "keyboard settings saved, not applied"' "sway took every change"
+# The person's activity log as written (agents read a coarse view).
+log="${BASALT_SHELL_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/basalt-shell-headless}/audit.jsonl"
+check 'tail -n 30 "$log" | grep -q "keyboard settings"' "the changes are in the activity log"
+check '! tail -n 30 "$log" | grep -q "keyboard settings saved, not applied"' "sway took every change"
 k ctrl+w; sleep 0.5
 
 echo "== A new session: the settings come back"
