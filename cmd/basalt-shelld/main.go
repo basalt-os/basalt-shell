@@ -145,6 +145,7 @@ func run(ctx context.Context) error {
 	// scales for monitors never configured; an administrator's kept
 	// layouts are also copied for the login screen.
 	core.GreeterCopy = os.Getenv("BASALT_SHELL_GREETER_COPY") != "0"
+	core.VocabularyApps = true
 	core.ApplyDisplays(ctx)
 	go core.Watch(ctx)
 	go core.WatchVoice(ctx)

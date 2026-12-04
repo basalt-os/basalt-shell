@@ -178,6 +178,7 @@ language = pt-BR          # auto, or a language tag; empty: the system's default
 model = ggml-base-q5_1    # an installed speech model; empty: the system's default
 push_to_talk = hold       # hold, or toggle (press to start and stop)
 auto_stop_silence = 2s    # toggle only: stop after this much quiet once you spoke; 0: never
+words = Ana Lima, Criciúma  # words to expect (Settings, Voice, Words to expect); at most 20
 
 [answers]
 language =                # empty: the speech language, then the session's language
@@ -498,6 +499,49 @@ prompt (it writes in the style of its prompt), and only its own tags
 ("[BLANK_AUDIO]") and sound notes ("(music)", "(risos)") are removed; a
 parenthesized aside the person said stays. How a long line wraps after
 Insert is the app's own setting (Mousepad's word wrap, for example).
+
+Names the recognizer does not know come out as common words: dictating
+"teste de voz do Basalt" gave "Teste de voz do Amazon." on a
+laptop in daily use, and "Bassalte" in the lab. Every utterance therefore starts the
+recognizer's prompt with a short vocabulary, before the names of the
+person's contacts: Basalt's own names (Basalt, Basalt OS, cotty), the
+person's words (Settings, Voice, Words to expect: up to 20, letters,
+digits, spaces, apostrophes, hyphens and periods), then the names of the
+installed applications (a name that is just its generic name, such as
+"Calculator", is left out), shortest first, within 160 bytes. It stays
+local, like the rest: the prompt goes only to whisper.cpp on this
+computer. A long prompt makes recognition worse, hence the limits;
+whisper.cpp keeps at most 224 tokens of it anyway.
+
+Measured in the lab (`lab/voice/vocabulary/`) with the recognizer of
+the basalt-voice package (whisper.cpp 1.9.4, `ggml-base-q5_1`, Silero
+VAD, dictation, 4 threads): twelve sentences, six in Brazilian
+Portuguese and six in English, each naming Basalt, Basalt OS, cotty or
+Slack, spoken by Piper voices (pt_BR-faber-medium, en_US-lessac-medium)
+at two speaking rates, each at its normal level and again 24 dB lower
+with a faint noise floor: 48 samples, each transcribed with the earlier
+prompt and with the vocabulary "Basalt, Basalt OS, cotty, Slack,
+Element, Firefox.":
+
+| Language | Level | Prompt | Target words right | Word error rate |
+|---|---|---|---|---|
+| pt-BR | normal | before | 2/16 | 37.4% |
+| pt-BR | normal | with the vocabulary | 8/16 | 23.6% |
+| pt-BR | 24 dB lower | before | 2/16 | 49.9% |
+| pt-BR | 24 dB lower | with the vocabulary | 8/16 | 31.3% |
+| English | normal | before | 5/16 | 21.2% |
+| English | normal | with the vocabulary | 12/16 | 10.7% |
+| English | 24 dB lower | before | 5/16 | 23.3% |
+| English | 24 dB lower | with the vocabulary | 11/16 | 14.3% |
+
+"Teste de voz do Basalt." now comes out right at both rates (before:
+"Bassalte", "basalte"). What still fails: "cotty" in Portuguese (the
+Portuguese voice says it the Portuguese way and the recognizer writes
+"cot", "coach"), and "Basalt OS" run together at the faster rate
+("Aprobazalt OS"). The samples are synthetic, from one voice per
+language; a real voice and a real microphone were not measured, so the
+gain there may be smaller. Lowering the level changed little: whisper.cpp
+normalizes the audio, and the faint noise floor is far below speech.
 
 Only one input method can be bound on a seat; with another one running
 (IBus, Fcitx) dictation is off and every utterance goes to the assistant.

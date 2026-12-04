@@ -107,6 +107,9 @@ type Core struct {
 	ConfigDir string
 	// ApplyApps pushes tokens to GTK/Qt/portals (off in tests).
 	ApplyApps bool
+	// VocabularyApps adds the installed applications' names to the speech
+	// recognizer's vocabulary (vocabulary.go; off in tests).
+	VocabularyApps bool
 	// ProposalTTL is how long a proposal waits for a decision.
 	ProposalTTL time.Duration
 	// Translator is the optional language model of the command bar.

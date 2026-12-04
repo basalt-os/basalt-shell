@@ -184,6 +184,9 @@
  "%q is not a file name I can use.": [
   "%q não é um nome de arquivo que eu possa usar."
  ],
+ "%q: use letters, digits, spaces, apostrophes, hyphens or periods, at most %d characters.": [
+  "%q: use letras, números, espaços, apóstrofos, hífens ou pontos, com no máximo %d caracteres."
+ ],
  "%s %d": [
   "%s de %d"
  ],
@@ -1268,6 +1271,9 @@
  "For everyone.": [
   "Para todo mundo."
  ],
+ "For example: Ana Lima, Criciúma": [
+  "Por exemplo: Ana Lima, Criciúma"
+ ],
  "For people who use those tools.": [
   "Para quem usa essas ferramentas."
  ],
@@ -1945,6 +1951,9 @@
  ],
  "Name for a new theme": [
   "Nome do novo tema"
+ ],
+ "Names and words the speech recognizer should know, separated by commas: people, products, places. Basalt's own names and your apps' names are already in. Keep the list short: a long one makes recognition worse.": [
+  "Nomes e palavras que o reconhecimento de fala deve conhecer, separados por vírgulas: pessoas, produtos, lugares. Os nomes do próprio Basalt e dos seus apps já estão incluídos. Mantenha a lista curta: uma lista longa piora o reconhecimento."
  ],
  "Needs Flatpak": [
   "Precisa do Flatpak"
@@ -2700,6 +2709,9 @@
  "Save to ~/Pictures/Screenshots": [
   "Salvar em ~/Pictures/Screenshots"
  ],
+ "Save words": [
+  "Salvar palavras"
+ ],
  "Saved": [
   "Salva"
  ],
@@ -2720,6 +2732,9 @@
  ],
  "Saved. The multilingual speech model %1 is used for %2.": [
   "Salvo. O modelo de fala multilíngue %1 será usado para %2."
+ ],
+ "Saved. The speech recognizer expects these words from your next request.": [
+  "Salvo. O reconhecimento de fala espera estas palavras a partir do seu próximo pedido."
  ],
  "Saved. Your keyboard changed at once.": [
   "Salvo. Seu teclado mudou na hora."
@@ -3920,6 +3935,9 @@
  "Until the time runs out it acts as you: it sees everything on your screens and can do anything you can do in the apps it types and clicks in, with your files, accounts and permissions. Terminals and system tools are refused to it. A frame shows while it is in control; stop it any time with the Stop button or Super+Shift+Escape. It cannot answer this kind of request for itself.": [
   "Até o tempo acabar ele age como você: vê tudo nas suas telas e pode fazer tudo o que você pode fazer nos apps em que digitar e clicar, com os seus arquivos, contas e permissões. Terminais e ferramentas do sistema são recusados a ele. Uma moldura aparece enquanto ele estiver no controle; pare a qualquer momento com o botão Parar ou Super+Shift+Escape. Ele não pode responder sozinho a este tipo de pedido."
  ],
+ "Up to %d words, please: a long list makes recognition worse.": [
+  "No máximo %d palavras: uma lista longa piora o reconhecimento."
+ ],
  "Update history": [
   "Histórico de atualizações"
  ],
@@ -4123,6 +4141,9 @@
  ],
  "Without a keypad: Super+Ctrl with 7 8 9, U I O, J K L (the keypad printed on many laptop keys); Super+Ctrl+M restores. The window menu has the grid too.": [
   "Sem teclado numérico: Super+Ctrl com 7 8 9, U I O, J K L (o teclado numérico impresso nas teclas de muitos notebooks); Super+Ctrl+M restaura. O menu da janela também tem a grade."
+ ],
+ "Words to expect": [
+  "Palavras esperadas"
  ],
  "Working on it": [
   "Trabalhando nisso"

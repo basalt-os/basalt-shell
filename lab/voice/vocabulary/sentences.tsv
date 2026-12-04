@@ -1,0 +1,13 @@
+# lang	targets (comma separated)	sentence
+pt	Basalt	Teste de voz do Basalt.
+pt	Basalt OS,cotty	Abra o Basalt OS e veja o cotty.
+pt	Basalt OS,cotty	O Basalt OS tem o cotty como terminal.
+pt	Slack	Mande a mensagem pelo Slack para a Ana.
+pt	Basalt	Instalei o Basalt ontem à noite.
+pt	cotty	Quero falar sobre o cotty amanhã.
+en	Basalt	Testing the Basalt voice.
+en	Basalt OS,cotty	Open cotty on Basalt OS.
+en	Basalt OS,cotty	Basalt OS ships cotty as its terminal.
+en	Slack	Send the message to Ana on Slack.
+en	Basalt	I installed Basalt last night.
+en	cotty	Let me tell you about cotty tomorrow.

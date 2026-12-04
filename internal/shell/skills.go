@@ -596,11 +596,21 @@ func nativeName(tag string) string {
 }
 
 // speechPrompt is the extra speech-recognition prompt of this utterance:
-// the names the person may say (contacts, senders of the granted
-// mailbox) and, for requests, the names of the installed themes (the lab
-// heard "lichen" as "like and" in English and "lixem" in Portuguese
-// without them).
+// the vocabulary first (Basalt's own names, the person's words, the
+// installed applications: vocabulary.go), then the names the person may
+// say (contacts, senders of the granted mailbox) and, for requests, the
+// names of the installed themes (the lab heard "lichen" as "like and" in
+// English and "lixem" in Portuguese without them).
 func (c *Core) speechPrompt(dictation bool) string {
+	vocab := ""
+	if v := c.vocabulary(); len(v) > 0 {
+		vocab = strings.Join(v, ", ") + "."
+	}
+	rest := c.speechPromptNames(dictation)
+	return strings.TrimSpace(vocab + " " + rest)
+}
+
+func (c *Core) speechPromptNames(dictation bool) string {
 	var names []string
 	if c.Skills != nil {
 		names = c.Skills.SpeechNames(24)

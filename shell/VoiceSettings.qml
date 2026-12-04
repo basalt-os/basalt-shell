@@ -300,6 +300,39 @@ ColumnLayout {
         }
     }
 
+    // Words to expect: the person's own names and products, added to the
+    // speech recognizer's short vocabulary (with Basalt's names and the
+    // installed apps'), so a name it does not know is not replaced by a
+    // common one ("Basalt" heard as "Amazon").
+    Section { title: Tr.t("Words to expect") }
+    Txt {
+        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted; role: "small"
+        text: Tr.t("Names and words the speech recognizer should know, separated by commas: people, products, places. Basalt's own names and your apps' names are already in. Keep the list short: a long one makes recognition worse.")
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Theme.s2
+        Field {
+            id: wordsField
+            Layout.fillWidth: true
+            e2e: "voice-words"
+            accessibleName: Tr.t("Words to expect")
+            placeholder: Tr.t("For example: Ana Lima, Criciúma")
+            text: vs.prefs && vs.prefs.words ? vs.prefs.words.join(", ") : ""
+            onAccepted: vs.saveWords()
+        }
+        Btn {
+            text: Tr.t("Save words"); variant: "outline"; focusable: true; e2e: "voice-words-save"
+            onClicked: vs.saveWords()
+        }
+    }
+    function saveWords() {
+        const seen = {};
+        const words = wordsField.text.split(",").map(w => w.trim().replace(/\s+/g, " "))
+            .filter(w => w !== "" && !seen[w.toLowerCase()] && (seen[w.toLowerCase()] = true));
+        save({ words: words }, Tr.t("Saved. The speech recognizer expects these words from your next request."));
+    }
+
     // Answer language.
     Section { title: Tr.t("Answer language") }
     Txt {
