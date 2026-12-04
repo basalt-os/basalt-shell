@@ -1408,8 +1408,11 @@ Locking never shows a blank screen. The shell UI locks the session
 through the compositor's session lock (ext-session-lock-v1, Quickshell's
 WlSessionLock; sway and niri): from the first frame every output shows
 the blurred wallpaper with the time and the date (shell/LockSurface.qml),
-and the output that had the focus also shows the card, in the login
-screen's look: the person's picture (AccountsService, else `~/.face`) or
+and the main display also shows the card, in the login screen's look
+(the same rule as the login screen: the display chosen in Settings,
+Displays, else the built-in panel in use, else the largest; the output
+that had the focus when the daemon does not answer). The other displays
+are dimmed and show the time and the date only: the person's picture (AccountsService, else `~/.face`) or
 initials, their name, and the password field with the keyboard already
 in it and its hint, "Type your password to unlock" ("Digite sua senha
 para desbloquear"). Under the field, one line says what the person
@@ -1455,21 +1458,52 @@ PersistentProperties, should a reload happen anyway.
 `basalt-lock` (Super+L, the power menu, swayidle on idle, before sleep
 and for `loginctl lock-session`) asks the running shell UI (`ipc call
 lock lock`), waits until the compositor confirms the lock (so the
-computer never sleeps unlocked) and leaves a small guard: if the shell
-UI stops while the screen is locked, the compositor keeps the session
-locked and swaylock takes the abandoned lock over, so the person can
-still unlock; the shell UI is started again after that. Without a
-running shell UI, swaylock locks at once: the theme's colors over the
-wallpaper, its indicator always visible (`--indicator-idle-visible`),
-the keyboard layout, Caps Lock and failed attempts shown. Each lock is
-written to the journal (`journalctl -t basalt-lock`).
+computer never sleeps unlocked) and leaves a small guard. If the shell
+UI stops while the screen is locked (a crash, or a restart to finish an
+update), the compositor keeps the session locked and shows a plain
+color; the guard waits for the shell UI to come back (its unit restarts
+it; after two seconds the guard starts it itself), asks it to lock, and
+the same lock screen is back, with the card and the field, still locked
+the whole time (the compositor lets a new locker take over an abandoned
+lock, and no step can unlock). Only when it does not take the lock over
+within ten seconds (`BASALT_LOCK_RELOCK_WAIT`), or stops again within a
+minute, swaylock takes the lock over, so the person can still unlock;
+the shell UI is started again after that. A shell UI that is starting
+when the lock is asked for (its unit restarting it) gets two seconds,
+then swaylock locks instead. Without a running shell UI, swaylock locks
+at once: the theme's colors over the wallpaper, its indicator always
+visible (`--indicator-idle-visible`), the keyboard layout, Caps Lock and
+failed attempts shown. Each lock is written to the journal (`journalctl
+-t basalt-lock`).
+
+Why the lock stays in the shell UI, and swaylock only as the last resort
+(decided after the first day of daily use, 2026-12): the screen the
+person found hard to read, a ring with only the keyboard layout under it
+and no name, field or hint, was swaylock. The shell's own lock screen had
+crashed with the rest of the UI (a dangling pointer in the notification
+center's model, fixed in the same release) or had been restarted for an
+update while locked, and the guard then handed the lock to swaylock for
+the rest of that lock. The shell's lock screen keeps every guarantee
+swaylock gives: it holds the lock through ext-session-lock-v1, so the
+compositor sends input to the lock surfaces only and keeps the session
+locked if the UI dies; the password goes to PAM in the UI process and is
+never logged or sent to the daemon; the daemon refuses agent input,
+agent screenshots, the screenshot tool and push to talk while the UI
+reports the lock or a locker program runs. Moving the lock into a
+separate locker process would not add a guarantee, and swaylock cannot
+show a name, a picture, a visible field or a sentence: its options set
+colors, the ring, the layout text and the background image only. So the
+change keeps the shell's lock screen in front in all but the rarest
+case (a UI that cannot start at all), and leaves swaylock's look as it
+was.
 
 Between the request and the first frame of the lock surfaces the
 compositor shows a plain black screen (sway and niri blank every output
 as soon as a session lock starts, before its surfaces arrive): about a
 quarter of a second in the lab VM, from `loginctl lock-session` to the
 clock and the field. If the shell UI dies, sway shows red and niri dark
-red for about a second until swaylock takes over.
+red until the restarted shell UI takes the lock over (the time the UI
+takes to start, a second or two on real hardware).
 
 ## Desktop shortcuts
 

@@ -7,10 +7,14 @@
 # (ext-session-lock-v1) and unlocks only when PAM accepts the person's
 # password. This script returns once the compositor confirms the lock
 # (swayidle -w waits for it before the computer sleeps), and leaves a
-# small guard behind: if the shell UI stops while the screen is locked
-# (the compositor keeps the session locked, showing nothing), swaylock
-# takes the lock over so the person can still unlock, then the shell UI
-# is started again.
+# small guard behind. If the shell UI stops while the screen is locked
+# (a crash, or a restart after an update), the compositor keeps the
+# session locked, showing only a plain color; the guard waits for the
+# shell UI to come back (its unit restarts it; the guard starts it when
+# nothing does) and hands it the lock, so the person sees the same lock
+# screen again. Only when it does not come back in time, or stops again
+# within a minute, swaylock takes the lock over so the person can still
+# unlock, then the shell UI is started again.
 #
 # Without a running shell UI (or one too old to lock), swaylock locks
 # instead, in the theme's colors, over the wallpaper, with its indicator
@@ -54,10 +58,12 @@ swaylock_run() {
     --text-color "$text" --layout-bg-color "${bg}cc" --layout-border-color 00000000 --layout-text-color "$text"
 }
 
-# shell_pid: the shell UI (Quickshell) on this Wayland display.
+# shell_pid: the shell UI (Quickshell) on this Wayland display, not a
+# short-lived `quickshell ipc` client.
 shell_pid() {
   local pid
   for pid in $(pgrep -u "$uid" -x quickshell; pgrep -u "$uid" -x qs); do
+    tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -qx ipc && continue
     if [ -z "${WAYLAND_DISPLAY:-}" ] ||
        tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qx "WAYLAND_DISPLAY=$WAYLAND_DISPLAY"; then
       echo "$pid"; return 0
@@ -68,27 +74,94 @@ shell_pid() {
 
 lock_state() { timeout 3 basalt-shell-ui ipc call lock state 2>/dev/null; }
 
+# How long the guard waits for a restarted shell UI to take the lock
+# over, in seconds (the compositor shows a plain color meanwhile).
+relock_wait=${BASALT_LOCK_RELOCK_WAIT:-10}
+
+# ui_unit: the shell UI runs as a user unit in this session.
+ui_unit() {
+  command -v systemctl >/dev/null 2>&1 &&
+    [ "$(systemctl --user show -p LoadState --value basalt-shell-ui.service 2>/dev/null)" = loaded ] &&
+    [ "$(systemctl --user show -p ActiveState --value basalt-shell-ui.service 2>/dev/null)" != inactive ]
+}
+
+# start_ui: start the shell UI again (its unit when there is one).
+start_ui() {
+  if ui_unit; then
+    systemctl --user reset-failed basalt-shell-ui.service 2>/dev/null
+    systemctl --user start basalt-shell-ui.service 2>/dev/null && return 0
+  fi
+  setsid -f basalt-shell-ui </dev/null >/dev/null 2>&1
+}
+
+# relock OLD: after shell UI OLD stopped while locked, wait for the next
+# one (started by its unit, or by this function after two seconds), ask it
+# to lock, and print its PID once the compositor confirms. The session is
+# locked the whole time: the compositor keeps an abandoned lock and lets a
+# new locker take it over; nothing here can unlock it.
+relock() {
+  local old=$1 pid="" started=0 i
+  for i in $(seq 1 $((relock_wait * 10))); do
+    pid=$(shell_pid) || pid=""
+    if [ -n "$pid" ] && [ "$pid" != "$old" ] &&
+       timeout 3 basalt-shell-ui ipc call lock lock >/dev/null 2>&1; then
+      break
+    fi
+    pid=""
+    if [ "$started" = 0 ] && [ "$i" -ge 20 ]; then
+      started=1
+      start_ui
+    fi
+    sleep 0.1
+  done
+  [ -n "$pid" ] || return 1
+  for _ in $(seq 1 50); do
+    if [ "$(lock_state)" = locked ]; then
+      echo "$pid"
+      return 0
+    fi
+    sleep 0.1
+  done
+  return 1
+}
+
 # guard PID: while the shell UI holds the lock, watch it; if it stops
-# before the person unlocked, swaylock takes the abandoned lock over. It
-# stops watching only when the shell UI itself says it is unlocked (the
-# state file says when to ask); a shell UI that is gone counts as locked.
+# before the person unlocked, the next shell UI takes the abandoned lock
+# over (relock), else swaylock does. It stops watching only when the shell
+# UI itself says it is unlocked (the state file says when to ask); a shell
+# UI that is gone counts as locked.
 guard() {
-  local pid=$1 st
+  local pid=$1 st new last=0 now
   exec 9>"$rt/basalt-lock.guard"
   flock -n 9 || exit 0
-  while [ -d "/proc/$pid" ]; do
-    st=""
-    read -r st <"$state" 2>/dev/null
-    if [ "$st" != locked ] && [ "$(lock_state)" = unlocked ]; then
-      exit 0
+  while :; do
+    while [ -d "/proc/$pid" ]; do
+      st=""
+      read -r st <"$state" 2>/dev/null
+      if [ "$st" != locked ] && [ "$(lock_state)" = unlocked ]; then
+        exit 0
+      fi
+      sleep 1
+    done
+    now=$(date +%s)
+    if [ "$last" -gt 0 ] && [ $((now - last)) -lt 60 ]; then
+      logger -t basalt-lock "the shell UI stopped again while the screen was locked: swaylock takes over" 2>/dev/null
+      break
     fi
-    sleep 1
+    last=$now
+    logger -t basalt-lock "the shell UI stopped while the screen was locked: waiting for it to come back" 2>/dev/null
+    if new=$(relock "$pid"); then
+      logger -t basalt-lock "the shell UI came back and took the lock over" 2>/dev/null
+      pid=$new
+      continue
+    fi
+    logger -t basalt-lock "the shell UI did not take the lock over in ${relock_wait}s: swaylock takes over" 2>/dev/null
+    break
   done
-  logger -t basalt-lock "the shell UI stopped while the screen was locked: swaylock takes over" 2>/dev/null
   # Until the person unlocks: no -f, swaylock returns after the unlock.
   swaylock_run
   printf 'unlocked\n' >"$state"
-  setsid -f basalt-shell-ui </dev/null >/dev/null 2>&1
+  shell_pid >/dev/null || start_ui
 }
 
 if [ "${1:-}" = --guard ]; then
@@ -100,6 +173,16 @@ fi
 # exited and waits to be reaped does not count).
 if pgrep -u "$uid" -x swaylock -r R,S,D >/dev/null; then
   exit 0
+fi
+
+# A shell UI that is starting (its unit restarting it after a crash or an
+# update): give it two seconds, not more (before sleep, swayidle waits for
+# this script and logind waits only a few seconds).
+if [ "${BASALT_LOCK_FALLBACK:-0}" != 1 ] && ! shell_pid >/dev/null && ui_unit; then
+  for _ in $(seq 1 20); do
+    shell_pid >/dev/null && timeout 1 basalt-shell-ui ipc call lock state >/dev/null 2>&1 && break
+    sleep 0.1
+  done
 fi
 
 # The shell's lock screen.

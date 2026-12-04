@@ -6,8 +6,8 @@ import Quickshell.Services.UPower
 import "lock.js" as L
 
 // One output of the lock screen, in the login screen's look: the
-// wallpaper, softly blurred, the time and the date, and on the output with
-// the keyboard the card with the person's picture and name, the password
+// wallpaper, softly blurred, the time and the date, and on the main
+// display (Lock.cardOutput) the card with the person's picture and name, the password
 // field (focused, with its hint), Caps Lock, what went wrong and the
 // keyboard layout. Everything is drawn in the first frame: no fade from
 // blank, so locking never looks like a frozen, empty screen.
@@ -71,6 +71,16 @@ WlSessionLockSurface {
         }
     }
 
+    // The other displays: darker, with the time and the date only, so the
+    // eye goes to the display with the card.
+    Rectangle {
+        anchors.fill: parent
+        visible: !surf.cardHere
+        color: "#000000"
+        opacity: surf.leaving ? 0 : 0.38
+        Behavior on opacity { NumberAnimation { duration: Theme.normal } }
+    }
+
     Item {
         id: ui
         anchors.fill: parent
@@ -106,6 +116,7 @@ WlSessionLockSurface {
 
         // ------------------------------------------------------------ top bar
         Row {
+            visible: surf.cardHere
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.margins: Theme.s6
