@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 	"os"
@@ -146,5 +147,28 @@ func TestOldAgentRecordsStayCoarse(t *testing.T) {
 	// The approval gate still names the agent by its label.
 	if n := agentName(ss.actor()); n != "mcp" {
 		t.Errorf("gate name %q", n)
+	}
+}
+
+// A control session belongs to the process that asked for it: a later
+// process that gets the same process id (another start time, so another
+// identity) cannot use it.
+func TestControlSessionBoundToIdentity(t *testing.T) {
+	c, fk, _ := newCore(t)
+	ctx := context.Background()
+	c.KeyCombo = func(context.Context, string) error { return nil }
+	if err := fk.Focus(ctx, "2"); err != nil {
+		t.Fatal(err)
+	}
+	first := &session{s: &Server{Core: c}, role: RoleAgent, pid: 6161, client: "mcp", ident: identityOf(6161, 1000), peer: Peer{Type: "basalt_agent_mcp_t"}}
+	reused := &session{s: &Server{Core: c}, role: RoleAgent, pid: 6161, client: "mcp", ident: identityOf(6161, 2000), peer: Peer{Type: "basalt_agent_mcp_t"}}
+	if _, err := c.startControl(first.meta("mcp", ""), 2, true, true, "a form"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Input(ctx, reused.meta("mcp", ""), InputRequest{Kind: "key", Keys: "ctrl+s"}); err == nil {
+		t.Fatal("a process with a reused id used the control session")
+	}
+	if _, err := c.Input(ctx, first.meta("mcp", ""), InputRequest{Kind: "key", Keys: "ctrl+s"}); err != nil {
+		t.Fatalf("the session's own process: %v", err)
 	}
 }
