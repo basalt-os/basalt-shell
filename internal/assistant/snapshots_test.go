@@ -156,6 +156,15 @@ func TestReadHelperSnapshotsForms(t *testing.T) {
 			t.Errorf("helper refused %v", a)
 		}
 	}
+	// dismiss: closes a proposal the person declined, and nothing else.
+	if out, err := exec.Command(helper, "dismiss", "p-a1b2c3").CombinedOutput(); err != nil || !strings.Contains(string(out), "ran ignore p-a1b2c3 --reason") {
+		t.Errorf("dismiss: %v %s", err, out)
+	}
+	for _, a := range [][]string{{"dismiss", "p-a1b2c3", "--yes"}, {"dismiss", "x"}, {"dismiss"}} {
+		if out, err := exec.Command(helper, a...).CombinedOutput(); err == nil {
+			t.Errorf("helper passed %v: %s", a, out)
+		}
+	}
 	for _, a := range [][]string{
 		{"snapshots", "page", "--json"}, {"snapshots", "rollback", "12"}, {"snapshots", "diff", "12"},
 		{"snapshots", "propose", "rollback", "12", "--json", "--yes"}, {"snapshots", "propose", "rollback", "12 13", "--json"},

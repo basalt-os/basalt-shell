@@ -119,6 +119,7 @@ ColumnLayout {
         case "driver": return Tr.t("Rolls back the NVIDIA driver");
         case "manual": return Tr.t("Taken by hand");
         case "running-transaction": return Tr.t("A package change is running");
+        case "unfinished": return Tr.t("A change that never finished");
         }
         return "";
     }
@@ -150,6 +151,20 @@ ColumnLayout {
             const mm = Object.assign({}, sp.changes);
             mm[key] = ok ? res : { error: sp.firstLine(String(res)) };
             sp.changes = mm; sp.changesRev++;
+        });
+    }
+
+    // Started read-only from the boot menu's snapshot: keep it. Not a
+    // proposal (the store is read-only then): the shell's sheet confirms,
+    // polkit asks for an administrator's password.
+    function keepBooted() {
+        status = Tr.t("Confirm the change on the sheet the shell shows."); statusError = false; busy = "keep";
+        Bus.call("settings.confirm", { kind: "snapshot-keep", id: String(info.booted_number) }, (ok, res) => {
+            busy = "";
+            const good = ok && res && res.ok;
+            statusError = !good;
+            status = good ? String(res.output || "") : (ok && res && res.declined ? Tr.t("Declined: nothing was changed.") : sp.firstLine(ok && res ? String(res.output || "") : String(res)));
+            load(false);
         });
     }
 
@@ -223,11 +238,12 @@ ColumnLayout {
         accent: Theme.warning
         property string e2e: "snapshots-booted"
         Para { text: Tr.t("This start uses snapshot %1 from the boot menu. It is read only: nothing you change now is kept.").arg(sp.info ? sp.info.booted_number : 0) }
-        Para { color: Theme.textMuted; text: Tr.t("Keep this state to make it the system again, or restart to go back to the system as it was.") }
+        Para { color: Theme.textMuted; text: Tr.t("Keep this state to make it the system again, or restart without keeping it to go back to the system as it was.") }
+        Para { color: Theme.textMuted; role: "small"; text: Tr.t("From a terminal it is: sudo basalt-rollback, then restart.") }
         Btn {
             text: Tr.t("Keep this state"); icon: "undo"; variant: "primary"; focusable: true; e2e: "snapshots-keep-booted"
             enabled: sp.busy === ""
-            onClicked: sp.change({ op: "rollback", snapshot: sp.info.booted_number }, "rollback")
+            onClicked: sp.keepBooted()
         }
     }
     Card {
@@ -235,6 +251,15 @@ ColumnLayout {
         accent: Theme.warning
         property string e2e: "snapshots-busy"
         Para { text: Tr.t("A software change is running. Rolling back and deleting wait until it ends.") }
+        Para { visible: !!sp.info && !!sp.info.busy_reason; color: Theme.textMuted; role: "small"; text: sp.info && sp.info.busy_reason ? sp.info.busy_reason : "" }
+    }
+
+    Card {
+        visible: sp.view === "list" && !!sp.info.unsupported
+        accent: Theme.warning
+        property string e2e: "snapshots-unsupported"
+        Para { text: Tr.t("Rolling back cannot work on this system's layout, so it is not offered. The list and deleting still work.") }
+        Para { color: Theme.textMuted; role: "small"; text: sp.info && sp.info.unsupported ? sp.info.unsupported : "" }
     }
 
     // Space and the page's actions.
@@ -268,13 +293,13 @@ ColumnLayout {
             spacing: Theme.s2
             Btn {
                 text: Tr.t("Take a snapshot now"); icon: "plus"; variant: "outline"; focusable: true; e2e: "snapshots-create"
-                enabled: sp.busy === "" && !(sp.info && sp.info.busy)
+                enabled: sp.busy === "" && S.changesOffered(sp.info)
                 active: sp.mode === "create"
                 onClicked: { sp.mode = sp.mode === "create" ? "" : "create"; if (sp.mode === "create") descField.input.forceActiveFocus(); }
             }
             Btn {
                 text: Tr.t("Clean up"); icon: "box"; variant: "outline"; focusable: true; e2e: "snapshots-cleanup"
-                enabled: sp.busy === "" && !(sp.info && sp.info.busy)
+                enabled: sp.busy === "" && !!sp.info && !sp.info.busy && !sp.info.read_only
                 active: sp.mode === "cleanup"
                 onClicked: sp.mode = sp.mode === "cleanup" ? "" : "cleanup"
             }
@@ -321,7 +346,8 @@ ColumnLayout {
                 : (err === "spaces" ? Tr.t("It cannot start or end with a space.")
                 : Tr.t("Use letters, numbers, spaces and common punctuation.")))
         }
-        Para { color: Theme.textMuted; role: "small"; text: Tr.t("A snapshot taken by hand stays until you delete it: a cleanup never removes it.") }
+        Para { color: Theme.textMuted; role: "small"; text: Tr.t("A snapshot taken by hand stays until you delete it: neither a cleanup nor snapper removes it.") }
+        Para { color: Theme.textMuted; role: "small"; text: sp.info ? Tr.t("%1 of %2 snapshots taken by hand.").arg(sp.info.manual || 0).arg(sp.info.manual_limit || 10) : "" }
         Flow {
             Layout.fillWidth: true
             spacing: Theme.s2
@@ -414,6 +440,9 @@ ColumnLayout {
         Bullet { text: Tr.t("Your files in /home are not touched, nor are other data volumes such as containers and databases.") }
         Bullet { text: Tr.t("The current state is kept as a snapshot, so you can undo the rollback from this page.") }
         Bullet { text: Tr.t("Software installed or updated after that snapshot is gone from the system once it restarts.") }
+        Bullet { text: Tr.t("/etc goes back too: passwords, users and groups, Wi-Fi and VPN connections, fstab and crypttab, the kernel command line.") }
+        Bullet { text: Tr.t("Databases, containers and other data volumes stay as they are now: data written by newer software may not work with the older software.") }
+        Bullet { text: Tr.t("The next screen names the kernel it starts with. When that snapshot has another SELinux policy, the data volumes are relabeled at the next start.") }
         Para {
             color: Theme.textMuted
             text: Tr.t("If the computer does not start afterwards: in the boot menu choose \"Basalt OS snapshots\", then a snapshot from before the rollback.")
@@ -449,7 +478,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s2
                 Btn {
-                    visible: S.selectable(sp.info, row.e)
+                    visible: !!sp.selected[row.e.number] || S.selectableWith(sp.info, sp.selected, row.e)
                     icon: sp.selected[row.e.number] ? "check" : ""
                     variant: "outline"; checkable: true; active: !!sp.selected[row.e.number]
                     accessibleRole: Accessible.CheckBox
@@ -480,6 +509,12 @@ ColumnLayout {
                         Tag { visible: !!row.e.booted; text: Tr.t("Started from the boot menu"); tone: Theme.warning }
                         Tag { visible: row.e.keep !== "" && row.e.keep !== undefined && !row.e.running && !row.e["default"]; text: Tr.t("Kept: %1").arg(sp.keepText(row.e.keep)); tone: Theme.textMuted }
                         Tag { visible: row.e.exclusive_bytes >= 0; text: sp.size(row.e.exclusive_bytes); tone: Theme.textMuted }
+                        Tag { visible: row.e.exclusive_bytes < 0 && row.e.kind === "manual"; text: Tr.t("Size not measured"); tone: Theme.textMuted }
+                        Tag {
+                            // The page's keep rules do not stop snapper's own number cleanup.
+                            visible: !!row.e.keep && row.e.auto_cleanup === "number" && !row.e.running && !row.e["default"] && !!sp.info.number_limit
+                            text: Tr.t("snapper removes it once more than %1 snapshots exist").arg(sp.info.number_limit || ""); tone: Theme.textMuted
+                        }
                     }
                 }
                 Btn {

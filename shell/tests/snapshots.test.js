@@ -33,7 +33,7 @@ test("the page's views", () => {
   assert.equal(S.reason({ available: false, reason: "no_snapper" }), "no_snapper");
   assert.equal(S.reason({ available: false }), "unreadable");
   assert.equal(S.view(page()), "list");
-  assert.equal(S.labView(page(), true, ""), "list entries=5 space=measured pending=no busy=no cleanup=2 refreshing=yes mode=-");
+  assert.equal(S.labView(page(), true, ""), "list entries=5 space=measured pending=no busy=no cleanup=2 refreshing=yes mode=- readonly=no unsupported=no");
   assert.equal(S.labView({ available: false, reason: "no_btrfs" }, false, ""), "unavailable no_btrfs");
 });
 
@@ -82,4 +82,27 @@ test("the summary of a package transaction", () => {
   assert.deepEqual(plain(S.summaryParts(page().entries[1])), { installed: 2, updated: 5, removed: 1, names: ["foo", "bar"] });
   assert.equal(S.summaryParts({ summary: { error: "rpm" } }), null);
   assert.equal(S.summaryParts({}), null);
+});
+
+test("the undo's and the driver's snapshots, and an unfinished change, are deleted alone", () => {
+  const p = page();
+  p.entries[3].role = "undo";
+  assert.equal(S.selectableWith(p, {}, p.entries[3]), true, "alone, it may be picked");
+  assert.equal(S.selectableWith(p, { 7: true }, p.entries[3]), false, "not with another");
+  assert.equal(S.selectableWith(p, { 2: true }, p.entries[1]), false, "nothing joins it");
+  const q = page();
+  q.entries[1].unfinished = true;
+  assert.equal(S.selectableWith(q, { 2: true }, q.entries[1]), false);
+  assert.equal(S.selectableWith(page(), { 2: true }, page().entries[1]), true, "ordinary entries mix");
+});
+
+test("a read-only start, an unsupported layout, a package change running: no rollback offered", () => {
+  for (const extra of [{ read_only: true, booted_number: 7 }, { unsupported: "/boot is part of the root" }, { busy: true }]) {
+    const p = Object.assign(page(), extra);
+    assert.equal(S.rollbackable(p, p.entries[3]), false, JSON.stringify(extra));
+    assert.equal(S.changesOffered(p), false);
+  }
+  const ro = Object.assign(page(), { read_only: true, booted_number: 7 });
+  assert.equal(S.selectable(ro, ro.entries[3]), false, "nothing deleted on a read-only start");
+  assert.match(S.labView(ro, false, ""), /readonly=7/);
 });

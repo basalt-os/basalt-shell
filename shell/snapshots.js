@@ -37,14 +37,38 @@ function sizesMeasured(info) {
 // started from the boot menu, or a transaction still running; nothing
 // while a package transaction runs.
 function selectable(info, e) {
-    if (!info || !e || info.busy === true) return false;
+    if (!info || !e || info.busy === true || info.read_only === true) return false;
     return !e.running && !e["default"] && !e.booted && e.keep !== "running-transaction";
+}
+
+// alone: an entry deleted only on its own (its own proposal, the sheet
+// says what it is for): the snapshot "Undo the last update" or the NVIDIA
+// driver's rollback needs, and a change that never finished.
+function alone(e) {
+    return !!e && (e.role === "undo" || e.role === "driver" || e.unfinished === true);
+}
+
+// selectableWith: selectable, given what is selected already (an entry
+// that goes alone is never mixed with others).
+function selectableWith(info, selected, e) {
+    if (!selectable(info, e)) return false;
+    const picked = entries(info).filter(x => selected && selected[x.number] && x.number !== e.number);
+    if (picked.length === 0) return true;
+    if (alone(e)) return false;
+    return !picked.some(alone);
+}
+
+// changesOffered: rollbacks and new snapshots are offered (not on a
+// read-only start from the boot menu, not on a layout rollbacks cannot
+// work on, not while a package change runs).
+function changesOffered(info) {
+    return !!info && info.read_only !== true && !info.unsupported && info.busy !== true;
 }
 
 // rollbackable: an entry the system may go back to. Not the one the next
 // start already uses, not while a transaction runs.
 function rollbackable(info, e) {
-    if (!info || !e || info.busy === true) return false;
+    if (!changesOffered(info) || !e) return false;
     if (e["default"] === true || e.unfinished === true) return false;
     return true;
 }
@@ -115,5 +139,6 @@ function labView(info, refreshing, mode) {
     return [v, "entries=" + e.length, "space=" + (info.space ? info.space.state : "-"),
             "pending=" + (info.rollback_pending ? "yes" : "no"), "busy=" + (info.busy ? "yes" : "no"),
             "cleanup=" + (info.cleanup && info.cleanup.snapshots ? info.cleanup.snapshots.length : 0),
-            "refreshing=" + (refreshing ? "yes" : "no"), "mode=" + (mode || "-")].join(" ");
+            "refreshing=" + (refreshing ? "yes" : "no"), "mode=" + (mode || "-"),
+            "readonly=" + (info.read_only ? info.booted_number : "no"), "unsupported=" + (info.unsupported ? "yes" : "no")].join(" ");
 }

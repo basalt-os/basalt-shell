@@ -87,6 +87,9 @@
  "%1 needs a password or a code to connect.": [
   "%1 precisa de uma senha ou de um código para conectar."
  ],
+ "%1 of %2 snapshots taken by hand.": [
+  "%1 de %2 snapshots tirados à mão."
+ ],
  "%1 on": [
   "%1 ligada",
   "%1 ligadas"
@@ -310,6 +313,12 @@
  ", ": [
   ", "
  ],
+ "/etc comes with it: passwords, users and groups, Wi-Fi and VPN connections, fstab and crypttab, the kernel command line. /home and the other data volumes stay as they are.": [
+  "O /etc vem junto: senhas, usuários e grupos, conexões Wi-Fi e VPN, fstab e crypttab, a linha de comando do kernel. O /home e os outros volumes de dados ficam como estão."
+ ],
+ "/etc goes back too: passwords, users and groups, Wi-Fi and VPN connections, fstab and crypttab, the kernel command line.": [
+  "O /etc também volta: senhas, usuários e grupos, conexões Wi-Fi e VPN, fstab e crypttab, a linha de comando do kernel."
+ ],
  "1 to 8": [
   "1 a 8"
  ],
@@ -324,6 +333,9 @@
  ],
  "A Wi-Fi password has 8 to 63 characters (or 64 hexadecimal digits), on one line.": [
   "Uma senha de Wi-Fi tem de 8 a 63 caracteres (ou 64 dígitos hexadecimais), em uma linha."
+ ],
+ "A change that never finished": [
+  "Uma mudança que nunca terminou"
  ],
  "A coming update of Basalt OS installs drivers such as NVIDIA's from this page. Until then the open drivers in use keep your hardware working, and nothing needs to be done.": [
   "Uma próxima atualização do Basalt OS instala drivers como o da NVIDIA por esta página. Até lá, os drivers abertos em uso mantêm o seu hardware funcionando, e não é preciso fazer nada."
@@ -388,8 +400,8 @@
  "A snapshot of the system is taken first. The driver is downloaded and installed, which takes a few minutes; then restart the computer to finish. Approving the install on the next screen accepts the NVIDIA Driver License Agreement shown on this page.": [
   "Um snapshot do sistema é tirado antes. O driver é baixado e instalado, o que leva alguns minutos; depois reinicie o computador para terminar. Aprovar a instalação na próxima tela aceita o Contrato de Licença do Driver NVIDIA mostrado nesta página."
  ],
- "A snapshot taken by hand stays until you delete it: a cleanup never removes it.": [
-  "Um snapshot tirado à mão fica até você apagá-lo: uma limpeza nunca o remove."
+ "A snapshot taken by hand stays until you delete it: neither a cleanup nor snapper removes it.": [
+  "Um snapshot tirado à mão fica até você apagá-lo: nem a limpeza nem o snapper o removem."
  ],
  "A software change is running. Rolling back and deleting wait until it ends.": [
   "Uma mudança de software está em andamento. Reverter e apagar esperam até ela terminar."
@@ -1191,6 +1203,12 @@
  "Dark": [
   "Escuro"
  ],
+ "Data volumes are not rolled back (databases, containers, logs, /home): data written by newer software may not work with the older software.": [
+  "Os volumes de dados não voltam (bancos de dados, contêineres, logs, /home): dados gravados por programas mais novos podem não funcionar com os programas mais antigos."
+ ],
+ "Databases, containers and other data volumes stay as they are now: data written by newer software may not work with the older software.": [
+  "Bancos de dados, contêineres e outros volumes de dados ficam como estão agora: dados gravados por programas mais novos podem não funcionar com os programas mais antigos."
+ ],
  "December": [
   "dezembro"
  ],
@@ -1566,6 +1584,9 @@
  "From %1, key %2": [
   "De %1, chave %2"
  ],
+ "From a terminal it is: sudo basalt-rollback, then restart.": [
+  "Pelo terminal: sudo basalt-rollback e depois reinicie."
+ ],
  "Full": [
   "Completo"
  ],
@@ -1923,6 +1944,9 @@
  "Keep link": [
   "Guardar link"
  ],
+ "Keep snapshot %d as the system": [
+  "Manter o snapshot %d como o sistema"
+ ],
  "Keep these display settings?": [
   "Manter estas configurações de tela?"
  ],
@@ -1932,8 +1956,11 @@
  "Keep this state": [
   "Manter este estado"
  ],
- "Keep this state to make it the system again, or restart to go back to the system as it was.": [
-  "Mantenha este estado para que ele volte a ser o sistema, ou reinicie para voltar ao sistema como estava."
+ "Keep this state to make it the system again, or restart without keeping it to go back to the system as it was.": [
+  "Mantenha este estado para que ele volte a ser o sistema, ou reinicie sem mantê-lo para voltar ao sistema como estava."
+ ],
+ "Keeping it makes it the system from the next start: a writable copy of it becomes the root, and the system as it was before stays as a snapshot.": [
+  "Mantê-lo faz dele o sistema a partir da próxima inicialização: uma cópia gravável dele vira a raiz, e o sistema como estava antes fica guardado como snapshot."
  ],
  "Kept by a rollback": [
   "Guardado por uma reversão"
@@ -3219,6 +3246,9 @@
  "Roll back to the snapshot?": [
   "Voltar ao snapshot?"
  ],
+ "Rolling back cannot work on this system's layout, so it is not offered. The list and deleting still work.": [
+  "Voltar o sistema não funciona na organização de discos deste sistema, por isso não é oferecido. A lista e apagar continuam funcionando."
+ ],
  "Rolling back to the snapshot": [
   "Voltando ao snapshot"
  ],
@@ -3513,6 +3543,9 @@
  "Since this snapshot: %1 installed, %2 removed, %3 in another version.": [
   "Desde este snapshot: %1 instalados, %2 removidos, %3 em outra versão."
  ],
+ "Size not measured": [
+  "Tamanho não medido"
+ ],
  "Sizes are not measured on this system: btrfs quotas are off. Deleting snapshots still frees space.": [
   "Os tamanhos não são medidos neste sistema: as cotas do btrfs estão desligadas. Apagar snapshots ainda libera espaço."
  ],
@@ -3551,6 +3584,15 @@
  ],
  "Snapshot %1 holds the system as it was before the install. Rolling back returns to it at the next start; your files in your home folder stay as they are.": [
   "O snapshot %1 guarda o sistema como estava antes da instalação. Voltar a ele vale a partir da próxima inicialização; os seus arquivos na pasta pessoal ficam como estão."
+ ],
+ "Snapshot %d is kept: restart to use it as the system.": [
+  "O snapshot %d foi mantido: reinicie para usá-lo como o sistema."
+ ],
+ "Snapshot %s is the NVIDIA driver's rollback snapshot: after this, the driver can no longer be rolled back to the system as it was before it.": [
+  "O snapshot %s é o snapshot de volta do driver NVIDIA: depois disto, não dá mais para voltar o driver ao sistema como estava antes dele."
+ ],
+ "Snapshot %s is the one Undo the last update needs: after this, the last update can no longer be undone.": [
+  "O snapshot %s é o que Desfazer a última atualização precisa: depois disto, a última atualização não pode mais ser desfeita."
  ],
  "Snapshots": [
   "Snapshots"
@@ -3831,6 +3873,9 @@
  "That request is over.": [
   "Esse pedido já terminou."
  ],
+ "That snapshot has another SELinux policy: the data volumes are relabeled at the next start, which can make it slower.": [
+  "Esse snapshot tem outra política do SELinux: os volumes de dados são reetiquetados na próxima inicialização, o que pode deixá-la mais lenta."
+ ],
  "That value cannot be used.": [
   "Esse valor não pode ser usado."
  ],
@@ -3947,6 +3992,9 @@
  ],
  "The computer restarts in %1 s.": [
   "O computador reinicia em %1 s."
+ ],
+ "The computer restarts into that snapshot with kernel %s, the newest kernel on /boot whose modules it has.": [
+  "O computador reinicia nesse snapshot com o kernel %s, o mais novo do /boot cujos módulos ele tem."
  ],
  "The computer restarts into that state. The rollback takes effect at the next start; until then nothing changes.": [
   "O computador reinicia nesse estado. A reversão vale na próxima inicialização; até lá nada muda."
@@ -4157,6 +4205,9 @@
  ],
  "The network it goes through was disconnected.": [
   "A rede por onde ela passa foi desconectada."
+ ],
+ "The next screen names the kernel it starts with. When that snapshot has another SELinux policy, the data volumes are relabeled at the next start.": [
+  "A próxima tela diz com qual kernel ele inicia. Quando esse snapshot tem outra política do SELinux, os volumes de dados são reetiquetados na próxima inicialização."
  ],
  "The page dictates what the assistant should say. Its summary was withheld; read the page yourself.": [
   "A página dita o que o assistente deve falar. O resumo foi retido; leia a página você mesmo."
@@ -4441,6 +4492,9 @@
  "This is a problem of Basalt OS's packages, not of this computer. Check again later.": [
   "Isto é um problema nos pacotes do Basalt OS, não neste computador. Verifique de novo mais tarde."
  ],
+ "This needs an administrator's password. Restart afterwards.": [
+  "Isto precisa da senha de um administrador. Reinicie depois."
+ ],
  "This page contains %s. I ignored it and did nothing it asked.": [
   "Esta página contém %s. Ignorei e não fiz nada do que ela pede."
  ],
@@ -4470,6 +4524,9 @@
  ],
  "This start uses snapshot %1 from the boot menu. It is read only: nothing you change now is kept.": [
   "Esta inicialização usa o snapshot %1 do menu de inicialização. Ele é só leitura: nada do que você mudar agora fica guardado."
+ ],
+ "This start uses snapshot %d from the boot menu, read only.": [
+  "Esta inicialização usa o snapshot %d do menu de inicialização, só leitura."
  ],
  "This system starts without a desktop: only the compute part is installed (CUDA, NVML, OpenCL, nvidia-smi), no display packages.": [
   "Este sistema inicia sem área de trabalho: só a parte de computação é instalada (CUDA, NVML, OpenCL, nvidia-smi), sem pacotes de tela."
@@ -5320,6 +5377,9 @@
  ],
  "snap %s right": [
   "encaixar %s à direita"
+ ],
+ "snapper removes it once more than %1 snapshots exist": [
+  "o snapper o remove quando houver mais de %1 snapshots"
  ],
  "spacing unit %g, gaps %g": [
   "unidade de espaço %g, vãos %g"

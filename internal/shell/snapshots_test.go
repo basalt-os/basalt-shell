@@ -111,3 +111,81 @@ func fmtJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+// The shell's sheet says, in the person's words, what a rollback does and
+// what a protected snapshot was for.
+func TestSnapshotSheetLines(t *testing.T) {
+	rb, _ := json.Marshal(map[string]any{"kind": "snapshot.rollback", "params": map[string]string{"snapshot": "4", "kernel": "6.19.10-300.fc44.x86_64", "relabel": "yes"}})
+	del, _ := json.Marshal(map[string]any{"kind": "snapshot.delete", "params": map[string]string{"snapshot": "7", "role": "undo"}})
+	lines := strings.Join(snapshotSheetLines(assistant.Proposal{Actions: []json.RawMessage{rb, del}}), "\n")
+	for _, w := range []string{"6.19.10-300.fc44.x86_64", "/etc goes back", "Data volumes are not rolled back", "SELinux", "Undo the last update"} {
+		if !strings.Contains(lines, w) {
+			t.Errorf("missing %q in %s", w, lines)
+		}
+	}
+}
+
+// Keeping the snapshot started from the boot menu: only the shell UI,
+// only that snapshot.
+func TestKeepBootedSnapshot(t *testing.T) {
+	c, _, dir := newCore(t)
+	cmd := filepath.Join(dir, "cmdline")
+	_ = os.WriteFile(cmd, []byte("BOOT_IMAGE=x ro basalt.snapshot=7\n"), 0o644)
+	old := cmdlineFile
+	cmdlineFile = cmd
+	defer func() { cmdlineFile = old }()
+	c.Assistant = &assistant.Bridge{Basalt: "/bin/true", Helper: filepath.Join(dir, "no-helper")}
+	ui := &session{role: RoleUI}
+	agent := &session{role: RoleAgent}
+	if _, err := c.snapshotsOp(context.Background(), agent, "snapshots.keep", json.RawMessage(`{"snapshot":7}`)); err == nil {
+		t.Error("an agent kept a snapshot")
+	}
+	if _, err := c.snapshotsOp(context.Background(), ui, "snapshots.keep", json.RawMessage(`{"snapshot":8}`)); err == nil {
+		t.Error("another snapshot than this start's")
+	}
+	res, err := c.snapshotsOp(context.Background(), ui, "snapshots.keep", json.RawMessage(`{"snapshot":7}`))
+	if err != nil || !strings.Contains(fmtJSON(res), "basalt-rollback") {
+		t.Errorf("without the assistant's unit the answer says how: %v %s", err, fmtJSON(res))
+	}
+	if _, err := c.settingsConfirm(context.Background(), "snapshot-keep", "8", ""); err == nil {
+		t.Error("the sheet was asked for another snapshot")
+	}
+}
+
+// Declined on the shell's sheet: the stored proposal is closed through the
+// read helper, never applied later.
+func TestDeclineDismissesTheProposal(t *testing.T) {
+	c, _, dir := newCore(t)
+	t.Setenv("BASALT_SHELL_STATE_DIR", filepath.Join(dir, "st"))
+	log := filepath.Join(dir, "helper.log")
+	helper := filepath.Join(dir, "assistant-read")
+	pkexec := filepath.Join(dir, "pkexec")
+	basaltPath := filepath.Join(dir, "basalt")
+	_ = os.WriteFile(helper, []byte("#!/bin/sh\necho \"$*\" >>"+log+"\n[ \"$1\" = dismiss ] && exit 0\nexec "+basaltPath+" \"$@\"\n"), 0o755)
+	_ = os.WriteFile(pkexec, []byte("#!/bin/sh\nexec \"$@\"\n"), 0o755)
+	basalt := filepath.Join(dir, "basalt")
+	_ = os.WriteFile(basalt, []byte("#!/bin/sh\ncase \"$*\" in\n  \"show p-a1b2c3 --json\") echo '{\"id\":\"p-a1b2c3\",\"title\":\"delete snapshot 4\",\"status\":\"pending\",\"actions\":[{\"kind\":\"snapshot.delete\",\"params\":{\"snapshot\":\"4\"}}]}' ;;\n  \"show p-a1b2c3\") echo '(without a prompt: sudo basalt apply p-a1b2c3 --yes --confirm 0a1b2c3d)' ;;\nesac\n"), 0o755)
+	c.Assistant = &assistant.Bridge{Basalt: basalt, Helper: helper, Pkexec: pkexec}
+	ch, cancel := c.Subscribe()
+	defer cancel()
+	c.setSettingsPID(os.Getpid())
+	go func() {
+		for ev := range ch {
+			if ev.Event == "settings-confirm" {
+				r := ev.Data.(*settingsReq)
+				_ = c.settingsConfirmed(r.ID, false, nil)
+			}
+		}
+	}()
+	res, err := c.settingsConfirm(context.Background(), "assistant", "p-a1b2c3", "")
+	if err != nil || !strings.Contains(fmtJSON(res), "declined") {
+		t.Fatalf("%v %s", err, fmtJSON(res))
+	}
+	for i := 0; i < 50; i++ {
+		if b, _ := os.ReadFile(log); strings.Contains(string(b), "dismiss p-a1b2c3") {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Error("the declined proposal was not closed")
+}

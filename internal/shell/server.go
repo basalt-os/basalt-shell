@@ -1171,7 +1171,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return p, nil
-	case "snapshots.state", "snapshots.changes", "snapshots.propose":
+	case "snapshots.state", "snapshots.changes", "snapshots.propose", "snapshots.keep":
 		// Settings, Snapshots (snapshots.go): the page in full for the
 		// person, a coarse summary for agents; changes only from the person.
 		return c.snapshotsOp(ctx, ss, req.Op, req.Args)

@@ -218,3 +218,40 @@ func (b *Bridge) SnapshotsPropose(ctx context.Context, r SnapshotRequest) (Propo
 	}
 	return b.stored(ctx, args)
 }
+
+// ErrNoKeepUnit: the system assistant is older than the unit that keeps
+// the snapshot started from the boot menu.
+var ErrNoKeepUnit = errors.New("this system cannot keep the snapshot from the desktop: run sudo basalt-rollback in a terminal, then restart")
+
+// KeepBooted makes the snapshot this computer started from (read only,
+// from the boot menu) the system from the next start: the assistant's unit
+// basalt-snapshot-keep.service, which asks for an administrator's password
+// (polkit, the shell's dialog). The proposal store is read-only on such a
+// start, so this is not a proposal.
+func (b *Bridge) KeepBooted(ctx context.Context) error {
+	const unit = "basalt-snapshot-keep.service"
+	if !unitInstalled(unit) {
+		return ErrNoKeepUnit
+	}
+	out, err := b.runFor(ctx, 15*time.Minute, []string{systemctl(), "start", unit})
+	if err != nil {
+		return fmt.Errorf("the snapshot was not kept: %s", strings.TrimSpace(out))
+	}
+	return nil
+}
+
+// Dismiss closes a stored proposal the person declined (basalt ignore,
+// through the read helper): a declined change is never applied later.
+func (b *Bridge) Dismiss(ctx context.Context, id string) error {
+	if !reID.MatchString(id) {
+		return errors.New("invalid proposal id")
+	}
+	if b.Pkexec == "" {
+		return errors.New("pkexec is not installed")
+	}
+	out, err := b.run(ctx, []string{b.Pkexec, b.Helper, "dismiss", id})
+	if err != nil {
+		return fmt.Errorf("%v: %s", err, strings.TrimSpace(out))
+	}
+	return nil
+}
