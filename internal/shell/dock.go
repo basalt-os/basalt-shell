@@ -411,13 +411,14 @@ func (c *Core) dockOp(ctx context.Context, op string, ui bool, actor string, raw
 	if ref == "" && a.Index != nil {
 		ref = strconv.Itoa(*a.Index)
 	}
-	switch op {
-	case "dock.set", "dock.pin", "dock.unpin", "dock.move":
-		// The person's own choices: not right after an agent typed into
-		// the session (the keyboard and displays settings do the same).
-		if c.recentInput() {
-			return nil, errors.New("a change right after agent input is not accepted; choose again")
-		}
+	// The person's own choices and actions: not right after an agent typed
+	// into the session (the keyboard and displays settings do the same).
+	// That covers the launches too: the compositor's Super+Alt+N bindings
+	// reach the daemon through the shell UI, so an agent in a control
+	// session pressing them would otherwise start an app recorded as the
+	// person's.
+	if err := c.refuseAfterInput(op); err != nil {
+		return nil, err
 	}
 	switch op {
 	case "dock.set":

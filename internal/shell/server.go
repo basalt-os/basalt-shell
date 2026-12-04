@@ -1100,6 +1100,14 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
 		}
+		// Leaving the grid is always allowed; a key that moves or resizes
+		// the window is not right after agent input (an agent in a control
+		// session could press it).
+		if a.Key != "end" && a.Key != "escape" {
+			if err := c.refuseAfterInput("grid.key"); err != nil {
+				return nil, err
+			}
+		}
 		return c.GridKey(ctx, a.Key)
 	case "grid.state":
 		return c.GridShown(), nil

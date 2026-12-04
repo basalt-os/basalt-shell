@@ -47,6 +47,8 @@ const (
 	actUIRoleRefused audit.Kind = "ui.role.refused"
 	// An operation reserved to the shell UI, refused to another connection.
 	actNotUI audit.Kind = "ui.only.refused"
+	// One of the shell UI's own operations refused right after agent input.
+	actAfterInput audit.Kind = "ui.after_input.refused"
 	// Agent control sessions, their screenshots and synthetic input.
 	actControl audit.Kind = "agent.control"
 	actCapture audit.Kind = "agent.capture"
@@ -120,6 +122,7 @@ var activityRules = map[audit.Kind]activityRule{
 	actGateRequest:   {Coarse: "a request of the person through the approval gate", Keep: []string{"decision"}},
 	actUIRoleRefused: {Own: true, Coarse: "the shell UI role refused to a connection"},
 	actNotUI:         {Own: true, Coarse: "an operation reserved to the shell UI refused", Keep: []string{"op"}},
+	actAfterInput:    {Coarse: "a shell UI action refused right after agent input", Keep: []string{"op"}},
 	actControl:       {Own: true, Coarse: "an agent control session", Keep: []string{"control"}},
 	actCapture:       {Own: true, Coarse: "a screenshot for an agent", Keep: []string{"control"}},
 	actInput:         {Own: true, Coarse: "synthetic input from an agent", Keep: []string{"control", "kind"}},

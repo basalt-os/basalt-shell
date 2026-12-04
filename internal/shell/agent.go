@@ -300,6 +300,18 @@ func (c *Core) recentInput() bool {
 	return !c.lastInput.IsZero() && time.Since(c.lastInput) < InputQuiet
 }
 
+// refuseAfterInput refuses one of the shell UI's own operations right
+// after agent input (InputQuiet): an agent in a control session can press
+// the keys the compositor forwards to the shell UI, and what they start
+// would be recorded as the person's. The refusal is audited.
+func (c *Core) refuseAfterInput(op string) error {
+	if !c.recentInput() {
+		return nil
+	}
+	_, _ = c.Audit.Append(actAfterInput, "refuse", "ui", op+" refused right after agent input", map[string]any{"op": op})
+	return errors.New("a change right after agent input is not accepted; choose again")
+}
+
 // controlFor returns the session of the agent process pid.
 func (c *Core) controlFor(pid int) *Control {
 	c.mu.Lock()

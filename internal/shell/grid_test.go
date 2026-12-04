@@ -371,3 +371,54 @@ func TestGridModeEndedAtDaemonStart(t *testing.T) {
 		t.Fatalf("calls %v", fk.Calls)
 	}
 }
+
+// The grid keys reach the daemon through the shell UI; right after agent
+// input (an agent in a control session pressing them) they do not move
+// or resize the window, and leaving the grid stays possible.
+func TestGridKeyAfterAgentInput(t *testing.T) {
+	c, fk, _ := newCore(t)
+	noDock(c)
+	fakeGridClock(t)
+	ctx := context.Background()
+	c.Refresh(ctx)
+	ui := netSession(c, RoleUI)
+	c.mu.Lock()
+	c.lastInput = time.Now()
+	c.mu.Unlock()
+	moves := func() int {
+		n := 0
+		for _, call := range fk.Calls {
+			if strings.HasPrefix(call, "move ") || strings.HasPrefix(call, "state ") {
+				n++
+			}
+		}
+		return n
+	}
+	before := moves()
+	for _, k := range []string{"7", "enter", "0", "add"} {
+		if _, err := netCall(ui, "grid.key", map[string]any{"key": k}); err == nil || !strings.Contains(err.Error(), "agent input") {
+			t.Errorf("grid key %s right after agent input: %v", k, err)
+		}
+	}
+	if moves() != before {
+		t.Fatalf("the window moved right after agent input: %v", fk.Calls)
+	}
+	for _, k := range []string{"escape", "end"} {
+		if _, err := netCall(ui, "grid.key", map[string]any{"key": k}); err != nil {
+			t.Errorf("leaving the grid with %s: %v", k, err)
+		}
+	}
+	if !strings.Contains(auditText(c), "grid.key refused right after agent input") {
+		t.Fatal("the refusal is not in the activity log")
+	}
+	// Once the input is old enough, the keys work again.
+	c.mu.Lock()
+	c.lastInput = time.Now().Add(-2 * InputQuiet)
+	c.mu.Unlock()
+	if _, err := netCall(ui, "grid.key", map[string]any{"key": "7"}); err != nil {
+		t.Fatal(err)
+	}
+	if moves() == before {
+		t.Fatal("the key did not move the window")
+	}
+}

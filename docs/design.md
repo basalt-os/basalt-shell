@@ -932,8 +932,11 @@ until the person changes them) and launch counts for the launcher's
 the pins and the settings, never the launch counts); `dock.set`,
 `dock.pin`, `dock.unpin` and `dock.move` only from the shell UI and not
 right after agent input; `dock.activate`, `dock.launch` and `dock.close`
-only from the shell UI, run as the typed actions the panel uses and
-written to the activity log. Changing pins is not an agent action: a
+only from the shell UI and not right after agent input either (the
+compositor's Super+Alt+N bindings reach the daemon through the shell UI,
+so an agent in a control session could press them), run as the typed
+actions the panel uses and written to the activity log. A refusal right
+after agent input is written there too. Changing pins is not an agent action: a
 typed action or an MCP tool for it would be a new design (CONTRIBUTING).
 
 ## The panel's displays and display names
@@ -1323,8 +1326,10 @@ or a drag from one cell to another).
 
 The sequence (package `internal/wingrid`, daemon `internal/shell/grid.go`):
 the keys go to the shell UI (`ipc call shell grid KEY`) and on to the
-daemon (`grid.key`, shell UI only), which keeps the first digit, the
-window and the time. A digit within 1.2 s of the last one extends; after
+daemon (`grid.key`, shell UI only; a key that moves or resizes the
+window is refused right after agent input, Escape and the end of the
+sequence never are), which keeps the first digit, the window and the
+time. A digit within 1.2 s of the last one extends; after
 that, or after the sequence ended, a digit starts again. While it lasts a
 light grid over that display shows the chosen cells (`GridOverlay.qml`;
 no input, no keyboard; it fades with the motion tokens, at once when
