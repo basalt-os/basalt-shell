@@ -172,6 +172,30 @@ dontaudit basalt_greeter_t basalt_greeter_tmpfs_t:file { execute execmod };
 # reload, and /usr is not to be watched.
 dontaudit basalt_greeter_t usr_t:{ file dir } watch;
 
+# The proprietary NVIDIA driver (basalt-nonfree, Settings, Additional
+# drivers). With it the greeter compositor and the login screen render
+# through the NVIDIA userspace (EGL, GBM): its libraries are lib_t, its
+# vendor files usr_t and etc_t, its shader cache goes under the greeter
+# cache, /proc/driver/nvidia is proc_t and the device in /sys is sysfs_t,
+# all granted above. What is new: the control and GPU nodes /dev/nvidiactl,
+# /dev/nvidia-modeset, /dev/nvidiaN, /dev/nvidia-uvm and /dev/nvidia-caps
+# (xserver_misc_device_t, as for xdm_t and the user session in Fedora
+# policy), and a look at /usr/bin/nvidia-modprobe (xserver_exec_t), which
+# the libraries stat before they open the nodes. The greeter may not run
+# it: it is setuid root and creates missing nodes, which needs capabilities
+# the login screen must not have; udev creates the nodes when the module
+# loads. Inside optional blocks, so the module still loads where these
+# types are not defined.
+optional_policy(`
+	dev_rw_xserver_misc(basalt_greeter_t)
+')
+optional_policy(`
+	gen_require(`
+		type xserver_exec_t;
+	')
+	allow basalt_greeter_t xserver_exec_t:file getattr;
+')
+
 optional_policy(`
 	accountsd_read_lib_files(basalt_greeter_t)
 ')
