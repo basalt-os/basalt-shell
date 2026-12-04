@@ -386,12 +386,16 @@ Singleton {
 
     Timer { id: helloRetry; interval: 3000; onTriggered: { sock.connected = false; sock.connected = true; } }
 
-    // Reconnect when the daemon restarts.
+    // Reconnect when the daemon restarts (basalt-shell-ui restart, or a
+    // crash its user unit brings back). The timer always runs and checks:
+    // a connection attempt the daemon refused (it was not listening yet)
+    // leaves the socket unconnected without a change of "connected", so a
+    // timer bound to that property stopped for good after the first try.
     Timer {
         interval: 1500
-        running: !sock.connected
+        running: true
         repeat: true
-        onTriggered: { sock.connected = false; sock.connected = true; }
+        onTriggered: if (!sock.connected) { sock.connected = false; sock.connected = true; }
     }
 
     // The gate may be installed, started or reconfigured while the shell runs.
