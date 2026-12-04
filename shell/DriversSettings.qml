@@ -64,6 +64,22 @@ ColumnLayout {
             if (ok) { info = res; }
             else { status = String(res); statusError = true; }
         });
+        resume();
+    }
+    // A change the assistant is still applying when the page opens: the
+    // shell restarted under it (the update notice's Restart, a crash),
+    // or the page was closed. The apply runs in the system, not in the
+    // shell, so the page shows its steps again and follows it to the end.
+    // An assistant without drivers progress answers an error: nothing.
+    property bool resumed: false
+    function resume() {
+        if (busy !== "") return;
+        Bus.call("drivers.progress", {}, (ok, res) => {
+            if (!ok || !res || !res.running || ds.busy !== "") return;
+            const k = D.changeKind(res.kind);
+            if (k === "") return;
+            ds.busy = k; ds.running = res; ds.resumed = true;
+        });
     }
     // Store a proposal; the sheet shows it.
     function propose(op, args, kind) {
@@ -136,6 +152,7 @@ ColumnLayout {
         case "packages-missing": return Tr.t("The %1 channel does not have everything the driver needs (missing: %2).").arg(ch).arg((pg.missing || []).join(", "));
         case "no-module": return Tr.t("There is no NVIDIA module yet for the kernel this computer runs (%1).").arg(pg.kernel);
         case "kernel-newer": return Tr.t("Kernel %1 is installed and newer than the kernel the driver follows (%2), so the install cannot go ahead now.").arg((pg.newer_kernels || []).join(", ")).arg(pg.follows || "");
+        case "assistant-old": return Tr.t("This computer's system assistant is older than this page, so the driver cannot be installed from here yet.");
         default: return Tr.t("Driver installation is not available on this computer yet: the driver channels are not published.");
         }
     }
@@ -148,6 +165,7 @@ ColumnLayout {
         case "check-network": return Tr.t("Check the internet connection, then check again.");
         case "report-packaging": return Tr.t("This is a problem of Basalt OS's packages, not of this computer. Check again later.");
         case "enable-testing": return Tr.t("Use the preview builds of the driver, below.");
+        case "update-assistant": return Tr.t("Install the system's updates (Settings, Updates and channels), then check again.");
         }
         return "";
     }
@@ -210,7 +228,16 @@ ColumnLayout {
     Timer {
         interval: 2000; repeat: true
         running: ds.visible && ds.busy !== ""
-        onTriggered: Bus.call("drivers.progress", {}, (ok, res) => { if (ok && res && res.running) ds.running = res; })
+        onTriggered: Bus.call("drivers.progress", {}, (ok, res) => {
+            if (ok && res && res.running) { ds.running = res; return; }
+            // A change picked up after a restart ended: this page has no
+            // answer of its own to wait for, so the assistant's report says
+            // what follows (the restart to finish, or why it failed).
+            if (ok && res && ds.resumed) {
+                ds.busy = ""; ds.running = null; ds.resumed = false;
+                ds.load();
+            }
+        })
     }
     // The trial start: the check runs after the login screen; look again.
     Timer {

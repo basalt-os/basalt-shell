@@ -13,6 +13,7 @@ const shell = path.join(__dirname, "..");
 const D = vm.createContext({});
 vm.runInContext(fs.readFileSync(path.join(shell, "drivers.js"), "utf8"), D);
 
+const plainArr = v => JSON.parse(JSON.stringify(v));
 const report = (page, extra) => Object.assign({ recommendation: {}, state: {}, secure_boot: {}, page: page }, extra || {});
 
 test("every page state of the assistant has its view", () => {
@@ -56,10 +57,18 @@ test("an assistant without the page block still maps", () => {
   assert.equal(D.pageOf(old({ action: "installed" }, { mode: "trial" })).state, "restart");
   assert.equal(D.pageOf(old({ action: "installed" }, { mode: "active" })).state, "active");
   assert.equal(D.pageOf(old({ action: "fallback" }, { reason: "x", snapshot: "4" })).remedies[0], "rollback");
-  const ready = D.pageOf(old({ action: "install", blockers: ["enroll"] }, {}, { efi: true, enabled: true }));
-  assert.equal(ready.state, "ready");
-  assert.equal(ready.can_install, false);
-  assert.equal(ready.mok, "needed");
+  // Install needs the page block's commands: an older assistant gets a
+  // plain reason and no Install button, never its own usage error.
+  for (const rec of [{ action: "install" }, { action: "install", blockers: ["enroll"] }]) {
+    const pg = D.pageOf(old(rec, {}, { efi: true, enabled: true }));
+    assert.equal(pg.state, "unavailable");
+    assert.equal(pg.reason, "assistant-old");
+    assert.equal(pg.can_install, false);
+    assert.deepEqual(plainArr(pg.remedies), ["update-assistant"]);
+    assert.equal(pg.mok, "needed");
+    assert.equal(D.view(old(rec), "", ""), "unavailable");
+    assert.equal(D.installEnabled(pg, true, ""), false);
+  }
   assert.equal(D.pageOf({ coming_soon: true }), null);
 });
 
@@ -85,4 +94,17 @@ test("the Secure Boot step", () => {
   assert.equal(D.mokPhase(pg("pending"), { result: "pending" }, "", false), "waiting");
   assert.equal(D.otpGroups("48219037"), "4821 9037");
   assert.equal(D.otpGroups(""), "");
+});
+
+test("a change still running after the shell restarted is picked up by its kind", () => {
+  assert.equal(D.changeKind("driver.install"), "install");
+  assert.equal(D.changeKind("driver.remove"), "remove");
+  assert.equal(D.changeKind("snapshot.rollback"), "rollback");
+  assert.equal(D.changeKind("mok.enroll"), "mok");
+  assert.equal(D.changeKind("repo.enable"), "channel");
+  assert.equal(D.changeKind("update.apply"), "");
+  assert.equal(D.changeKind(undefined), "");
+  // Picked up as install, the page shows the progress view with its steps.
+  assert.equal(D.view({ page: { state: "ready" } }, D.changeKind("driver.install"), ""), "applying");
+  assert.deepEqual(plainArr(D.stepStates("install", "packages", false)), ["done", "done", "done", "done", "now", "todo", "todo"]);
 });

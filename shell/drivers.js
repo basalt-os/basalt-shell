@@ -9,7 +9,8 @@
 
 // pageOf: the assistant's page block, or one made from the older report
 // fields (an assistant from before the page block: install, unavailable,
-// installed, fallback and nothing more).
+// installed, fallback and nothing more; such an assistant cannot install
+// from this page).
 function pageOf(info) {
     if (!info || info.coming_soon === true) return null;
     if (info.page && info.page.state) return info.page;
@@ -33,8 +34,12 @@ function pageOf(info) {
         pg.state = st.mode === "trial" ? "restart" : "active"; pg.snapshot = st.snapshot || "";
         break;
     case "install":
-        pg.state = "ready"; pg.can_install = !(rec.blockers && rec.blockers.length);
-        if (mok === "needed") pg.remedies = ["enroll-mok"];
+        // The page installs through commands that came with the page
+        // block (the license's checksum, the key, the steps); an
+        // assistant without it would refuse them with its own usage
+        // text. Say so plainly, with no Install button.
+        pg.state = "unavailable"; pg.reason = "assistant-old"; pg.can_install = false;
+        pg.remedies = ["update-assistant"];
         break;
     default: pg.state = "unsupported";
     }
@@ -122,4 +127,20 @@ function mokPhase(pg, attempt, otp, queued) {
 // on. The key may still wait for its confirmation (one restart does both).
 function installEnabled(pg, accepted, busy) {
     return !!pg && pg.state === "ready" && pg.can_install === true && accepted === true && !busy;
+}
+
+// changeKind: the page's name for a driver change the assistant reports
+// as running (basalt drivers progress: the action's kind), so the page
+// picks up a change still being applied after the shell restarted (an
+// update notice's Restart, basalt-shell-ui restart, a crash). "" for
+// anything else.
+function changeKind(actionKind) {
+    switch (String(actionKind || "")) {
+    case "driver.install": return "install";
+    case "driver.remove": return "remove";
+    case "snapshot.rollback": return "rollback";
+    case "mok.enroll": return "mok";
+    case "repo.enable": return "channel";
+    }
+    return "";
 }

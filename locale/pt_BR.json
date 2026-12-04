@@ -1526,6 +1526,9 @@
  "Install the security updates?": [
   "Instalar as atualizações de segurança?"
  ],
+ "Install the system's updates (Settings, Updates and channels), then check again.": [
+  "Instale as atualizações do sistema (Configurações, Atualizações e canais) e verifique de novo."
+ ],
  "Install the updates?": [
   "Instalar as atualizações?"
  ],
@@ -3645,6 +3648,9 @@
  ],
  "This computer has no Wi-Fi adapter that works.": [
   "Este computador não tem um adaptador Wi-Fi funcionando."
+ ],
+ "This computer's system assistant is older than this page, so the driver cannot be installed from here yet.": [
+  "O assistente do sistema deste computador é mais antigo que esta página, então o driver ainda não pode ser instalado por aqui."
  ],
  "This download offer is no longer open.": [
   "Esta oferta de download não está mais aberta."
