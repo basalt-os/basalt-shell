@@ -28,7 +28,7 @@ open_page() { ui close >/dev/null; ui settingsPage appearance >/dev/null; sleep 
 # The reports. A page block as basalt drivers --json --cached gives it
 # (basalt-os PR #29), on a laptop with an RTX 4060 Laptop GPU.
 mkdir -p /tmp/drv
-base='{"gpus":[{"vendor":"intel","name":"Intel UHD Graphics","driver":"i915"},{"vendor":"nvidia","name":"NVIDIA GeForce RTX 4060 Laptop GPU","driver":"nouveau","support":"supported","geforce":true}],
+base='{"gpus":[{"vendor":"intel","vendor_id":"8086","device_id":"a7a0","boot_vga":true,"name":"Intel UHD Graphics","driver":"i915"},{"vendor":"nvidia","vendor_id":"10de","device_id":"28e0","name":"NVIDIA GeForce RTX 4060 Laptop GPU","driver":"nouveau","support":"supported","geforce":true}],
 "recommendation":{"action":"install","version":"580.95.05","variant":"display","hybrid":true,"primary":"intel","packages":["nvidia-driver","kmod-nvidia-open","basalt-nvidia"],"kernel":"7.3.6-200.fc44.x86_64","channel":"basalt-nonfree"},
 "state":{},"secure_boot":{"efi":true,"enabled":true,"ca_enrolled":true},"license":{"sha256":"c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad","text":"NVIDIA Driver License Agreement (lab stand-in text)."},"docs":"https://example.org"}'
 mk() { echo "$base" | jq -c "$2" >"/tmp/drv/$1.json"; }
