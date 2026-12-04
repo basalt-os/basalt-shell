@@ -3,8 +3,8 @@
 // The rule of the shell: an application that can draw a proper title bar
 // with buttons (client-side decorations, CSD) draws it; the compositor
 // draws a themed title bar only for the rest (X11 apps on sway, tiled
-// windows). GTK 4 / libadwaita, GTK 3 headerbar apps, Firefox, Chromium
-// and Electron ask for CSD by themselves; the session makes every other
+// windows). GTK 4 / libadwaita, GTK 3 headerbar apps, Firefox and
+// Chromium ask for CSD by themselves; the session makes every other
 // GTK 3 window do so (GTK_CSD=1). Basalt's terminal, foot, draws its own
 // bar too, with the title and a close button (appearance.FootINI). Qt asks the
 // compositor for server-side decorations whenever the compositor offers
@@ -14,15 +14,11 @@
 // plugin Qt would draw its plain fallback frame, so the window keeps the
 // compositor's title bar.
 //
-// Electron is the other case. An Electron window with a frame (frame:
-// true, the default, as Slack, Element and most Electron apps use on
-// Linux) asks for server-side decorations whenever the compositor offers
-// them (xdg-decoration), and sway grants it: the window got sway's title
-// bar, which has no buttons. Told to decorate itself, Electron draws its
-// own title bar with the buttons, as it does on compositors without
-// server-side decorations. Chromium itself is left alone: it draws its
-// own bar by default and asks for server-side ones only when the person
-// turned on its "use system title bar" setting.
+// Electron windows with a frame (Slack, Element) ask for server-side
+// decorations whenever the compositor offers them and decide that once,
+// when the window is created: switched to client-side afterwards they
+// draw no title bar at all (tested with Element on sway 1.11), so the
+// shell leaves them with sway's bar, like X11 windows.
 package decor
 
 import (
@@ -96,43 +92,12 @@ func decorationsDisabled(root string, pid int) bool {
 	return false
 }
 
-// electronMarkers are files next to an Electron app's program: its
-// packed app (resources/app.asar), an unpacked one (resources/app), or
-// the generic electron runtime's default app. Chromium has none of them.
-var electronMarkers = []string{"resources/app.asar", "resources/app", "resources/default_app.asar"}
-
-// IsElectron reports whether process pid runs an Electron app, from the
-// directory of its program (seen through /proc/PID/root, so a Flatpak
-// app's own tree counts). root is "/" (tests use a fake tree, which is
-// then also the process's root).
-func IsElectron(root string, pid int) bool {
-	exe, err := os.Readlink(filepath.Join(root, "proc", strconv.Itoa(pid), "exe"))
-	if err != nil || !filepath.IsAbs(exe) {
-		return false
-	}
-	exe = strings.TrimSuffix(exe, " (deleted)")
-	procRoot := filepath.Join(root, "proc", strconv.Itoa(pid), "root")
-	if root != "/" {
-		procRoot = root
-	}
-	dir := filepath.Dir(exe)
-	for _, m := range electronMarkers {
-		if _, err := os.Stat(filepath.Join(procRoot, dir, m)); err == nil {
-			return true
-		}
-	}
-	return false
-}
-
 // WantClientSide reports whether the shell should ask the window of
 // process pid to draw its own decorations, and why. root is "/" (tests
 // use a fake tree).
 func WantClientSide(root string, pid int) (bool, string) {
 	if pid <= 0 {
 		return false, ""
-	}
-	if IsElectron(root, pid) {
-		return true, "electron"
 	}
 	qt := Toolkit(root, pid)
 	if qt == "" {

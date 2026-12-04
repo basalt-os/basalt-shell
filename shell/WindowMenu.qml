@@ -174,22 +174,22 @@ PanelWindow {
                 role: "small"
                 color: Theme.textMuted
             }
-            // An X11 app under sway: sway draws its title bar, which cannot
-            // hold buttons, and the app cannot draw its own (docs/design.md,
-            // Window decorations), plainly, where the buttons
-            // would be looked for.
+            // A window whose title bar sway draws (an X11 app, an Electron
+            // app with a frame, a tiled window): that bar cannot hold
+            // buttons (docs/design.md, Window decorations). Said plainly,
+            // where the buttons would be looked for.
             Txt {
-                visible: win.target !== null && win.target.xwayland === true && win.target.decoration === "server"
+                visible: win.target !== null && win.target.decoration === "server"
                 width: parent.width
                 leftPadding: Theme.s2
                 rightPadding: Theme.s2
                 bottomPadding: Theme.s1
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
-                text: Tr.t("This is an older (X11) app: its title bar has no buttons. Right-click the title bar for this menu, middle-click it to close.")
+                text: Tr.t("The desktop draws this window's title bar, and it has no buttons: right-click the title bar for this menu, middle-click it to close.")
                 role: "small"
                 color: Theme.textMuted
-                objectName: "e2e:window-menu-x11-hint"
+                objectName: "e2e:window-menu-bar-hint"
             }
 
             Repeater {

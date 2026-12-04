@@ -1090,18 +1090,18 @@ the theme's colors:
 
 - GTK 4 / libadwaita, GTK 3 headerbars, Firefox and Chromium ask for it
   themselves.
-- Electron: a window with a frame (the default, as in Slack and Element)
-  asks for server-side decorations whenever the compositor offers them,
-  and sway granted it: Slack and Element showed sway's bar, a title and
-  no buttons (seen on the first day of daily use, 2026-12, and
-  reproduced in the lab with Element from Flathub on sway 1.11). The
-  daemon recognizes an Electron app by its packed app next to its
-  program (`resources/app.asar`, `resources/app` or the runtime's
-  `default_app.asar`, looked up through `/proc/PID/root`, so Flatpak apps
-  count) and switches each new window to client-side, as it does for Qt:
-  Electron then draws its own title bar with minimize, maximize and
-  close. Chromium is left alone (it draws its own bar unless the person
-  turned on its "use system title bar" setting).
+- Electron is the exception: a window with a frame (the default, as in
+  Slack and Element) asks for server-side decorations whenever the
+  compositor offers them, so on sway it gets sway's bar, a title and no
+  buttons (seen on the first day of daily use, 2026-12, with Slack from
+  Flathub, and reproduced in the lab with Element from Flathub on sway
+  1.11). Electron decides this once, when the window is created: switched
+  to client-side afterwards (sway's `border csd`) it draws no title bar
+  at all, tested in the lab, which is worse than sway's bar. sway offers
+  server-side decorations to every client or to none, so the shell
+  leaves these windows with sway's bar and treats them like X11 windows
+  (below). Electron apps without a frame (VS Code with its custom title
+  bar, Discord) draw their own bar everywhere.
 - GTK 3 windows without a header bar (Mousepad, older apps): the session
   sets `GTK_CSD=1`, so GTK 3 draws its own title bar (adw-gtk3) instead
   of asking for the compositor's.
@@ -1121,7 +1121,7 @@ the theme's colors:
   too). The session sets `QT_WAYLAND_DECORATION=adwaita`.
 
 So every app Basalt installs (Files, Text Editor, Firefox) and
-every GTK, libadwaita, Qt, Electron or Chromium app draws its own title
+every GTK, libadwaita, Qt or Chromium app draws its own title
 bar with buttons. Apps show only the buttons the compositor honors
 (xdg_toplevel wm_capabilities, and GTK's button layout
 `org.gnome.desktop.wm.preferences button-layout`, which the daemon sets
@@ -1163,19 +1163,19 @@ client-decorated window as `csd` only while it floats; a new daemon
 (after a crash, or `basalt-shell-ui restart` to finish an update) used
 to give every window it did not know as `csd` a `border normal` with its
 first style, and to a maximized one when it was restored, which switched
-a tiled or just mapped Electron or Qt window to sway's bar for good (the
-lab reproduced it: tile Element, restart the shell, float it again).
-Before it sends `border normal` to a window of the desktop's own
-protocol, the adapter now asks the same rule (Electron, Qt with the
-Adwaita plugin) and sends `border csd` to those instead. X11 windows are
-never asked: they cannot draw a bar under sway.
+a tiled Qt window to sway's bar for good (the lab showed the same path
+with Element: tile it, restart the shell, float it, and its own small
+bar became sway's). Before it sends `border normal` to a window of the
+desktop's own protocol, the adapter now asks the same rule (Qt with the
+Adwaita plugin) and sends `border csd` to those instead.
 
-X11 apps under sway keep sway's bar, which cannot hold buttons. The
-window menu of such a window (right click on its title bar, Super+Alt+Space,
-or the panel entry) says so in one line: "This is an older (X11) app:
-its title bar has no buttons. Right-click the title bar for this menu,
-middle-click it to close." An Electron app started under X11 (with
-`--ozone-platform=x11`) is one of those.
+Where sway draws the bar (X11 apps, Electron apps with a frame, tiled
+windows) it cannot hold buttons. The window menu of such a window (right
+click on its title bar, Super+Alt+Space, or the panel entry) says so in
+one line: "The desktop draws this window's title bar, and it has no
+buttons: right-click the title bar for this menu, middle-click it to
+close." Close, maximize and minimize are in that menu, on the panel's
+window list and on keys.
 
 Why not draw buttons on sway's own title bars: sway has no buttons and
 no way to add them from a config (patching SwayFX is a separate
@@ -1188,13 +1188,13 @@ it would have to be kept apart from the app below. With client-side
 decorations for every toolkit that has them, sway's bar is left to foot,
 X11 apps and tiled windows, where the right click menu and middle click
 cover the same actions without any of those risks. Looked at again in
-2026-12 for X11 apps: drawing them only for the focused floating window
-(which sway raises, so it is on top) removes the stacking problem, but a
-drag still sends no event, so the buttons would lag behind until the
-next poll of the tree, and a poll fast enough to hide that costs a full
-tree read many times a second for as long as an X11 window has the
-focus. That is not robust enough for a release; the window menu's line
-above is what X11 apps get.
+2026-12 for X11 and Electron apps: drawing them only for the focused
+floating window (which sway raises, so it is on top) removes the
+stacking problem, but a drag still sends no event, so the buttons would
+lag behind until the next poll of the tree, and a poll fast enough to
+hide that costs a full tree read many times a second for as long as such
+a window has the focus. That is not robust enough for a release; the window menu's line
+above is what those windows get.
 
 Window states (`window.set_state`), the same everywhere: maximize and
 snap to a half are floating placements on the usable area, the output

@@ -3309,6 +3309,9 @@
  "The connection's settings could not be applied.": [
   "Não foi possível aplicar as configurações da conexão."
  ],
+ "The desktop draws this window's title bar, and it has no buttons: right-click the title bar for this menu, middle-click it to close.": [
+  "A barra de título desta janela é desenhada pela área de trabalho e não tem botões: clique com o botão direito nela para abrir este menu, ou com o botão do meio para fechar."
+ ],
  "The desktop, the assistant and the other parts made for Basalt OS.": [
   "A área de trabalho, o assistente e as outras partes feitas para o Basalt OS."
  ],
@@ -3693,9 +3696,6 @@
  ],
  "This is a problem of Basalt OS's packages, not of this computer. Check again later.": [
   "Isto é um problema nos pacotes do Basalt OS, não neste computador. Verifique de novo mais tarde."
- ],
- "This is an older (X11) app: its title bar has no buttons. Right-click the title bar for this menu, middle-click it to close.": [
-  "Este é um app mais antigo (X11): a barra de título dele não tem botões. Clique com o botão direito na barra de título para abrir este menu, ou com o botão do meio para fechar."
  ],
  "This page contains %s. I ignored it and did nothing it asked.": [
   "Esta página contém %s. Ignorei e não fiz nada do que ela pede."

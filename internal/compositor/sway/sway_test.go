@@ -183,8 +183,8 @@ func TestSwayAdapter(t *testing.T) {
 	_ = json.Valid
 }
 
-// A window that should draw its own title bar (Electron, Qt with the
-// Adwaita plugin) but that this daemon has not seen as client-decorated
+// A window that should draw its own title bar (Qt with the Adwaita
+// plugin) but that this daemon has not seen as client-decorated
 // (the shell restarted while it was tiled or maximized) is asked to draw
 // it: never `border normal`, which would give it sway's bar without
 // buttons. X11 windows are never asked.

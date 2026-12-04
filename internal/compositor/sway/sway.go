@@ -690,8 +690,8 @@ func (a *Adapter) SetFrame(_ context.Context, id string, on bool) error {
 }
 
 // ownBar reports whether window w should draw its own title bar by the
-// shell's rule (decor.WantClientSide: Electron, Qt with the Adwaita
-// plugin). X11 windows never can.
+// shell's rule (decor.WantClientSide: Qt with the Adwaita plugin). X11
+// windows never can.
 func (a *Adapter) ownBar(w compositor.Window) bool {
 	if w.XWayland || w.PID <= 0 || a.WantCSD == nil {
 		return false
@@ -788,8 +788,7 @@ func (a *Adapter) Unminimize(_ context.Context, id string) error {
 
 // decorate applies the decoration rule to a new window: a toolkit that
 // draws good client-side decorations but asks for server-side ones (Qt
-// with the Adwaita plugin, Electron with a frame) is switched to
-// client-side.
+// with the Adwaita plugin) is switched to client-side.
 func (a *Adapter) decorate(id int64, pid int, shell string) {
 	if shell != "xdg_shell" || a.WantCSD == nil {
 		return
