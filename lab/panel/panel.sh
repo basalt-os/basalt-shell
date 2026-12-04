@@ -348,8 +348,10 @@ ui close >/dev/null; sleep 0.8
 ui toggle launcher >/dev/null; sleep 1.5
 check "on HEADLESS-2 launcher" "Super+Space opens the launcher on the focused display, HEADLESS-2"
 ui close >/dev/null; sleep 0.8
-say "      names: displays page $(ctl displays.state | jq -c '[.displays[] | .label]'), panel choices $(ctl panel.state | jq -c '[.choices[] | .label]'), desktop outputs $(ctl desktop | jq -c '[.outputs[] | .label]')"
-check '[ "$(ctl displays.state | jq -c "[.displays[] | .label]")" = "$(ctl panel.state | jq -c "[.choices[] | .label]")" ] && [ "$(ctl panel.state | jq -c "[.choices[] | .label]")" = "$(ctl desktop | jq -c "[.outputs[] | .label]")" ]' "the Displays page, the panel's choice and the dock's displays use the same names"
+say "      names: displays page $(ctl displays.state | jq -c '[.displays[] | [.number, .label]]'), panel choices $(ctl panel.state | jq -c '[.choices[] | [.number, .label]]'), desktop outputs $(ctl desktop | jq -c '[.outputs[] | [.number, .label]]')"
+# The same names and the same numbers: the Displays page and the panel's
+# choice list by number, the desktop state carries each output's number.
+check '[ "$(ctl displays.state | jq -c "[.displays[] | [.number, .label]]")" = "$(ctl panel.state | jq -c "[.choices[] | [.number, .label]]")" ] && [ "$(ctl panel.state | jq -c "[.choices[] | [.number, .label]]")" = "$(ctl desktop | jq -c "[.outputs | sort_by(.number)[] | [.number, .label]]")" ]' "the Displays page, the panel's choice and the dock's displays use the same names and numbers"
 check '! ctl panel.set "{\"display\":\"HEADLESS-2\"}" >/dev/null' "an agent cannot move the panel"
 ui settingsPage appearance >/dev/null; sleep 2
 settings_scroll 12
