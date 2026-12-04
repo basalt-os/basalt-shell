@@ -43,6 +43,9 @@
   "%1 arquivo difere",
   "%1 arquivos diferem"
  ],
+ "%1 free of %2 on the system disk": [
+  "%1 livres de %2 no disco do sistema"
+ ],
  "%1 h left": [
   "falta %1 h",
   "faltam %1 h"
@@ -411,6 +414,9 @@
  ],
  "A switch on the computer turns Bluetooth off. Turn it on there first.": [
   "Uma chave do computador desliga o Bluetooth. Ligue por ela primeiro."
+ ],
+ "A whole older system (release %1)": [
+  "Um sistema antigo inteiro (versão %1)"
  ],
  "About": [
   "Sobre"
@@ -1319,6 +1325,9 @@
  "Distance from the screen edge": [
   "Distância da borda da tela"
  ],
+ "Do not install updates before restarting: they would be lost at the restart, and a new kernel could stop the rolled-back system from starting. Updates wait until then.": [
+  "Não instale atualizações antes de reiniciar: elas se perderiam ao reiniciar, e um kernel novo poderia impedir o sistema restaurado de iniciar. As atualizações esperam até lá."
+ ],
  "Do step 1 first: without the key, Secure Boot would refuse the driver.": [
   "Faça o passo 1 antes: sem a chave, o Secure Boot recusaria o driver."
  ],
@@ -1700,6 +1709,9 @@
  ],
  "Hold to talk": [
   "Segurar para falar"
+ ],
+ "Holds %1": [
+  "Ocupa %1"
  ],
  "How Super+V and the panel's microphone button open the microphone. Escape cancels without sending.": [
   "Como Super+V e o botão do microfone no painel abrem o microfone. Esc cancela sem enviar."
@@ -2200,6 +2212,18 @@
  "May": [
   "maio"
  ],
+ "Measure space": [
+  "Medir espaço"
+ ],
+ "Measured %1, in part: it stopped at its time limit.": [
+  "Medido em %1, em parte: parou no limite de tempo."
+ ],
+ "Measured %1.": [
+  "Medido em %1."
+ ],
+ "Measuring": [
+  "Medindo"
+ ],
  "Measuring the space each snapshot holds. The list works meanwhile.": [
   "Medindo o espaço que cada snapshot ocupa. A lista funciona enquanto isso."
  ],
@@ -2610,6 +2634,9 @@
  ],
  "Nothing yet": [
   "Nada por enquanto"
+ ],
+ "Notices from the system": [
+  "Avisos do sistema"
  ],
  "Notifications": [
   "Notificações"
@@ -3546,8 +3573,8 @@
  "Size not measured": [
   "Tamanho não medido"
  ],
- "Sizes are not measured on this system: btrfs quotas are off. Deleting snapshots still frees space.": [
-  "Os tamanhos não são medidos neste sistema: as cotas do btrfs estão desligadas. Apagar snapshots ainda libera espaço."
+ "Sizes are not measured on this system: btrfs quotas are off. Deleting snapshots still frees space. The first snapshot, the ones taken by hand and the ones Undo and the driver need are never deleted by a cleanup: Measure space tells what they hold.": [
+  "Os tamanhos não são medidos neste sistema: as cotas do btrfs estão desligadas. Apagar snapshots continua liberando espaço. O primeiro snapshot, os tirados à mão e os que Desfazer e o driver precisam nunca são apagados por uma limpeza: Medir espaço diz quanto eles ocupam."
  ],
  "Sizes are not measured yet.": [
   "Os tamanhos ainda não foram medidos."
@@ -4143,6 +4170,9 @@
  "The last attempt was refused. Check what you type and try again.": [
   "A última tentativa foi recusada. Confira o que digitou e tente de novo."
  ],
+ "The last update can no longer be undone: the snapshot taken before it was deleted.": [
+  "A última atualização não pode mais ser desfeita: o snapshot tirado antes dela foi apagado."
+ ],
  "The link must be an issue of github.com/basalt-os.": [
   "O link precisa ser de uma issue de github.com/basalt-os."
  ],
@@ -4341,8 +4371,8 @@
  "The system goes back to the snapshot taken just before the last update, at the next start. Your files in your home folder stay as they are.": [
   "O sistema volta ao snapshot feito logo antes da última atualização, no próximo início. Seus arquivos na pasta pessoal ficam como estão."
  ],
- "The system goes back to the snapshot when the computer restarts.": [
-  "O sistema volta ao snapshot quando o computador reiniciar."
+ "The system goes back to the snapshot when the computer restarts. Updates wait until then: installed now, they would be lost at the restart.": [
+  "O sistema volta ao snapshot quando o computador reiniciar. As atualizações esperam até lá: instaladas agora, elas se perderiam ao reiniciar."
  ],
  "The system runs from it": [
   "O sistema roda a partir dele"

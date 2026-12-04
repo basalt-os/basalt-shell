@@ -34,9 +34,10 @@ import (
 // snapRefresh coalesces the measures of the snapshots: one at a time, the
 // page told when it ends.
 type snapRefresh struct {
-	mu      sync.Mutex
-	running bool
-	last    time.Time
+	mu        sync.Mutex
+	running   bool
+	measuring bool
+	last      time.Time
 }
 
 var snapState snapRefresh
@@ -96,6 +97,37 @@ func (c *Core) startSnapshotsRefresh(force bool) bool {
 	return true
 }
 
+// startSnapshotsMeasure runs "Measure space" in the background (one at a
+// time) and sends the page that carries it (event "snapshots", with
+// "measured").
+func (c *Core) startSnapshotsMeasure() bool {
+	snapState.mu.Lock()
+	if snapState.measuring {
+		snapState.mu.Unlock()
+		return true
+	}
+	snapState.measuring = true
+	snapState.mu.Unlock()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+		defer cancel()
+		err := c.Assistant.SnapshotsMeasure(ctx)
+		var page json.RawMessage
+		if err == nil {
+			page, err = c.Assistant.SnapshotsPage(ctx)
+		}
+		snapState.mu.Lock()
+		snapState.measuring = false
+		snapState.mu.Unlock()
+		if err != nil {
+			c.sendSettings("snapshots", map[string]any{"error": err.Error(), "measured": false})
+			return
+		}
+		c.sendSettings("snapshots", map[string]any{"page": page, "measured": true})
+	}()
+	return true
+}
+
 // snapshotsOp handles snapshots.state, snapshots.changes and
 // snapshots.propose.
 func (c *Core) snapshotsOp(ctx context.Context, ss *session, op string, args json.RawMessage) (any, error) {
@@ -121,8 +153,12 @@ func (c *Core) snapshotsOp(ctx context.Context, ss *session, op string, args jso
 		}
 		var a struct {
 			Refresh bool `json:"refresh"`
+			Measure bool `json:"measure"`
 		}
 		_ = decode(args, &a)
+		if a.Measure {
+			return map[string]any{"page": raw, "measuring": c.startSnapshotsMeasure()}, nil
+		}
 		refreshing := c.startSnapshotsRefresh(a.Refresh)
 		return map[string]any{"page": raw, "refreshing": refreshing}, nil
 	case "snapshots.changes":

@@ -474,6 +474,10 @@ func (c *Core) settingsConfirm(ctx context.Context, kind, target, code string) (
 // settingsConfirmed is the shell UI's answer to a confirmation of the
 // Settings program: declined, or confirmed with the result of what the
 // shell UI then ran (the assistant's apply, the gate's approval).
+// dismissRetries are the waits before each try to close a declined
+// proposal (variable for tests).
+var dismissRetries = []time.Duration{0, 2 * time.Second, 10 * time.Second}
+
 func (c *Core) settingsConfirmed(id string, approve bool, result map[string]any) error {
 	return c.settingsAnswered(id, approve, false, result)
 }
@@ -525,15 +529,24 @@ func (c *Core) settingsAnswered(id string, approve, applying bool, result map[st
 	_, _ = c.Audit.Append(actSettingsConfirm, verb, "ui", "Settings request: "+r.Summary, data)
 	if !approve && r.Kind == "assistant" && c.Assistant != nil && c.Assistant.Available() {
 		// Declined: the stored proposal is closed, never applied later.
+		// A failure is tried again (the helper may be busy); a proposal that
+		// still cannot be closed is said in the audit log, and it expires on
+		// its own (the assistant's guard refuses it after its "until").
 		go func(id string) {
-			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-			defer cancel()
-			err := c.Assistant.Dismiss(ctx, id)
-			data := map[string]any{"assistant_proposal": id}
-			if err != nil {
-				data["error"] = err.Error()
+			var err error
+			for i, wait := range dismissRetries {
+				time.Sleep(wait)
+				ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+				err = c.Assistant.Dismiss(ctx, id)
+				cancel()
+				if err == nil {
+					_, _ = c.Audit.Append(actAssistant, "ignore", "ui", "declined in Settings: proposal closed",
+						map[string]any{"assistant_proposal": id, "tries": i + 1})
+					return
+				}
 			}
-			_, _ = c.Audit.Append(actAssistant, "ignore", "ui", "declined in Settings: proposal closed", data)
+			_, _ = c.Audit.Append(actAssistant, "ignore", "ui", "declined in Settings: the proposal could not be closed; it expires on its own",
+				map[string]any{"assistant_proposal": id, "error": err.Error(), "tries": len(dismissRetries)})
 		}(r.Target)
 	}
 	select {

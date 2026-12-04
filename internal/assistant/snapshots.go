@@ -40,7 +40,7 @@ func snapshotsReportUnit(instance string) (string, error) {
 }
 
 var (
-	reSnapInstance = regexp.MustCompile(`^(?:list|(?:packages|files)-[1-9][0-9]{0,6})$`)
+	reSnapInstance = regexp.MustCompile(`^(?:list|space|(?:packages|files)-[1-9][0-9]{0,6})$`)
 	reSnapNum      = regexp.MustCompile(`^[1-9][0-9]{0,6}$`)
 	// reSnapList: numbers of at most 7 digits, at most 200 of them (Go's
 	// regexp bounds nested repeats, so the count is checked by snapList).
@@ -100,6 +100,14 @@ func (b *Bridge) SnapshotsPage(ctx context.Context) (json.RawMessage, error) {
 func (b *Bridge) SnapshotsRefresh(ctx context.Context) error {
 	unit, _ := snapshotsReportUnit("list")
 	return b.startAndWait(ctx, unit, 10*time.Minute)
+}
+
+// SnapshotsMeasure runs the assistant's one bounded measurement of what the
+// kept snapshots hold (btrfs filesystem du, without turning quotas on) and
+// waits for it; the page report then carries it.
+func (b *Bridge) SnapshotsMeasure(ctx context.Context) error {
+	unit, _ := snapshotsReportUnit("space")
+	return b.startAndWait(ctx, unit, 12*time.Minute)
 }
 
 // SnapshotChanges is what differs between snapshot n and the system now:

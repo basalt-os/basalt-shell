@@ -33,7 +33,7 @@ test("the page's views", () => {
   assert.equal(S.reason({ available: false, reason: "no_snapper" }), "no_snapper");
   assert.equal(S.reason({ available: false }), "unreadable");
   assert.equal(S.view(page()), "list");
-  assert.equal(S.labView(page(), true, ""), "list entries=5 space=measured pending=no busy=no cleanup=2 refreshing=yes mode=- readonly=no unsupported=no");
+  assert.equal(S.labView(page(), true, ""), "list entries=5 space=measured pending=no busy=no cleanup=2 refreshing=yes mode=- readonly=no unsupported=no free=no measured=no notices=0");
   assert.equal(S.labView({ available: false, reason: "no_btrfs" }, false, ""), "unavailable no_btrfs");
 });
 
@@ -105,4 +105,11 @@ test("a read-only start, an unsupported layout, a package change running: no rol
   const ro = Object.assign(page(), { read_only: true, booted_number: 7 });
   assert.equal(S.selectable(ro, ro.entries[3]), false, "nothing deleted on a read-only start");
   assert.match(S.labView(ro, false, ""), /readonly=7/);
+});
+
+test("without quotas: free space, the last measure and the system's notices are shown", () => {
+  const p = page();
+  p.space = { state: "quota_off", total_bytes: 0, free_bytes: 3e9, size_bytes: 48e9, measured: { time: "2026-12-04T12:00:00Z", bytes: { 1: 7e9 } } };
+  p.notices = [{ time: "2026-12-04T12:00:00Z", text: "kernel 6.19.10 is the default now" }];
+  assert.match(S.labView(p, false, ""), /free=yes measured=yes notices=1/);
 });

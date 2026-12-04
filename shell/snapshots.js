@@ -140,5 +140,7 @@ function labView(info, refreshing, mode) {
             "pending=" + (info.rollback_pending ? "yes" : "no"), "busy=" + (info.busy ? "yes" : "no"),
             "cleanup=" + (info.cleanup && info.cleanup.snapshots ? info.cleanup.snapshots.length : 0),
             "refreshing=" + (refreshing ? "yes" : "no"), "mode=" + (mode || "-"),
-            "readonly=" + (info.read_only ? info.booted_number : "no"), "unsupported=" + (info.unsupported ? "yes" : "no")].join(" ");
+            "readonly=" + (info.read_only ? info.booted_number : "no"), "unsupported=" + (info.unsupported ? "yes" : "no"),
+            "free=" + (info.space && info.space.size_bytes > 0 ? "yes" : "no"), "measured=" + (info.space && info.space.measured ? "yes" : "no"),
+            "notices=" + (info.notices ? info.notices.length : 0)].join(" ");
 }

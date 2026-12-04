@@ -189,3 +189,44 @@ func TestDeclineDismissesTheProposal(t *testing.T) {
 	}
 	t.Error("the declined proposal was not closed")
 }
+
+// Closing a declined proposal that fails at first is tried again.
+func TestDeclineDismissRetries(t *testing.T) {
+	old := dismissRetries
+	dismissRetries = []time.Duration{0, 10 * time.Millisecond, 10 * time.Millisecond}
+	defer func() { dismissRetries = old }()
+	c, _, dir := newCore(t)
+	t.Setenv("BASALT_SHELL_STATE_DIR", filepath.Join(dir, "st"))
+	log := filepath.Join(dir, "helper.log")
+	count := filepath.Join(dir, "count")
+	helper := filepath.Join(dir, "assistant-read")
+	pkexec := filepath.Join(dir, "pkexec")
+	basalt := filepath.Join(dir, "basalt")
+	// The first dismiss fails (busy), the second works.
+	_ = os.WriteFile(helper, []byte("#!/bin/sh\necho \"$*\" >>"+log+"\nif [ \"$1\" = dismiss ]; then\n  if [ -e "+count+" ]; then exit 0; fi\n  : >"+count+"\n  echo busy >&2; exit 1\nfi\nexec "+basalt+" \"$@\"\n"), 0o755)
+	_ = os.WriteFile(pkexec, []byte("#!/bin/sh\nexec \"$@\"\n"), 0o755)
+	_ = os.WriteFile(basalt, []byte("#!/bin/sh\ncase \"$*\" in\n  \"show p-a1b2c3 --json\") echo '{\"id\":\"p-a1b2c3\",\"title\":\"take a snapshot of the system now: x\",\"status\":\"pending\",\"actions\":[{\"kind\":\"snapshot.create\",\"params\":{\"description\":\"x\"}}]}' ;;\n  \"show p-a1b2c3\") echo '(without a prompt: sudo basalt apply p-a1b2c3 --yes --confirm 0a1b2c3d)' ;;\nesac\n"), 0o755)
+	c.Assistant = &assistant.Bridge{Basalt: basalt, Helper: helper, Pkexec: pkexec}
+	ch, cancel := c.Subscribe()
+	defer cancel()
+	c.setSettingsPID(os.Getpid())
+	go func() {
+		for ev := range ch {
+			if ev.Event == "settings-confirm" {
+				r := ev.Data.(*settingsReq)
+				_ = c.settingsConfirmed(r.ID, false, nil)
+			}
+		}
+	}()
+	if _, err := c.settingsConfirm(context.Background(), "assistant", "p-a1b2c3", ""); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 100; i++ {
+		if b, _ := os.ReadFile(log); strings.Count(string(b), "dismiss p-a1b2c3") >= 2 {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	b, _ := os.ReadFile(log)
+	t.Errorf("not tried again: %s", b)
+}

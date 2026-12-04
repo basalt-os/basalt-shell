@@ -48,6 +48,16 @@ ColumnLayout {
         value: S.labView(sp.info, sp.refreshing, sp.mode) + " busy-change=" + (sp.busy || "-")
     }
 
+    property bool measuring: false
+    // Measure space: one bounded measurement of the kept snapshots by the
+    // assistant's unit (quotas stay off); the page comes back as an event.
+    function measure() {
+        measuring = true;
+        Bus.call("snapshots.state", { measure: true }, (ok, res) => {
+            if (!ok) { measuring = false; status = sp.firstLine(String(res)); statusError = true; }
+        });
+    }
+
     function load(refresh) {
         loading = true;
         Bus.call("snapshots.state", { refresh: !!refresh }, (ok, res) => {
@@ -65,6 +75,7 @@ ColumnLayout {
         function onEvent(name, data) {
             if (name !== "snapshots" || !data) return;
             sp.refreshing = !!data.refreshing;
+            if (data.measured !== undefined) sp.measuring = false;
             if (data.page) { sp.info = data.page; sp.sizeError = ""; }
             if (data.error) sp.sizeError = sp.firstLine(String(data.error));
         }
@@ -224,6 +235,11 @@ ColumnLayout {
         }
         Para { text: Tr.t("The computer starts in the state of the snapshot you chose. Until then nothing changes. Your files in /home stay as they are.") }
         Para {
+            color: Theme.warning
+            property string e2e: "snapshots-pending-no-updates"
+            text: Tr.t("Do not install updates before restarting: they would be lost at the restart, and a new kernel could stop the rolled-back system from starting. Updates wait until then.")
+        }
+        Para {
             color: Theme.textMuted
             text: Tr.t("If the computer does not start: choose \"Basalt OS snapshots\" in the boot menu, then the newest snapshot, and roll back to it from this page.")
         }
@@ -262,6 +278,17 @@ ColumnLayout {
         Para { color: Theme.textMuted; role: "small"; text: sp.info && sp.info.unsupported ? sp.info.unsupported : "" }
     }
 
+    // What the system did on its own (basalt-rollback, its units).
+    Card {
+        visible: sp.view === "list" && !!sp.info.notices && sp.info.notices.length > 0
+        property string e2e: "snapshots-notices"
+        Txt { text: Tr.t("Notices from the system"); font.weight: Font.DemiBold }
+        Repeater {
+            model: sp.info && sp.info.notices ? sp.info.notices : []
+            delegate: Para { required property var modelData; role: "small"; text: sp.when(modelData.time) + "  " + modelData.text }
+        }
+    }
+
     // Space and the page's actions.
     Card {
         visible: sp.view === "list"
@@ -273,9 +300,20 @@ ColumnLayout {
                             + (sp.measured ? ", " + Tr.t("holding %1").arg(sp.size(sp.info.space.total_bytes)) : "") : ""
         }
         Para {
+            visible: !!sp.info && !!sp.info.space && sp.info.space.size_bytes > 0
+            property string e2e: "snapshots-free"
+            text: sp.info && sp.info.space ? Tr.t("%1 free of %2 on the system disk").arg(sp.size(sp.info.space.free_bytes)).arg(sp.size(sp.info.space.size_bytes)) : ""
+        }
+        Para {
             visible: sp.info !== null && sp.info.space !== undefined && sp.info.space.state === "quota_off"
             color: Theme.textMuted
-            text: Tr.t("Sizes are not measured on this system: btrfs quotas are off. Deleting snapshots still frees space.")
+            text: Tr.t("Sizes are not measured on this system: btrfs quotas are off. Deleting snapshots still frees space. The first snapshot, the ones taken by hand and the ones Undo and the driver need are never deleted by a cleanup: Measure space tells what they hold.")
+        }
+        Para {
+            visible: !!sp.info && !!sp.info.space && !!sp.info.space.measured
+            color: Theme.textMuted; role: "small"
+            text: sp.info && sp.info.space && sp.info.space.measured
+                  ? (sp.info.space.measured.partial ? Tr.t("Measured %1, in part: it stopped at its time limit.") : Tr.t("Measured %1.")).arg(sp.when(sp.info.space.measured.time)) : ""
         }
         Para {
             visible: sp.info !== null && sp.info.space !== undefined && sp.info.space.state === "inconsistent"
@@ -308,6 +346,12 @@ ColumnLayout {
                 text: Tr.n("Delete %1 selected", "Delete %1 selected", sp.selectedCount); icon: "close"; variant: "danger"; focusable: true; e2e: "snapshots-delete-selected"
                 enabled: sp.busy === ""
                 onClicked: sp.mode = "delete"
+            }
+            Btn {
+                visible: !!sp.info && !!sp.info.space && sp.info.space.state !== "measured"
+                text: sp.measuring ? Tr.t("Measuring") : Tr.t("Measure space"); icon: "box"; variant: "ghost"; focusable: true; e2e: "snapshots-measure"
+                enabled: !sp.measuring && !sp.refreshing && !sp.loading
+                onClicked: sp.measure()
             }
             Btn {
                 text: Tr.t("Check again"); icon: "restart"; variant: "ghost"; focusable: true; e2e: "snapshots-refresh"
@@ -509,7 +553,9 @@ ColumnLayout {
                         Tag { visible: !!row.e.booted; text: Tr.t("Started from the boot menu"); tone: Theme.warning }
                         Tag { visible: row.e.keep !== "" && row.e.keep !== undefined && !row.e.running && !row.e["default"]; text: Tr.t("Kept: %1").arg(sp.keepText(row.e.keep)); tone: Theme.textMuted }
                         Tag { visible: row.e.exclusive_bytes >= 0; text: sp.size(row.e.exclusive_bytes); tone: Theme.textMuted }
-                        Tag { visible: row.e.exclusive_bytes < 0 && row.e.kind === "manual"; text: Tr.t("Size not measured"); tone: Theme.textMuted }
+                        Tag { visible: row.e.exclusive_bytes < 0 && row.e.kind === "manual" && row.e.measured_bytes === undefined; text: Tr.t("Size not measured"); tone: Theme.textMuted }
+                        Tag { visible: row.e.exclusive_bytes < 0 && row.e.measured_bytes !== undefined; text: Tr.t("Holds %1").arg(sp.size(row.e.measured_bytes)); tone: Theme.textMuted }
+                        Tag { visible: !!row.e.old_release; text: Tr.t("A whole older system (release %1)").arg(row.e.old_release || ""); tone: Theme.warning }
                         Tag {
                             // The page's keep rules do not stop snapper's own number cleanup.
                             visible: !!row.e.keep && row.e.auto_cleanup === "number" && !row.e.running && !row.e["default"] && !!sp.info.number_limit

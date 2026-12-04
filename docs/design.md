@@ -700,7 +700,13 @@ administrator's password or by the approval gate where it decides.
   the package summaries of new transactions) when the page opens and
   after each change. The list shows at once from the last report; the
   sizes and summaries follow (event `snapshots`). With quotas off the
-  page says sizes are not measured on this system.
+  page says sizes are not measured on this system, shows the root file
+  system's free space and size, and offers "Measure space" (`snapshots.state`
+  with `measure`, the person only): one run of the assistant's
+  `basalt-snapshots-report@space.service`, which measures what the kept
+  snapshots hold with btrfs filesystem du, bounded, without turning quotas
+  on. An entry that holds a whole older release (kept after a release
+  upgrade) says so.
 - Details: the packages that differ between an entry and the system now;
   the changed files only when asked, the first 500.
 - Roll back: a card says in plain words what happens (the computer
@@ -714,8 +720,11 @@ administrator's password or by the approval gate where it decides.
   refuses a snapshot none of whose kernels is still on /boot (it would start
   in emergency mode) and names the kernel it starts with; the shell's sheet
   shows that kernel, a missing NVIDIA module, the relabel a different
-  SELinux policy needs, and the package difference measured just before. After the apply a
-  banner says a rollback waits for the restart, with Restart now, which
+  SELinux policy needs (only the data volumes whose file contexts differ), and
+  the package difference measured just before. After the apply a
+  banner says a rollback waits for the restart and not to install updates
+  before restarting (the assistant and dnf refuse package changes until then,
+  and Settings, Updates offers none), with Restart now, which
   opens the power menu's restart confirmation (`settings.relay`
   `power-restart`). Started read only from the boot menu
   (`basalt.snapshot=N`), the page says so, offers nothing but "Keep this
@@ -745,13 +754,17 @@ administrator's password or by the approval gate where it decides.
   snapper as one argument (snapshot.create).
 - While a package change runs (the rpm lock, dnf, dracut, akmods,
   kernel-install), changes wait, and the assistant checks again when it
-  applies. A declined proposal is closed (the read helper's `dismiss`),
+  applies. A declined proposal is closed (the read helper's `dismiss`, tried
+  again when it fails; one still not closed expires),
   and each stored rollback or delete names its snapshots by number, date
   and subvolume UUID and expires after 30 minutes. With no btrfs, no
   snapper or an assistant older than the page, the page says so and offers
   nothing; on a layout rollbacks cannot work on (the top-level subvolume,
   `rootflags=subvol`, /boot inside the root's btrfs) it lists and deletes
   but offers no rollback.
+- Notices: what the system did on its own (basalt-rollback's warnings, a
+  default boot entry changed at shutdown, a relabel that gave up) are
+  listed from the page report.
 - Keep labels are the page's cleanup rules; entries snapper's own number
   cleanup can still remove say so. The undo's and the driver's snapshots,
   the first one and those taken by hand are out of that cleanup (basalt-os

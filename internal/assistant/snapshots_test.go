@@ -176,3 +176,16 @@ func TestReadHelperSnapshotsForms(t *testing.T) {
 		}
 	}
 }
+
+// "Measure space" is the assistant's space report unit; nothing else is
+// accepted as an instance.
+func TestSnapshotsMeasureUnit(t *testing.T) {
+	if u, err := snapshotsReportUnit("space"); err != nil || u != "basalt-snapshots-report@space.service" {
+		t.Errorf("%q %v", u, err)
+	}
+	for _, bad := range []string{"spaces", "space-1", "../space"} {
+		if _, err := snapshotsReportUnit(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
