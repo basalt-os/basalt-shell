@@ -146,7 +146,11 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		"panel.state": none, "panel.set": none, "update.state": none,
 		"dock.state": none, "dock.set": none, "dock.pin": none, "dock.unpin": none, "dock.move": none,
 		"dock.activate": none, "dock.launch": none, "dock.close": none,
-		"grid.key": {map[string]any{"key": "7"}}, "grid.state": none, "pointer.refresh": none,
+		// The person's notifications: agents neither resolve their senders
+		// nor click them.
+		"notification.app":      {map[string]any{"desktop_entry": "org.example.Chat", "app_name": mkPerson}},
+		"notification.activate": {map[string]any{"app": "org.example.Chat", "kind": "default", "action": "default", "name": mkPerson}},
+		"grid.key":              {map[string]any{"key": "7"}}, "grid.state": none, "pointer.refresh": none,
 		"toplevels":   none,
 		"capture":     {map[string]any{"wait": 1}},
 		"input":       {map[string]any{"kind": "key", "keys": "Return"}},

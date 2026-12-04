@@ -137,6 +137,10 @@ func lessID(a, b string) bool {
 	return a < b
 }
 
+// PrettyID is prettyID for the shell's other surfaces (a notification
+// whose app no installed entry names).
+func PrettyID(id string) string { return prettyID(id) }
+
 // prettyID turns an app id into a readable name ("org.foo.my-app" gives
 // "My app"), as the panel does (shell/apps.js prettyId).
 func prettyID(id string) string {
@@ -206,6 +210,24 @@ func Plan(it Item, recent map[string]int64, canMinimize bool) Step {
 		}
 	}
 	return to(best)
+}
+
+// Bring decides what bringing an application forward does, for a click
+// on one of its notifications: the window that has the focus stays (and
+// is raised again); otherwise the window used last gets the focus,
+// brought back if minimized, as Plan does. Unlike a click on the dock it
+// never minimizes, never moves on to the next window and never starts the
+// app ("none" when it has no window).
+func Bring(it Item, recent map[string]int64) Step {
+	if len(it.Windows) == 0 {
+		return Step{Op: "none"}
+	}
+	for _, w := range it.Windows {
+		if w.Focused {
+			return Step{Op: "focus", Window: w.ID}
+		}
+	}
+	return Plan(Item{ID: it.ID, Entry: it.Entry, Windows: it.Windows}, recent, false)
 }
 
 // Find is the item with that id, or with that 1-based position when ref
