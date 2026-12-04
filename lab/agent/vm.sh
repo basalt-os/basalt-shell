@@ -44,10 +44,10 @@ sleep 11 # the daemon reads the desktop entries again after 10 s
 
 # The person runs the agent (and answers its requests).
 install -m 0755 "$src/lab/agent/agents.py" /tmp/lab-agents.py
-for mode in ${MODES:-plan window control restart}; do
+for mode in ${MODES:-plan pinned window hidden control surfaces stop restart}; do
   echo "== $mode"
   P python3 /tmp/lab-agents.py "$mode" || fails=$((fails + 1))
-  [ -f /tmp/agent-plan.png ] && mv /tmp/agent-plan.png "$out/"
+  for f in /tmp/agent-*.png; do [ -f "$f" ] && mv "$f" "$out/"; done
 done
 
 echo "== SELinux"

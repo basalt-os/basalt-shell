@@ -21,8 +21,9 @@ Column {
     // QML colors want #AARRGGBB; tokens use #RRGGBBAA.
     function qcolor(v) { return v.length === 9 ? "#" + v.substr(7, 2) + v.substr(1, 6) : v; }
 
-    // Each step: the shell's words (one line in a plan, so nothing can
-    // wrap into what looks like another step), a mark on a step that closes
+    // Each step: the shell's words (at most two lines in a plan, the
+    // second one indented under the text, so nothing can wrap into what
+    // looks like another step), a mark on a step that closes
     // something, and an agent's own words apart, quoted, on a line of their
     // own (step_info: the daemon refuses line breaks and invisible or
     // direction changing characters in them).
@@ -53,9 +54,12 @@ Column {
                 Txt {
                     text: stepRow.modelData
                     width: pv.width - stepIcon.width - stepNum.width - (tag.visible ? tag.width + Theme.s2 : 0) - Theme.s2 * 2
-                    wrapMode: pv.numbered ? Text.NoWrap : Text.Wrap
+                    // A plan's step: at most two lines, the second one in the
+                    // text's column (never under the numbers), so it cannot
+                    // pass for a step of its own.
+                    wrapMode: Text.Wrap
                     elide: pv.numbered ? Text.ElideRight : Text.ElideNone
-                    maximumLineCount: pv.numbered ? 1 : 100
+                    maximumLineCount: pv.numbered ? 2 : 100
                 }
                 Txt { id: tag; visible: stepRow.destructive; text: Tr.t("closes a window"); color: Theme.warning; role: "small"; font.weight: Font.DemiBold }
             }

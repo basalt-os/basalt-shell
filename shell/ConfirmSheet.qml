@@ -108,6 +108,7 @@ PanelWindow {
             spacing: Theme.s4
 
             Row {
+                id: headRow
                 spacing: Theme.s3
                 Rectangle {
                     width: Theme.fontTitle * 2.4; height: width; radius: Theme.radiusMd
@@ -145,7 +146,15 @@ PanelWindow {
                 Flickable {
                     id: stepsFlick
                     width: parent.width - (scrollBar.visible ? scrollBar.width + Theme.s2 : 0)
-                    height: Math.min(pview.implicitHeight, win.height * 0.6)
+                    // What the sheet's other parts leave of its height (the
+                    // sheet is at most 85% of the screen): the buttons always
+                    // stay on the sheet.
+                    // The "more steps below" line is always reserved (its own
+                    // visibility follows this height).
+                    readonly property real room: win.height * 0.85 - Theme.s6 * 2 - belowTxt.implicitHeight - col.spacing
+                        - [headRow, planTxt, reasonBox, warnBox, footTxt, buttonRow]
+                            .reduce((h, it) => h + (it.visible ? it.height + col.spacing : 0), 0)
+                    height: Math.max(Math.min(pview.implicitHeight, 3 * row), Math.min(pview.implicitHeight, room))
                     contentHeight: pview.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
@@ -164,6 +173,7 @@ PanelWindow {
                         if (k) { key(k); e.accepted = true; }
                     }
                     FocusRing { parent: stepsFlick; target: stepsFlick; inside: true }
+                    onActiveFocusChanged: Ui.noteFocused("confirm-steps", activeFocus, stepsFlick)
                     ProposalView { id: pview; width: stepsFlick.width; proposal: win.shown; numbered: win.isPlan }
                 }
                 // The scroll bar: where the view is and how much is left.
@@ -187,6 +197,7 @@ PanelWindow {
                 }
             }
             Txt {
+                id: belowTxt
                 readonly property int below: PS.hiddenBelow(stepsFlick.contentY, stepsFlick.height, stepsFlick.contentHeight, win.shown && win.shown.steps ? win.shown.steps.length : 0)
                 visible: below > 0
                 width: parent.width
@@ -196,6 +207,7 @@ PanelWindow {
             }
 
             Txt {
+                id: planTxt
                 visible: win.isPlan
                 width: parent.width
                 wrapMode: Text.Wrap
@@ -209,6 +221,7 @@ PanelWindow {
             // The agent's reason, quoted and apart from the shell's own
             // text: its words, not something the shell checked.
             Rectangle {
+                id: reasonBox
                 visible: win.asksControl && win.controlReason !== ""
                 width: parent.width
                 height: reasonCol.implicitHeight + Theme.s3 * 2
@@ -227,6 +240,7 @@ PanelWindow {
             }
 
             Rectangle {
+                id: warnBox
                 visible: win.asksControl || win.asksScreen
                 width: parent.width
                 height: warnTxt.implicitHeight + Theme.s3 * 2
@@ -247,6 +261,7 @@ PanelWindow {
             }
 
             Txt {
+                id: footTxt
                 width: parent.width
                 wrapMode: Text.Wrap
                 role: "small"
@@ -257,6 +272,7 @@ PanelWindow {
             }
 
             Row {
+                id: buttonRow
                 spacing: Theme.s2
                 anchors.right: parent.right
                 Btn { id: declineBtn; text: Tr.t("Decline"); variant: "outline"; e2e: "confirm-decline"; KeyNavigation.right: rememberBtn.visible ? rememberBtn : confirmBtn; onClicked: win.decide(false) }
