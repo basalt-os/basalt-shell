@@ -157,6 +157,8 @@ var activityRules = map[audit.Kind]activityRule{
 	actVoicePrefs:    {Coarse: "voice and assistant settings changed"},
 	actSkill:         {Coarse: "an assistant skill acted"},
 	actStart:         {Coarse: "the shell daemon started"},
+
+	// Settings, its own program (settingsapp.go).
 	actSettingsRoleRefused: {Own: true, Coarse: "the Settings role refused to a connection"},
 	actSettingsConfirm:     {Coarse: "a change asked for in Settings and the person's decision", Keep: []string{"kind"}},
 }
