@@ -6,9 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/assistant"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
+	"github.com/basalt-os/basalt-shell/internal/paths"
 )
 
 // Settings, About: the GNOME fallback's login screen (release audit
@@ -86,4 +88,92 @@ func (c *Core) FallbackProposal(ctx context.Context, target string) (assistant.P
 	}
 	_, _ = c.Audit.Append("propose", "ui", "desktop.fallback", data)
 	return p, err
+}
+
+// The reminder (2026-12): `sudo basalt fallback gnome` run one afternoon
+// made the next morning start in GNOME's login screen, a surprise. While
+// a Basalt session runs, the daemon reads display-manager.service now
+// and then (a readlink, no privilege) and, when the login screen of the
+// next start is not Basalt's, says so once in a notification that opens
+// Settings, About, which keeps saying it with the way back.
+
+// basaltLoginScreen reports whether display manager dm starts the Basalt
+// login screen: greetd (the desktop edition configures it with
+// basalt-greeter), or none set (nothing to warn about).
+func basaltLoginScreen(dm string) bool { return dm == "" || dm == "greetd" }
+
+// fallbackNotice decides the reminder: dm is the display manager of the
+// next start, told the one the person was last told about (the mark).
+// It returns whether to notify now and the mark to keep. Back on the
+// Basalt login screen the mark is cleared, so a later switch is told
+// again.
+func fallbackNotice(dm, told string) (bool, string) {
+	if basaltLoginScreen(dm) {
+		return false, ""
+	}
+	if told == dm {
+		return false, told
+	}
+	return true, dm
+}
+
+// fallbackNoticeText is the reminder's summary and body for display
+// manager dm.
+func fallbackNoticeText(dm string) (string, string) {
+	if dm == "gdm" {
+		return i18n.G("Next start: GNOME's login screen"),
+			i18n.G("When the computer starts again, GNOME's login screen (GDM) opens instead of Basalt's. Settings, About explains it and switches back.")
+	}
+	return i18n.G("Next start: another login screen"),
+		i18n.G("When the computer starts again, the login screen of %s opens instead of Basalt's. Settings, About explains it.", dm)
+}
+
+// Timing of the reminder: a first look once the shell UI had time to
+// connect, then every minute.
+var (
+	fallbackFirstLook = 15 * time.Second
+	fallbackLookEvery = time.Minute
+)
+
+func fallbackMark() string { return filepath.Join(paths.StateDir(), "fallback-notice") }
+
+// checkFallback looks once: it notifies when fallbackNotice says so and a
+// shell UI is there to show it (otherwise the next look tries again).
+func (c *Core) checkFallback() {
+	b, _ := os.ReadFile(fallbackMark())
+	told := strings.TrimSpace(string(b))
+	dm := readDisplayManager()
+	notify, mark := fallbackNotice(dm, told)
+	if notify && !c.hasSubscribers() {
+		return
+	}
+	if mark != told {
+		if mark == "" {
+			_ = os.Remove(fallbackMark())
+		} else {
+			_ = os.MkdirAll(filepath.Dir(fallbackMark()), 0o700)
+			_ = os.WriteFile(fallbackMark(), []byte(mark+"\n"), 0o600)
+		}
+	}
+	if notify {
+		sum, body := fallbackNoticeText(dm)
+		c.Broadcast("notify", map[string]any{"summary": sum, "body": body, "urgency": "normal",
+			"app": i18n.G("Login screen"), "page": "about"})
+	}
+}
+
+// WatchFallback runs the reminder for the session (not in headless or
+// nested sessions: the person is not in front of this computer's login
+// screen there).
+func (c *Core) WatchFallback(ctx context.Context) {
+	wait := fallbackFirstLook
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = fallbackLookEvery
+		c.checkFallback()
+	}
 }

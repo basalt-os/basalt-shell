@@ -148,3 +148,21 @@ function layoutLabel(layouts, codes) {
     const name = layouts.names[layouts.active] || "";
     return name.slice(0, 2).toUpperCase();
 }
+
+// mainOutput: the name of the display the daemon marks as the main one
+// (Bus.desktop.outputs: the login screen's rule), or "".
+function mainOutput(outputs) {
+    const list = Array.isArray(outputs) ? outputs : [];
+    const m = list.find(o => o && o.main && typeof o.name === "string" && o.name !== "");
+    return m ? m.name : "";
+}
+
+// cardOutput picks the display that shows the password card among the
+// lock surfaces' screens: the main display, else the one remembered when
+// the screen was locked (the focused one), else the first.
+function cardOutput(screens, main, remembered) {
+    const names = Array.isArray(screens) ? screens : [];
+    if (main && names.indexOf(main) >= 0) return main;
+    if (remembered && names.indexOf(remembered) >= 0) return remembered;
+    return names.length > 0 ? names[0] : "";
+}

@@ -206,8 +206,22 @@ assistant to store a `desktop.fallback` proposal (`basalt fallback gnome
 change (an administrator's password, or the approval gate). The
 assistant's executor switches the units; the change takes effect at the
 next restart and nothing happens to the running sessions. "Use the Basalt
-login screen again" (or `basalt fallback basalt` in a terminal) goes back.
-The shell never enables or disables a unit itself.
+login screen again" (or `sudo basalt fallback basalt --apply` in a
+terminal) goes back. The shell never enables or disables a unit itself.
+
+A switch made in a terminal is easy to forget until the next morning's
+start. While a Basalt session runs, the shell daemon reads where
+`display-manager.service` points (a readlink, about once a minute, no
+privilege) and, when the login screen of the next start is not Basalt's
+(GDM, or any display manager other than greetd), tells it once in a
+notification ("Next start: GNOME's login screen") that opens Settings,
+About. There, at the top of the section, a card says the same for as
+long as it is true, what it means (Basalt is still in that login
+screen's session list; nothing changes before a restart) and how to go
+back: the button above, which goes through the same confirmation, or the
+command `sudo basalt fallback basalt --apply`. Switching back clears the
+reminder, so a later switch is told again. Not in headless or nested
+sessions.
 
 ## Security
 

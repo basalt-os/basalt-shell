@@ -174,6 +174,23 @@ PanelWindow {
                 role: "small"
                 color: Theme.textMuted
             }
+            // A window whose title bar sway draws (an X11 app, an Electron
+            // app with a frame, a tiled window): that bar cannot hold
+            // buttons (docs/design.md, Window decorations). Said plainly,
+            // where the buttons would be looked for.
+            Txt {
+                visible: win.target !== null && win.target.decoration === "server"
+                width: parent.width
+                leftPadding: Theme.s2
+                rightPadding: Theme.s2
+                bottomPadding: Theme.s1
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+                text: Tr.t("The desktop draws this window's title bar, and it has no buttons: right-click the title bar for this menu, middle-click it to close.")
+                role: "small"
+                color: Theme.textMuted
+                objectName: "e2e:window-menu-bar-hint"
+            }
 
             Repeater {
                 model: win.entries.filter(e => e.show)

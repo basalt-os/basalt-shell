@@ -625,16 +625,17 @@ func whisperArgs(model, file, lang string, threads int, vad, prompt string, audi
 	return args
 }
 
-// extraPrompt keeps the shell's extra prompt words short and plain: names
-// (letters, spaces, apostrophes, hyphens, commas, periods), at most 300
-// bytes. They only bias the recognition toward those spellings.
+// extraPrompt keeps the shell's extra prompt words short and plain: the
+// vocabulary and names (letters, digits, spaces, apostrophes, hyphens,
+// commas, periods), at most 300 bytes. They only bias the recognition
+// toward those spellings.
 func extraPrompt(p string) string {
 	var b strings.Builder
 	for _, r := range p {
 		if b.Len() >= 300 {
 			break
 		}
-		if unicode.IsLetter(r) || r == ' ' || r == '\'' || r == '-' || r == ',' || r == '.' || r == ':' {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == ' ' || r == '\'' || r == '-' || r == ',' || r == '.' || r == ':' {
 			b.WriteRune(r)
 		}
 	}

@@ -86,7 +86,18 @@ fi
 
 # sway refuses to start while NVIDIA's kernel module is loaded unless told.
 flags=""
-[ -d /sys/module/nvidia ] && flags="--unsupported-gpu"
+if [ -d /sys/module/nvidia ]; then
+  flags="--unsupported-gpu"
+  # NVIDIA's GL library writes code to unlinked temporary files and maps
+  # them executable: first in its cache directory, then in $TMPDIR or
+  # /tmp. Both point at one directory of their own, which the greeter's
+  # SELinux policy labels basalt_greeter_nvidia_t: the only files the
+  # greeter may map executable (never run), so /tmp is not needed and the
+  # rest of its cache stays data only (selinux/basalt_greeter.te).
+  nv="$XDG_CACHE_HOME/nvidia"
+  mkdir -p "$nv" 2>/dev/null
+  export __GL_SHADER_DISK_CACHE_PATH="$nv" TMPDIR="$nv"
+fi
 
 # shellcheck disable=SC2086
 sway $flags --config "$share/sway.conf" >"$run/sway.log" 2>&1 &

@@ -1088,8 +1088,20 @@ Who draws the title bar (package `internal/decor`): the app, whenever it
 can draw a proper one with buttons (client-side decorations, CSD), in
 the theme's colors:
 
-- GTK 4 / libadwaita, GTK 3 headerbars, Firefox, Chromium and Electron
-  ask for it themselves.
+- GTK 4 / libadwaita, GTK 3 headerbars, Firefox and Chromium ask for it
+  themselves.
+- Electron is the exception: a window with a frame (the default, as in
+  Slack and Element) asks for server-side decorations whenever the
+  compositor offers them, so on sway it gets sway's bar, a title and no
+  buttons (seen on the first day of daily use, 2026-12, with Slack from
+  Flathub, and reproduced in the lab with Element from Flathub on sway
+  1.11). Electron decides this once, when the window is created: switched
+  to client-side afterwards (sway's `border csd`) it draws no title bar
+  at all, tested in the lab, which is worse than sway's bar. sway offers
+  server-side decorations to every client or to none, so the shell
+  leaves these windows with sway's bar and treats them like X11 windows
+  (below). Electron apps without a frame (VS Code with its custom title
+  bar, Discord) draw their own bar everywhere.
 - GTK 3 windows without a header bar (Mousepad, older apps): the session
   sets `GTK_CSD=1`, so GTK 3 draws its own title bar (adw-gtk3) instead
   of asking for the compositor's.
@@ -1109,7 +1121,7 @@ the theme's colors:
   too). The session sets `QT_WAYLAND_DECORATION=adwaita`.
 
 So every app Basalt installs (Files, Text Editor, Firefox) and
-every GTK, libadwaita, Qt, Electron or Chromium app draws its own title
+every GTK, libadwaita, Qt or Chromium app draws its own title
 bar with buttons. Apps show only the buttons the compositor honors
 (xdg_toplevel wm_capabilities, and GTK's button layout
 `org.gnome.desktop.wm.preferences button-layout`, which the daemon sets
@@ -1145,6 +1157,26 @@ back where it floated), so maximize and close (`appmenu:maximize,close`).
   window, whatever draws its title bar, can be closed, maximized or
   minimized with the mouse.
 
+The decision survives a restart of the shell. The adapter keeps the
+windows that draw their own bar in memory, and sway reports a
+client-decorated window as `csd` only while it floats; a new daemon
+(after a crash, or `basalt-shell-ui restart` to finish an update) used
+to give every window it did not know as `csd` a `border normal` with its
+first style, and to a maximized one when it was restored, which switched
+a tiled Qt window to sway's bar for good (the lab showed the same path
+with Element: tile it, restart the shell, float it, and its own small
+bar became sway's). Before it sends `border normal` to a window of the
+desktop's own protocol, the adapter now asks the same rule (Qt with the
+Adwaita plugin) and sends `border csd` to those instead.
+
+Where sway draws the bar (X11 apps, Electron apps with a frame, tiled
+windows) it cannot hold buttons. The window menu of such a window (right
+click on its title bar, Super+Alt+Space, or the panel entry) says so in
+one line: "The desktop draws this window's title bar, and it has no
+buttons: right-click the title bar for this menu, middle-click it to
+close." Close, maximize and minimize are in that menu, on the panel's
+window list and on keys.
+
 Why not draw buttons on sway's own title bars: sway has no buttons and
 no way to add them from a config (patching SwayFX is a separate
 decision). A layer of the shell drawing buttons over them was weighed
@@ -1155,7 +1187,14 @@ windows, so a button would cover the window above; and every click on
 it would have to be kept apart from the app below. With client-side
 decorations for every toolkit that has them, sway's bar is left to foot,
 X11 apps and tiled windows, where the right click menu and middle click
-cover the same actions without any of those risks.
+cover the same actions without any of those risks. Looked at again in
+2026-12 for X11 and Electron apps: drawing them only for the focused
+floating window (which sway raises, so it is on top) removes the
+stacking problem, but a drag still sends no event, so the buttons would
+lag behind until the next poll of the tree, and a poll fast enough to
+hide that costs a full tree read many times a second for as long as such
+a window has the focus. That is not robust enough for a release; the window menu's line
+above is what those windows get.
 
 Window states (`window.set_state`), the same everywhere: maximize and
 snap to a half are floating placements on the usable area, the output
@@ -1408,8 +1447,11 @@ Locking never shows a blank screen. The shell UI locks the session
 through the compositor's session lock (ext-session-lock-v1, Quickshell's
 WlSessionLock; sway and niri): from the first frame every output shows
 the blurred wallpaper with the time and the date (shell/LockSurface.qml),
-and the output that had the focus also shows the card, in the login
-screen's look: the person's picture (AccountsService, else `~/.face`) or
+and the main display also shows the card, in the login screen's look
+(the same rule as the login screen: the display chosen in Settings,
+Displays, else the built-in panel in use, else the largest; the output
+that had the focus when the daemon does not answer). The other displays
+are dimmed and show the time and the date only: the person's picture (AccountsService, else `~/.face`) or
 initials, their name, and the password field with the keyboard already
 in it and its hint, "Type your password to unlock" ("Digite sua senha
 para desbloquear"). Under the field, one line says what the person
@@ -1455,21 +1497,52 @@ PersistentProperties, should a reload happen anyway.
 `basalt-lock` (Super+L, the power menu, swayidle on idle, before sleep
 and for `loginctl lock-session`) asks the running shell UI (`ipc call
 lock lock`), waits until the compositor confirms the lock (so the
-computer never sleeps unlocked) and leaves a small guard: if the shell
-UI stops while the screen is locked, the compositor keeps the session
-locked and swaylock takes the abandoned lock over, so the person can
-still unlock; the shell UI is started again after that. Without a
-running shell UI, swaylock locks at once: the theme's colors over the
-wallpaper, its indicator always visible (`--indicator-idle-visible`),
-the keyboard layout, Caps Lock and failed attempts shown. Each lock is
-written to the journal (`journalctl -t basalt-lock`).
+computer never sleeps unlocked) and leaves a small guard. If the shell
+UI stops while the screen is locked (a crash, or a restart to finish an
+update), the compositor keeps the session locked and shows a plain
+color; the guard waits for the shell UI to come back (its unit restarts
+it; after two seconds the guard starts it itself), asks it to lock, and
+the same lock screen is back, with the card and the field, still locked
+the whole time (the compositor lets a new locker take over an abandoned
+lock, and no step can unlock). Only when it does not take the lock over
+within ten seconds (`BASALT_LOCK_RELOCK_WAIT`), or stops again within a
+minute, swaylock takes the lock over, so the person can still unlock;
+the shell UI is started again after that. A shell UI that is starting
+when the lock is asked for (its unit restarting it) gets two seconds,
+then swaylock locks instead. Without a running shell UI, swaylock locks
+at once: the theme's colors over the wallpaper, its indicator always
+visible (`--indicator-idle-visible`), the keyboard layout, Caps Lock and
+failed attempts shown. Each lock is written to the journal (`journalctl
+-t basalt-lock`).
+
+Why the lock stays in the shell UI, and swaylock only as the last resort
+(decided after the first day of daily use, 2026-12): the screen the
+person found hard to read, a ring with only the keyboard layout under it
+and no name, field or hint, was swaylock. The shell's own lock screen had
+crashed with the rest of the UI (a dangling pointer in the notification
+center's model, fixed in the same release) or had been restarted for an
+update while locked, and the guard then handed the lock to swaylock for
+the rest of that lock. The shell's lock screen keeps every guarantee
+swaylock gives: it holds the lock through ext-session-lock-v1, so the
+compositor sends input to the lock surfaces only and keeps the session
+locked if the UI dies; the password goes to PAM in the UI process and is
+never logged or sent to the daemon; the daemon refuses agent input,
+agent screenshots, the screenshot tool and push to talk while the UI
+reports the lock or a locker program runs. Moving the lock into a
+separate locker process would not add a guarantee, and swaylock cannot
+show a name, a picture, a visible field or a sentence: its options set
+colors, the ring, the layout text and the background image only. So the
+change keeps the shell's lock screen in front in all but the rarest
+case (a UI that cannot start at all), and leaves swaylock's look as it
+was.
 
 Between the request and the first frame of the lock surfaces the
 compositor shows a plain black screen (sway and niri blank every output
 as soon as a session lock starts, before its surfaces arrive): about a
 quarter of a second in the lab VM, from `loginctl lock-session` to the
 clock and the field. If the shell UI dies, sway shows red and niri dark
-red for about a second until swaylock takes over.
+red until the restarted shell UI takes the lock over (the time the UI
+takes to start, a second or two on real hardware).
 
 ## Desktop shortcuts
 

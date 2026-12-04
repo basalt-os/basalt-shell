@@ -184,6 +184,9 @@
  "%q is not a file name I can use.": [
   "%q não é um nome de arquivo que eu possa usar."
  ],
+ "%q: use letters, digits, spaces, apostrophes, hyphens or periods, at most %d characters.": [
+  "%q: use letras, números, espaços, apóstrofos, hífens ou pontos, com no máximo %d caracteres."
+ ],
  "%s %d": [
   "%s de %d"
  ],
@@ -593,6 +596,12 @@
  "At the next start": [
   "Na próxima inicialização"
  ],
+ "At the next start, GNOME's login screen opens, not Basalt's.": [
+  "Na próxima inicialização, abre a tela de login do GNOME, não a do Basalt."
+ ],
+ "At the next start, the login screen of %1 opens, not Basalt's.": [
+  "Na próxima inicialização, abre a tela de login do %1, não a do Basalt."
+ ],
  "At the start, confirm the Secure Boot key on the blue screen first (step 1 above).": [
   "Na inicialização, confirme primeiro a chave do Secure Boot na tela azul (passo 1 acima)."
  ],
@@ -649,6 +658,9 @@
  ],
  "Basalt OS is up to date": [
   "O Basalt OS está atualizado"
+ ],
+ "Basalt may still start from there if that screen lists its sessions. Nothing changes until the computer restarts.": [
+  "O Basalt ainda pode iniciar por lá, se aquela tela listar as sessões dele. Nada muda até o computador reiniciar."
  ],
  "Basalt shell %1 (prototype)": [
   "Basalt shell %1 (protótipo)"
@@ -1259,6 +1271,9 @@
  "For everyone.": [
   "Para todo mundo."
  ],
+ "For example: Ana Lima, Criciúma": [
+  "Por exemplo: Ana Lima, Criciúma"
+ ],
  "For people who use those tools.": [
   "Para quem usa essas ferramentas."
  ],
@@ -1574,6 +1589,9 @@
  "It stops at %1 s at the latest.": [
   "Para no máximo em %1 s."
  ],
+ "It was switched with basalt fallback gnome (or on this page) so that GNOME can lock its screen. Basalt still starts from there: choose Basalt in that screen's session list. Nothing changes until the computer restarts.": [
+  "Isso foi trocado com basalt fallback gnome (ou nesta página) para que o GNOME possa bloquear a tela. O Basalt ainda inicia por lá: escolha Basalt na lista de sessões daquela tela. Nada muda até o computador reiniciar."
+ ],
  "It will receive an image of what is on the screen now, including any private content shown there.": [
   "Ele vai receber uma imagem do que está na tela agora, incluindo qualquer conteúdo privado que apareça nela."
  ],
@@ -1757,6 +1775,9 @@
  "Log out now?": [
   "Sair da sessão agora?"
  ],
+ "Login screen": [
+  "Tela de login"
+ ],
  "Login screen and new accounts": [
   "Tela de login e novas contas"
  ],
@@ -1931,6 +1952,9 @@
  "Name for a new theme": [
   "Nome do novo tema"
  ],
+ "Names and words the speech recognizer should know, separated by commas: people, products, places. Basalt's own names and your apps' names are already in. Keep the list short: a long one makes recognition worse.": [
+  "Nomes e palavras que o reconhecimento de fala deve conhecer, separados por vírgulas: pessoas, produtos, lugares. Os nomes do próprio Basalt e dos seus apps já estão incluídos. Mantenha a lista curta: uma lista longa piora o reconhecimento."
+ ],
  "Needs Flatpak": [
   "Precisa do Flatpak"
  ],
@@ -1966,6 +1990,12 @@
  ],
  "New window": [
   "Nova janela"
+ ],
+ "Next start: GNOME's login screen": [
+  "Próxima inicialização: tela de login do GNOME"
+ ],
+ "Next start: another login screen": [
+  "Próxima inicialização: outra tela de login"
  ],
  "Next to each other": [
   "Lado a lado"
@@ -2679,6 +2709,9 @@
  "Save to ~/Pictures/Screenshots": [
   "Salvar em ~/Pictures/Screenshots"
  ],
+ "Save words": [
+  "Salvar palavras"
+ ],
  "Saved": [
   "Salva"
  ],
@@ -2699,6 +2732,9 @@
  ],
  "Saved. The multilingual speech model %1 is used for %2.": [
   "Salvo. O modelo de fala multilíngue %1 será usado para %2."
+ ],
+ "Saved. The speech recognizer expects these words from your next request.": [
+  "Salvo. O reconhecimento de fala espera estas palavras a partir do seu próximo pedido."
  ],
  "Saved. Your keyboard changed at once.": [
   "Salvo. Seu teclado mudou na hora."
@@ -3288,6 +3324,9 @@
  "The connection's settings could not be applied.": [
   "Não foi possível aplicar as configurações da conexão."
  ],
+ "The desktop draws this window's title bar, and it has no buttons: right-click the title bar for this menu, middle-click it to close.": [
+  "A barra de título desta janela é desenhada pela área de trabalho e não tem botões: clique com o botão direito nela para abrir este menu, ou com o botão do meio para fechar."
+ ],
  "The desktop, the assistant and the other parts made for Basalt OS.": [
   "A área de trabalho, o assistente e as outras partes feitas para o Basalt OS."
  ],
@@ -3736,6 +3775,12 @@
  "To find those files I need your permission to read %s for 1 hour. Moving them will still ask you first.": [
   "Para achar esses arquivos preciso da sua permissão para ler %s por 1 hora. Movê-los ainda vai pedir a sua confirmação antes."
  ],
+ "To go back, in a terminal:": [
+  "Para voltar, num terminal:"
+ ],
+ "To go back: Use the Basalt login screen again, below (it asks for an administrator's password), or in a terminal:": [
+  "Para voltar: Voltar à tela de login do Basalt, abaixo (pede a senha de um administrador), ou num terminal:"
+ ],
  "To read %s I need your permission (read only, in a separate browser profile, for 1 hour).": [
   "Para ler %s preciso da sua permissão (somente leitura, num perfil de navegador separado, por 1 hora)."
  ],
@@ -3890,6 +3935,9 @@
  "Until the time runs out it acts as you: it sees everything on your screens and can do anything you can do in the apps it types and clicks in, with your files, accounts and permissions. Terminals and system tools are refused to it. A frame shows while it is in control; stop it any time with the Stop button or Super+Shift+Escape. It cannot answer this kind of request for itself.": [
   "Até o tempo acabar ele age como você: vê tudo nas suas telas e pode fazer tudo o que você pode fazer nos apps em que digitar e clicar, com os seus arquivos, contas e permissões. Terminais e ferramentas do sistema são recusados a ele. Uma moldura aparece enquanto ele estiver no controle; pare a qualquer momento com o botão Parar ou Super+Shift+Escape. Ele não pode responder sozinho a este tipo de pedido."
  ],
+ "Up to %d words, please: a long list makes recognition worse.": [
+  "No máximo %d palavras: uma lista longa piora o reconhecimento."
+ ],
  "Update history": [
   "Histórico de atualizações"
  ],
@@ -4031,6 +4079,12 @@
  "What you can do": [
   "O que você pode fazer"
  ],
+ "When the computer starts again, GNOME's login screen (GDM) opens instead of Basalt's. Settings, About explains it and switches back.": [
+  "Quando o computador iniciar de novo, abre a tela de login do GNOME (GDM) no lugar da do Basalt. Configurações, Sobre explica e permite voltar."
+ ],
+ "When the computer starts again, the login screen of %s opens instead of Basalt's. Settings, About explains it.": [
+  "Quando o computador iniciar de novo, abre a tela de login do %s no lugar da do Basalt. Configurações, Sobre explica."
+ ],
  "Where Basalt OS gets its software. Everything that is not final goes to a testing channel first.": [
   "De onde o Basalt OS recebe o software. Tudo o que não é final passa antes por um canal de teste."
  ],
@@ -4087,6 +4141,9 @@
  ],
  "Without a keypad: Super+Ctrl with 7 8 9, U I O, J K L (the keypad printed on many laptop keys); Super+Ctrl+M restores. The window menu has the grid too.": [
   "Sem teclado numérico: Super+Ctrl com 7 8 9, U I O, J K L (o teclado numérico impresso nas teclas de muitos notebooks); Super+Ctrl+M restaura. O menu da janela também tem a grade."
+ ],
+ "Words to expect": [
+  "Palavras esperadas"
  ],
  "Working on it": [
   "Trabalhando nisso"

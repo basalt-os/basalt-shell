@@ -31,15 +31,16 @@ Scope {
         property string mainOutput: ""
     }
     readonly property bool locked: persist.locked
-    // The output that had the focus when the screen was locked: its surface
-    // shows the password card (an output name that matches no screen
-    // never leaves the lock without its card: the first one shows it).
+    // The display with the password card: the main display, by the login
+    // screen's rule (the one chosen in Settings, Displays, else the
+    // built-in panel in use, else the largest; the daemon marks it
+    // "main"), else the output that had the focus when the screen was
+    // locked, else the first. An output name that matches no screen never
+    // leaves the lock without its card. The other displays show the time
+    // and the date only, dimmed (LockSurface).
     readonly property string mainOutput: persist.mainOutput
-    readonly property string cardOutput: {
-        const names = Quickshell.screens.map(s => s.name);
-        if (names.indexOf(mainOutput) >= 0) return mainOutput;
-        return names.length > 0 ? names[0] : "";
-    }
+    readonly property string daemonMain: L.mainOutput(Bus.desktop.outputs || [])
+    readonly property string cardOutput: L.cardOutput(Quickshell.screens.map(s => s.name), daemonMain, mainOutput)
     // What the person typed, shared by every output's surface: the
     // compositor gives the keyboard to one lock surface (the first that
     // appeared, or the one clicked), which may not be the card's, so keys
@@ -135,7 +136,8 @@ Scope {
     function lock() {
         if (!persist.locked) {
             const out = (Bus.desktop.outputs || []).find(o => o.focused);
-            persist.mainOutput = out ? out.name : (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "");
+            // Remembered for when the daemon does not answer.
+            persist.mainOutput = L.mainOutput(Bus.desktop.outputs || []) || (out ? out.name : (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : ""));
             typed = "";
             resetConversation();
             failures = 0;

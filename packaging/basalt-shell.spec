@@ -419,6 +419,7 @@ fi
 %{_libexecdir}/basalt-greeter/greeter-session
 %{_libexecdir}/basalt-greeter/basalt-greeter
 %{_libexecdir}/basalt-greeter/greeter-ui
+%{_libexecdir}/basalt-greeter/nvidia-nodes
 %dir %{_sysconfdir}/basalt
 %config(noreplace) %{_sysconfdir}/basalt/greeter.conf
 %{_tmpfilesdir}/basalt-greeter.conf

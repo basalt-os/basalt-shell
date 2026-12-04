@@ -210,6 +210,28 @@ without a GPU (llvmpipe): no denials for `basalt_greeter_t` with the
 dontaudit rules in place; with them off (`semodule -DB`), only the JIT
 probe and Quickshell's file watch, both deliberate.
 
+### With the proprietary NVIDIA driver
+
+Measured on a laptop with driver 595 (Intel panel, an external monitor on
+the NVIDIA GPU, enforcing), the first boot of the login screen recorded
+four kinds of denials for `basalt_greeter_t`, decided one by one in
+`selinux/basalt_greeter.te`:
+
+| Denied | What it is | Decision |
+|---|---|---|
+| `execute` on `basalt_greeter_cache_t`, `create` and `write open` on `tmp_t` | NVIDIA's GL library writes code to unlinked temporary files (`.glXXXXXX`) and maps them executable: its cache directory first, then `$TMPDIR` or `/tmp`; refused, it falls back to slower paths | The launcher points `TMPDIR` and `__GL_SHADER_DISK_CACHE_PATH` at one directory, `/var/cache/basalt-greeter/cache/nvidia`, with its own type `basalt_greeter_nvidia_t` (a directory named `nvidia` created in the cache gets it at once). Only there may the greeter map files executable, never run them (`execute` without `execute_no_trans`); the rest of the cache and `/tmp` stay data. Fedora lets GDM's `xdm_t` execute everything in `/var/lib/gdm` and `user_tmp_t`; this is narrower, and the domain already holds `execmem` |
+| `search` on `sysctl_dev_t` | the libraries read `/proc/sys/dev` | allowed (`kernel_read_device_sysctls`), read only, as for `xdm_t` |
+| `execute` on `xserver_exec_t` (`nvidia-modprobe`) | the setuid helper that creates missing device files and loads modules; the libraries run it when a device file is missing | not allowed: running it means a transition to `xserver_t`, an unconfined domain on Fedora. The device files are created before the greeter instead: greetd runs `/usr/libexec/basalt-greeter/nvidia-nodes` as root first (`ExecStartPre` in its drop-in), which runs nvidia-modprobe for each GPU, modeset, uvm and the capability files when the NVIDIA module is loaded, and does nothing otherwise. The denial stays audited, so a missing device file shows |
+
+The rules that name types of other modules (`xserver_misc_device_t`,
+`xserver_exec_t`) sit in optional blocks, so the module builds and loads
+without them. The shell UI and the lock screen run in `basalt_shell_ui_t`,
+which is an unconfined domain for now, and the session's sway in the
+person's own domain: none of these three behaviours is refused there.
+
+After a boot with the driver, `journalctl -b | grep 'avc: *denied' | grep basalt_greeter`
+should print nothing.
+
 ## The approval gate (0.8)
 
 On Basalt OS with basalt-gate installed, the gate decides who decides,

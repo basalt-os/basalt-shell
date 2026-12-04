@@ -18,7 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=$(readlink -f "${1:-build/lock}")
 mkdir -p "$out"
-name=basalt-lock-test-$$
+name=${LAB_NAME:-basalt-lock-test-$$}
 img=${IMG:-localhost/basalt-shell-dev:44}
 podman image exists "$img" || podman build --network host -t "$img" -f scripts/dev/Containerfile scripts/dev
 noleds=$(mktemp -d)
