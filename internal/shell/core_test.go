@@ -143,7 +143,7 @@ func TestDeclineAndValidation(t *testing.T) {
 	if _, err := c.Decide(ctx, pr.ID, false, "ui"); err != nil {
 		t.Fatal(err)
 	}
-	for _, call := range fk.Calls {
+	for _, call := range fk.CallLog() {
 		if strings.HasPrefix(call, "close") {
 			t.Fatal("declined close ran")
 		}
