@@ -308,6 +308,48 @@ func (c *Core) DisplaysInfo(ctx context.Context) map[string]any {
 	return info
 }
 
+// displaysForAgents is DisplaysInfo without the monitors' identities:
+// their make, model and serial number (a serial is a stable hardware
+// identifier) and the keys built from them, as compositor.Output hides
+// them from clients. The label, connector, number, modes and arrangement
+// stay. The problems of the saved file and an apply error, which quote
+// those keys, are left out.
+func displaysForAgents(info map[string]any) map[string]any {
+	out := make(map[string]any, len(info))
+	for k, v := range info {
+		switch k {
+		case "main", "main_choice", "problems", "apply_error":
+			continue
+		case "pending":
+			if p, ok := v.(map[string]any); ok {
+				v = map[string]any{"seconds": p["seconds"]}
+			}
+		case "displays":
+			if list, ok := v.([]any); ok {
+				reduced := make([]any, 0, len(list))
+				for _, d := range list {
+					m, ok := d.(map[string]any)
+					if !ok {
+						continue
+					}
+					r := make(map[string]any, len(m))
+					for dk, dv := range m {
+						switch dk {
+						case "make", "model", "serial", "key":
+							continue
+						}
+						r[dk] = dv
+					}
+					reduced = append(reduced, r)
+				}
+				v = reduced
+			}
+		}
+		out[k] = v
+	}
+	return out
+}
+
 // SetDisplays checks and applies a configuration from the page (the shell
 // UI only). A risky change waits to be kept (KeepDisplays) and goes back
 // by itself after the timeout; an arrangement alone is kept at once.

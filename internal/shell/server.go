@@ -1030,6 +1030,11 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "displays.state":
 		// Settings, Displays: the connected displays, their modes, scales
 		// and arrangement, and a change waiting to be kept (read only).
+		// Agents get the view the Output type gives clients: labels, not
+		// the monitors' make, model and serial number.
+		if ss.role != RoleUI {
+			return displaysForAgents(c.DisplaysInfo(ctx)), nil
+		}
 		return c.DisplaysInfo(ctx), nil
 	case "displays.apply":
 		// Only the person, in Settings, changes the displays. A risky

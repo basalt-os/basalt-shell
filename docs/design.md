@@ -607,6 +607,10 @@ GNOME Settings, Displays. For each connected display:
 
 Choices are collected on the page and applied together with Apply
 (`displays.apply`, the shell UI only, refused right after agent input).
+Anyone may read `displays.state`, but agents get the view the desktop
+state's outputs give them: labels, connectors, numbers, modes and the
+arrangement, never the monitors' make, model and serial number (a stable
+hardware identifier) or the keys built from them.
 The daemon checks them against what the displays report (a mode a
 display does not offer, a scale outside 0.5 to 4 or not a multiple of
 1/120, an orientation it does not know, every display off, an
