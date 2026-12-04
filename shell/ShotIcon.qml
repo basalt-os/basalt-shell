@@ -46,7 +46,9 @@ Item {
         anchors.fill: parent
         sourceSize.width: Math.ceil(root.size * 2)
         sourceSize.height: Math.ceil(root.size * 2)
-        source: "data:image/svg+xml;base64," + Qt.btoa(root.svg)
+        // Percent-encoded, not base64: Qt.btoa(string) is deprecated and
+        // logs a warning on every call (each icon, each theme change).
+        source: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(root.svg)
         smooth: true
         mipmap: true
     }

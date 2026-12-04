@@ -313,7 +313,7 @@ PanelWindow {
                         warnings: win.skill && win.skill.warnings ? win.skill.warnings : []
                     }
                     Txt {
-                        visible: win.result && win.result.unknown && win.result.unknown.length > 0
+                        visible: !!(win.result && win.result.unknown && win.result.unknown.length > 0)
                         text: win.result && win.result.unknown ? Tr.t("Not understood: %1").arg(win.result.unknown.join(", ")) : ""
                         color: Theme.warning; role: "small"
                     }
@@ -343,7 +343,7 @@ PanelWindow {
                     }
                     // Warnings first: content that tried to instruct the assistant.
                     Rectangle {
-                        visible: win.skill && win.skill.warnings && win.skill.warnings.length > 0
+                        visible: !!(win.skill && win.skill.warnings && win.skill.warnings.length > 0)
                         width: parent.width
                         height: warnCol.implicitHeight + Theme.s3 * 2
                         radius: Theme.radiusMd
@@ -406,7 +406,7 @@ PanelWindow {
                         }
                     }
                     Txt {
-                        visible: win.skill && win.skill.model && win.skill.model.length > 0
+                        visible: !!(win.skill && win.skill.model && win.skill.model.length > 0)
                         width: parent.width
                         wrapMode: Text.Wrap
                         elide: Text.ElideNone
