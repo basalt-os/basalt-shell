@@ -271,6 +271,27 @@ func (c *Conn) call(ctx context.Context, flags byte, dest string, path ObjectPat
 	}
 }
 
+// Emit sends a signal from this connection (a service's
+// PropertiesChanged, InterfacesAdded; the tests' fake services).
+func (c *Conn) Emit(path ObjectPath, iface, member, sig string, args ...any) error {
+	return c.send(&Message{Type: TypeSignal, Serial: c.nextSerial(), Path: path, Interface: iface, Member: member, Signature: sig, Body: args})
+}
+
+// HasOwner reports whether a well-known name has an owner on the bus,
+// without starting its service (a call to it would ask the bus to
+// activate it).
+func (c *Conn) HasOwner(ctx context.Context, name string) (bool, error) {
+	body, err := c.Call(ctx, BusName, BusPath, BusName, "NameHasOwner", "s", name)
+	if err != nil {
+		return false, err
+	}
+	if len(body) != 1 {
+		return false, errors.New("dbus: bad NameHasOwner reply")
+	}
+	ok, _ := body[0].(bool)
+	return ok, nil
+}
+
 // Export answers method calls on path and interface with h.
 func (c *Conn) Export(path ObjectPath, iface string, h Handler) {
 	c.mu.Lock()
