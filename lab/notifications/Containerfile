@@ -1,0 +1,11 @@
+# The panel lab's image (lab/panel/Containerfile: the dev image with
+# systemd as init and a lingering user basalt) with what the
+# notifications lab needs: the desktop portal and its GTK backend (the
+# path every Flatpak app's notification takes), PyGObject for the lab's
+# GTK 4 app (labchat.py), notify-send, and the Portuguese locale (the
+# session runs in pt_BR to check the translated app names).
+ARG BASE=localhost/basalt-panel-sd:44
+FROM ${BASE}
+USER root
+RUN dnf -y install --setopt=install_weak_deps=False xdg-desktop-portal xdg-desktop-portal-gtk python3-gobject gobject-introspection \
+      libnotify glibc-langpack-pt && dnf clean all
