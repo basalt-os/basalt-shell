@@ -122,11 +122,16 @@ starts, and whenever monitors are connected or unplugged, it applies the
 layout kept for exactly the monitors connected: their arrangement, modes,
 scales and orientation, as after login.
 
-The login card, the people and the top bar's controls are on one monitor:
-the one that layout names (the largest display in use), else the first
-one; the pointer and the keyboard start there. Moving the pointer onto
-another monitor takes the card along. The other monitors show the
-wallpaper and the clock.
+The login card, the people and the top bar's controls are on one monitor,
+the main display: the one the person chose in Settings, Displays (the
+copy names it), else the laptop's built-in panel when it is in use, else
+the largest display in use. A built-in panel behind a closed lid is
+never chosen while another display is in use (the greeter reads
+`/proc/acpi/button/lid` when it starts, when monitors change, and every
+few seconds), and a panel the layout turns off is not in use. The
+pointer and the keyboard start there. Moving the pointer onto another
+monitor takes the card along. The other monitors show the wallpaper and
+the clock.
 
 Scale without a kept layout: the greeter's sway starts every monitor at
 scale 1, which is tiny on a high density laptop panel. The greeter reads

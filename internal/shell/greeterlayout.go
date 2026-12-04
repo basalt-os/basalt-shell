@@ -21,9 +21,9 @@ import (
 // with a kept layout that the copy lacks, the daemon hands that layout to
 // the root helper through pkexec. Only administrators (group wheel) of
 // the active local session may (polkit), so for anyone else the daemon
-// does not try. The login screen shows its card on the largest display in
-// use: the main display (display.ChooseMain: the person's choice, else
-// the built-in panel, else the largest).
+// does not try. The login screen shows its card on the main display
+// (display.ChooseMain: the person's choice, else the built-in panel, else
+// the largest display in use).
 
 // greeterHelper is the helper; greeterRun runs it with the request on its
 // standard input; greeterAdmin says whether this person administers the

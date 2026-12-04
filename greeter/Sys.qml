@@ -144,9 +144,37 @@ Singleton {
             'printf "%s " "${d##*/}"; od -An -tu1 -v -N 128 "$f" | tr -s " \\n" "  "; echo; done; true',
             "sh", sys.root + "/sys/class/drm"]
         running: true
-        stdout: StdioCollector { onStreamFinished: { sys.edids = L.parseEdids(text); outputsProc.running = true; } }
+        stdout: StdioCollector { onStreamFinished: { sys.edids = L.parseEdids(text); lidProc.running = true; } }
     }
     property var edids: ({})
+    // The laptop's lid (/proc/acpi/button/lid): a built-in panel behind a
+    // closed lid is dark, so the login card goes to another display. Read
+    // with the displays, and every few seconds: a lid closed while the
+    // login screen shows moves the card.
+    property bool lidClosed: false
+    property bool lidKnown: false
+    Process {
+        id: lidProc
+        command: ["/bin/sh", "-c", 'cat "$1"/*/state 2>/dev/null; true', "sh", sys.root + "/proc/acpi/button/lid"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const closed = L.parseLid(text);
+                const changed = sys.lidKnown && closed !== sys.lidClosed;
+                sys.lidClosed = closed;
+                sys.lidKnown = true;
+                if (sys.lidPolling) { sys.lidPolling = false; if (changed) displaysTimer.restart(); return; }
+                outputsProc.running = true;
+            }
+        }
+    }
+    property bool lidPolling: false
+    Timer {
+        interval: 3000; repeat: true; running: true
+        onTriggered: if (!lidProc.running && !edidProc.running && !outputsProc.running) { sys.lidPolling = true; lidProc.running = true; }
+    }
+    // Connectors a lab treats as built-in panels (its virtual outputs have
+    // no eDP name); empty on a real system.
+    readonly property var internalNames: (Quickshell.env("BASALT_GREETER_INTERNAL_OUTPUT") || "").split(",").filter(x => x !== "")
     Process {
         id: outputsProc
         command: ["swaymsg", "-t", "get_outputs", "-r"]
@@ -154,22 +182,41 @@ Singleton {
             onStreamFinished: {
                 const plan = L.layoutPlan(text, sys.readFile(sys.layoutPath));
                 if (plan) {
+                    // The kept layout's main display, unless it is a panel
+                    // behind a closed lid (L.cardOutput); the outputs are
+                    // read again once the layout is on, so the choice
+                    // sees the displays as the layout leaves them.
                     sys.layoutMain = plan.main;
-                    // The login card goes there (the pointer moving to
-                    // another display still takes it along).
-                    G.activeScreen = plan.main;
-                    // The keyboard and the pointer go to the card's display.
-                    scaleProc.command = ["swaymsg", plan.command + "; focus output " + plan.main];
+                    scaleProc.command = ["swaymsg", plan.command];
                     scaleProc.running = true;
+                    cardProc.running = true;
                     return;
                 }
                 sys.layoutMain = "";
                 const cmd = L.scaleCommand(text, sys.edids);
                 if (cmd !== "") { scaleProc.command = ["swaymsg", cmd]; scaleProc.running = true; }
+                sys.placeCard(text);
             }
         }
     }
     Process { id: scaleProc }
+    // The outputs after the kept layout is applied, for the card.
+    Process {
+        id: cardProc
+        command: ["/bin/sh", "-c", "sleep 0.3; swaymsg -t get_outputs -r"]
+        stdout: StdioCollector { onStreamFinished: sys.placeCard(text) }
+    }
+    // The login card goes to the main display (the pointer moving to
+    // another display still takes it along); the keyboard and the pointer
+    // go with it.
+    function placeCard(outputsJson) {
+        const main = L.cardOutput(sys.layoutMain, outputsJson, sys.edids, sys.lidClosed, sys.internalNames);
+        if (main === "") return;
+        G.activeScreen = main;
+        focusProc.command = ["swaymsg", "focus output " + main];
+        focusProc.running = true;
+    }
+    Process { id: focusProc }
 
     // ------------------------------------------------------------ power
     Process { id: powerProc }

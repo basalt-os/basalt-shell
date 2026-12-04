@@ -442,7 +442,7 @@ function scaleCommand(outputsJson, edids) {
         const name = String(o.name || "");
         if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/.test(name)) continue;
         const size = (edids || {})[name] || [0, 0];
-        const s = defaultScale(o.current_mode.width, o.current_mode.height, size[0], size[1], /^(eDP|LVDS|DSI)/.test(name));
+        const s = defaultScale(o.current_mode.width, o.current_mode.height, size[0], size[1], isInternal(name, []));
         if (s > 1) out.push("output " + name + " scale " + s);
     }
     return out.join("; ");
@@ -512,4 +512,66 @@ function layoutPlan(outputsJson, layoutsJson) {
     // Displays turned on and placed first, then the others off: never a
     // moment with every display off.
     return { command: on.concat(off).join("; "), main: main };
+}
+
+// ---- The main display: where the login card goes -----------------------
+// The shell's rule (internal/display ChooseMain): the person's choice
+// (kept in the layout copy as its main), else the built-in panel in use,
+// else the largest display in use. The greeter adds the lid: a built-in
+// panel with the lid closed is dark, so the card goes elsewhere.
+
+// isInternal: a laptop's built-in panel, from its connector (the shell's
+// display.Internal); extra names connectors a lab treats as built-in.
+function isInternal(name, extra) {
+    const n = String(name || "");
+    if ((extra || []).indexOf(n) >= 0) return true;
+    return /^(eDP|LVDS|DSI)/.test(n);
+}
+
+// parseLid: the text of /proc/acpi/button/lid/*/state; true when a lid
+// is closed ("state:      closed").
+function parseLid(text) {
+    return /state:\s*closed/.test(String(text || ""));
+}
+
+// usable: the outputs of `swaymsg -t get_outputs -r` in use, with what
+// the rule needs, leaving out a built-in panel behind a closed lid unless
+// it is the only display in use.
+function usable(outputsJson, edids, lidClosed, extra) {
+    let list = [];
+    try { list = JSON.parse(String(outputsJson || "[]")); } catch (e) { list = []; }
+    const on = (Array.isArray(list) ? list : []).filter(o => o && o.active && typeof o.name === "string").map(o => {
+        const size = (edids || {})[o.name] || [0, 0];
+        const r = o.rect || {};
+        return { name: o.name, internal: isInternal(o.name, extra), diag: size[0] > 0 && size[1] > 0 ? Math.hypot(size[0], size[1]) : 0,
+                 area: (r.width || 0) * (r.height || 0) };
+    });
+    const open = lidClosed ? on.filter(o => !o.internal) : on;
+    return open.length > 0 ? open : on;
+}
+
+// largest: the previous rule, the last level (internal/display Largest).
+function largest(cands) {
+    let best = null;
+    for (const c of cands) {
+        if (!best) { best = c; continue; }
+        let better;
+        if (c.diag > 0 && best.diag > 0 && c.diag !== best.diag) better = c.diag > best.diag;
+        else if ((c.diag > 0) !== (best.diag > 0) || c.internal !== best.internal) better = c.internal !== best.internal ? !c.internal : c.area > best.area;
+        else better = c.area > best.area;
+        if (better) best = c;
+    }
+    return best ? best.name : "";
+}
+
+// cardOutput: the output for the login card. chosen is the kept layout's
+// main display ("" without a kept layout): used while it is in use and not
+// a panel behind a closed lid; else the built-in panel in use with its lid
+// open; else the largest display in use. "" when nothing is in use.
+function cardOutput(chosen, outputsJson, edids, lidClosed, extra) {
+    const cands = usable(outputsJson, edids, lidClosed, extra);
+    if (chosen && cands.some(c => c.name === chosen)) return chosen;
+    const panels = cands.filter(c => c.internal).map(c => c.name).sort();
+    if (panels.length > 0 && !(lidClosed && cands.some(c => !c.internal))) return panels[0];
+    return largest(cands);
 }

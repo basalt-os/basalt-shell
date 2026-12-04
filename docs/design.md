@@ -698,11 +698,33 @@ gives the helper its own domain, `basalt_greeter_displays_t`, which may
 write only `/var/lib/basalt-greeter` (`basalt_greeter_layout_t`); the
 greeter (`basalt_greeter_t`) may read it and never write it.
 
+The main display and the numbers. One rule in the daemon
+(`internal/display`, ChooseMain) picks the main display, number 1:
+
+1. the person's choice, Settings, Displays, Main display (shown with two
+   or more displays; Automatic clears it). It is kept with the layout of
+   that set of monitors, by monitor identity, never by number, and only
+   counts while that display is in use;
+2. else the laptop's built-in panel (connector eDP, LVDS or DSI) when it
+   is in use: on a laptop the external monitor is the second display;
+3. else the largest display in use (the physical diagonal from the EDID,
+   else the logical area; an external monitor before a panel of the same
+   size): a desktop, or a laptop whose panel is off with the lid closed.
+
+The other displays follow from left to right, then top to bottom, then
+by connector name, and displays not in use come last. The numbers are
+the same everywhere a display is numbered or listed: the Displays page
+(the drawing, the arrangement rows and each display's card), the desktop
+state the other pages read (each output's `number` and `main`), the
+Dock page and the panel's choice, where the main display comes first and
+is marked as the suggestion for one display (a choice already made stays).
+The compositor's own output order (sway lists HDMI-A-1 before eDP-1)
+plays no part. Choosing another main display renumbers at once.
+
 The login card's display. The copy names the display the login card
-goes to: the largest display in use (the physical diagonal from the EDID,
-else the logical area; an external monitor before a laptop's panel of the
-same size). On a laptop with a monitor on the desk, the monitor is where
-the person sits and looks; a laptop alone has one display. The card on
+goes to: the main display. The greeter applies the same rule without a
+copy, and never puts the card on a built-in panel behind a closed lid
+while another display is in use. The card on
 every display, as some login screens do, was not chosen: one password
 field takes the keyboard, and copies of it on other displays would show
 a field that does not get what is typed. The pointer moving onto another

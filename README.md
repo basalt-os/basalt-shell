@@ -53,7 +53,9 @@ how they are arranged. A change that could leave a screen unreadable
 waits to be kept and goes back by itself after 20 seconds, and kept
 settings come back whenever the same monitors are connected
 ([docs/design.md](docs/design.md#displays)). The login screen uses the
-layout an administrator kept, with the login card on the largest display.
+layout an administrator kept, with the login card on the main display:
+the one chosen in Settings, Displays, else the built-in panel (not
+behind a closed lid), else the largest.
 
 The panel's network item shows the cable, Wi-Fi and every VPN and
 WireGuard connection with a switch, what each one is doing and why it
