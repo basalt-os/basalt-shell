@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/basalt-os/basalt-shell/internal/compositor"
 	"github.com/basalt-os/basalt-shell/internal/voiceprefs"
 )
 
@@ -169,5 +170,31 @@ func TestShellKeysMatchConfigs(t *testing.T) {
 		if n < 5 {
 			t.Errorf("%s: only %d bindings found", file, n)
 		}
+	}
+}
+
+// The shell's own windows (Settings, a Quickshell program, and the shell
+// UI's) never get an agent's input: their app id is Quickshell's.
+func TestAgentInputNotIntoShellWindows(t *testing.T) {
+	c, fk, _ := newCore(t)
+	ctx := context.Background()
+	c.KeyCombo = func(context.Context, string) error { return nil }
+	m := grantControl(t, c, 5353)
+	fk.Wins = append(fk.Wins, compositor.Window{ID: "9", AppID: "org.quickshell", Title: "Settings", Workspace: "10", Floating: true,
+		Rect: compositor.Rect{X: 50, Y: 50, W: 600, H: 400}})
+	if err := fk.Focus(ctx, "9"); err != nil {
+		t.Fatal(err)
+	}
+	clearInput(c)
+	if _, err := c.Input(ctx, m, InputRequest{Kind: "type", Text: "x"}); err == nil || !strings.Contains(err.Error(), "org.quickshell") {
+		t.Fatalf("an agent typed into the Settings window: %v", err)
+	}
+	if err := fk.Focus(ctx, "2"); err != nil {
+		t.Fatal(err)
+	}
+	clearInput(c)
+	x, y := 100, 100
+	if _, err := c.Input(ctx, m, InputRequest{Kind: "click", X: &x, Y: &y}); err == nil {
+		t.Fatal("an agent clicked into the Settings window")
 	}
 }

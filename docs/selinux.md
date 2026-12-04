@@ -438,7 +438,8 @@ seconds), as a confirmation is:
 | Super+Shift+E | the power menu (log out, restart, power off) | refused as input; `execute` (the menu's actions) refused after agent input |
 | Super+L | the lock screen | refused as input; while the screen is locked all agent input is refused, so the lock screen's password field never gets an agent's keys |
 | Super+Space, Super+D | the launcher | `execute` (the launch) refused after agent input |
-| Super+S, Super+N, Super+Comma, Super+B, Ctrl+Alt+Tab | quick settings, notifications, Settings, the panel | each change behind them refused after agent input (`execute`, the network, displays, keyboard, shortcuts, dock, panel, voice settings, models, drivers, updates, fallback ops) |
+| Super+Comma | Settings, a program of its own | its window is Quickshell's (app id `org.quickshell`): agent input into it or onto it is refused, like a terminal's; its changes are refused right after agent input too |
+| Super+S, Super+N, Super+B, Ctrl+Alt+Tab | quick settings, notifications, the panel | each change behind them refused after agent input (`execute`, the network, displays, keyboard, shortcuts, dock, panel, voice settings, models, drivers, updates, fallback ops) |
 | Super+Up, Down, Left, Right, H, Super+Alt+Space, a right click on a title bar | window states and the window menu | `execute` refused after agent input |
 | Super+Alt+1 to 9 | the dock's items | `dock.activate`, `dock.launch` refused after agent input |
 | Super and the keypad, Super+Ctrl and the letters | the window grid | `grid.key` refused after agent input |

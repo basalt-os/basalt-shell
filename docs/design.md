@@ -192,7 +192,7 @@ agent controls the desktop, the time left and a Stop button; the panel
 shows "Agent in control"; Super+Shift+Escape stops it. A screenshot
 outside a session flashes a short banner. Input is refused while the
 person has a confirmation, a choice or an authentication dialog open, and
-while a terminal or a system tool (settings, firewall, disks, packages,
+while a terminal, a window of the shell itself (Settings) or a system tool (settings, firewall, disks, packages,
 password managers) has the keyboard focus or lies under the pointer
 target; when the focused window cannot be identified, input is refused
 too. Text is typed line by line, with the focus checked again before

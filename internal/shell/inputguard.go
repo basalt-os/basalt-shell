@@ -34,6 +34,10 @@ var inputBlockedApps = map[string]bool{
 	"tilix": true, "com.gexperts.tilix": true, "terminator": true, "xfce4-terminal": true,
 	"st": true, "st-256color": true, "cotty": true, "org.openbasalt.cotty": true,
 	// The desktop's and the system's settings (they hold the agents' permissions).
+	// The shell's own windows (Settings, a program of its own, and any other
+	// window of the shell UI) are Quickshell's: their app id is Quickshell's
+	// (also caught by the word "shell" below; named here so it stays so).
+	"org.quickshell": true, "quickshell": true,
 	"org.basalt.settings": true, "gnome-control-center": true, "org.gnome.settings": true,
 	"org.kde.systemsettings": true, "systemsettings": true,
 	// Firewall, disks, packages, virtual machines, the installer.
