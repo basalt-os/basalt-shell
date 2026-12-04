@@ -22,6 +22,10 @@ import (
 // is pointed at an empty directory here; a test that needs one sets it
 // up itself (TestScreenLocked, the catalog tests).
 func TestMain(m *testing.M) {
+	// A helper process of a test (helper_test.go): an agent of its own.
+	if h := os.Getenv("BASALT_SHELL_TEST_HELPER"); h != "" {
+		os.Exit(runHelper(h))
+	}
 	os.Exit(runIsolated(m))
 }
 

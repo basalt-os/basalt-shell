@@ -19,6 +19,11 @@ type Peer struct {
 	Exe     string `json:"exe,omitempty"`
 	Context string `json:"context,omitempty"` // SELinux context (SO_PEERSEC), "" without SELinux
 	Type    string `json:"type,omitempty"`    // the context's type (domain)
+	// Start is the process's start time (clock ticks since boot) and
+	// Ident the agent identity made from the boot, PID and Start
+	// (identity.go).
+	Start uint64 `json:"start,omitempty"`
+	Ident string `json:"ident,omitempty"`
 }
 
 // soPeerSec is SO_PEERSEC on Linux.
@@ -48,6 +53,7 @@ func peerInfo(c *net.UnixConn) (Peer, error) {
 		if e == 0 && n > 0 && int(n) <= len(buf) {
 			p.Context = string(bytes.TrimRight(buf[:n], "\x00"))
 		}
+		p.Start, cerr = peerStart(fd, p.PID)
 	}); err != nil {
 		return Peer{}, err
 	}
@@ -55,6 +61,7 @@ func peerInfo(c *net.UnixConn) (Peer, error) {
 		return Peer{}, cerr
 	}
 	p.Type = contextType(p.Context)
+	p.Ident = identityOf(p.PID, p.Start)
 	p.Exe, _ = os.Readlink(fmt.Sprintf("/proc/%d/exe", p.PID))
 	p.Exe = exeName(p.Exe)
 	return p, nil

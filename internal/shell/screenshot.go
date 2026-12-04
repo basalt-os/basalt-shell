@@ -439,7 +439,7 @@ func (c *Core) shotKey(combo string) bool {
 func (ss *session) shotOp(ctx context.Context, req Request) (any, error) {
 	c := ss.s.Core
 	if req.Op == "shortcuts.state" {
-		return c.ShortcutsInfo(), nil
+		return ss.settingsFor(c.ShortcutsInfo()), nil
 	}
 	if err := ss.requireUI(); err != nil {
 		_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})

@@ -46,8 +46,40 @@ context. The daemon picks the mode at start (`BASALT_SHELL_UI_CHECK`):
 | `insecure` | development and unit tests only | any process of the user |
 | `none` | `selinux` required but the policy missing | nobody |
 
-The audit actor carries the domain from the kernel, for example
-`agent:mcp (basalt_agent_mcp_t)`; the client name is only a label.
+The audit actor carries what the kernel says about the agent, for
+example `agent:mcp#3f9a0c12de41 (basalt_agent_mcp_t)`: the client's own
+label (`mcp`), the agent's identity and its domain. Only the identity and
+the domain decide anything; the label is for the person to read.
+
+### Agent identity
+
+An agent is the process at the other end of the socket. The identity is
+a hash of the boot, the process id from `SO_PEERCRED` and that process's
+start time (`/proc/PID/stat`), so a later process that gets the same
+process id is another agent. One `basalt-shell mcp` server (the MCP
+server one agent session starts) is one agent; each `basalt-shell ctl`
+call is one too, the same unit the control sessions are bound to. Two
+agents in one domain that send the same label (every MCP server sends
+`mcp`) are still two agents: each reads only its own requests in full
+(below). A process that reconnects keeps its identity.
+
+Where the kernel gives a pidfd for the peer (`SO_PEERPIDFD`, Linux 6.5 and
+later, Basalt's kernels) the daemon reads the start time while the pidfd
+shows the process alive, so the identity is the connecting process's
+own, and a peer that is gone before that is refused. On older kernels it
+falls back to the process id the kernel recorded at connect time: a peer
+that exits at once, and whose process id a new process takes before the
+daemon reads it, would be given that new process's identity.
+
+Limits of this unit: the identity is the process, not the program or the
+person behind it. Two MCP servers of one agent application (two sessions
+of it) are two agents; a `ctl` call does not read in full what an
+earlier `ctl` call asked (the person reads that in the shell's Activity
+list). A process that hands its connection to another (passing the
+socket) shares its identity with it, as with any credential it chooses
+to share. Records written before identities existed (an actor without
+`#`) match no agent's actor, so no new agent reads them in full; they
+stay in the chain, which still verifies.
 
 ## What the agent domain may do
 
@@ -294,8 +326,15 @@ bus, NetworkManager's secret agent. What keeps agents out:
   and saved secrets on its standard input, never on a command line, and
   the dialog runs with a small environment of its own (`env -i`). Only a
   dialog in a system directory, root's and writable by nobody else, is
-  run. Without a user manager (containers, development sessions) both run
-  as children of the daemon, as before.
+  run. The arguments reach the program exactly as given: `systemd-run`
+  runs with `--expand-environment=no` (since systemd 254 it expands `$VAR`
+  and `${VAR}` in a command's arguments by default, which would change a
+  file name or a connection name with `$` in it), and nmcli is named by
+  its path (`/usr/bin/nmcli`), not found through the user manager's
+  `PATH`. When the daemon gives up on one (its time is up), it stops the
+  unit itself, not only `systemd-run`. Without a user manager
+  (containers, development sessions) both run as children of the daemon,
+  as before, and the daemon logs it.
 
 The login screen's layout copy has a domain of its own, in the
 `basalt_greeter` module:
@@ -335,11 +374,76 @@ reads of it (`internal/shell/activity.go`):
   proposals in full and only the id, origin and status of the others (the
   command bar's and the voice's proposals carry the person's words).
 
-An agent is told apart by its actor, the client's label together with the
-SELinux domain the kernel reports: two agents in one domain that choose
-the same label read each other's records. A new kind of record needs a
-rule there; a unit test fails for a record written without one. From a
-terminal the person reads the whole log in the file itself.
+An agent is told apart by its actor, whose identity part comes from the
+kernel (above, "Agent identity"): two agents in one domain that choose
+the same label do not read each other's records. A new kind of record
+needs a rule there; a unit test fails for a record written without one.
+From a terminal the person reads the whole log in the file itself.
+
+Some records are not shown to agents at all: the person's answers to a
+network password request (asked, confirmed, declined). Their exact time
+says when the person typed a VPN or Wi-Fi password, and agents have no use
+for it: what agents may know of the network is in `network.status`
+(whether a VPN is up). Agents read records without the log's sequence
+numbers, so a hidden record leaves no gap that would date it. Launches
+from the dock reach agents without the desktop action they used.
+
+The same rule holds for the other state an agent may read
+(`internal/shell/agentview.go`): push to talk gives agents whether it is
+listening, never the words heard or the window they go to; the skill
+grants their kind and expiry, never the folder, mail account or site; a
+control session another agent holds, without the reason it gave the
+person; the panel's kept monitor, the displays' problems and errors, the
+dock's and the shortcuts' problems not at all; the system assistant's
+proposals by id, kind and status, never the report (`assistant.show` is
+the shell UI's). A unit test (`agentops_test.go`) calls every op the
+daemon dispatches as an agent, with the person's network names, file
+paths, words, window titles, mail, monitor serials and another agent's
+requests in the state, and fails when one comes back or when an op it
+does not know appears. Window titles in the window list (`desktop`,
+`toplevels`) are readable by design: agents name windows by them.
+
+## Bounds on what agents hold
+
+Every connection that is not the shell UI's counts against the agents'
+bounds (`internal/shell/limits.go`): at most 8 connections per agent and
+32 in all; at most 4 requests running at once per connection, 16 per
+agent and 64 in all, after which the daemon stops reading that
+connection until one ends; a request line must arrive whole within 10
+seconds of its first byte (a connection with nothing to say may stay
+open), and the line's buffer grows as it arrives. With requests of at
+most 1 MiB, all agents together hold at most about 96 MiB. The shell UI's
+connections (its domain) draw on a separate reserve, so no number of
+agent connections or requests keeps the UI from being served. Refused
+connections are logged once a minute at most.
+
+## Keys an agent's input may not press
+
+A control session lets an agent use a virtual keyboard, and the
+compositor forwards some key combinations to the shell. Those that start
+what an agent may not do directly are refused as input, and the shell
+UI's operations behind them are refused right after agent input (1.5
+seconds), as a confirmation is:
+
+| Binding | What it does | How it is covered |
+|---|---|---|
+| Print, Shift+Print, Alt+Print, Alt+Sys_Req and the person's own screenshot shortcuts | the screenshot tool | refused as input; `shot.begin` and `shot.finish` refused after agent input |
+| Super+V (sway: press and release, niri: toggle) | opens the microphone | refused as input; `voice.press` refused after agent input |
+| Super+Shift+Return, Super+Shift+BackSpace | types or drops the dictation | refused as input; the dictation's `decide` refused after agent input |
+| Super+A | the command bar (its words are the person's) | refused as input; `ask` refused after agent input |
+| Super+Shift+E | the power menu (log out, restart, power off) | refused as input; `execute` (the menu's actions) refused after agent input |
+| Super+L | the lock screen | refused as input; while the screen is locked all agent input is refused, so the lock screen's password field never gets an agent's keys |
+| Super+Space, Super+D | the launcher | `execute` (the launch) refused after agent input |
+| Super+S, Super+N, Super+Comma, Super+B, Ctrl+Alt+Tab | quick settings, notifications, Settings, the panel | each change behind them refused after agent input (`execute`, the network, displays, keyboard, shortcuts, dock, panel, voice settings, models, drivers, updates, fallback ops) |
+| Super+Up, Down, Left, Right, H, Super+Alt+Space, a right click on a title bar | window states and the window menu | `execute` refused after agent input |
+| Super+Alt+1 to 9 | the dock's items | `dock.activate`, `dock.launch` refused after agent input |
+| Super and the keypad, Super+Ctrl and the letters | the window grid | `grid.key` refused after agent input |
+| Super+Shift+Escape, Escape while listening | end a control session, cancel listening | allowed: they only take power away |
+| Super+Return, Super+E | a terminal, the file manager (the compositor runs them) | a terminal is never given an agent's input (focus check); the file manager is an ordinary app in a control session |
+| Super+Q, F, T, workspaces, focus and move keys, media keys, Super+Shift+Space | the compositor's own window, workspace, volume, brightness and layout keys | allowed in a control session, like the pointer |
+
+A unit test keeps the refused keys and the shipped sway and niri
+configurations in step.
 
 ## Limits
 

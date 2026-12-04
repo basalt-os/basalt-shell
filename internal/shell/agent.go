@@ -529,6 +529,12 @@ func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]a
 			_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: the screenshot keys", map[string]any{"keys": in.Keys, "control": ct.ID})
 			return nil, errors.New("input refused: agents may not press the screenshot keys; ask for a screenshot with screen_capture")
 		}
+		if what := shellKey(in.Keys); what != "" {
+			// The microphone, the command bar, the dictation, the lock and
+			// the power menu are the person's: their keys too.
+			_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: "+what, map[string]any{"keys": in.Keys, "control": ct.ID})
+			return nil, fmt.Errorf("input refused: agents may not press %s (%s)", what, in.Keys)
+		}
 		summary = "Press " + in.Keys
 		run = func(ctx context.Context) error { return c.Tools.Key(ctx, in.Keys) }
 		if c.KeyCombo != nil {

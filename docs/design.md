@@ -98,7 +98,8 @@ passes its limit.
 | `theme.save_as`, `reload` | ui | save the current look as a user theme, reload theme files |
 | `choose` | any | ask the person to pick one of fixed options (the screen-share output chooser); waits for the answer |
 | `chosen` | ui | the person's answer to a `choose` |
-| `assistant.pending`, `assistant.show` | any | the system assistant's proposals |
+| `assistant.pending` | any | the system assistant's proposals (agents: id, kind, status, never the report) |
+| `assistant.show` | ui | one system assistant report in full |
 | `assistant.apply`, `assistant.ignore` | ui | the system assistant's own confirmation flow |
 | `drivers.state` | any | Additional drivers: the report basalt-drivers-refresh.service writes, read with `basalt drivers --json --cached` (GPUs, the driver that fits, its state, the NVIDIA license text, the `page` block), plus `mok_attempt` (what became of a key enrollment asked for here), or `{"coming_soon": true}` with an assistant older than `basalt drivers` |
 | `drivers.progress` | any | the step of a driver change being applied (`basalt drivers progress --json`) |
@@ -118,7 +119,7 @@ passes its limit.
 | `toplevels` | any | the windows (with their foreign-toplevel identifiers) |
 | `capture` | agent | a screenshot for this agent: confirmed by the person, or inside its control session |
 | `input` | agent | one synthetic input step (type, key, move, click, scroll), only inside the agent's control session |
-| `control`, `control.stop` | any | the control session; anyone may stop it |
+| `control`, `control.stop` | any | the control session (another agent's without its reason); anyone may stop it |
 | `ui.state` | ui | the UI tells whether it shows a modal dialog |
 | `audit.verify` | any | check the activity log's chain |
 
@@ -191,7 +192,11 @@ while a terminal or a system tool (settings, firewall, disks, packages,
 password managers) has the keyboard focus or lies under the pointer
 target; when the focused window cannot be identified, input is refused
 too. Text is typed line by line, with the focus checked again before
-each line. The sheet says the agent acts as the person and shows its
+each line. The keys the compositor binds to the person's own tools (the
+microphone, the command bar, the dictation, the power menu, the lock
+screen, the screenshot tool) are refused as input, and the shell UI's
+own actions are refused for 1.5 s after agent input
+(docs/selinux.md, "Keys an agent's input may not press"). The sheet says the agent acts as the person and shows its
 reason quoted, apart from the shell's text; a
 confirmation that arrives less than 1.5 s after synthetic input is
 refused, and the sheet's buttons take no input for 0.7 s after a request

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/basalt-os/basalt-shell/internal/agentio"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/shortcuts"
 )
 
 // Where an agent's synthetic input may go. A control session lets an
@@ -130,4 +132,38 @@ func typeSegments(text string) []string {
 		text = text[i+1:]
 	}
 	return segs
+}
+
+// shellKeys are the compositor's key bindings (config/sway/config,
+// config/niri/config.kdl) that start something an agent may not do
+// directly, by what they do: an agent's synthetic input never presses
+// them. The screenshot keys (Print and the person's own shortcuts) are
+// refused by shotKey. inputguard_test.go keeps this list and the shipped
+// configs in step.
+var shellKeys = map[string]string{
+	// Push to talk: the microphone (sway binds press and release, niri a
+	// toggle).
+	"Super+V": "the voice key",
+	// The dictation waiting on the voice card: typed into the focused
+	// field (the person's text_insert), or dropped.
+	"Super+Shift+Return":    "the dictation keys",
+	"Super+Shift+BackSpace": "the dictation keys",
+	// The command bar: what is typed there is the person's request.
+	"Super+A": "the command bar key",
+	// The lock screen and the power menu (log out, restart, power off).
+	"Super+L":       "the lock key",
+	"Super+Shift+E": "the power menu key",
+}
+
+// shellKey reports why an agent may not press combo ("" when it may).
+func shellKey(combo string) string {
+	mods, key, err := agentio.ParseCombo(combo)
+	if err != nil {
+		return ""
+	}
+	parsed, err := shortcuts.Parse(strings.Join(append(append([]string(nil), mods...), key), "+"))
+	if err != nil || parsed.Key == "" {
+		return ""
+	}
+	return shellKeys[parsed.String()]
 }

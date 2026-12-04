@@ -161,10 +161,13 @@ func (c *Core) gateRequest(pr *Proposal) gateclient.Proposal {
 	return gp
 }
 
-// agentName is the client's own label from the actor ("agent:NAME (type)").
+// agentName is the client's own label from the actor
+// ("agent:NAME#IDENT (type)"): the gate's rules name agents by it, so a
+// rule the person remembered for an agent keeps matching it when it runs
+// again as a new process.
 func agentName(actor string) string {
 	s := strings.TrimPrefix(actor, "agent:")
-	if i := strings.IndexByte(s, ' '); i >= 0 {
+	if i := strings.IndexAny(s, " #"); i >= 0 {
 		s = s[:i]
 	}
 	return clipStr(s, 60)

@@ -90,11 +90,20 @@ func TestActivityAgentsReadNoNames(t *testing.T) {
 		}
 		if read.op == "activity" && read.args != nil {
 			// The coarse forms are there: what happened, without names.
-			for _, want := range []string{"a network password request", "a Wi-Fi network joined", "a VPN configuration imported",
+			for _, want := range []string{"a Wi-Fi network joined", "a VPN configuration imported",
 				"a network connection changed", "a screenshot the person took", "a request typed in the command bar"} {
 				if !strings.Contains(string(js), want) {
 					t.Errorf("the agent's view lacks %q: %s", want, js)
 				}
+			}
+			// The person's answer to the password request is not there at
+			// all (its time says when a password was typed), and no
+			// sequence number shows where it was.
+			if strings.Contains(string(js), "network.secrets") || strings.Contains(string(js), "a network password request") {
+				t.Errorf("an agent reads the password request's records: %s", js)
+			}
+			if strings.Contains(string(js), `"seq"`) {
+				t.Errorf("an agent reads the log's sequence numbers: %s", js)
 			}
 		}
 	}
@@ -131,8 +140,10 @@ func waitEvent(t *testing.T, ch chan Event, name string) Event {
 func TestActivityAgentsOwnRecords(t *testing.T) {
 	c, _, _ := newCore(t)
 	ctx := context.Background()
-	a := &session{s: &Server{Core: c}, role: RoleAgent, pid: 100, client: "mcp-a"}
-	b := &session{s: &Server{Core: c}, role: RoleAgent, pid: 200, client: "mcp-b"}
+	// The same label, as the shipped MCP server sends for every agent:
+	// two processes are two agents all the same.
+	a := &session{s: &Server{Core: c}, role: RoleAgent, pid: 100, client: "mcp", peer: Peer{Type: "basalt_agent_mcp_t"}}
+	b := &session{s: &Server{Core: c}, role: RoleAgent, pid: 200, client: "mcp", peer: Peer{Type: "basalt_agent_mcp_t"}}
 	propose := func(ss *session, request string) Proposal {
 		t.Helper()
 		got, err := netCall(ss, "propose", map[string]any{"request": request, "calls": []Call{{Action: "theme.switch", Args: map[string]any{"mode": "light"}}}})
@@ -216,7 +227,7 @@ func TestActivityAgentsOwnRecords(t *testing.T) {
 // with no text and no data.
 func TestActivityUnknownKind(t *testing.T) {
 	r := audit.Record{Seq: 7, Type: "ui", Actor: "ui", Text: "wifi.connect", Data: map[string]any{"ssid": "Old Home", "ok": true}, Hash: "h", Prev: "p"}
-	v := agentView("agent:x", r)
+	v, _ := agentView("agent:x", r)
 	js, _ := json.Marshal(v)
 	if strings.Contains(string(js), "Old Home") || strings.Contains(string(js), "wifi.connect") || v.Data != nil || !v.Coarse || v.Text != unknownKindText {
 		t.Fatalf("an old record reaches agents: %s", js)

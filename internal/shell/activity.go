@@ -20,6 +20,16 @@ import (
 //     name free text, and only the data keys the kind lists as carrying
 //     no names (whether it worked, a count, a kind of link).
 //
+// A few kinds are not shown to agents at all (Hidden): the person's
+// answers to a network password request, whose exact time says when the
+// person typed a password. Agents read records without the log's
+// sequence numbers, so a hidden record leaves no gap that would date it.
+//
+// What a record names an agent by is its actor string, whose identity
+// part comes from the kernel (identity.go): records written before that
+// (an actor without "#IDENT") match no reader, so no new agent reads an
+// older agent's records in full.
+//
 // A record without a known kind (written by an older version, or a bug)
 // is shown in the coarsest form, with no text and no data. Agents never
 // get the chain's hashes: a hash of a full record would let an agent
@@ -113,6 +123,8 @@ type activityRule struct {
 	// Keep lists the data keys kept in the coarse form: values that carry
 	// no names of networks, files, people, devices or words.
 	Keep []string
+	// Hidden: agents do not read records of this kind at all.
+	Hidden bool
 }
 
 var activityRules = map[audit.Kind]activityRule{
@@ -135,7 +147,7 @@ var activityRules = map[audit.Kind]activityRule{
 	actDisplays:      {Coarse: "display settings"},
 	actPanel:         {Coarse: "the panel's display"},
 	actDock:          {Coarse: "dock settings"},
-	actDockLaunch:    {Coarse: "an application started from the dock", Keep: []string{"action"}},
+	actDockLaunch:    {Coarse: "an application started from the dock"},
 	actKeyboard:      {Coarse: "keyboard settings"},
 	actShortcuts:     {Coarse: "key shortcuts"},
 	actThemeSaved:    {Coarse: "a theme saved"},
@@ -144,7 +156,7 @@ var activityRules = map[audit.Kind]activityRule{
 	actNetWifiRadio:  {Coarse: "Wi-Fi turned on or off", Keep: []string{"on", "ok"}},
 	actNetAirplane:   {Coarse: "airplane mode turned on or off", Keep: []string{"on", "ok"}},
 	actNetImport:     {Coarse: "a VPN configuration imported", Keep: []string{"type", "ok"}},
-	actNetSecrets:    {Coarse: "a network password request"},
+	actNetSecrets:    {Coarse: "a network password request", Hidden: true},
 	actScreenshot:    {Coarse: "a screenshot the person took"},
 	actGrant:         {Coarse: "assistant skill grants changed"},
 	actModels:        {Coarse: "a model download or removal"},
@@ -159,7 +171,6 @@ const unknownKindText = "a record not shown to agents"
 
 // AgentRecord is one activity record as an agent connection reads it.
 type AgentRecord struct {
-	Seq   int64          `json:"seq"`
 	Time  time.Time      `json:"time"`
 	Type  string         `json:"type"`
 	Actor string         `json:"actor"`
@@ -185,17 +196,21 @@ func recordOwner(r audit.Record) string {
 	return ""
 }
 
-// agentView is what the agent reader (its actor string) sees of r.
-func agentView(reader string, r audit.Record) AgentRecord {
-	out := AgentRecord{Seq: r.Seq, Time: r.Time, Type: r.Type, Actor: r.Actor, Kind: r.Kind}
+// agentView is what the agent reader (its actor string) sees of r; false
+// when agents do not read r at all.
+func agentView(reader string, r audit.Record) (AgentRecord, bool) {
+	out := AgentRecord{Time: r.Time, Type: r.Type, Actor: r.Actor, Kind: r.Kind}
 	rule, ok := activityRules[r.Kind]
 	if !ok {
 		out.Text, out.Coarse = unknownKindText, true
-		return out
+		return out, true
+	}
+	if rule.Hidden {
+		return AgentRecord{}, false
 	}
 	if rule.Own && reader != "" && recordOwner(r) == reader {
 		out.Text, out.Data = r.Text, r.Data
-		return out
+		return out, true
 	}
 	out.Text, out.Coarse = rule.Coarse, true
 	for _, k := range rule.Keep {
@@ -206,7 +221,7 @@ func agentView(reader string, r audit.Record) AgentRecord {
 			out.Data[k] = v
 		}
 	}
-	return out
+	return out, true
 }
 
 // RecordStart writes the daemon's start record (main, once).
@@ -223,7 +238,9 @@ func (ss *session) activityFor(rs []audit.Record) any {
 	reader := ss.actor()
 	out := make([]AgentRecord, 0, len(rs))
 	for _, r := range rs {
-		out = append(out, agentView(reader, r))
+		if v, ok := agentView(reader, r); ok {
+			out = append(out, v)
+		}
 	}
 	return out
 }

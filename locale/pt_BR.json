@@ -452,6 +452,9 @@
  "An agent just used the keyboard; press the key again.": [
   "Um agente acabou de usar o teclado; pressione a tecla de novo."
  ],
+ "An agent just used the keyboard; type your request again.": [
+  "Um agente acabou de usar o teclado; digite seu pedido de novo."
+ ],
  "An app": [
   "Um app"
  ],
