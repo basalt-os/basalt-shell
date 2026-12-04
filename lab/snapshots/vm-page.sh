@@ -5,7 +5,7 @@
 # own sheet and polkit dialog answered the same way, screenshots with
 # grim. Run as the person (an administrator) inside the session's VM:
 #
-#   PASS_FILE=FILE lab/snapshots/vm-page.sh list|create|delete|cleanup|rollback|rollback-decline|undo|readonly|keep|restart OUTDIR
+#   PASS_FILE=FILE lab/snapshots/vm-page.sh list|create|delete|cleanup|rollback|rollback-decline|undo|readonly|keep|restart|measure OUTDIR
 #
 # FILE holds the person's password, for the administrator's password the
 # apply asks (never printed). Each phase checks and prints what it saw;
@@ -83,7 +83,7 @@ create)
   k Return
   confirm_and_authenticate create
   check "[ \"\$(entry_numbers '.entries | length')\" -gt $before ]" "a snapshot taken by hand is listed" 120
-  check "snapper --csvout list --columns description,userdata 2>/dev/null | grep -q 'Antes de testar o rollback,basalt=manual'" "snapper has it, marked as taken by hand" 20
+  check "entry_numbers '[.entries[] | select(.kind == \"manual\" and .description == \"Antes de testar o rollback\")] | length' | grep -qx 1" "it is listed as taken by hand, with its description" 20
   sleep 2; shot created ;;
 delete)
   open_page
@@ -120,6 +120,7 @@ rollback | undo)
   press snapshots-rollback-confirm
   confirm_and_authenticate "$phase"
   check '[[ "$(view)" == *"pending=yes"* ]]' "the page says a rollback waits for the restart" 120
+  check 'sudo -S -p "" dnf -q -y install --setopt=install_weak_deps=0 tree <"$PASS_FILE" 2>&1 | grep -q "rollback waits for the restart"' "dnf refuses a package change while it waits" 3
   shot "$phase-pending" ;;
 rollback-decline)
   # The rollback's sheet lists the packages it changes; Decline (Return
@@ -149,6 +150,14 @@ keep)
   shot polkit-keep
   wtype "$(cat "$PASS_FILE")"; sleep 0.3; k Return
   sleep 15; shot kept ;;
+measure)
+  # Without quotas: the free space, then Measure space (one bounded run
+  # of the assistant's space report).
+  open_page
+  check '[[ "$(view)" == *"free=yes"* ]]' "the page shows the free space" 60
+  press snapshots-measure
+  check '[[ "$(view)" == *"measured=yes"* ]]' "Measure space measured the kept snapshots" 1200
+  shot measured ;;
 restart)
   open_page
   press snapshots-restart

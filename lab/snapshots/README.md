@@ -60,7 +60,12 @@ PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh restart OUT     # the VM restarts
 PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh undo OUT
 PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh restart OUT     # the VM restarts
 PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh rollback-decline OUT
+PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh measure OUT
 ```
+
+The rollback phase also checks that dnf refuses a package change while
+the rollback waits for the restart; measure checks the free space and
+Measure space (quotas off).
 
 The snapshot start from the boot menu, on the real GRUB configuration: as
 root, take a snapshot, then `grub2-reboot "basalt-snapshots>basalt-snapshot-N"`
@@ -76,6 +81,23 @@ kernel the same request is refused, a rollback stored before the removal
 fails at its apply with nothing changed, and `basalt-rollback --yes N` is
 refused too. basalt-os `scripts/lab/snapshots-keep-test.sh` checks
 snapper's number cleanup past the limit.
+
+Kernel updates while a rollback waits (root): after applying a rollback,
+`dnf upgrade kernel` and the update proposals of Settings, Updates are
+refused, and PackageKit (`pkcon get-updates`) stops with the same reason;
+`dnf --disableplugin=actions upgrade kernel` then makes the new kernel the
+default entry, and at the restart basalt-boot-entry-check.service makes
+the newest kernel the rolled-back root has modules for the default again
+(a notice on the page). Without the fix this restart stops in emergency
+mode (/boot/efi and the encrypted /home cannot be mounted).
+
+Relabel across policies: take a snapshot, install container-selinux, put
+many files in /var/lib/containers; the rollback names only the data volumes
+whose file contexts differ, and the next start relabels them (the time is
+in /var/log/basalt/snapshots.log) and removes the unit.
+
+Prepared updates: `dnf install --offline PACKAGE` (no restart) stops a
+rollback; a snapshot taken with one prepared rolls back without it.
 
 Check as root after each restart: `findmnt -no SOURCE /` (the snapshot
 the system runs from), `rpm -q` of the package the rollback removed or
