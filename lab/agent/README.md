@@ -11,7 +11,6 @@ installed by a package.
 | `agents.py window` | `window_set_state` by the desktop id an app was launched with (`org.example.LabWindow`, windows with the app id `lab-window`, as Google Chrome's are `google-chrome`): ambiguous with three windows (the error lists them), then applied with one |
 | `agents.py control` | the first key of a control session right after the person grants it (no pause for the sheet to close); typing into an editor; a long text while Settings opens in the middle of it: the typing stops, and no input reaches Settings |
 | `agents.py restart` | a request waiting on the sheet across `basalt-shell-ui restart`: shown again, then confirmed |
-| `qmlcache.sh [N]` | as the person: the shell UI's start (its process ended, its unit starts it again) with and without Qt's QML disk cache, N times each |
 | `vm.sh SRC OUT` | as root in the VM: the lab's desktop entries for the person, every scenario above, and the AVC denials of the run |
 
 The VM is the one of `lab/network` (`run-net-vm.sh`, `vm-prep.sh`,
@@ -61,10 +60,10 @@ PASS no AVC denials for the shell's and the agents' domains during the run
 ```
 
 `lab/settings/vm.sh` in the same VM afterwards: 32 checks, all pass, 0
-AVC denials. `qmlcache.sh 3`: 2751, 2887, 2759 ms with the cache, 2641,
-2765, 2735 ms without (the unit's 1 s restart delay included); Quickshell
-had written no QML disk cache (only Qt's GPU pipeline cache), and the
-launchers now turn it off. The plan's sheet: `media/agent/plan-sheet.png`.
+AVC denials. Quickshell had written no QML disk cache in the session
+(only Qt's GPU pipeline cache, `~/.cache/quickshell`); the launchers turn
+the QML disk cache off as defence in depth. The plan's sheet:
+`media/agent/plan-sheet.png`.
 
 `basalt-shell-ui restart` starts the daemon again too, so a request
 waiting on the sheet ends with it (the agent is told); the restart case

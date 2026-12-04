@@ -317,3 +317,13 @@ func (ss *session) keyboardFor(ind map[string]any) map[string]any {
 	}
 	return indicatorForAgents(ind)
 }
+
+// runningPlanFor: the running plan for the shell UI (the banner), its id,
+// origin and status for anyone else.
+func (ss *session) runningPlanFor() any {
+	p := ss.s.Core.RunningPlan()
+	if p == nil {
+		return nil
+	}
+	return ss.proposalFor(*p)
+}

@@ -285,6 +285,12 @@ type UIState struct {
 	Split  bool `json:"-"`
 	Sheet  bool `json:"sheet"`
 	Dialog bool `json:"dialog"`
+	// Surface: a panel, popover or menu of the shell holds the keyboard
+	// (the launcher, the command bar, quick settings, the notification
+	// center, the panel or the dock in keyboard mode). The compositor
+	// still reports the app window as focused then, so the daemon cannot
+	// see it otherwise; agent input is refused while it is set.
+	Surface bool `json:"surface"`
 }
 
 // SetUIState records the shell UI's dialogs. A dialog that opens holds
@@ -295,6 +301,8 @@ func (c *Core) SetUIState(st UIState) {
 		c.sheetClosed = time.Now()
 	}
 	opened := (st.Modal && !c.uiModal) || (st.Split && st.Dialog && !c.uiDialog)
+	surfaced := st.Surface && !c.uiSurface
+	c.uiSurface = st.Surface
 	c.uiModal = st.Modal
 	c.uiSplit = st.Split
 	c.uiDialog = st.Dialog
@@ -304,9 +312,38 @@ func (c *Core) SetUIState(st UIState) {
 	}
 	c.uiChanged = make(chan struct{})
 	c.mu.Unlock()
+	if opened || surfaced {
+		// Whatever opened takes the keyboard: a piece being typed stops.
+		c.modalOpened()
+	}
 	if opened && (!st.Split || st.Dialog) {
 		c.holdInput("a dialog of the shell opened")
 	}
+	if surfaced {
+		c.holdInput("a panel or menu of the shell opened")
+	}
+}
+
+// modalOpened wakes typing runs: a sheet, a dialog, a choice or a shell
+// panel just opened and may take the keyboard (a key of the agent's text
+// must not press its buttons).
+func (c *Core) modalOpened() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.modalCh != nil {
+		close(c.modalCh)
+	}
+	c.modalCh = make(chan struct{})
+}
+
+// modalChanged returns a channel closed at the next modalOpened.
+func (c *Core) modalChanged() <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.modalCh == nil {
+		c.modalCh = make(chan struct{})
+	}
+	return c.modalCh
 }
 
 // holdInput refuses agent input for InputHold from now (see InputHold).
@@ -409,6 +446,9 @@ func (c *Core) modalOpen() string {
 	defer c.mu.Unlock()
 	if (!c.uiSplit && c.uiModal) || (c.uiSplit && c.uiDialog) {
 		return "a dialog is open"
+	}
+	if c.uiSurface {
+		return "a panel or menu of the shell has the keyboard"
 	}
 	if len(c.choices) > 0 {
 		return "a choice is waiting for the person"
@@ -708,6 +748,15 @@ func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]a
 	}
 	switch in.Kind {
 	case "type":
+		// Control characters (escape, backspace, delete, vertical tab and
+		// the rest) are keys, not text: refused, as in a control reason.
+		// Line breaks and tabs stay (each is typed on its own, checked).
+		for _, r := range in.Text {
+			if unicode.IsControl(r) && r != '\n' && r != '\t' {
+				_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: a control character in the text", map[string]any{"kind": in.Kind, "control": ct.ID})
+				return nil, fmt.Errorf("input refused: the text holds the control character %U; send keys with input_key", r)
+			}
+		}
 		summary = fmt.Sprintf("Type %q", truncate(in.Text, 200))
 		typeText := c.Tools.TypeText
 		if c.TypeText != nil {
@@ -840,21 +889,36 @@ func (c *Core) typeChecked(ctx context.Context, m Meta, ct *Control, in InputReq
 			}
 		}
 		moved := c.focusChanged()
+		opened := c.modalChanged()
 		mover := strings.ContainsAny(seg, "\n\r\t")
 		pctx, cancel := context.WithCancel(ctx)
 		cut := make(chan struct{})
+		sheet := make(chan struct{})
+		var focusCh <-chan struct{}
 		if !mover {
-			go func() {
-				select {
-				case <-moved:
-					close(cut)
-					cancel()
-				case <-pctx.Done():
-				}
-			}()
+			focusCh = moved
 		}
+		go func() {
+			select {
+			case <-focusCh:
+				close(cut)
+				cancel()
+			case <-opened:
+				// Something of the shell opened: its buttons must not get
+				// the rest of this piece (a space or Return).
+				close(sheet)
+				cancel()
+			case <-pctx.Done():
+			}
+		}()
 		err := typeText(pctx, seg)
 		cancel()
+		select {
+		case <-sheet:
+			c.holdInput("a dialog of the shell opened")
+			return stopped("a dialog of the shell opened")
+		default:
+		}
 		if mover && err == nil && i < len(segs)-1 {
 			// Let the focus settle (Return may open or focus a window) and
 			// look at it before the next piece is checked and typed.

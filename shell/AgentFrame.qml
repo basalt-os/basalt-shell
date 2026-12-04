@@ -14,9 +14,12 @@ Variants {
         required property var modelData
         screen: modelData
         readonly property var ctl: Bus.control
+        // A plan an agent's request runs now: its step and a Stop button
+        // (Super+Shift+Escape stops it too).
+        readonly property var plan: Bus.runningPlan
         property bool flash: false
         property string flashText: ""
-        visible: ctl !== null || flash
+        visible: ctl !== null || plan !== null || flash
         anchors { top: true; bottom: true; left: true; right: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
@@ -73,12 +76,14 @@ Variants {
                     text: win.ctl !== null
                         ? (win.ctl.actor + " is controlling the desktop" + (win.ctl.input ? " (keyboard and pointer)" : " (screen)") +
                            "  " + Math.floor(win.left / 60) + ":" + ("0" + win.left % 60).slice(-2))
+                        : win.plan !== null
+                        ? Tr.t("%1 runs a plan: step %2 of %3").arg(win.plan.from || Tr.t("an AI agent")).arg(win.plan.plan_at || 1).arg((win.plan.steps || []).length)
                         : win.flashText
                 }
                 // Never takes the keyboard (an agent in control types): the
                 // key for it is Super+Shift+Escape; screen readers can press it.
                 Rectangle {
-                    visible: win.ctl !== null
+                    visible: win.ctl !== null || win.plan !== null
                     Accessible.role: Accessible.Button
                     Accessible.name: Tr.t("Stop the agent")
                     Accessible.onPressAction: Bus.stopControl()

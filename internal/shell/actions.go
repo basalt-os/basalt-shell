@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/basalt-os/basalt-shell/internal/compositor"
 	"github.com/basalt-os/basalt-shell/internal/dock"
@@ -61,9 +62,27 @@ type step struct {
 	// of file moves). Shown by the shell UI, recorded in the activity log.
 	Preview map[string]any
 	run     func(ctx context.Context) (any, error)
+	// Quote and Detail are an agent's own words the sheet shows with the
+	// step, apart and quoted (StepInfo); Destructive marks a step that
+	// closes or discards something.
+	Quote, Detail string
+	Destructive   bool
 	// end runs when the proposal ends without being applied (declined,
 	// expired, failed): undo what the preview put on screen.
 	end func(status string)
+}
+
+// detailOf is the start of an agent's longer text as a sheet shows it on
+// one line: line breaks as a visible mark, cut with a count of what is not
+// shown.
+func detailOf(s string) string {
+	s = strings.ReplaceAll(strings.TrimSpace(s), "\n", " \u21b5 ")
+	const max = 160
+	if n := utf8.RuneCountInString(s); n > max {
+		r := []rune(s)
+		return string(r[:max]) + " " + i18n.G("(%d more characters)", n-max)
+	}
+	return s
 }
 
 // personError is a planning error written for the person, in their
@@ -85,6 +104,9 @@ type planner struct {
 	meta     Meta // who asks
 	// desk maps a window to its application's desktop id (deskID).
 	desk func(compositor.Window) string
+	// plan: planning a step of a plan (plan.go): stricter texts; strict:
+	// window references are exact ids (or a launched window, bound).
+	plan, strict bool
 	// launchWait: app.launch waits this long for the new window (agents'
 	// requests and plans; 0: the person's own launch returns at once).
 	launchWait time.Duration
@@ -111,6 +133,9 @@ func (p *planner) window(ref any) (compositor.Window, error) {
 			return w, err
 		}
 	}
+	if p.strict && s == "focused" {
+		return compositor.Window{}, errors.New("a plan names windows by id")
+	}
 	if s == "focused" {
 		for _, w := range p.windows {
 			if w.Focused {
@@ -123,6 +148,10 @@ func (p *planner) window(ref any) (compositor.Window, error) {
 		if w.ID == s {
 			return w, nil
 		}
+	}
+	if p.strict {
+		// A plan's pinned reference: that window or none.
+		return compositor.Window{}, fmt.Errorf("window %s is gone", shownText(s, 20))
 	}
 	ls := strings.ToLower(strings.TrimSuffix(s, ".desktop"))
 	pick := func(match func(compositor.Window) bool) []compositor.Window {
@@ -198,22 +227,25 @@ func (p *planner) workspace(ref any) (compositor.Workspace, error) {
 }
 
 func label(w compositor.Window) string {
+	if w.Shown != "" {
+		// Fixed earlier: a plan's step keeps the words approved.
+		return w.Shown
+	}
 	if strings.HasPrefix(w.ID, "$") {
 		// The window an earlier step of a plan opens (plan.go).
-		return i18n.G("the new %s window of step %s", w.AppID, strings.TrimPrefix(w.ID, "$"))
+		return i18n.G("the new %s window of step %s", shownText(w.AppID, 60), strings.TrimPrefix(w.ID, "$"))
 	}
-	name := w.AppID
+	// The app id and the title are the app's words: cleaned and cut
+	// (steptext.go), so a title cannot fake lines of a sheet.
+	name := shownText(w.AppID, 60)
 	if name == "" {
 		name = "window"
 	}
-	t := w.Title
-	if len(t) > 40 {
-		t = t[:40]
-	}
+	t := shownText(w.Title, 40)
 	if t != "" && t != name {
-		return fmt.Sprintf("%s \"%s\" (id %s)", name, t, w.ID)
+		return fmt.Sprintf("%s \"%s\" (id %s)", name, t, shownText(w.ID, 20))
 	}
-	return fmt.Sprintf("%s (id %s)", name, w.ID)
+	return fmt.Sprintf("%s (id %s)", name, shownText(w.ID, 20))
 }
 
 func argInt(args map[string]any, k string) (int, bool) {
@@ -295,7 +327,7 @@ var Actions = []*ActionDef{
 			if err != nil {
 				return step{}, err
 			}
-			return step{Summary: i18n.G("Close %s", label(w)), run: func(ctx context.Context) (any, error) {
+			return step{Summary: i18n.G("Close %s", label(w)), Destructive: true, run: func(ctx context.Context) (any, error) {
 				return nil, p.c.Comp.Close(ctx, w.ID)
 			}}, nil
 		},
@@ -399,6 +431,7 @@ var Actions = []*ActionDef{
 		Params: []Param{
 			{Name: "layout", Type: "string", Required: true, Enum: layouts, Description: "layout"},
 			{Name: "workspace", Type: "string", Description: "workspace (default: the focused one)"},
+			{Name: "windows", Type: "array", Description: "window ids to arrange, all on that workspace (default: every window of the workspace)"},
 		},
 		plan: planArrange,
 	},
@@ -590,13 +623,28 @@ var Actions = []*ActionDef{
 			if sum == "" || len(sum) > 200 || len(body) > 2000 {
 				return step{}, errors.New("summary is required (at most 200 characters), body at most 2000")
 			}
+			// The agent's words go on the sheet quoted, apart from the
+			// shell's (steptext.go): one line, nothing that fakes a step.
+			if why := textRefused("summary", sum, 200); why != "" {
+				return step{}, errors.New(why)
+			}
+			bodyCheck := strings.ReplaceAll(body, "\n", " ")
+			if p.plan {
+				bodyCheck = body // a plan's texts hold no line breaks at all
+			}
+			if why := textRefused("body", bodyCheck, 2000); why != "" {
+				return step{}, errors.New(why)
+			}
 			if urg == "" {
 				urg = "normal"
 			}
 			if !oneOf(urg, "low", "normal", "critical") {
 				return step{}, errors.New("urgency must be low, normal or critical")
 			}
-			return step{Summary: "Notify: " + sum, run: func(ctx context.Context) (any, error) {
+			if p.plan && urg == "critical" {
+				return step{}, errors.New("a plan cannot show a critical notification (ask for it on its own)")
+			}
+			return step{Summary: i18n.G("Show a notification"), Quote: sum, Detail: detailOf(body), run: func(ctx context.Context) (any, error) {
 				p.c.Broadcast("notify", map[string]any{"summary": sum, "body": body, "urgency": urg, "app": "Basalt assistant"})
 				return nil, nil
 			}}, nil
@@ -700,15 +748,34 @@ func planArrange(ctx context.Context, p *planner, a map[string]any) (step, error
 		}
 	}
 	var wins []compositor.Window
-	for _, w := range p.windows {
-		if w.Workspace == ws.ID {
-			wins = append(wins, w)
+	if list, ok := a["windows"].([]any); ok && len(list) > 0 {
+		// The windows named (a plan pins them): each one, on that
+		// workspace, in the order given.
+		seen := map[string]bool{}
+		for _, ref := range list {
+			w, err := p.window(ref)
+			if err != nil {
+				return step{}, err
+			}
+			if w.Workspace != ws.ID {
+				return step{}, fmt.Errorf("%s is not on workspace %s", label(w), ws.Name)
+			}
+			if !seen[w.ID] {
+				seen[w.ID] = true
+				wins = append(wins, w)
+			}
 		}
+	} else {
+		for _, w := range p.windows {
+			if w.Workspace == ws.ID {
+				wins = append(wins, w)
+			}
+		}
+		sort.Slice(wins, func(i, j int) bool { return wins[i].ID < wins[j].ID })
 	}
 	if len(wins) == 0 {
 		return step{}, fmt.Errorf("workspace %s has no windows", ws.Name)
 	}
-	sort.Slice(wins, func(i, j int) bool { return wins[i].ID < wins[j].ID })
 	var out compositor.Output
 	for _, o := range p.outputs {
 		if o.Name == ws.Output || (ws.Output == "" && o.Focused) {
@@ -884,7 +951,12 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 	case "right":
 		sum = i18n.G("Snap to the right half: %s", label(w))
 	case "grid":
-		sum = i18n.G("Place %s on the window grid", label(w))
+		// Where on the grid, counted from 1 as the person reads it.
+		if cells.Cols == 1 && cells.Rows == 1 {
+			sum = i18n.G("Place %s on the window grid at column %d, row %d", label(w), cells.Col+1, cells.Row+1)
+		} else {
+			sum = i18n.G("Place %s on the window grid at column %d, row %d, %d by %d cells", label(w), cells.Col+1, cells.Row+1, cells.Cols, cells.Rows)
+		}
 	}
 	return step{Summary: sum, run: func(ctx context.Context) (any, error) {
 		p.c.mu.Lock()

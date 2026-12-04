@@ -131,8 +131,8 @@ passes its limit.
 | `toplevels` | any | the windows (with their foreign-toplevel identifiers) |
 | `capture` | agent | a screenshot for this agent: confirmed by the person, or inside its control session |
 | `input` | agent | one synthetic input step (type, key, move, click, scroll), only inside the agent's control session |
-| `control`, `control.stop` | any | the control session (another agent's without its reason); anyone may stop it |
-| `ui.state` | ui | the UI tells whether it shows a modal dialog: its confirmation sheet (`sheet`) apart from its other dialogs (`dialog`) |
+| `control`, `control.stop` | any | the control session (another agent's without its reason); anyone may stop it, and a running plan with it |
+| `ui.state` | ui | the UI tells whether it shows a modal dialog: its confirmation sheet (`sheet`) apart from its other dialogs (`dialog`), and whether one of its panels or menus holds the keyboard (`surface`) |
 | `audit.verify` | any | check the activity log's chain |
 
 Roles. Every connection starts as `agent`. The `ui` role is granted only
@@ -157,7 +157,7 @@ and runs only through the daemon:
 | `window.set_floating` | window, floating |
 | `window.set_state` | window, state: normal, minimized, maximized, left, right (the shell remembers the size to restore) |
 | `window.to_workspace` | window, workspace |
-| `windows.arrange` | layout: grid, columns, rows, cascade, center, tile, float; workspace |
+| `windows.arrange` | layout: grid, columns, rows, cascade, center, tile, float; workspace; windows (the ids to arrange, default every window of the workspace) |
 | `workspace.switch` | workspace |
 | `app.launch` | app (installed desktop entry only; no free-form command), workspace (default: the focused one when asked) |
 | `theme.set_tokens` | tokens {key: value}, mode |
@@ -218,7 +218,16 @@ target; when the focused window cannot be identified, input is refused
 too. Text is typed in pieces of at most 16 characters, line breaks and
 tabs on their own, with the target checked again before each piece; a
 change of the focused window the compositor reports while a piece is
-typed cuts it, and a run counts as recent input for its whole length.
+typed cuts it, so does a sheet, a choice or a dialog of the shell that
+opens meanwhile (its buttons never get the rest of the piece), and a run
+counts as recent input for its whole length. Control characters in the
+text (escape, backspace, delete) are refused: keys go through
+`input_key`. While a panel, popover or menu of the shell holds the
+keyboard (the launcher, the command bar, quick settings, the
+notification center, the panel or the dock in keyboard mode, the
+screenshot tool), input is refused: the compositor still reports the
+app window as focused then, so the shell UI tells the daemon
+(`ui.state`, `surface`).
 Input waits 2 s after Settings opens, after a dialog of the shell
 opens and after a window of the shell, a terminal or a system tool
 maps, so keys meant for an app never drive what just took the
@@ -312,35 +321,86 @@ Several typed actions an agent asks for at once, confirmed once
 on the window grid, or nine terminals arranged on the second display,
 is one request and one decision instead of one per step.
 
-- The sheet lists every step in plain words, numbered, with "N steps,
-  run in this order once you confirm. It stops at the first step that
-  fails." The person approves or declines the whole plan.
-- A plan holds only actions an agent could propose one by one: windows
-  (`window.*`, `windows.arrange`), workspaces, `app.launch`,
-  `notification.show`, `settings.open`, `shell.open`. Never input, a
-  screenshot, a control session, a theme change (those keep their own
-  sheet and token diff) or anything planned only from the person's
-  words. At most 24 steps; a confirmed plan runs for at most 90 seconds.
-- A step names the window an earlier `app.launch` step opened as `$N`
-  (N counts the steps from 1): `[{"action":"app.launch","args":{"app":
-  "org.gnome.TextEditor"}}, {"action":"window.set_state","args":
-  {"window":"$1","state":"grid","cells":"0,0"}}]`. The sheet says "the
-  new Text Editor window of step 1"; the launch waits, up to 10
-  seconds, for its window, and the steps that name it are planned again
-  when they run, with that window.
-- Every other reference is pinned when the plan is made: a title, an
-  app id or "focused" becomes that window's id, an app name its desktop
-  id, the launch's workspace the focused one. What runs is what the
-  sheet named.
-- The approval is bound to the plan's hash (its pinned steps and the
-  words shown for them): `decide` carries the hash of the plan the sheet
-  showed and a different one is refused.
-- The steps run in order and the plan stops at the first failure; the
-  agent gets a result per step (done, failed with the reason, skipped).
-- The rules of every proposal apply: no confirmation within 1.5 s of
-  synthetic input, the approval gate where it decides, expiry after 5
-  minutes. The activity log records the plan with its steps and hash,
-  and each step's result (kind `plan.step`).
+What a plan may hold:
+
+- only actions an agent could propose one by one: windows (`window.*`,
+  `windows.arrange`), workspaces, `app.launch`, `notification.show`,
+  `settings.open`. Never input, a screenshot, a control session, a theme
+  change (those keep their own sheet and token diff), a shell surface
+  (the command bar, the launcher) or anything planned only from the
+  person's words;
+- `window.focus` only as the last step, and only for a window the plan
+  itself launched or placed;
+- at most 20 steps (they fit a 1080-line screen without scrolling); a
+  confirmed plan runs for at most 90 seconds, and its launches wait for
+  their windows 30 seconds in all;
+- no critical notification; an agent's texts (a notification's summary
+  and body, window and workspace references) are refused when they hold
+  control characters, line breaks, bidirectional or zero-width
+  characters.
+
+What the sheet shows is what runs:
+
+- each step is planned against the desktop as the earlier steps leave
+  it (a launch adds its window, a switch moves the focus, a window sent
+  to another workspace is there), and every value that would otherwise be
+  read when it runs is written into the step: the window's id (from a
+  title, an app id, a desktop id or "focused"), the workspace (an
+  arrangement or a launch without one: the focused one at that point of
+  the plan), the windows an arrangement places, the app's exact desktop
+  entry (a name that matches several apps is refused), the size of a
+  move, the notification's urgency, the page. A later step names the
+  window an earlier launch opened as `$N` (N counts the steps from 1):
+  `[{"action":"app.launch","args":{"app":"org.gnome.TextEditor"}},
+  {"action":"window.set_state","args":{"window":"$1","state":"grid",
+  "cells":"0,0"}}]`; the sheet says "the new Text Editor window of step
+  1" and where on the grid it goes;
+- when it runs, each step is planned again from exactly those values:
+  windows by id only (a window that is gone fails the step, nothing else
+  is picked), the launch's desktop entry and program unchanged, and the
+  words must be the ones approved (windows keep the labels the sheet
+  showed), else the step fails. `$N` is the window of the launched
+  process (the systemd unit the launch runs in, from the process id the
+  compositor reports); only when none appears in 3 seconds is a single
+  new window of the same app taken (an app that hands a launch to its
+  running instance), and several are refused. A launch whose window
+  never appears fails the plan;
+- the steps are shown one per line, numbered, with the shell's words; an
+  agent's text is shown apart, quoted, on a line of its own, a
+  notification's body cut with a count of what is not shown; a step that
+  closes a window is marked. Window titles and app names are cleaned of
+  such characters and cut;
+- when the steps do not all fit, the list has a scroll bar, scrolls with
+  the keyboard (Up, Down, Page Up, Page Down, Home, End) and says how
+  many steps are below, and Confirm takes no input until the list has
+  been shown to its end;
+- the approval is bound to the plan's hash, which covers every pinned
+  value, every word shown (steps, quoted texts) and each launch's
+  program: `decide` carries the hash of the plan the sheet showed and the
+  daemon compares it with the one it stored. Where the approval gate
+  decides, the hash is a line of the request's preview, which the claim
+  must match; a plan is approved only by the person ("Approve and
+  remember" is not offered, and a remembered rule that would allow one
+  makes the daemon refuse it).
+
+While it runs:
+
+- a banner on every screen says which agent's plan runs and at which
+  step, with a Stop button; Super+Shift+Escape (`control.stop`) stops it
+  too;
+- it stops when the screen locks (no step ever runs while it is locked;
+  it does not resume afterwards) and when the agent's connection ends (a
+  plan still waiting is withdrawn then);
+- each step counts as agent input: the shell UI's own actions (the
+  command bar, a launch, the dock, push to talk) are refused for 1.5 s
+  after it, as after an agent's keys;
+- the steps run in order and stop at the first failure; the agent gets a
+  result per step (done, failed with the reason, skipped). The activity
+  log records the plan with its steps and hash, each step's result and a
+  stop (kind `plan.step`).
+
+The rules of every proposal apply as well: no confirmation within 1.5 s
+of synthetic input, expiry after 5 minutes.
 
 ## Audit log
 
@@ -1694,7 +1754,9 @@ when it made them for this Settings program's own model downloads. A
 confirmation waiting on the sheet counts as an open dialog (agent input
 waits), a shell UI that restarts gets it again in its `state`, and it is
 withdrawn at once when Settings closes (the wait follows Settings'
-connection). While Settings records a key shortcut, the shell's key
+connection). A change the person confirmed and the shell UI is applying
+is not withdrawn: the log says Settings closed while it was being
+applied, and records its result when it ends. While Settings records a key shortcut, the shell's key
 bindings tell it the key through the daemon (`settings.relay`,
 `ui.relay`); a restarted shell UI learns that from its `state` too.
 

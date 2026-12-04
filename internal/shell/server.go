@@ -673,6 +673,8 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			// shell's sheet, and whether it records a key shortcut: a
 			// shell UI that (re)connects shows them again.
 			"settings_confirms": ss.settingsConfirmsFor(), "settings_recorder": ss.person() && c.settingsRecording(),
+			// A plan running now (the banner with its Stop button).
+			"running_plan": ss.runningPlanFor(),
 		}, nil
 	case "desktop":
 		return c.Refresh(ctx), nil
@@ -769,7 +771,10 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if ss.person() {
 			return nil, errors.New("plans are for agents; the shell UI and Settings run their own actions")
 		}
-		pr, err := c.ProposePlan(ctx, ss.meta(origin, a.Request), a.Steps)
+		m := ss.meta(origin, a.Request)
+		// The plan stops (or is withdrawn) when this connection ends.
+		m.conn = ss.ctx
+		pr, err := c.ProposePlan(ctx, m, a.Steps)
 		if err != nil {
 			return nil, err
 		}
@@ -1553,22 +1558,29 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return ss.controlFor(), nil
 	case "control.stop":
 		// Anyone may stop a control session: it only takes power away.
+		// It stops a running plan too (Super+Shift+Escape, the banner's
+		// Stop button).
 		by := ss.actor()
-		return map[string]any{"stopped": c.StopControl(by, "control session stopped by "+by)}, nil
+		stopped := c.StopControl(by, "control session stopped by "+by)
+		if c.StopPlan(by) {
+			stopped = true
+		}
+		return map[string]any{"stopped": stopped}, nil
 	case "ui.state":
 		if err := ss.requireUI(); err != nil {
 			return nil, err
 		}
 		var a struct {
-			Modal  bool  `json:"modal"`
-			Locked bool  `json:"locked"`
-			Sheet  bool  `json:"sheet"`
-			Dialog *bool `json:"dialog"`
+			Modal   bool  `json:"modal"`
+			Locked  bool  `json:"locked"`
+			Sheet   bool  `json:"sheet"`
+			Dialog  *bool `json:"dialog"`
+			Surface bool  `json:"surface"`
 		}
 		_ = decode(req.Args, &a)
 		// dialog and sheet: the UI tells its confirmation sheet apart
 		// from its other dialogs (an older UI sends modal alone).
-		c.SetUIState(UIState{Modal: a.Modal, Split: a.Dialog != nil, Sheet: a.Sheet, Dialog: a.Dialog != nil && *a.Dialog})
+		c.SetUIState(UIState{Modal: a.Modal, Split: a.Dialog != nil, Sheet: a.Sheet, Dialog: a.Dialog != nil && *a.Dialog, Surface: a.Surface})
 		c.SetUILocked(a.Locked)
 		return nil, nil
 	case "voice.press":
@@ -1732,11 +1744,14 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			ID      string         `json:"id"`
 			Approve bool           `json:"approve"`
 			Result  map[string]any `json:"result"`
+			// Applying: confirmed, the shell UI starts applying it now;
+			// the result follows.
+			Applying bool `json:"applying"`
 		}
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return nil, c.settingsConfirmed(a.ID, a.Approve, a.Result)
+		return nil, c.settingsAnswered(a.ID, a.Approve, a.Applying, a.Result)
 	case "settings.relay":
 		// Settings tells the shell UI: it records a key shortcut (the
 		// shell's key bindings then tell it the key), or the restart into

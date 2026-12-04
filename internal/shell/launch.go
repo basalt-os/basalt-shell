@@ -37,16 +37,33 @@ var sessionEnv = []string{
 // the daemon and inherit its domain. Without a user manager it falls back
 // to the compositor's spawn, which also runs it outside the daemon.
 func (c *Core) Launch(ctx context.Context, id string, argv []string) error {
+	_, err := c.launchUnit(ctx, id, argv)
+	return err
+}
+
+// launchUnit is Launch, giving the unit the application runs in ("" when
+// it was started without the user manager): its windows' processes are
+// in that unit's cgroup.
+func (c *Core) launchUnit(ctx context.Context, id string, argv []string) (string, error) {
+	if c.launchWith != nil {
+		return c.launchWith(ctx, id, argv) // tests
+	}
 	if sr, err := exec.LookPath("systemd-run"); err == nil && userManager() && os.Getenv("BASALT_SHELL_NO_UNIT") != "1" {
 		cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(cctx, sr, launchArgs(id, randomSuffix(), argv, os.LookupEnv)...)
+		args := launchArgs(id, randomSuffix(), argv, os.LookupEnv)
+		cmd := exec.CommandContext(cctx, sr, args...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
 		if err := cmd.Run(); err == nil {
-			return nil
+			for i, a := range args {
+				if a == "--unit" && i+1 < len(args) {
+					return args[i+1], nil
+				}
+			}
+			return "", nil
 		}
 	}
-	return c.Comp.Spawn(ctx, argv)
+	return "", c.Comp.Spawn(ctx, argv)
 }
 
 // launchArgs builds the systemd-run arguments for one application: a

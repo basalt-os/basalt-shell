@@ -67,6 +67,9 @@ Singleton {
     // the daemon come from different packages (shellupdate.js): the
     // update notice asks for a restart (basalt-shell-ui restart).
     property var update: null
+    // The plan an agent's request runs now (AgentFrame.qml: its step and a
+    // Stop button), or null.
+    property var runningPlan: null
     property bool unknownOpSeen: false
     readonly property string uiVersion: Build.version
     readonly property bool restartNeeded: SU.pending(uiVersion, version, update, unknownOpSeen)
@@ -150,6 +153,8 @@ Singleton {
     function decide(id, approve, cb) {
         const p = bus._proposal(id);
         if (p && p.settings) { bus._settingsDecide(p, approve, cb); return; }
+        // At the gate the request's preview carries a plan's hash, and the
+        // daemon's claim must match it.
         if (p && p.gate_mode === "enforce" && p.gate && p.gate.id) { bus._gateDecide(p, approve, false, cb); return; }
         // A plan is approved with the hash of what the sheet showed.
         call("decide", { id: id, approve: approve, plan_hash: p && p.plan_hash ? p.plan_hash : "" }, cb);
@@ -159,7 +164,8 @@ Singleton {
     function decideRemember(id, cb) {
         const p = bus._proposal(id);
         if (p && p.settings) { bus._settingsDecide(p, true, cb); return; }
-        if (p && p.gate && p.gate.id && p.gate.remember) bus._gateDecide(p, true, true, cb);
+        // Never for a plan: it always needs the person's own decision.
+        if (p && !p.plan && p.gate && p.gate.id && p.gate.remember) bus._gateDecide(p, true, true, cb);
         else decide(id, true, cb);
     }
     // Confirm with the person's edits of the editable fields (an e-mail
@@ -191,6 +197,9 @@ Singleton {
         bus.pending = bus.pending.filter(x => x.id !== p.id);
         const answer = (yes, result) => call("settings.confirmed", { id: r.id, approve: yes, result: result || null }, cb || (() => {}));
         if (!approve) { answer(false, null); return; }
+        // Confirmed: the daemon records that it is being applied (Settings
+        // may close meanwhile; the result is recorded when it comes).
+        call("settings.confirmed", { id: r.id, approve: true, applying: true }, () => {});
         if (r.kind === "assistant") {
             bus.assistantApply(r.target, r.code, (ok, res) => answer(true, ok ? res : { ok: false, output: String(res) }));
         } else if (r.kind === "gate") {
@@ -325,7 +334,12 @@ Singleton {
             switch (m.event) {
             case "desktop": bus.desktop = m.data; break;
             case "theme": bus.themeState = m.data; break;
-            case "proposal": bus._upsertPending(m.data); break;
+            case "proposal":
+                bus._upsertPending(m.data);
+                // A plan running now: the banner with its step and Stop.
+                if (m.data.plan && m.data.status === "running") bus.runningPlan = m.data;
+                else if (bus.runningPlan && bus.runningPlan.id === m.data.id) bus.runningPlan = null;
+                break;
             case "activity": {
                 let a = bus.activity.slice();
                 a.push(m.data);
@@ -428,6 +442,7 @@ Singleton {
             if (s.pointer) bus.pointer = s.pointer;
             bus.panel = s.panel || ({ display: "", outputs: [], choices: [], fallback: false });
             bus.update = s.update || null;
+            bus.runningPlan = s.running_plan || null;
             if (!App.settings) {
                 Ui.settings = !!s.settings_open;
                 if (s.settings_page) Ui.settingsPage = s.settings_page;
@@ -490,11 +505,12 @@ Singleton {
         function onModalChanged() { bus.reportUi(); }
         function onConfirmActiveChanged() { bus.reportUi(); }
         function onDialogModalChanged() { bus.reportUi(); }
+        function onKeyboardSurfaceChanged() { bus.reportUi(); }
         function onLockedChanged() { bus.reportUi(); }
     }
     // The confirmation sheet apart from the other dialogs (ui.state).
     function reportUi() {
-        bus.call("ui.state", { modal: Ui.modal, locked: Ui.locked, sheet: Ui.confirmActive, dialog: Ui.dialogModal });
+        bus.call("ui.state", { modal: Ui.modal, locked: Ui.locked, sheet: Ui.confirmActive, dialog: Ui.dialogModal, surface: Ui.keyboardSurface });
     }
 
     function stopControl() { call("control.stop", {}); }

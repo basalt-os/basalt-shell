@@ -526,4 +526,17 @@ func TestLaunchKeepsPersonWorkspace(t *testing.T) {
 	if !found {
 		t.Fatalf("not moved back: %v (%+v)", fk.CallLog(), got.Result)
 	}
+	// The person stays where they went: the moved window is not focused
+	// (which would switch them back to workspace 1).
+	for _, call := range fk.CallLog() {
+		if strings.HasPrefix(call, "focus ") || strings.HasPrefix(call, "workspace ") && call != "workspace 2" {
+			t.Fatalf("the person was moved: %v", fk.CallLog())
+		}
+	}
+	spaces, _ := fk.Workspaces(ctx)
+	for _, s := range spaces {
+		if s.Focused && s.ID != "11" {
+			t.Fatalf("the focused workspace is now %s", s.Name)
+		}
+	}
 }

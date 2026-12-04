@@ -97,8 +97,15 @@ type Proposal struct {
 	Plan        bool             `json:"plan,omitempty"`
 	PlanHash    string           `json:"plan_hash,omitempty"`
 	PlanResults []PlanStepResult `json:"plan_results,omitempty"`
+	// PlanAt: the step a running plan is at (from 1).
+	PlanAt int `json:"plan_at,omitempty"`
+	// StepInfo: per step, an agent's own words the sheet quotes apart
+	// from the step and whether the step closes something (steptext.go).
+	StepInfo []StepInfo `json:"step_info,omitempty"`
 
 	plan *planState
+	// conn ends with the connection of the agent that asked (plans).
+	conn context.Context
 	// slow: running may take a while (a launch waiting for its window):
 	// the proposal shows as running, off the sheet, until it ends.
 	slow bool
@@ -190,8 +197,12 @@ type Core struct {
 	// other dialogs (uiDialog); uiChanged is closed at each report.
 	uiSplit, uiDialog, uiSheet bool
 	uiChanged                  chan struct{}
-	// sheetClosed: when the UI last reported its sheet closed.
+	// sheetClosed: when the UI last reported its sheet closed. uiSurface:
+	// a panel or menu of the shell holds the keyboard. modalCh is closed
+	// when something of the shell opens (typing runs stop).
 	sheetClosed time.Time
+	uiSurface   bool
+	modalCh     chan struct{}
 	// inputRuns counts input steps running now (recentInput); inputHold
 	// holds agent input back until then (InputHold), for inputHoldWhy.
 	inputRuns    int
@@ -256,6 +267,10 @@ type Core struct {
 	update updateState
 	// sapp is the Settings program (settingsapp.go).
 	sapp *settingsApp
+	// planRun is the plan running now (plan.go).
+	planRun *planRunning
+	// launchWith replaces the user manager's launch in tests (the unit).
+	launchWith func(ctx context.Context, id string, argv []string) (string, error)
 }
 
 // placement is a window the shell maximized or snapped.
@@ -744,6 +759,7 @@ func (c *Core) plan(ctx context.Context, calls []Call, m Meta) (*Proposal, error
 			return nil, fmt.Errorf("%s: %w", def.Name, err)
 		}
 		pr.Steps = append(pr.Steps, st.Summary)
+		pr.StepInfo = append(pr.StepInfo, StepInfo{Quote: st.Quote, Detail: st.Detail, Destructive: st.Destructive})
 		if st.Preview != nil {
 			pr.Previews = append(pr.Previews, st.Preview)
 		}
@@ -782,6 +798,8 @@ type Meta struct {
 	Domain string
 	// Client is the name the client gave itself in hello (a label only).
 	Client string
+	// conn ends with the requesting connection (a plan stops then).
+	conn context.Context
 }
 
 // agentOrigin reports a request of an agent connection (MCP, IPC).
@@ -831,6 +849,11 @@ func (c *Core) store(ctx context.Context, m Meta, pr *Proposal) (*Proposal, erro
 		gateErr = c.gateSubmit(pr)
 	}
 	c.Broadcast("proposal", pr.public())
+	if !personOrigin(origin) {
+		// The sheet opens over whatever an agent types into: a piece
+		// being typed stops (and input waits while it is pending).
+		c.modalOpened()
+	}
 	switch {
 	case gateErr != nil:
 		c.finish(pr, StatusRefused, "gate", gateErr.Error())
@@ -863,7 +886,7 @@ func (pr *Proposal) summary() string {
 // public returns a copy safe to send.
 func (pr *Proposal) public() Proposal {
 	cp := *pr
-	cp.runs, cp.next, cp.done, cp.ends, cp.plan = nil, nil, nil, nil, nil
+	cp.runs, cp.next, cp.done, cp.ends, cp.plan, cp.conn = nil, nil, nil, nil, nil, nil
 	return cp
 }
 
@@ -1244,6 +1267,7 @@ func (c *Core) Choose(ctx context.Context, actor, title, body string, opts []Opt
 		c.Broadcast("choice-done", map[string]any{"id": id})
 	}()
 	c.Broadcast("choose", map[string]any{"id": id, "title": title, "body": body, "options": opts, "actor": actor})
+	c.modalOpened()
 	select {
 	case v := <-ch:
 		typ := "confirm"

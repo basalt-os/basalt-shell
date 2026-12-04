@@ -279,6 +279,16 @@ func (pr *Proposal) gatePreview() gateclient.Preview {
 		args, _ := gateValue(clipValues(p)).(map[string]any)
 		pv.Lines = append(pv.Lines, gateclient.Line{Key: "shell.preview", Args: args})
 	}
+	if pr.Plan {
+		// The plan's hash (every pinned value and word shown): the claim
+		// must match it, so what runs is what the person approved.
+		pv.Lines = append(pv.Lines, gateclient.Line{Key: "shell.plan", Args: map[string]any{"hash": pr.PlanHash, "steps": len(pr.Steps)}})
+	}
+	for i, in := range pr.StepInfo {
+		if in.Quote != "" || in.Detail != "" {
+			pv.Lines = append(pv.Lines, gateclient.Line{Key: "shell.quote", Args: map[string]any{"step": i + 1, "quote": clipStr(in.Quote, 400), "detail": clipStr(in.Detail, 400)}})
+		}
+	}
 	if len(pr.Diff) > 0 {
 		if b, err := json.Marshal(pr.Diff); err == nil {
 			pv.Diff = clipStr(string(b), 8000)
@@ -408,6 +418,15 @@ func (c *Core) gateWait(pr *Proposal, id string) {
 // after synthetic input is not trusted (the request is asked again); the
 // claim proves that what runs is what was approved; the result goes back.
 func (c *Core) gateRun(pr *Proposal, id, by string) {
+	if pr.Plan && !strings.HasPrefix(by, "person:") {
+		// A plan always needs the person's own decision: a rule the gate
+		// remembered never approves one (the sheet does not offer
+		// "Approve and remember" for plans either).
+		_, _ = c.Audit.Append(actProposal, "refuse", gateBy(by), "a plan approved by a rule is not run", map[string]any{"proposal": pr.ID, "actor": pr.Actor, "gate_id": id})
+		c.gateCancel(id)
+		c.finish(pr, StatusRefused, gateBy(by), "a plan needs the person's own decision; an approval gate rule cannot approve it")
+		return
+	}
 	if strings.HasPrefix(by, "person:") && c.recentInput() {
 		_, _ = c.Audit.Append(actProposal, "refuse", gateBy(by), "confirmation right after synthetic input ignored", map[string]any{"proposal": pr.ID, "actor": pr.Actor, "gate_id": id})
 		if err := c.gateSubmit(pr); err != nil {

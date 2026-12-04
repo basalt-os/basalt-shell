@@ -66,6 +66,10 @@
   "falta %1 min",
   "faltam %1 min"
  ],
+ "%1 more step below: scroll to see it before you confirm": [
+  "Mais %1 passo abaixo: role para vê-lo antes de confirmar",
+  "Mais %1 passos abaixo: role para vê-los antes de confirmar"
+ ],
  "%1 ms": [
   "%1 ms"
  ],
@@ -91,6 +95,9 @@
  ],
  "%1 px": [
   "%1 px"
+ ],
+ "%1 runs a plan: step %2 of %3": [
+  "%1 executa um plano: passo %2 de %3"
  ],
  "%1 s": [
   "%1 s"
@@ -267,6 +274,9 @@
  "(%1 more waiting)": [
   "(mais %1 esperando)",
   "(mais %1 esperando)"
+ ],
+ "(%d more characters)": [
+  "(mais %d caracteres)"
  ],
  "(not allowed by your administrator)": [
   "(não permitido pelo administrador)"
@@ -1655,6 +1665,9 @@
  "In range": [
   "Ao alcance"
  ],
+ "In the assistant's words:": [
+  "Nas palavras do assistente:"
+ ],
  "In use": [
   "Em uso"
  ],
@@ -2626,8 +2639,11 @@
  "Pixelate": [
   "Pixelizar"
  ],
- "Place %s on the window grid": [
-  "Colocar %s na grade de janelas"
+ "Place %s on the window grid at column %d, row %d": [
+  "Colocar %s na grade de janelas na coluna %d, linha %d"
+ ],
+ "Place %s on the window grid at column %d, row %d, %d by %d cells": [
+  "Colocar %s na grade de janelas na coluna %d, linha %d, %d por %d células"
  ],
  "Plain text, no attachment. You can change the subject and the text; exactly this is sent, and only when you press Send.": [
   "Texto simples, sem anexo. Você pode mudar o assunto e o texto; é enviado exatamente isto, e só quando você toca em Enviar."
@@ -3898,6 +3914,9 @@
  "The start with the NVIDIA driver did not finish: it froze, or the computer was switched off.": [
   "A inicialização com o driver NVIDIA não terminou: travou, ou o computador foi desligado."
  ],
+ "The steps": [
+  "Os passos"
+ ],
  "The suggested text was not used (%s); the draft has your own words.": [
   "O texto sugerido não foi usado (%s); o rascunho tem as suas próprias palavras."
  ],
@@ -4697,6 +4716,9 @@
  ],
  "close %s": [
   "fechar %s"
+ ],
+ "closes a window": [
+  "fecha uma janela"
  ],
  "contacts and messages": [
   "contatos e mensagens"

@@ -74,6 +74,9 @@ type settingsApp struct {
 	recorder bool
 	// page is the page Settings shows (the shell UI's surfaces, the lab).
 	page string
+	// finishing: confirmed requests still being applied when Settings went
+	// away; their result is recorded when it comes.
+	finishing map[string]*settingsReq
 }
 
 // settingsReq is one confirmation asked by the Settings program.
@@ -89,6 +92,9 @@ type settingsReq struct {
 	seq     int
 	// gone is closed when the Settings program that asked goes away.
 	gone chan struct{}
+	// applying: the person confirmed and the shell UI is applying it (its
+	// result comes later, settingsConfirmed).
+	applying bool
 }
 
 type settingsAnswer struct {
@@ -105,7 +111,7 @@ func (c *Core) settingsState() *settingsApp {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.sapp == nil {
-		c.sapp = &settingsApp{subs: map[chan Event]struct{}{}, reqs: map[string]*settingsReq{}, gates: map[string]string{}}
+		c.sapp = &settingsApp{subs: map[chan Event]struct{}{}, reqs: map[string]*settingsReq{}, gates: map[string]string{}, finishing: map[string]*settingsReq{}}
 	}
 	return c.sapp
 }
@@ -200,6 +206,9 @@ func (c *Core) setSettingsPID(pid int) {
 		for id, r := range sa.reqs {
 			gone = append(gone, r)
 			delete(sa.reqs, id)
+			if r.applying {
+				sa.finishing[id] = r
+			}
 		}
 		sa.gates = map[string]string{}
 	}
@@ -401,27 +410,51 @@ func (c *Core) settingsConfirm(ctx context.Context, kind, target, code string) (
 	}()
 	_, _ = c.Audit.Append(actSettingsConfirm, "request", "settings", "Settings asks to confirm: "+r.Summary, map[string]any{"kind": kind, "target": target, "id": r.ID})
 	c.Broadcast("settings-confirm", r)
+	c.modalOpened()
 	t := time.NewTimer(time.Until(r.Expires))
 	defer t.Stop()
-	select {
-	case a := <-r.done:
-		if !a.Approve {
-			return map[string]any{"ok": false, "declined": true, "output": i18n.G("Declined: nothing was changed.")}, nil
+	isApplying := func() bool {
+		sa.mu.Lock()
+		defer sa.mu.Unlock()
+		return r.applying
+	}
+	ended := func(why string) (map[string]any, error) {
+		if isApplying() {
+			// Confirmed and being applied by the shell UI: not withdrawn.
+			// Its result is recorded when it ends (settingsConfirmed).
+			_, _ = c.Audit.Append(actSettingsConfirm, "apply", "settings", why+" while the confirmed change was being applied; its result is recorded when it ends: "+r.Summary, map[string]any{"id": r.ID, "kind": kind})
+			return nil, errors.New(why + ": the confirmed change is still being applied")
 		}
-		if a.Result == nil {
-			return map[string]any{"ok": false, "output": ""}, nil
+		_, _ = c.Audit.Append(actSettingsConfirm, "expire", "settings", "Settings request withdrawn ("+why+"), nothing was changed: "+r.Summary, map[string]any{"id": r.ID, "kind": kind})
+		c.Broadcast("settings-confirm-done", map[string]any{"id": r.ID})
+		return nil, errors.New(why + ": nothing was changed")
+	}
+	for {
+		select {
+		case a := <-r.done:
+			if !a.Approve {
+				return map[string]any{"ok": false, "declined": true, "output": i18n.G("Declined: nothing was changed.")}, nil
+			}
+			if a.Result == nil {
+				return map[string]any{"ok": false, "output": ""}, nil
+			}
+			return a.Result, nil
+		case <-t.C:
+			if isApplying() {
+				continue // confirmed in time; the apply takes as long as it takes
+			}
+			c.Broadcast("settings-confirm-done", map[string]any{"id": r.ID})
+			return map[string]any{"ok": false, "output": i18n.G("Not confirmed in time: nothing was changed.")}, nil
+		case <-r.gone:
+			return ended("Settings closed")
+		case <-ctx.Done():
+			sa.mu.Lock()
+			if r.applying {
+				sa.finishing[r.ID] = r
+			}
+			sa.mu.Unlock()
+			return ended("Settings' connection ended")
 		}
-		return a.Result, nil
-	case <-t.C:
-		c.Broadcast("settings-confirm-done", map[string]any{"id": r.ID})
-		return map[string]any{"ok": false, "output": i18n.G("Not confirmed in time: nothing was changed.")}, nil
-	case <-r.gone:
-		// Settings closed: withdrawn (setSettingsPID told the shell UI).
-		_, _ = c.Audit.Append(actSettingsConfirm, "expire", "settings", "Settings request withdrawn: "+r.Summary, map[string]any{"id": r.ID, "kind": kind})
-		return nil, errors.New("Settings closed: nothing was changed")
-	case <-ctx.Done():
-		c.Broadcast("settings-confirm-done", map[string]any{"id": r.ID})
-		return nil, ctx.Err()
 	}
 }
 
@@ -429,18 +462,54 @@ func (c *Core) settingsConfirm(ctx context.Context, kind, target, code string) (
 // Settings program: declined, or confirmed with the result of what the
 // shell UI then ran (the assistant's apply, the gate's approval).
 func (c *Core) settingsConfirmed(id string, approve bool, result map[string]any) error {
+	return c.settingsAnswered(id, approve, false, result)
+}
+
+// settingsAnswered: the shell UI's answer. applying (with approve): the
+// person confirmed and the shell UI starts applying it; the result
+// follows in a second answer. A result for a request whose Settings went
+// away meanwhile is recorded as it is.
+func (c *Core) settingsAnswered(id string, approve, applying bool, result map[string]any) error {
 	sa := c.settingsState()
 	sa.mu.Lock()
 	r, ok := sa.reqs[id]
+	late := false
+	if !ok {
+		if r, ok = sa.finishing[id]; ok && !applying {
+			delete(sa.finishing, id)
+			late = true
+		}
+	}
+	if ok && applying && approve {
+		r.applying = true
+	}
 	sa.mu.Unlock()
 	if !ok {
 		return errors.New("no such request")
 	}
+	if applying && approve {
+		_, _ = c.Audit.Append(actSettingsConfirm, "confirm", "ui", "Settings request confirmed, being applied: "+r.Summary, map[string]any{"id": id, "kind": r.Kind})
+		return nil
+	}
+	if late {
+		okRes, _ := result["ok"].(bool)
+		_, _ = c.Audit.Append(actSettingsConfirm, "apply", "ui", "Settings request applied after Settings closed: "+r.Summary, map[string]any{"id": id, "kind": r.Kind, "ok": okRes})
+		c.Broadcast("settings-confirm-done", map[string]any{"id": id})
+		return nil
+	}
 	verb := "decline"
 	if approve {
 		verb = "confirm"
+		if r.applying {
+			verb = "apply"
+		}
 	}
-	_, _ = c.Audit.Append(actSettingsConfirm, verb, "ui", "Settings request: "+r.Summary, map[string]any{"id": id, "kind": r.Kind})
+	data := map[string]any{"id": id, "kind": r.Kind}
+	if approve {
+		okRes, _ := result["ok"].(bool)
+		data["ok"] = okRes
+	}
+	_, _ = c.Audit.Append(actSettingsConfirm, verb, "ui", "Settings request: "+r.Summary, data)
 	select {
 	case r.done <- settingsAnswer{Approve: approve, Result: result}:
 	default:

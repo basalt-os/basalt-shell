@@ -21,14 +21,68 @@ Column {
     // QML colors want #AARRGGBB; tokens use #RRGGBBAA.
     function qcolor(v) { return v.length === 9 ? "#" + v.substr(7, 2) + v.substr(1, 6) : v; }
 
+    // Each step: the shell's words (one line in a plan, so nothing can
+    // wrap into what looks like another step), a mark on a step that closes
+    // something, and an agent's own words apart, quoted, on a line of their
+    // own (step_info: the daemon refuses line breaks and invisible or
+    // direction changing characters in them).
     Repeater {
         model: pv.proposal ? pv.proposal.steps : []
-        delegate: Row {
+        delegate: Column {
+            id: stepRow
             required property var modelData
             required property int index
-            spacing: Theme.s2
-            Icon { name: "arrow"; size: Theme.fontSize * 1.3; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-            Txt { text: (pv.numbered ? (index + 1) + ". " : "") + modelData; width: pv.width - Theme.s6; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            readonly property var info: pv.proposal && pv.proposal.step_info && pv.proposal.step_info[index] ? pv.proposal.step_info[index] : ({})
+            readonly property bool destructive: info.destructive === true
+            width: pv.width
+            spacing: Theme.s1
+            Accessible.role: Accessible.StaticText
+            Accessible.name: (pv.numbered ? (index + 1) + ". " : "") + modelData + (destructive ? ", " + Tr.t("closes a window") : "")
+                             + (info.quote ? ". " + Tr.t("In the assistant's words:") + " " + info.quote : "")
+            Row {
+                spacing: Theme.s2
+                Icon { id: stepIcon; name: "arrow"; size: Theme.fontSize * 1.3; color: stepRow.destructive ? Theme.warning : Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                Txt {
+                    id: stepNum
+                    visible: pv.numbered
+                    width: visible ? Theme.fontSize * 2.2 : 0
+                    horizontalAlignment: Text.AlignRight
+                    text: (stepRow.index + 1) + "."
+                    color: Theme.textMuted
+                }
+                Txt {
+                    text: stepRow.modelData
+                    width: pv.width - stepIcon.width - stepNum.width - (tag.visible ? tag.width + Theme.s2 : 0) - Theme.s2 * 2
+                    wrapMode: pv.numbered ? Text.NoWrap : Text.Wrap
+                    elide: pv.numbered ? Text.ElideRight : Text.ElideNone
+                    maximumLineCount: pv.numbered ? 1 : 100
+                }
+                Txt { id: tag; visible: stepRow.destructive; text: Tr.t("closes a window"); color: Theme.warning; role: "small"; font.weight: Font.DemiBold }
+            }
+            Repeater {
+                model: [stepRow.info.quote || "", stepRow.info.detail || ""].filter(t => t !== "")
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    x: stepIcon.width + stepNum.width + Theme.s2 * 2
+                    width: pv.width - x
+                    height: quoteTxt.implicitHeight + Theme.s1 * 2
+                    radius: Theme.radiusSm
+                    color: Theme.bg
+                    border.width: 1
+                    border.color: Theme.border
+                    Rectangle { width: 3; color: Theme.textMuted; anchors { left: parent.left; top: parent.top; bottom: parent.bottom } }
+                    Txt {
+                        id: quoteTxt
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s2 }
+                        role: "small"
+                        font.italic: true
+                        maximumLineCount: 1
+                        wrapMode: Text.NoWrap
+                        text: (index === 0 ? Tr.t("In the assistant's words:") + " " : "") + "\u201c" + modelData + "\u201d"
+                    }
+                }
+            }
         }
     }
 

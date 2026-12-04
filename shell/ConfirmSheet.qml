@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "plansheet.js" as PS
 
 // Confirmation sheet for requests from agents (MCP or IPC clients): the
 // person sees who asks, every step and the token diff, and confirms or
@@ -26,13 +27,19 @@ PanelWindow {
     WlrLayershell.keyboardFocus: hasKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     Binding { target: Ui; property: "confirmActive"; value: win.current !== null }
 
-    onCurrentChanged: if (current !== null) { shown = current; armed = false; armTimer.restart(); Ui.focusVisible = true; declineBtn.forceActiveFocus(Qt.TabFocusReason); }
+    onCurrentChanged: if (current !== null) { shown = current; armed = false; stepsFlick.contentY = 0; seenAll = false; Qt.callLater(updateSeen); armTimer.restart(); Ui.focusVisible = true; declineBtn.forceActiveFocus(Qt.TabFocusReason); }
 
     // The positive buttons take no input for a moment after a request
     // appears, so a click or a key meant for something else does not
     // approve it. Declining is always safe and needs no delay.
     property bool armed: false
-    Timer { id: armTimer; interval: 700; onTriggered: win.armed = true }
+    Timer { id: armTimer; interval: 700; onTriggered: { win.armed = true; win.updateSeen(); } }
+    // Every step was shown (the list fits, or it was scrolled to its end
+    // once): Confirm takes no input before, so a step below the fold is
+    // never approved unseen.
+    property bool seenAll: false
+    readonly property bool canConfirm: armed && seenAll
+    function updateSeen() { win.seenAll = PS.seenAll(win.seenAll, stepsFlick.contentY, stepsFlick.height, stepsFlick.contentHeight); }
     readonly property var actionNames: shown ? (shown.calls || []).map(c => c.action) : []
     readonly property bool asksControl: actionNames.indexOf("agent.control") >= 0
     readonly property bool asksScreen: actionNames.indexOf("screen.capture") >= 0
@@ -57,13 +64,14 @@ PanelWindow {
     // Where the approval gate decides, the decision goes to it from here
     // (Bus routes it); the gate may offer "Approve and remember".
     readonly property bool viaGate: shown !== null && shown.gate_mode === "enforce" && !!shown.gate
-    readonly property string remember: viaGate && shown.gate.remember ? shown.gate.remember : ""
+    // Never for a plan: a remembered rule must not approve the next one.
+    readonly property string remember: viaGate && !isPlan && shown.gate.remember ? shown.gate.remember : ""
     function decide(approve) {
-        if (!current || (approve && !armed)) return;
+        if (!current || (approve && !canConfirm)) return;
         Bus.decide(current.id, approve, () => {});
     }
     function decideRemember() {
-        if (!current || !armed) return;
+        if (!current || !canConfirm) return;
         Bus.decideRemember(current.id, () => {});
     }
 
@@ -127,15 +135,64 @@ PanelWindow {
                 }
             }
 
-            // A plan may hold many steps: they scroll, the buttons stay.
-            Flickable {
-                id: stepsFlick
+            // A plan may hold many steps: they scroll (a scroll bar, the
+            // wheel, and Up, Down, Page Up, Page Down, Home, End when the
+            // list has the focus), the buttons stay, and a line says how
+            // many steps are below.
+            Item {
                 width: parent.width
-                height: Math.min(pview.implicitHeight, win.height * 0.45)
-                contentHeight: pview.implicitHeight
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                ProposalView { id: pview; width: stepsFlick.width; proposal: win.shown; numbered: win.isPlan }
+                height: stepsFlick.height
+                Flickable {
+                    id: stepsFlick
+                    width: parent.width - (scrollBar.visible ? scrollBar.width + Theme.s2 : 0)
+                    height: Math.min(pview.implicitHeight, win.height * 0.6)
+                    contentHeight: pview.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    activeFocusOnTab: contentHeight > height + 1
+                    Accessible.role: Accessible.List
+                    Accessible.name: Tr.t("The steps")
+                    onContentYChanged: win.updateSeen()
+                    onHeightChanged: win.updateSeen()
+                    onContentHeightChanged: win.updateSeen()
+                    readonly property real row: win.shown && win.shown.steps && win.shown.steps.length > 0 ? contentHeight / win.shown.steps.length : 30
+                    function key(k) { contentY = PS.scrollBy(k, contentY, height, contentHeight, row); }
+                    Keys.onUpPressed: key("up")
+                    Keys.onDownPressed: key("down")
+                    Keys.onPressed: e => {
+                        const k = { [Qt.Key_PageUp]: "pageup", [Qt.Key_PageDown]: "pagedown", [Qt.Key_Home]: "home", [Qt.Key_End]: "end" }[e.key];
+                        if (k) { key(k); e.accepted = true; }
+                    }
+                    FocusRing { parent: stepsFlick; target: stepsFlick; inside: true }
+                    ProposalView { id: pview; width: stepsFlick.width; proposal: win.shown; numbered: win.isPlan }
+                }
+                // The scroll bar: where the view is and how much is left.
+                Rectangle {
+                    id: scrollBar
+                    visible: stepsFlick.contentHeight > stepsFlick.height + 1
+                    anchors.right: parent.right
+                    width: 6; height: stepsFlick.height; radius: 3
+                    color: Theme.alpha(Theme.textMuted, 0.2)
+                    Rectangle {
+                        width: parent.width; radius: 3
+                        color: Theme.textMuted
+                        height: Math.max(24, parent.height * stepsFlick.height / Math.max(1, stepsFlick.contentHeight))
+                        y: (parent.height - height) * stepsFlick.contentY / Math.max(1, stepsFlick.contentHeight - stepsFlick.height)
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onPressed: m => stepsFlick.contentY = Math.max(0, Math.min(stepsFlick.contentHeight - stepsFlick.height,
+                                         m.y / height * stepsFlick.contentHeight - stepsFlick.height / 2))
+                    }
+                }
+            }
+            Txt {
+                readonly property int below: PS.hiddenBelow(stepsFlick.contentY, stepsFlick.height, stepsFlick.contentHeight, win.shown && win.shown.steps ? win.shown.steps.length : 0)
+                visible: below > 0
+                width: parent.width
+                role: "small"
+                color: Theme.warning
+                text: Tr.n("%1 more step below: scroll to see it before you confirm", "%1 more steps below: scroll to see them before you confirm", below)
             }
 
             Txt {
@@ -203,8 +260,8 @@ PanelWindow {
                 spacing: Theme.s2
                 anchors.right: parent.right
                 Btn { id: declineBtn; text: Tr.t("Decline"); variant: "outline"; e2e: "confirm-decline"; KeyNavigation.right: rememberBtn.visible ? rememberBtn : confirmBtn; onClicked: win.decide(false) }
-                Btn { id: rememberBtn; visible: win.remember !== ""; text: Tr.t("Approve and remember (%1)").arg(win.remember); variant: "outline"; e2e: "confirm-remember"; opacity: win.armed ? 1 : 0.5; KeyNavigation.left: declineBtn; KeyNavigation.right: confirmBtn; onClicked: win.decideRemember() }
-                Btn { id: confirmBtn; text: win.asksControl ? Tr.t("Allow control") : (win.asksScreen ? Tr.t("Show screenshot") : Tr.t("Confirm")); icon: "check"; variant: "primary"; e2e: "confirm-allow"; opacity: win.armed ? 1 : 0.5; KeyNavigation.left: rememberBtn.visible ? rememberBtn : declineBtn; onClicked: win.decide(true) }
+                Btn { id: rememberBtn; visible: win.remember !== ""; text: Tr.t("Approve and remember (%1)").arg(win.remember); variant: "outline"; e2e: "confirm-remember"; opacity: win.canConfirm ? 1 : 0.5; KeyNavigation.left: declineBtn; KeyNavigation.right: confirmBtn; onClicked: win.decideRemember() }
+                Btn { id: confirmBtn; text: win.asksControl ? Tr.t("Allow control") : (win.asksScreen ? Tr.t("Show screenshot") : Tr.t("Confirm")); icon: "check"; variant: "primary"; e2e: "confirm-allow"; opacity: win.canConfirm ? 1 : 0.5; KeyNavigation.left: rememberBtn.visible ? rememberBtn : declineBtn; onClicked: win.decide(true) }
             }
         }
     }

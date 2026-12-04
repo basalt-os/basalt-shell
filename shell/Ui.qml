@@ -194,6 +194,10 @@ Singleton {
     // A surface the person opened holds the keyboard: cards that ask
     // something on their own (a model download offer) wait for it to close
     // before they take the keyboard.
+    // A panel, popover or menu of the shell holds the keyboard (the daemon
+    // refuses agent input then: the compositor still names the app window
+    // as focused). The screenshot tool too.
+    readonly property bool keyboardSurface: surfaceOpen || shotActive
     readonly property bool surfaceOpen: launcher || commandBar || quickSettings || drawer || powerMenu || windowMenu !== null || panelFocus
                                         || dockFocus || dockMenu !== null || network || bluetooth
 
