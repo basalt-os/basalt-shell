@@ -6,6 +6,7 @@
 #
 #   lab/network/run.sh greeter OUT    the layout copy and the login screen
 #   lab/network/run.sh network OUT    VPNs, the password dialog, Wi-Fi
+#   lab/network/run.sh main OUT       the main display and the login card
 #
 # Settings: NET_TOP (the VM's directory: vssh, vm/monitor.sock,
 # user.pass), SRC (this source tree, default: two levels up).
@@ -274,10 +275,89 @@ network_run() {
   else fail "after the restart: no password dialog (focus: $(focused))"; fi
 }
 
+# main: the main display (Settings, Displays) and the login card. The
+# VM's outputs have no eDP name, so the session's daemon and the greeter
+# treat HEADLESS-1 as the built-in panel (BASALT_SHELL_INTERNAL_OUTPUT,
+# BASALT_GREETER_INTERNAL_OUTPUT, lab only). sway lists it second, after
+# Virtual-1, and it is the smaller of the two, so only the built-in rule
+# can make it number 1.
+main_run() {
+  echo "== the main display: the built-in panel, then the person's choice"
+  vm "mkdir -p /etc/systemd/system/greetd.service.d /etc/environment.d
+      printf '[Service]\nEnvironment=BASALT_GREETER_INTERNAL_OUTPUT=HEADLESS-1\n' >/etc/systemd/system/greetd.service.d/90-lab-internal.conf
+      echo BASALT_SHELL_INTERNAL_OUTPUT=HEADLESS-1 >/etc/environment.d/90-lab-internal.conf
+      rm -f /var/lib/basalt-greeter/displays.json /home/basalt/.config/basalt/displays.json
+      systemctl daemon-reload; loginctl terminate-user basalt 2>/dev/null; systemctl restart greetd" >/dev/null 2>&1
+  sleep 8
+  wait_for 60 greeter "swaymsg -t get_outputs" || { fail "the login screen is not up"; return; }
+  small_monitor() {
+    "$1" "swaymsg -t get_outputs -r" | grep -q HEADLESS-1 || "$1" "swaymsg create_output" >/dev/null
+    sleep 2
+    "$1" "swaymsg output HEADLESS-1 mode 1280x800" >/dev/null
+    sleep 3
+  }
+  focused_out() { "$1" "swaymsg -t get_outputs -r" | python3 -c 'import json,sys; print([o["name"] for o in json.load(sys.stdin) if o.get("focused")][0])'; }
+  small_monitor greeter
+  greeter "swaymsg -t get_outputs -r" | python3 -c 'import json,sys; print("  greeter outputs, in sway order:", [o["name"] for o in json.load(sys.stdin)])'
+  card_on() { [ "$(focused_out greeter)" = "$1" ]; }
+  if wait_for 15 card_on HEADLESS-1; then
+    pass "no kept layout: the login card is on the built-in panel (HEADLESS-1, listed second, the smaller)"
+  else fail "the login card is on $(focused_out greeter), not the built-in panel"; fi
+  shot greeter HEADLESS-1 main-greeter-internal
+  type_vm --enter "$(cat "$top/user.pass")"
+  wait_for 90 vm "test -S /run/user/\$(id -u basalt)/basalt-shell/shell.sock" || { fail "the session did not start"; return; }
+  sleep 6
+  small_monitor person
+  ds() { person "basalt-shell ctl displays.state"; }
+  first_of() { python3 -c 'import json,sys; d=json.load(sys.stdin); print(" ".join("%s=%s%s" % (x["name"], x["number"], "*" if x["main"] else "") for x in d["displays"]))'; }
+  echo "  Displays page, by number: $(ds | first_of)"
+  if ds | python3 -c 'import json,sys; d=json.load(sys.stdin)["displays"]; sys.exit(0 if d[0]["name"]=="HEADLESS-1" and d[0]["number"]==1 and d[0]["main"] and d[1]["number"]==2 else 1)'; then
+    pass "Settings, Displays: the built-in panel is number 1 although sway lists it second"
+  else fail "the Displays page does not number the built-in panel 1"; fi
+  if person "basalt-shell ctl desktop" | python3 -c 'import json,sys; o=[x for x in json.load(sys.stdin)["outputs"] if x.get("number")==1]; sys.exit(0 if o and o[0]["name"]=="HEADLESS-1" and o[0].get("main") else 1)'; then
+    pass "the desktop state (the dock and panel pages) numbers it 1 too"
+  else fail "the desktop state numbers the displays otherwise"; fi
+  ui settingsPage displays >/dev/null; sleep 3
+  shot person HEADLESS-1 main-displays-internal
+  # Choose Virtual-1 (the external display here) as the main display, from
+  # the page with the keyboard.
+  # Tab to the Main display group, then Right along it (a horizontal group).
+  local f found=no
+  for _ in $(seq 60); do
+    f=$(focused); [ "$f" = displays-main-Virtual-1 ] && { found=yes; break; }
+    case $f in displays-main-*) key -k Right ;; *) key -k Tab ;; esac
+    sleep 0.3
+  done
+  if [ $found = yes ]; then key -k space; else fail "the Main display choice is not on the page (focus: $(focused))"; fi
+  sleep 2
+  echo "  after the choice: $(ds | first_of)"
+  if ds | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d["displays"][0]["name"]=="Virtual-1" and d["main_choice"] and d["displays"][1]["name"]=="HEADLESS-1" else 1)'; then
+    pass "after choosing Virtual-1 as the main display it is number 1 at once"
+  else fail "the choice did not renumber the displays"; fi
+  shot person Virtual-1 main-displays-chosen
+  if wait_for 60 vm "grep -q main /var/lib/basalt-greeter/displays.json"; then
+    vm "python3 -c 'import json; f=json.load(open(\"/var/lib/basalt-greeter/displays.json\")); print(\"  the copy for the login screen names:\", f[\"layouts\"][-1][\"main\"])'"
+    if vm "python3 -c 'import json,sys; f=json.load(open(\"/var/lib/basalt-greeter/displays.json\")); sys.exit(0 if \"HEADLESS-1\" not in f[\"layouts\"][-1][\"main\"] else 1)'"; then
+      pass "the login screen's copy names the chosen display"
+    else fail "the login screen's copy still names the built-in panel"; fi
+  else fail "no copy for the login screen"; fi
+  ui close >/dev/null
+  person "swaymsg exit" >/dev/null 2>&1
+  sleep 3
+  wait_for 60 greeter "swaymsg -t get_outputs" || { fail "the login screen did not come back"; return; }
+  small_monitor greeter
+  if wait_for 15 card_on Virtual-1; then pass "the login card is on the chosen display (Virtual-1)"; else fail "the login card is on $(focused_out greeter), not the chosen display"; fi
+  shot greeter Virtual-1 main-greeter-chosen
+  local denials; denials=$(avc)
+  if [ -z "$denials" ]; then pass "no SELinux denials for basalt_greeter or basalt_shell domains"; else fail "SELinux denials:"; echo "$denials"; fi
+  vm "rm -f /etc/systemd/system/greetd.service.d/90-lab-internal.conf /etc/environment.d/90-lab-internal.conf; systemctl daemon-reload" >/dev/null 2>&1
+}
+
 case $mode in
   greeter) greeter_run ;;
   network) network_run ;;
-  *) echo "greeter or network" >&2; exit 2 ;;
+  main) main_run ;;
+  *) echo "greeter, network or main" >&2; exit 2 ;;
 esac
 echo "== $fails failed"
 exit $((fails > 0))
