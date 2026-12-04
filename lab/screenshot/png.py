@@ -4,6 +4,8 @@
   png.py size FILE                 width height
   png.py std FILE X Y W H          standard deviation of the luminance in a rectangle
   png.py count FILE R G B TOL      pixels within TOL of a color (any alpha above 200)
+  png.py count FILE R G B TOL X Y W H   the same, in a rectangle
+  png.py match FILE R G B TOL X,Y ...   1 or 0 for each point: within TOL of the color
 """
 import struct
 import sys
@@ -64,14 +66,25 @@ def main():
         print(round((sum((v - m) ** 2 for v in vals) / len(vals)) ** 0.5, 2))
     elif cmd == "count":
         r, g, b, tol = map(int, sys.argv[3:7])
+        x0, y0, rw, rh = map(int, sys.argv[7:11]) if len(sys.argv) >= 11 else (0, 0, w, h)
         n = 0
-        for y in range(h):
+        for y in range(max(0, y0), min(h, y0 + rh)):
             row = rows[y]
-            for x in range(w):
+            for x in range(max(0, x0), min(w, x0 + rw)):
                 p = row[x * bpp:x * bpp + bpp]
                 if (bpp == 3 or p[3] > 200) and abs(p[0] - r) <= tol and abs(p[1] - g) <= tol and abs(p[2] - b) <= tol:
                     n += 1
         print(n)
+    elif cmd == "match":
+        r, g, b, tol = map(int, sys.argv[3:7])
+        out = []
+        for spec in sys.argv[7:]:
+            x, y = (int(round(float(v))) for v in spec.split(","))
+            ok = 0 <= x < w and 0 <= y < h
+            p = rows[y][x * bpp:x * bpp + bpp] if ok else b""
+            ok = ok and (bpp == 3 or p[3] > 200) and abs(p[0] - r) <= tol and abs(p[1] - g) <= tol and abs(p[2] - b) <= tol
+            out.append("1" if ok else "0")
+        print(" ".join(out))
 
 
 main()

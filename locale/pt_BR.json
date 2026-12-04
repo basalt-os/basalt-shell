@@ -356,6 +356,9 @@
  "A snapshot of the system is taken first. The driver is downloaded and installed, which takes a few minutes; then restart the computer to finish. Approving the install on the next screen accepts the NVIDIA Driver License Agreement shown on this page.": [
   "Um snapshot do sistema é tirado antes. O driver é baixado e instalado, o que leva alguns minutos; depois reinicie o computador para terminar. Aprovar a instalação na próxima tela aceita o Contrato de Licença do Driver NVIDIA mostrado nesta página."
  ],
+ "A step that points where you release (Ctrl: where you pressed)": [
+  "Um passo que aponta para onde você soltar (Ctrl: para onde clicou)"
+ ],
  "A switch on the computer turns Bluetooth off. Turn it on there first.": [
   "Uma chave do computador desliga o Bluetooth. Ligue por ela primeiro."
  ],
@@ -2160,6 +2163,9 @@
  "My devices": [
   "Meus dispositivos"
  ],
+ "N, then drag": [
+  "N, depois arraste"
+ ],
  "NVIDIA Driver License Agreement": [
   "NVIDIA Driver License Agreement"
  ],
@@ -2434,6 +2440,9 @@
  ],
  "Numbered step": [
   "Passo numerado"
+ ],
+ "Numbered step (%1): click to place it, drag to point at something": [
+  "Passo numerado (%1): clique para colocar, arraste para apontar algo"
  ],
  "October": [
   "outubro"

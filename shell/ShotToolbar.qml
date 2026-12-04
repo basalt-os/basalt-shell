@@ -78,7 +78,9 @@ Surface {
                         required property var modelData
                         icon: modelData.icon
                         keyHint: modelData.key
-                        text: bar.toolNames[modelData.id] + " (" + modelData.key + ")"
+                        // The step's gesture is not obvious: its tooltip says it.
+                        text: modelData.id === "marker" ? Tr.t("Numbered step (%1): click to place it, drag to point at something").arg(modelData.key)
+                                                        : bar.toolNames[modelData.id] + " (" + modelData.key + ")"
                         e2e: "shot-tool-" + modelData.id
                         checkable: true
                         active: Shot.tool === modelData.id
