@@ -85,13 +85,16 @@ ui_unit() {
     [ "$(systemctl --user show -p ActiveState --value basalt-shell-ui.service 2>/dev/null)" != inactive ]
 }
 
-# start_ui: start the shell UI again (its unit when there is one).
+# start_ui: start the shell UI again (its unit when there is one). The
+# guard's lock file (fd 9) is closed for it: a shell UI that kept it
+# open would hold the guard's lock for as long as it runs, and every
+# later guard would give up at once.
 start_ui() {
   if ui_unit; then
-    systemctl --user reset-failed basalt-shell-ui.service 2>/dev/null
-    systemctl --user start basalt-shell-ui.service 2>/dev/null && return 0
+    systemctl --user reset-failed basalt-shell-ui.service 2>/dev/null 9>&-
+    systemctl --user start basalt-shell-ui.service 2>/dev/null 9>&- && return 0
   fi
-  setsid -f basalt-shell-ui </dev/null >/dev/null 2>&1
+  setsid -f basalt-shell-ui </dev/null >/dev/null 2>&1 9>&-
 }
 
 # relock OLD: after shell UI OLD stopped while locked, wait for the next
@@ -159,7 +162,7 @@ guard() {
     break
   done
   # Until the person unlocks: no -f, swaylock returns after the unlock.
-  swaylock_run
+  swaylock_run 9>&-
   printf 'unlocked\n' >"$state"
   shell_pid >/dev/null || start_ui
 }

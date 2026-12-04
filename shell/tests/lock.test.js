@@ -204,3 +204,11 @@ test("basalt-lock hands a lock left by a stopped shell UI to the next one", () =
   // A quickshell ipc client is never taken for the shell UI.
   assert.ok(/grep -qx ipc && continue/.test(src));
 });
+
+test("nothing the guard starts keeps the guard's lock open", () => {
+  const src = fs.readFileSync(path.join(shell, "..", "bin", "basalt-lock"), "utf8");
+  const start = src.slice(src.indexOf("start_ui() {"), src.indexOf("# relock OLD"));
+  for (const line of start.split("\n").filter(l => /basalt-shell-ui( |\.service)/.test(l) && /setsid|systemctl/.test(l)))
+    assert.match(line, /9>&-/, line);
+  assert.match(src, /swaylock_run 9>&-/);
+});
