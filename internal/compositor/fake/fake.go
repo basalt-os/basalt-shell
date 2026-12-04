@@ -59,6 +59,14 @@ func New() *Adapter {
 
 func (a *Adapter) rec(s string) { a.mu.Lock(); a.Calls = append(a.Calls, s); a.mu.Unlock() }
 
+// CallLog is a copy of Calls, safe while the daemon still records calls
+// from its own goroutines.
+func (a *Adapter) CallLog() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]string(nil), a.Calls...)
+}
+
 // EndGridKeys records the end of the window grid's key mode.
 func (a *Adapter) EndGridKeys(_ context.Context) error {
 	a.rec("gridkeys end")
@@ -100,7 +108,14 @@ func (a *Adapter) Workspaces(context.Context) ([]compositor.Workspace, error) {
 	}
 	return out, nil
 }
-func (a *Adapter) Outputs(context.Context) ([]compositor.Output, error) { return a.Outs, nil }
+
+// Outputs returns a copy, as the real adapters return a new list each
+// time: the daemon labels and numbers the list it gets in place.
+func (a *Adapter) Outputs(context.Context) ([]compositor.Output, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]compositor.Output(nil), a.Outs...), nil
+}
 func (a *Adapter) find(id string) (int, error) {
 	for i, w := range a.Wins {
 		if w.ID == id {

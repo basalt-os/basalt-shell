@@ -17,6 +17,7 @@ reaches a real VPN or network. Nothing here is installed by a package.
 | `run.sh greeter OUT` | the layout copy: a kept layout of two displays, the login, the copy written through pkexec and the helper, who may write it, the login screen applying it when the second monitor appears, the card's display focused, no SELinux denials |
 | `run.sh network OUT` | the popover driven with the keyboard (wtype) and checked with nmcli: each VPN up and down, the dialog, the failure's reason, WireGuard, joining the Wi-Fi network, no password in any log, what agents may read and do |
 | `run.sh security OUT` | after `network`: what agents read of the activity log (the MCP tool `activity_recent`), another local user's signals on the system bus (`bus-probe.py`, a raw socket), the SELinux domain of the VPN plugin's dialog and of `nmcli connection import`, an agent streaming bytes without a newline, the displays agents read |
+| `run.sh recheck OUT` | after `network` (`TEST_BIN`: the userunit test binary, `go test -c ./internal/userunit`): systemd-run giving a program `$`, `${...}`, `$$`, `%`, spaces and a newline as they are, a VPN named with `$` (the dialog's arguments), a VPN file named with `$` and spaces imported, the voice key from an agent's control session (`mcp-agents.py control`), two agents with their own MCP servers reading each other's requests (`mcp-agents.py records`), 500 agent connections holding about 1 MiB each while the shell UI acts (`conn-flood.py`) |
 
 The VM's second virtio-gpu head stays disconnected without a display
 client that enables it, so the second monitor is sway's own headless
@@ -84,3 +85,44 @@ with the same keys, and the run printed FAIL for that step.
 
 Not covered here: real Wi-Fi hardware, L2TP, 802.1X, and the person's
 own VPN servers.
+
+## The recheck run (2026-12-04)
+
+On the branch merged with Settings as a program of its own, in a fresh
+VM: `network` (all 15 checks pass), then `recheck`, then
+`lab/settings/vm.sh` (30 checks pass, no AVC denials):
+
+```
+PASS systemd-run gives the program $, ${...}, $$, %, spaces and a newline as they are
+  without --expand-environment=no: [a $HOME b][/run/user/1000][$][100% %h]
+PASS VPN named 'basalt net $HOME vpn$$' up with the password typed in the shell's dialog
+PASS the daemon's import command line imports '/home/basalt/lab vpn $HOME ${XDG_RUNTIME_DIR} $$.ovpn' as 'lab vpn $HOME ${XDG_RUNTIME_DIR} $$'
+  the same import without --expand-environment=no: Error: failed to import '/home/basalt/lab vpn $HOME /run/user/1000 $.ovpn': No such file or directory
+PASS the VPN dialog got the connection's name as it is
+PASS the person granted the control session
+PASS the agent's Super+V is refused: input refused: agents may not press the voice key (super+v)
+PASS the microphone stays closed
+PASS the voice key right after agent input does not open the microphone
+PASS the activity log has the voice key refused right after agent input
+  connections kept per agent, daemon RSS growth: {"kept": [0, 8, 8, 8, 8], "rss_kib": 69856}
+PASS 500 agent connections with ~1 MiB each: the daemon kept 32 open, RSS +69856 KiB
+PASS the shell UI was served during the flood (a window state, logged; IPC 0.38s)
+PASS after the flood a new agent connects again
+PASS agent A reads its own request through activity_recent
+PASS agent A does not read the other agent's request (same label, another MCP server)
+PASS agent A reads only the status of the other agent's proposal
+PASS agent B reads its own request through activity_recent
+PASS agent B does not read the other agent's request (same label, another MCP server)
+PASS agent B reads only the status of the other agent's proposal
+PASS no SELinux denials for the shell's domains during the recheck
+```
+
+The import from Settings, Network goes through GTK's file chooser,
+which does not take the synthetic keys reliably (in an earlier run of
+this pass the security run's import step, and the activity check that
+looks for its record, failed for that reason; no name reached an agent).
+The recheck then
+runs the daemon's own import command line in the person's session, as
+`network.go` builds it. The RSS growth includes garbage the collector
+had not returned yet; the unit test (`TestAgentConnectionBounds`) reads
+the heap in use: about 35 MiB for 32 held lines.

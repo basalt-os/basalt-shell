@@ -17,7 +17,7 @@ import (
 
 func newCore(t *testing.T) (*Core, *fake.Adapter, string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := coreTempDir(t)
 	themes, _ := filepath.Abs("../../themes")
 	st := theme.NewStore([]string{themes}, filepath.Join(dir, "cfg"))
 	if err := st.Load(); err != nil {
@@ -36,6 +36,29 @@ func newCore(t *testing.T) (*Core, *fake.Adapter, string) {
 	// No approval gate unless a test starts a fake one.
 	c.GateSocket = filepath.Join(dir, "no-gate.sock")
 	return c, fk, dir
+}
+
+// coreTempDir is a test core's directory. The core finishes some work on
+// goroutines of its own (a proposal's records after the decision the
+// test waited for, a refresh a moment after an action), which can still
+// write a file while t.TempDir's cleanup removes the directory and fail
+// the test after it passed; this one is removed after a short grace, and
+// again if something was still being written.
+func coreTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "basalt-shell-core-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for i := 0; i < 20; i++ {
+			if os.RemoveAll(dir) == nil {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	})
+	return dir
 }
 
 func TestCommandBarDarkerRounder(t *testing.T) {

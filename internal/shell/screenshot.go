@@ -439,7 +439,7 @@ func (c *Core) shotKey(combo string) bool {
 func (ss *session) shotOp(ctx context.Context, req Request) (any, error) {
 	c := ss.s.Core
 	if req.Op == "shortcuts.state" {
-		return c.ShortcutsInfo(), nil
+		return ss.settingsFor(c.ShortcutsInfo()), nil
 	}
 	check := ss.requireUI
 	if req.Op == "shortcuts.set" {

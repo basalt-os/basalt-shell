@@ -9,6 +9,11 @@
 #   lab/network/run.sh main OUT       the main display and the login card
 #   lab/network/run.sh security OUT   what agents, another user and a VPN
 #                                     file reach (after network)
+#   lab/network/run.sh recheck OUT    names with $ through systemd-run, two
+#                                     MCP agents, the voice key from an
+#                                     agent, many agent connections (after
+#                                     network; TEST_BIN: the userunit test
+#                                     binary, go test -c ./internal/userunit)
 #
 # Settings: NET_TOP (the VM's directory: vssh, vm/monitor.sock,
 # user.pass), SRC (this source tree, default: two levels up).
@@ -498,12 +503,162 @@ main_run() {
   vm "rm -f /etc/environment.d/90-lab-internal.conf" >/dev/null 2>&1
 }
 
+# recheck: the hardening after the security run.
+#   - systemd-run gives a VPN dialog and nmcli's import their arguments as
+#     they are ($, ${...}, $$, %, spaces, a newline);
+#   - a VPN whose name has $ in it: the dialog gets the name as it is;
+#   - a VPN file whose name has $ and spaces in it is imported;
+#   - two agents with their own MCP servers (the same label) do not read
+#     each other's requests;
+#   - an agent in a control session cannot open the microphone;
+#   - many agent connections: bounded, and the shell UI is still served.
+recheck_run() {
+  echo "== recheck"
+  local uid pid pw t0
+  uid=$(vm "id -u basalt")
+  pid=$(person "systemctl --user show -p MainPID --value basalt-shelld.service")
+  [ -n "$pid" ] && [ "$pid" != 0 ] || { fail "basalt-shelld.service does not run"; return; }
+  pw=$(vm "cat /etc/basalt-net/vpn.pass")
+  t0=$(vm "date '+%m/%d/%Y %H:%M:%S'")
+
+  # systemd-run itself, in the person's session, with the daemon's flags.
+  if [ -n "${TEST_BIN:-}" ]; then
+    vm "install -m 0755 /dev/stdin /tmp/userunit.test" <"$TEST_BIN"
+    if person "env BASALT_LIVE_SYSTEMD_RUN=1 /tmp/userunit.test -test.run TestLiveSystemdRun -test.v" >"$out/systemd-run-live.log" 2>&1; then
+      pass "systemd-run gives the program \$, \${...}, \$\$, %, spaces and a newline as they are"
+    else fail "systemd-run changed the arguments: $(tail -3 "$out/systemd-run-live.log")"; fi
+    # What the same command line does without --expand-environment=no.
+    person "systemd-run --user --quiet --collect --wait --pipe -- /usr/bin/printf '[%s]' 'a \$HOME b' '\${XDG_RUNTIME_DIR}' '\$\$' '100% %h'" >"$out/systemd-run-expanding.log" 2>&1
+    echo "  without --expand-environment=no: $(cat "$out/systemd-run-expanding.log")"
+  fi
+
+  # Process arguments of the VPN dialog and the import, sampled every 50 ms.
+  vm "nohup sh -c 'for i in \$(seq 8000); do ps -e -o label=,args= | grep -E \"nm-openvpn-auth-dialog|nmcli connection import\" | grep -v grep; sleep 0.02; done' >/tmp/recheck-psz.log 2>&1 & echo \$! >/tmp/recheck-psz.pid"
+
+  # No confirmation sheet left open by an earlier run's agent proposals
+  # (they expire after 5 minutes).
+  no_pending() { [ "$(person "basalt-shell ctl pending" 2>/dev/null | tr -d ' \n')" = "[]" ]; }
+  wait_for 330 no_pending || echo "  proposals still pending: $(person "basalt-shell ctl pending" | tr -d '\n' | head -c 200)"
+  # A VPN that asks every time, named with $ in it.
+  local name='basalt net $HOME vpn$$' uuid
+  vm "nmcli connection delete '$name'" >/dev/null 2>&1
+  vm "nmcli connection clone basalt-net-vpn-ask '$name'" >/dev/null
+  uuid=$(vm "nmcli -g connection.uuid connection show '$name'")
+  ui open network >/dev/null; sleep 2
+  focus_to "net-vpn:" "net-vpn:$uuid" && key -k space
+  if wait_for 30 is_focused net-secret-password; then
+    person "wtype '$pw'"; key -k Return
+    if wait_for 40 state_is "$name" activated; then pass "VPN named '$name' up with the password typed in the shell's dialog"
+    else fail "VPN '$name' did not come up (state: $(nmstate "$name"))"; fi
+    vm "nmcli connection down '$name'" >/dev/null 2>&1
+  else fail "no password dialog for '$name' (focus: $(focused))"; fi
+  ui close >/dev/null
+
+  # A VPN file named with $ and spaces, from Settings, Network, through
+  # the portal's file chooser.
+  local file='/home/basalt/lab vpn $HOME ${XDG_RUNTIME_DIR} $$.ovpn' cname='lab vpn $HOME ${XDG_RUNTIME_DIR} $$'
+  vm "nmcli connection delete '$cname'" >/dev/null 2>&1
+  vm "cat > '$file'" <<'OVPN'
+client
+dev tun
+proto udp
+remote 10.231.0.1 1194
+ca /etc/pki/basalt-net/ca.crt
+auth-user-pass
+OVPN
+  vm "chown basalt: '$file'; restorecon '$file'"
+  ui settingsPage network >/dev/null; sleep 3
+  local f
+  for _ in $(seq 40); do f=$(focused); [ "$f" = net-import ] && break; key -k Tab; sleep 0.3; done
+  if [ "$(focused)" = net-import ]; then
+    key -k space; sleep 6
+    for _ in 1 2 3; do
+      person "wtype -M ctrl -k l -m ctrl"; sleep 1; person "wtype -M ctrl -k a -m ctrl"
+      person "wtype '$file'"; sleep 1
+      key -k Return; sleep 1; key -k Escape; sleep 1; key -k Escape; sleep 1; key -k Return; sleep 4
+      person "swaymsg -t get_tree" | grep -q "Import a VPN" || break
+    done
+    if wait_for 30 vm "nmcli -g connection.id connection show '$cname'"; then
+      pass "the VPN file '$file' was imported from Settings, Network as '$cname'"
+    else echo "  the file chooser did not take the synthetic keys (as in the security run)"; fi
+  else echo "  Settings, Network: no import button in focus (focus: $(focused))"; fi
+  ui close >/dev/null
+  # The daemon's own command line for that import (userunit.Argv, as
+  # network.go builds it), in the person's session; then without
+  # --expand-environment=no, for comparison.
+  if ! vm "nmcli -g connection.id connection show '$cname'" >/dev/null 2>&1; then
+    if person "systemd-run --user --quiet --collect --wait --pipe --expand-environment=no --unit basalt-vpn-import-lab.service --service-type exec --property RuntimeMaxSec=60 --description 'VPN file import for the Basalt shell' --setenv LC_ALL=C -- /usr/bin/nmcli connection import type openvpn file '$file'" >"$out/import-cmdline.log" 2>&1 \
+      && vm "nmcli -g connection.id connection show '$cname'" >/dev/null 2>&1; then
+      pass "the daemon's import command line imports '$file' as '$cname' ($(cat "$out/import-cmdline.log"))"
+    else fail "the daemon's import command line: $(cat "$out/import-cmdline.log")"; fi
+    vm "nmcli connection delete '$cname'" >/dev/null 2>&1
+    person "systemd-run --user --quiet --collect --wait --pipe --setenv LC_ALL=C -- /usr/bin/nmcli connection import type openvpn file '$file'" >"$out/import-expanding.log" 2>&1
+    echo "  the same import without --expand-environment=no: $(cat "$out/import-expanding.log")"
+  fi
+  vm "kill \$(cat /tmp/recheck-psz.pid)" 2>/dev/null
+  vm "sort -u /tmp/recheck-psz.log" | awk '$2 !~ /systemd-run$/' >"$out/recheck-process-args.log"
+  sed 's/^/  /' "$out/recheck-process-args.log"
+  if grep -qF -- "-n $name " "$out/recheck-process-args.log" || grep -qF -- "-n $name" "$out/recheck-process-args.log"; then
+    pass "the VPN dialog got the connection's name as it is"
+  else fail "the VPN dialog's arguments do not hold '$name'"; fi
+  if grep -q basalt_shell_t "$out/recheck-process-args.log"; then fail "a VPN dialog or nmcli import ran in basalt_shell_t"; fi
+
+  # An ordinary app with the focus for the control session (and the
+  # Settings window of the import step closed: it keeps the focus).
+  person "swaymsg '[app_id=org.quickshell] kill'" >/dev/null 2>&1
+  person "nohup nm-connection-editor >/dev/null 2>&1 &"; sleep 3
+  person "swaymsg '[app_id=nm-connection-editor] focus'" >/dev/null 2>&1
+  vm "install -m 0755 /dev/stdin /tmp/mcp-agents.py" <"$src/lab/network/mcp-agents.py"
+  person "python3 /tmp/mcp-agents.py control" | tee "$out/recheck-control.log" | grep -E '^(PASS|FAIL)|^  ' || :
+  fails=$((fails + $(grep -c '^FAIL' "$out/recheck-control.log")))
+  if vm "grep -c 'voice.press refused right after agent input' /home/basalt/.local/state/basalt-shell/audit.jsonl" | grep -qv '^0$'; then
+    pass "the activity log has the voice key refused right after agent input"
+  else echo "  (no voice.press refusal in the log: the key may not have reached the shell UI)"; fi
+  person "swaymsg '[app_id=nm-connection-editor] kill'" >/dev/null 2>&1
+
+  # Many agent connections: 5 processes, 100 connections each, just under
+  # 1 MiB on each without a newline. Meanwhile the shell UI acts (a window
+  # state from its key binding, run by the daemon and logged; no
+  # confirmation sheet may be open, so this comes before the records step).
+  vm "install -m 0755 /dev/stdin /tmp/conn-flood.py" <"$src/lab/network/conn-flood.py"
+  person "nohup foot >/dev/null 2>&1 &"; sleep 2
+  person "swaymsg '[app_id=foot] focus'" >/dev/null 2>&1
+  person "nohup python3 /tmp/conn-flood.py /run/user/$uid/basalt-shell/shell.sock $pid 5 100 8 >/tmp/recheck-flood.json 2>/tmp/recheck-flood.err &"
+  wait_for 120 vm "test -s /tmp/recheck-flood.json" || { fail "the flood did not report"; return; }
+  local flood n0 n1 served
+  flood=$(vm "cat /tmp/recheck-flood.json")
+  echo "  connections kept per agent, daemon RSS growth: $flood"
+  n0=$(vm "wc -l < /home/basalt/.local/state/basalt-shell/audit.jsonl")
+  served=$( { time -p ui window maximize >/dev/null; } 2>&1 | awk '/^real/ {print $2}')
+  sleep 2
+  n1=$(vm "wc -l < /home/basalt/.local/state/basalt-shell/audit.jsonl")
+  if python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if max(d["kept"]) <= 8 and sum(d["kept"]) <= 32 and d["rss_kib"] < 98304 else 1)' "$flood"; then
+    pass "500 agent connections with ~1 MiB each: the daemon kept $(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(sum(d["kept"]), "open, RSS +%d KiB" % d["rss_kib"])' "$flood")"
+  else fail "agent connections not bounded: $flood"; fi
+  if [ "$n1" -gt "$n0" ]; then pass "the shell UI was served during the flood (a window state, logged; IPC ${served}s)"
+  else fail "the shell UI's action did not reach the daemon during the flood"; fi
+  ui window restore >/dev/null
+  sleep 10
+  if person "basalt-shell ctl ping" >/dev/null 2>&1; then pass "after the flood a new agent connects again"; else fail "agents cannot connect after the flood"; fi
+  person "swaymsg '[app_id=foot] kill'" >/dev/null 2>&1
+
+  # Last: its proposals stay pending (a confirmation sheet) until they expire.
+  person "python3 /tmp/mcp-agents.py records" | tee "$out/recheck-records.log" | grep -E '^(PASS|FAIL)|^  ' || :
+  fails=$((fails + $(grep -c '^FAIL' "$out/recheck-records.log")))
+
+  local denials
+  denials=$(vm "ausearch -m avc -ts $t0 2>/dev/null | grep -E 'basalt_shell|basalt_agent|basalt_greeter' | grep -v dontaudit" | head -5)
+  if [ -z "$denials" ]; then pass "no SELinux denials for the shell's domains during the recheck"; else fail "SELinux denials:"; echo "$denials"; fi
+  vm "nmcli connection delete '$name' '$cname'; rm -f '$file' /tmp/recheck-* /tmp/mcp-agents.py /tmp/conn-flood.py /tmp/userunit.test" >/dev/null 2>&1
+}
+
 case $mode in
   greeter) greeter_run ;;
   network) network_run ;;
   security) security_run ;;
+  recheck) recheck_run ;;
   main) main_run ;;
-  *) echo "greeter, network or main" >&2; exit 2 ;;
+  *) echo "greeter, network, security, recheck or main" >&2; exit 2 ;;
 esac
 echo "== $fails failed"
 exit $((fails > 0))

@@ -312,11 +312,14 @@ func (c *Core) refuseAfterInput(op string) error {
 	return errors.New("a change right after agent input is not accepted; choose again")
 }
 
-// controlFor returns the session of the agent process pid.
-func (c *Core) controlFor(pid int) *Control {
+// controlFor returns the session of the agent m: the same process id and
+// the same actor, whose identity part is the process's start time and
+// boot (identity.go), so a later process that is given the same id does
+// not inherit the session.
+func (c *Core) controlFor(m Meta) *Control {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.control != nil && c.control.PID == pid && time.Now().Before(c.control.Expires) {
+	if c.control != nil && c.control.PID == m.PID && c.control.Actor == m.Actor && time.Now().Before(c.control.Expires) {
 		return c.control
 	}
 	return nil
@@ -404,7 +407,7 @@ func (c *Core) Capture(ctx context.Context, m Meta, args map[string]any, wait ti
 		_, _ = c.Audit.Append(actCapture, "refuse", m.Actor, "screenshot refused: the screen is locked", map[string]any{"pid": m.PID})
 		return CaptureResult{}, errors.New("screenshot refused: the screen is locked; try again after the person unlocks it")
 	}
-	if ct := c.controlFor(m.PID); ct != nil && ct.Screen {
+	if ct := c.controlFor(m); ct != nil && ct.Screen {
 		p := c.planner(ctx)
 		p.meta = m
 		spec, summary, err := p.planCapture(args)
@@ -471,7 +474,7 @@ type InputRequest struct {
 // Input runs one synthetic input step for the agent process that holds
 // the control session.
 func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]any, error) {
-	ct := c.controlFor(m.PID)
+	ct := c.controlFor(m)
 	if ct == nil {
 		err := errors.New("no control session for this agent: ask with agent_control_request first; the person must confirm it")
 		_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input without a control session", map[string]any{"kind": in.Kind, "pid": m.PID})
@@ -528,6 +531,12 @@ func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]a
 			// the screen only through screen.capture, confirmed.
 			_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: the screenshot keys", map[string]any{"keys": in.Keys, "control": ct.ID})
 			return nil, errors.New("input refused: agents may not press the screenshot keys; ask for a screenshot with screen_capture")
+		}
+		if what := shellKey(in.Keys); what != "" {
+			// The microphone, the command bar, the dictation, the lock and
+			// the power menu are the person's: their keys too.
+			_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: "+what, map[string]any{"keys": in.Keys, "control": ct.ID})
+			return nil, fmt.Errorf("input refused: agents may not press %s (%s)", what, in.Keys)
 		}
 		summary = "Press " + in.Keys
 		run = func(ctx context.Context) error { return c.Tools.Key(ctx, in.Keys) }

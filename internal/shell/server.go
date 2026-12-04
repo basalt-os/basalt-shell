@@ -59,6 +59,16 @@ type Server struct {
 
 	uiMu   sync.Mutex
 	uiSess *session
+
+	// Connection and request bounds for connections that are not the
+	// shell UI's (limits.go).
+	lim limits
+	// uiPeer decides which peers draw on the shell UI's reserved
+	// capacity instead of the agents' (nil: s.UI.Allows; tests replace it).
+	uiPeer func(Peer) bool
+	// LineTimeout bounds how long a request line of an agent may take
+	// from its first byte (0: lineTimeout).
+	LineTimeout time.Duration
 	// Settings decides which peers may take the settings role (the
 	// Settings program, basalt_settings_t); its zero value follows UI's
 	// mode (settingsCheck).
@@ -182,6 +192,12 @@ type session struct {
 	client string
 	pid    int
 	peer   Peer
+	// ident is the agent identity from the kernel (identity.go); helloed
+	// says the client's label was set.
+	ident   string
+	helloed bool
+	// inflight bounds this connection's requests running at once.
+	inflight chan struct{}
 }
 
 func (ss *session) send(v any) {
@@ -203,8 +219,21 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 	if err != nil || p.UID != os.Getuid() {
 		return
 	}
-	ss := &session{s: s, conn: conn, w: bufio.NewWriter(conn), role: RoleAgent, pid: p.PID, peer: p}
-	r := bufio.NewReaderSize(conn, 1<<16)
+	// The shell UI's capacity is reserved: connections from its domain
+	// never count against the agents' bounds, so no number of agent
+	// connections or requests can keep it from being served.
+	reserved := s.reservedPeer(p)
+	pool := s.lim.pool(reserved)
+	if !pool.admit(p.Ident) {
+		s.lim.refused(p, reserved)
+		return
+	}
+	defer pool.leave(p.Ident)
+	ss := &session{s: s, conn: conn, w: bufio.NewWriter(conn), role: RoleAgent, pid: p.PID, peer: p, ident: p.Ident,
+		inflight: make(chan struct{}, pool.perConnInflight)}
+	// A small buffer: the line grows as it arrives (readRequest), so an
+	// idle connection holds a few kilobytes, not the request bound.
+	r := bufio.NewReaderSize(conn, 4<<10)
 	var unsub func()
 	defer func() {
 		if unsub != nil {
@@ -216,6 +245,17 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 		}
 	}()
 	for {
+		// Waiting for the next request costs nothing; once its first
+		// byte arrives, the whole line must follow within lineTimeout
+		// (not for the shell UI or Settings), so a peer cannot hold a half-sent
+		// request open.
+		_ = conn.SetReadDeadline(time.Time{})
+		if _, err := r.Peek(1); err != nil {
+			return
+		}
+		if !ss.person() {
+			_ = conn.SetReadDeadline(time.Now().Add(s.lineTimeout()))
+		}
 		// A bound before the newline: the line is never held beyond it,
 		// and the connection closes when it is passed.
 		line, err := readRequest(r, ss.requestLimit())
@@ -234,7 +274,12 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 				Version string `json:"version"`
 			}
 			_ = json.Unmarshal(req.Args, &a)
-			ss.client = sanitizeClient(a.Client)
+			// The label is set once: the actor string (and what the agent
+			// reads in full) does not change under a connection.
+			if !ss.helloed {
+				ss.client = sanitizeClient(a.Client)
+				ss.helloed = true
+			}
 			if a.Role == RoleSettings {
 				err := s.settingsCheck().Allows(p)
 				if err == nil && ss.role != RoleAgent && ss.role != RoleSettings {
@@ -293,8 +338,15 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 			continue
 		}
 		// Long operations (waiting for a confirmation, the assistant) run
-		// concurrently so that the UI connection keeps flowing.
+		// concurrently so that the UI connection keeps flowing, up to a
+		// bound per connection, per agent and for all agents: past it the
+		// connection is not read until a request ends.
+		release, ok := ss.acquire(ctx, pool)
+		if !ok {
+			return
+		}
 		go func(req Request) {
+			defer release()
 			res, err := ss.handle(ctx, req)
 			if err != nil {
 				ss.send(Reply{ID: req.ID, Error: err.Error()})
@@ -346,6 +398,12 @@ func readRequest(r *bufio.Reader, max int) ([]byte, error) {
 // Version of the daemon (set by main).
 var Version = "dev"
 
+// actor names this connection in records and proposals:
+// "agent:LABEL#IDENT (DOMAIN)". IDENT (the process, identity.go) and
+// DOMAIN come from the kernel and decide what the agent reads in full;
+// LABEL is the client's own word for itself, for the person to read. A
+// label holds no '#', ' ' or parentheses (sanitizeClient), so no label
+// can make one actor string look like another's.
 func (ss *session) actor() string {
 	if ss.role == RoleUI {
 		return "ui"
@@ -355,13 +413,17 @@ func (ss *session) actor() string {
 	}
 	c := ss.client
 	if c == "" {
-		c = "pid " + strconv.Itoa(ss.pid)
+		c = "unnamed"
+	}
+	id := ss.ident
+	if id == "" {
+		// A session made without a socket (tests): its process id.
+		id = "pid" + strconv.Itoa(ss.pid)
 	}
 	if ss.peer.Type != "" {
-		// The domain comes from the kernel; the client name is only a label.
-		return "agent:" + c + " (" + ss.peer.Type + ")"
+		return "agent:" + c + "#" + id + " (" + ss.peer.Type + ")"
 	}
-	return "agent:" + c
+	return "agent:" + c + "#" + id
 }
 
 // meta describes this connection for proposals.
@@ -524,24 +586,26 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return map[string]any{
 			"desktop": d, "theme": c.Theme(), "pending": ss.proposalsFor(c.Pending()), "activity": ss.activityFor(c.Audit.Tail(60)),
 			"actions": Catalog(), "assistant": c.Assistant != nil && c.Assistant.Available(),
-			"translator": c.translator() != nil, "version": Version, "control": c.ControlState(),
+			"translator": c.translator() != nil, "version": Version, "control": ss.controlFor(),
 			"ui_check": ss.s.UI, "agent_io": c.AgentIO(), "keyboard": c.KeyboardIndicator(ctx),
-			"voice": c.VoiceStatus(), "grants": grantsOf(c), "skills": c.Skills != nil,
+			"voice": ss.voiceFor()["voice"], "grants": ss.grantsFor(), "skills": c.Skills != nil,
 			// The shell UI's own language is the session's (the desktop's
 			// texts); the voice and the answers have the person's own
 			// language settings.
 			"ui_lang": i18n.SessionTag(), "ui_catalog": uiCatalog(),
-			"models": modelsOf(c),
+			// The model offers and downloads are the person's (an agent
+			// can neither start one nor see the offers).
+			"models": ss.modelsFor(),
 			// The approval gate, so the UI connects to it at once: without
 			// it the UI took the gate for absent until its 30 second
 			// refresh, and a decision sent before then (the first Download
 			// on a model offer) never reached the gate.
 			"gate": c.Gate(),
 			// The dock: its settings, pins and items (dock.go).
-			"dock": c.DockState(ctx, ss.person()),
+			"dock": ss.settingsFor(c.DockState(ctx, ss.person())),
 			// Where the panel shows (panel.go) and a shell upgraded under
 			// the running session (update.go).
-			"panel": c.PanelState(ctx), "update": c.UpdateState(),
+			"panel": ss.panelFor(c.PanelState(ctx)), "update": c.UpdateState(),
 			// Settings runs as its own program (settingsapp.go).
 			"settings_open": c.SettingsOpen(), "settings_page": c.SettingsPage(),
 		}, nil
@@ -634,6 +698,13 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err := ss.requirePerson(); err != nil {
 			return nil, err
 		}
+		// The person's direct actions (the power menu's log out, restart
+		// and power off, window states, a launch from the launcher, the
+		// theme): not right after agent input, which can reach them
+		// through the compositor's key bindings (Super+Shift+E, Super+Up).
+		if err := c.refuseAfterInput("execute"); err != nil {
+			return nil, err
+		}
 		var a struct {
 			Calls []Call `json:"calls"`
 		}
@@ -675,6 +746,9 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err := ss.requireUI(); err != nil {
 			return nil, err
 		}
+		if err := c.refuseAfterInput("edit"); err != nil {
+			return nil, err
+		}
 		var a struct {
 			ID    string         `json:"id"`
 			Edits map[string]any `json:"edits"`
@@ -701,6 +775,12 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err := ss.requireUI(); err != nil {
 			return nil, err
 		}
+		// The command bar's words are the person's (they may plan the
+		// person's own actions): not right after agent input, which can
+		// open it (Super+A) and type into it.
+		if err := c.refuseAfterInput("ask"); err != nil {
+			return nil, errors.New(i18n.G("An agent just used the keyboard; type your request again."))
+		}
 		var a struct {
 			Text string `json:"text"`
 			// App: the id of an app's question (ask.open) the person ran
@@ -726,6 +806,9 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return c.AskOpen(ss.meta("ipc", a.Text), ss.client, a.Text, a.System)
 	case "theme.save_as":
 		if err := ss.requirePerson(); err != nil {
+			return nil, err
+		}
+		if err := c.refuseAfterInput("theme.save_as"); err != nil {
 			return nil, err
 		}
 		var a struct {
@@ -786,7 +869,11 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		_ = decode(req.Args, &a)
 		return nil, c.Chosen(a.ID, a.Choice)
 	case "assistant.pending":
-		return c.AssistantPending(ctx)
+		ps, err := c.AssistantPending(ctx)
+		if err != nil || ss.person() {
+			return ps, err
+		}
+		return assistantForAgents(ps), nil
 	case "assistant.dismiss":
 		// A report with nothing to apply leaves this person's Activity
 		// list; no authentication (dismissed.go).
@@ -803,6 +890,10 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		return map[string]any{"ok": true}, nil
 	case "assistant.show":
+		// A report in full: the person's (the shell UI, Settings).
+		if err := ss.requirePerson(); err != nil {
+			return nil, err
+		}
 		var a struct {
 			ID string `json:"id"`
 		}
@@ -1194,7 +1285,11 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "panel.state", "panel.set":
 		// The panel's displays (panel.go): anyone reads them; only the
 		// shell UI changes them.
-		return c.panelOp(ctx, req.Op, ss.person(), ss.actor(), req.Args)
+		res, err := c.panelOp(ctx, req.Op, ss.person(), ss.actor(), req.Args)
+		if m, ok := res.(map[string]any); ok {
+			return ss.panelFor(m), err
+		}
+		return res, err
 	case "update.state":
 		return c.UpdateState(), nil
 	case "dock.state", "dock.set", "dock.pin", "dock.unpin", "dock.move", "dock.activate", "dock.launch", "dock.close":
@@ -1202,7 +1297,11 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// Settings changes the dock's settings (dock.set), never the
 		// dock's own clicks.
 		person := ss.role == RoleUI || (ss.role == RoleSettings && (req.Op == "dock.state" || req.Op == "dock.set"))
-		return c.dockOp(ctx, req.Op, person, ss.actor(), req.Args)
+		res, err := c.dockOp(ctx, req.Op, person, ss.actor(), req.Args)
+		if m, ok := res.(map[string]any); ok {
+			return ss.settingsFor(m), err
+		}
+		return res, err
 	case "grid.key":
 		// The window grid's keys (grid.go): only the shell UI sends them,
 		// from the person's key bindings.
@@ -1271,7 +1370,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		return c.Input(ctx, ss.meta("ipc", ""), in)
 	case "control":
-		return c.ControlState(), nil
+		return ss.controlFor(), nil
 	case "control.stop":
 		// Anyone may stop a control session: it only takes power away.
 		by := ss.actor()
@@ -1291,10 +1390,16 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "voice.press":
 		// Push to talk: only the shell UI (the key binding reaches it
 		// through Quickshell IPC; the panel button is in it). Agents can
-		// never open the microphone.
+		// never open the microphone: not through this op, and not by
+		// pressing the key in a control session (the input refuses the
+		// voice keys, and a press right after agent input is refused here).
 		if err := ss.requireUI(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "microphone refused: not the shell UI", map[string]any{"pid": ss.pid, "context": ss.peer.Context})
 			return nil, err
+		}
+		if err := c.refuseAfterInput("voice.press"); err != nil {
+			// Shown on the voice card, in the person's language.
+			return nil, errors.New(i18n.G("An agent just used the keyboard; press the key again."))
 		}
 		// latch: no release will follow (niri's key bindings), so this
 		// utterance is "press to start and stop".
@@ -1329,6 +1434,9 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "voice settings refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
+		if err := c.refuseAfterInput("voice.settings.set"); err != nil {
+			return nil, err
+		}
 		var p voiceprefs.Prefs
 		if err := decode(req.Args, &p); err != nil {
 			return nil, err
@@ -1338,8 +1446,8 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		return c.VoiceSettings(ctx), nil
 	case "voice.status":
-		st := c.VoiceStatus()
-		return map[string]any{"voice": st, "dictation": c.DictationState()}, nil
+		// Agents: listening or not, never the words or the window.
+		return ss.voiceFor(), nil
 	case "models", "models.list", "models.download", "models.dismiss", "models.retry", "models.cancel", "models.remove":
 		// The consented model downloads (zero setup): only the person, in
 		// the shell UI, agrees to a download or removes a model; an agent
@@ -1347,6 +1455,12 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err := ss.requirePerson(); err != nil {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
+		}
+		// A download is the person's consent: not right after agent input.
+		if req.Op == "models.download" {
+			if err := c.refuseAfterInput(req.Op); err != nil {
+				return nil, err
+			}
 		}
 		res, err := c.modelsOp(ctx, req.Op, req.Args)
 		if err == nil && ss.role == RoleSettings && req.Op == "models.download" {
@@ -1360,10 +1474,8 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		return res, err
 	case "grants":
-		if c.Skills == nil {
-			return []any{}, nil
-		}
-		return c.Skills.Store.Active(""), nil
+		// Agents: the kinds and how long they last, not what they name.
+		return ss.grantsFor(), nil
 	case "grant.revoke":
 		// Taking power away needs no confirmation, but only the person.
 		if err := ss.requireUI(); err != nil {
@@ -1507,6 +1619,15 @@ func grantsOf(c *Core) any {
 		return []any{}
 	}
 	return c.Skills.Store.Active("")
+}
+
+// modelsFor is the model downloads' state for the shell UI, nothing for
+// agents.
+func (ss *session) modelsFor() any {
+	if !ss.person() {
+		return nil
+	}
+	return modelsOf(ss.s.Core)
 }
 
 func modelsOf(c *Core) any {

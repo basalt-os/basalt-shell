@@ -161,8 +161,14 @@ func TestGridTimeoutNeverSticks(t *testing.T) {
 	if !shown[0] || c.GridShown().Active {
 		t.Fatalf("hint before %v, after %v", shown[0], c.GridShown().Active)
 	}
-	if !strings.Contains(strings.Join(fk.Calls, ","), "gridkeys end") {
-		t.Errorf("the key mode was not left: %v", fk.Calls)
+	// The key mode is left by the timer's goroutine: read the calls under
+	// the fake's lock, and give it the moment between the hint going and
+	// the call.
+	for !strings.Contains(strings.Join(fk.CallLog(), ","), "gridkeys end") && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if calls := fk.CallLog(); !strings.Contains(strings.Join(calls, ","), "gridkeys end") {
+		t.Errorf("the key mode was not left: %v", calls)
 	}
 }
 

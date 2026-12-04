@@ -595,16 +595,19 @@ var useUserUnit = userunit.Available
 // approval gate trusts as a relay). Without a user manager (containers,
 // development sessions) it runs as a child, as before.
 func importCommand(ctx context.Context, kind, path string) *exec.Cmd {
-	argv := []string{"nmcli", "connection", "import", "type", kind, "file", path}
-	if useUserUnit() {
-		full := userunit.Argv(userunit.Spec{Name: "vpn-import", Description: "VPN file import for the Basalt shell",
-			SetEnv: []string{"LC_ALL=C"}, MaxSeconds: 60}, argv)
-		return exec.CommandContext(ctx, full[0], full[1:]...)
+	// nmcli by its path: the user manager's PATH is not the daemon's.
+	argv := []string{nmcliPath, "connection", "import", "type", kind, "file", path}
+	unit := useUserUnit()
+	cmd := userunit.Command(ctx, unit, userunit.Spec{Name: "vpn-import", Description: "VPN file import for the Basalt shell",
+		SetEnv: []string{"LC_ALL=C"}, MaxSeconds: 60}, argv)
+	if !unit {
+		cmd.Env = append(os.Environ(), "LC_ALL=C")
 	}
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	return cmd
 }
+
+// nmcliPath is NetworkManager's command line tool.
+const nmcliPath = "/usr/bin/nmcli"
 
 // nmcliImport runs nmcli's import (tests replace it). The parsers of VPN
 // files live in the plugins' libraries, which libnm clients load: nmcli

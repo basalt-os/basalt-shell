@@ -90,6 +90,13 @@ func (c *Client) loop() {
 // Close the connection.
 func (c *Client) Close() error { return c.conn.Close() }
 
+// closed reports a connection the daemon ended.
+func (c *Client) closed() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.err != nil
+}
+
 // Call sends an op and decodes the result into out.
 func (c *Client) Call(ctx context.Context, op string, args any, out any) error {
 	id := c.next.Add(1)
@@ -222,10 +229,10 @@ func (s *Server) tools() []tool {
 			Description: "Installed applications (desktop entries) that app_launch can start; optional query filters by name, id or keyword.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{"query": map[string]any{"type": "string", "description": "filter"}}, "additionalProperties": false}},
 		{Name: "activity_recent", Title: "Recent activity", read: "activity",
-			Description: "The shell's activity log as agents see it: your own requests and what became of them in full; everything else (other agents, the person's own activity) in a coarse form without names, files, networks or words.",
+			Description: "The shell's activity log as agents see it: your own requests and what became of them in full; everything else (other agents, the person's own activity) in a coarse form without names, files, networks or words. \"Your own\" means this MCP server process: the shell tells agents apart by the process the kernel reports on its socket, not by any name a client gives, so requests made through another process (another MCP server, a `basalt-shell ctl` call) read as coarse here.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{"n": map[string]any{"type": "integer", "description": "how many records (default 20)"}}, "additionalProperties": false}},
 		{Name: "proposal_status", Title: "Proposal status", read: "proposal",
-			Description: "Status of a proposal returned by a write tool (pending, applied, declined, expired, failed, stale).",
+			Description: "Status of a proposal returned by a write tool (pending, applied, declined, expired, failed, stale). In full for proposals this MCP server process made; for any other only its status and times.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "string"}}, "required": []string{"id"}, "additionalProperties": false}},
 	}
 	ts = append(ts,
@@ -347,9 +354,11 @@ func (s *Server) client() (*Client, error) {
 	s.omu.Lock()
 	cl := s.cl
 	s.omu.Unlock()
-	if cl != nil {
+	if cl != nil && !cl.closed() {
 		return cl, nil
 	}
+	// A new connection (the daemon restarted, or closed this one): the
+	// same process, so the same agent to the daemon.
 	cl, err := Dial(s.Socket, shell.RoleAgent, "mcp")
 	if err != nil {
 		return nil, err

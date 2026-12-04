@@ -320,6 +320,9 @@ func displaysForAgents(info map[string]any) map[string]any {
 		switch k {
 		case "main", "main_choice", "problems", "apply_error":
 			continue
+		case "error":
+			// The compositor's message can name monitors: a fixed text.
+			v = agentDisplaysError
 		case "pending":
 			if p, ok := v.(map[string]any); ok {
 				v = map[string]any{"seconds": p["seconds"]}
