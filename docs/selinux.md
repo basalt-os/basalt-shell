@@ -282,10 +282,20 @@ bus, NetworkManager's secret agent. What keeps agents out:
   view: those records reach an agent connection only in a coarse, name
   free form ("a Wi-Fi network joined", whether it worked), with no
   hashes. See "Who reads the activity log" below.
-- The VPN plugins' authentication dialogs run as children of the daemon
-  (in its domain) with the connection's data and saved secrets on their
-  standard input; only a program in a system directory, root's and
-  writable by nobody else, is run.
+- The VPN plugins' authentication dialogs and `nmcli connection import`
+  (which loads a VPN plugin's parser for the file the person picked) do
+  not run in the daemon's domain: the daemon starts them as transient
+  services of the person's systemd user manager (`systemd-run --user
+  --pipe --wait`), the way it starts applications, so they run in the
+  person's own domain (`unconfined_t`, or the login domain of a confined
+  user) and never in `basalt_shell_t`, which the approval gate trusts as a
+  relay and the ledger names as the shell. Their standard input and
+  output are still the daemon's pipes: a dialog gets the connection's data
+  and saved secrets on its standard input, never on a command line, and
+  the dialog runs with a small environment of its own (`env -i`). Only a
+  dialog in a system directory, root's and writable by nobody else, is
+  run. Without a user manager (containers, development sessions) both run
+  as children of the daemon, as before.
 
 The login screen's layout copy has a domain of its own, in the
 `basalt_greeter` module:
@@ -344,3 +354,15 @@ terminal the person reads the whole log in the file itself.
   identify them, they are not themselves confined.
 - An agent CLI that is not confined can bypass the MCP server and talk to
   the socket directly; it is still only an agent there.
+- The VPN import and the VPN plugins' dialogs leave the daemon's domain
+  but run with the person's own privileges: a memory safety bug in a
+  plugin's parser, reached through a hostile VPN file, runs code as the
+  person, without the shell's identity at the gate. A dedicated, narrower
+  domain for them is planned, not done: nmcli's import reads files the
+  person picks anywhere (and the certificates a configuration names next
+  to it), writes the certificates it copies into the home directory and
+  talks to NetworkManager on the system bus; the dialogs use the session
+  bus and the keyring, and some (OpenConnect's) open web pages to log in.
+  Confining that needs a type for nmcli and each plugin's dialog and
+  rules from NetworkManager's and the desktop's policy modules, tested
+  against every plugin Basalt ships.

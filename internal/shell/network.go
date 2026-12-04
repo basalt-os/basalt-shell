@@ -20,6 +20,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/dbus"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/netman"
+	"github.com/basalt-os/basalt-shell/internal/userunit"
 )
 
 // The network: the panel's network item and its popover, quick settings'
@@ -583,12 +584,33 @@ func importKind(name string, head []byte) (string, error) {
 // certificates inline are a few tens of kilobytes).
 const maxImport = 1 << 20
 
+// useUserUnit says whether helpers run as units of the user manager
+// (tests replace it).
+var useUserUnit = userunit.Available
+
+// importCommand is nmcli importing the person's VPN file. nmcli loads the
+// VPN plugin's parser (C code reading a file from outside), so it runs as
+// a transient service of the user manager, in the person's own SELinux
+// domain, not as a child of the daemon in basalt_shell_t (the domain the
+// approval gate trusts as a relay). Without a user manager (containers,
+// development sessions) it runs as a child, as before.
+func importCommand(ctx context.Context, kind, path string) *exec.Cmd {
+	argv := []string{"nmcli", "connection", "import", "type", kind, "file", path}
+	if useUserUnit() {
+		full := userunit.Argv(userunit.Spec{Name: "vpn-import", Description: "VPN file import for the Basalt shell",
+			SetEnv: []string{"LC_ALL=C"}, MaxSeconds: 60}, argv)
+		return exec.CommandContext(ctx, full[0], full[1:]...)
+	}
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	return cmd
+}
+
 // nmcliImport runs nmcli's import (tests replace it). The parsers of VPN
 // files live in the plugins' libraries, which libnm clients load: nmcli
 // is that client here. The file's content never goes on a command line.
 var nmcliImport = func(ctx context.Context, kind, path string) (string, error) {
-	cmd := exec.CommandContext(ctx, "nmcli", "connection", "import", "type", kind, "file", path)
-	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	cmd := importCommand(ctx, kind, path)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		msg := strings.TrimSpace(string(out))

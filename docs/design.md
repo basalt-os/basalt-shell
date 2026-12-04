@@ -806,10 +806,13 @@ Response, the keyring prompt's Completed) are taken only from the
 portal's and the Secret Service's own connections, not from another
 program of the session sending the same signal. The
 "network" event carries the state to the shell UI; nothing in QML runs
-nmcli. Importing a file is the
-one place the daemon runs nmcli (`nmcli connection import`): the parsers
-of `.ovpn` files live in the VPN plugins' libraries, which only libnm
-clients load. Automatic connection is changed with `Update2` and the
+nmcli. Importing a file is the one place the daemon runs nmcli
+(`nmcli connection import`): the parsers of `.ovpn` files live in the VPN
+plugins' libraries, which only libnm clients load. It runs as a transient
+service of the person's systemd user manager, like the VPN plugins'
+authentication dialogs, so the plugins' C code reading a file from
+outside never runs in the daemon's SELinux domain
+([selinux.md](selinux.md)). Automatic connection is changed with `Update2` and the
 settings NetworkManager gave, without secrets (NetworkManager keeps the
 secrets it holds when an update carries none) and without the deprecated
 forms of addresses, routes and DNS servers that would hide the current
@@ -837,8 +840,11 @@ re-registers when NetworkManager restarts. For a request it:
    prints a description of what to ask (labels, which values are secret,
    which must be asked), and shows nothing itself. The program must be in
    a system directory, owned by root and writable by nobody else; it runs
-   with a small environment and its standard error is dropped. Without a
-   usable dialog, the secrets the connection's flags name are asked;
+   with a small environment, as a transient service of the person's user
+   manager (outside the daemon's SELinux domain, its standard input and
+   output still the daemon's pipes), and its standard error is dropped.
+   Without a usable dialog, the secrets the connection's flags name are
+   asked;
 4. asks the person for what is still missing in the shell's own dialog
    (SecretDialog.qml): a modal surface of the shell UI, with the
    connection's name, the plugin's labels, "Remember the password in my
