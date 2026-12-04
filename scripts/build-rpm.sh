@@ -31,7 +31,7 @@ tar --transform "s,^\.,basalt-shell-$ver," --exclude=./build --exclude=./.git --
   -czf "build/rpm/basalt-shell-$ver.tar.gz" .
 $podman run --rm --net=host -v "$PWD/build/rpm:/out:Z" -v "$PWD/packaging:/spec:ro,Z" -v "$PWD/$go_tarball:/go.tar.gz:ro,Z" \
   "registry.fedoraproject.org/fedora:$rel" bash -euc "
-    dnf -y -q install rpm-build gcc make systemd-rpm-macros systemd-devel selinux-policy-devel bzip2 >/dev/null
+    dnf -y -q install rpm-build gcc make systemd-rpm-macros systemd-devel selinux-policy-devel bzip2 appstream desktop-file-utils >/dev/null
     tar -C /opt -xzf /go.tar.gz
     export PATH=/opt/go/bin:\$PATH GOTOOLCHAIN=local
     cp /out/basalt_agent_base.if /usr/share/selinux/devel/include/distributed/

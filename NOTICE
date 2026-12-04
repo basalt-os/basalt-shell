@@ -3,7 +3,8 @@ Copyright 2026 Edimar Cardoso and the Basalt OS contributors.
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
-The wallpapers in shell/wallpapers come from the Basalt OS branding kit and
+The wallpapers in shell/wallpapers and the Basalt mark in
+config/icons/org.basalt_os.Shell.svg come from the Basalt OS branding kit and
 are licensed under CC-BY-SA-4.0 (see LICENSE-artwork).
 
 The compiled SELinux policy module in the basalt-shell-selinux package
