@@ -268,7 +268,7 @@ FloatingWindow {
                                     model: panelOn.choices
                                     delegate: Btn {
                                         required property var modelData
-                                        text: modelData.label || modelData.name
+                                        text: modelData.main ? Tr.t("%1 (main display)").arg(modelData.label || modelData.name) : (modelData.label || modelData.name)
                                         variant: "outline"
                                         checkable: true
                                         e2e: "settings-panel-display-" + modelData.name

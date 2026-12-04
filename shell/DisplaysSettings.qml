@@ -133,6 +133,21 @@ ColumnLayout {
         if (c && out.indexOf(c.scale) < 0) { out.push(c.scale); out.sort((a, b) => a - b); }
         return out;
     }
+    // A display's number, the same on every page (the daemon's: 1 is the
+    // main display, the others left to right).
+    function numOf(name) {
+        const d = dp.list.find(x => x.name === name);
+        return d && d.number ? d.number : dp.list.indexOf(d) + 1;
+    }
+    // The main display: the person's choice, or "" for automatic.
+    function setMain(key) {
+        dp.status = ""; dp.statusError = false;
+        Bus.call("displays.main", { key: key }, (ok, res) => {
+            // The numbers change; a change being drafted stays as it is.
+            if (ok) dp.info = res;
+            else { dp.status = String(res); dp.statusError = true; }
+        });
+    }
     function nameOf(d) {
         // The daemon's name (display.Labels), the same on every page.
         if (d.label) return d.label;
@@ -287,7 +302,7 @@ ColumnLayout {
             model: preview.boxes
             delegate: Rectangle {
                 required property var modelData
-                readonly property int num: dp.list.findIndex(d => d.name === modelData.name) + 1
+                readonly property int num: dp.numOf(modelData.name)
                 x: (preview.width - preview.totalW * preview.k) / 2 + modelData.x * preview.k
                 y: 4 + modelData.y * preview.k
                 width: Math.max(8, modelData.w * preview.k - 3)
@@ -319,7 +334,7 @@ ColumnLayout {
             readonly property int count: dp.onOrder.length
             Layout.fillWidth: true
             spacing: Theme.s3
-            Txt { text: (dp.list.findIndex(d => d.name === ordRow.modelData) + 1) + "  " + dp.nameOf(ordRow.disp); Layout.fillWidth: true; elide: Text.ElideRight } // i18n: not text (a number and a name)
+            Txt { text: dp.numOf(ordRow.modelData) + "  " + dp.nameOf(ordRow.disp); Layout.fillWidth: true; elide: Text.ElideRight } // i18n: not text (a number and a name)
             NavRow {
                 spacing: Theme.s1
                 Accessible.name: Tr.t("Move %1").arg(dp.nameOf(ordRow.disp))
@@ -335,6 +350,41 @@ ColumnLayout {
                     enabled: ordRow.index < ordRow.count - 1 && !dp.busy
                     onClicked: dp.move(ordRow.modelData, 1)
                 }
+            }
+        }
+    }
+
+    // ---- The main display ------------------------------------------------
+    // Number 1: where the login screen shows its card, and the suggestion
+    // where the panel or the dock goes on one display. Automatic: the
+    // built-in display when it is in use, else the largest. Kept with
+    // these displays, by monitor.
+    Section { visible: dp.list.length > 1; title: Tr.t("Main display") }
+    Txt {
+        visible: dp.list.length > 1
+        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "small"; color: Theme.textMuted
+        text: Tr.t("Display 1. The login screen shows its card there. Automatic uses the built-in display when it is in use, else the largest one.")
+    }
+    NavFlow {
+        visible: dp.list.length > 1
+        Layout.fillWidth: true
+        spacing: Theme.s2
+        Accessible.name: Tr.t("Main display")
+        Btn {
+            text: Tr.t("Automatic"); variant: "outline"; checkable: true; e2e: "displays-main-auto"
+            active: !!dp.info && !dp.info.main_choice
+            enabled: !dp.busy
+            onClicked: dp.setMain("")
+        }
+        Repeater {
+            model: dp.list
+            delegate: Btn {
+                required property var modelData
+                text: dp.nameOf(modelData)
+                variant: "outline"; checkable: true; e2e: "displays-main-" + modelData.name
+                active: !!dp.info && dp.info.main_choice === modelData.key
+                enabled: !dp.busy && modelData.enabled
+                onClicked: dp.setMain(modelData.key)
             }
         }
     }
@@ -371,7 +421,7 @@ ColumnLayout {
                 Rectangle {
                     implicitWidth: Theme.fontSize * 2.4; implicitHeight: implicitWidth; radius: Theme.radiusSm
                     color: Theme.alpha(Theme.accent, 0.14)
-                    Txt { anchors.centerIn: parent; text: card.index + 1; font.weight: Font.DemiBold; color: Theme.accent }
+                    Txt { anchors.centerIn: parent; text: dp.numOf(card.modelData.name); font.weight: Font.DemiBold; color: Theme.accent }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true

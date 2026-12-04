@@ -41,6 +41,8 @@ ColumnLayout {
     readonly property var screenList: {
         const list = Quickshell.screens, out = [];
         for (let i = 0; i < list.length; i++) out.push({ name: list[i].name, label: Ui.screenLabel(list[i].name) });
+        // By number: the main display first, the suggestion for one display.
+        out.sort((a, b) => Ui.screenNumber(a.name) - Ui.screenNumber(b.name));
         return out;
     }
 
@@ -112,7 +114,7 @@ ColumnLayout {
             model: page.screenList
             delegate: Btn {
                 required property var modelData
-                text: modelData.label
+                text: Ui.screenChoiceLabel(modelData.name, modelData.label)
                 variant: "outline"
                 checkable: true
                 e2e: "dock-display-" + modelData.name

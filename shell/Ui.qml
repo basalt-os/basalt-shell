@@ -96,6 +96,21 @@ Singleton {
         const o = (Bus.desktop.outputs || []).find(o => o.name === name);
         return o && o.label ? o.label : name;
     }
+    // Its number, the same on every page (1 is the main display; the
+    // daemon's internal/display Order), and whether it is the main one.
+    function screenNumber(name) {
+        const o = (Bus.desktop.outputs || []).find(o => o.name === name);
+        return o && o.number ? o.number : 99;
+    }
+    function screenMain(name) {
+        const o = (Bus.desktop.outputs || []).find(o => o.name === name);
+        return !!(o && o.main);
+    }
+    // A choice of one display (the panel, the dock): the main display is
+    // the suggestion, first and marked.
+    function screenChoiceLabel(name, label) {
+        return screenMain(name) ? Tr.t("%1 (main display)").arg(label) : label;
+    }
     // The update notice (UpdateNotice.qml): hidden with Later until the
     // next change of what the daemon reports.
     property bool updateLater: false

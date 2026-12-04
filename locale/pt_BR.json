@@ -8,6 +8,9 @@
  "%1 (%2), on this computer": [
   "%1 (%2), neste computador"
  ],
+ "%1 (main display)": [
+  "%1 (tela principal)"
+ ],
  "%1 (native)": [
   "%1 (nativa)"
  ],
@@ -1048,6 +1051,9 @@
  "Dismiss this report": [
   "Dispensar este relatório"
  ],
+ "Display 1. The login screen shows its card there. Automatic uses the built-in display when it is in use, else the largest one.": [
+  "A tela 1. A tela de login mostra o cartão nela. Automático usa a tela embutida quando ela está em uso; senão, a maior."
+ ],
  "Displays": [
   "Telas"
  ],
@@ -1768,6 +1774,9 @@
  ],
  "Mail": [
   "E-mail"
+ ],
+ "Main display": [
+  "Tela principal"
  ],
  "Make a window floating (free placement) or tiled.": [
   "Deixa uma janela flutuante (posição livre) ou lado a lado."
