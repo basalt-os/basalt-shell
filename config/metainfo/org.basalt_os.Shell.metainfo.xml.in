@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata of the Basalt shell, read by software centers
+     through the repository catalog (basalt-os docs/appstream.md).
+     @VERSION@ and @DATE@ are filled in by packaging/basalt-shell.spec. -->
+<component type="desktop-application">
+  <id>org.basalt_os.Shell</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0 AND CC-BY-SA-4.0</project_license>
+
+  <name>Basalt Shell</name>
+  <summary>The desktop of Basalt OS, with an assistant that asks before it acts</summary>
+  <summary xml:lang="pt-BR">A área de trabalho do Basalt OS, com um assistente que pergunta antes de agir</summary>
+
+  <description>
+    <p>
+      The desktop shell of Basalt OS: a panel, an application launcher,
+      notifications, quick settings, an "Ask the system" command bar and an
+      activity feed, drawn from one set of design tokens that anyone can
+      change live in Settings.
+    </p>
+    <p xml:lang="pt-BR">
+      O shell da área de trabalho do Basalt OS: painel, lançador de
+      aplicativos, notificações, ajustes rápidos, uma barra "Pergunte ao
+      sistema" e um feed de atividade, desenhados a partir de um conjunto
+      de tokens de design que qualquer pessoa pode mudar ao vivo em
+      Configurações.
+    </p>
+    <p>
+      A model, local by default, can coordinate the desktop through typed
+      actions over a local MCP server. Every change it asks for waits for
+      the person's confirmation and is written to a hash-chained activity
+      log. Hold Super+V and speak: speech is turned into text on the
+      computer, and nothing is kept.
+    </p>
+    <p xml:lang="pt-BR">
+      Um modelo, local por padrão, pode coordenar a área de trabalho por
+      ações tipadas em um servidor MCP local. Cada mudança que ele pede
+      espera a confirmação da pessoa e fica registrada em um log de
+      atividade encadeado por hash. Segure Super+V e fale: a fala vira
+      texto no próprio computador, e nada é guardado.
+    </p>
+    <p>
+      Pre-release software from the opt-in basalt-testing channel. Expect
+      changes that break things between versions.
+    </p>
+    <p xml:lang="pt-BR">
+      Software em pré-lançamento, do canal opcional basalt-testing. Espere
+      mudanças que quebram coisas entre versões.
+    </p>
+  </description>
+
+  <!-- The shell's Settings window is its regular window; its entry keeps
+       the theme icon in the launcher, the catalog shows the Basalt mark. -->
+  <launchable type="desktop-id">org.basalt.Settings.desktop</launchable>
+  <icon type="stock">org.basalt_os.Shell</icon>
+  <provides>
+    <binary>basalt-shell</binary>
+    <binary>basalt-session</binary>
+  </provides>
+
+  <categories>
+    <category>System</category>
+    <category>Settings</category>
+  </categories>
+  <keywords>
+    <keyword>desktop</keyword>
+    <keyword>shell</keyword>
+    <keyword>panel</keyword>
+    <keyword>launcher</keyword>
+    <keyword>assistant</keyword>
+    <keyword xml:lang="pt-BR">área de trabalho</keyword>
+    <keyword xml:lang="pt-BR">painel</keyword>
+    <keyword xml:lang="pt-BR">assistente</keyword>
+  </keywords>
+
+  <url type="homepage">https://basalt-os.org/</url>
+  <url type="bugtracker">https://github.com/basalt-os/basalt-shell/issues</url>
+  <url type="vcs-browser">https://github.com/basalt-os/basalt-shell</url>
+  <developer id="org.basalt-os">
+    <name>Basalt OS</name>
+  </developer>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>The desktop on sway with a window menu that lists actions and their shortcuts</caption>
+      <caption xml:lang="pt-BR">A área de trabalho no sway com um menu de janela que lista ações e seus atalhos</caption>
+      <image type="source" width="720" height="405">https://basalt-os.org/assets/gallery/desktop-sway-menu-720.jpg</image>
+    </screenshot>
+  </screenshots>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="@VERSION@" date="@DATE@" type="development"/>
+  </releases>
+</component>

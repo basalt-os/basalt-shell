@@ -26,6 +26,9 @@ BuildRequires:  selinux-policy-devel
 # The agent family's base module (its interface file).
 BuildRequires:  basalt-agent-selinux
 BuildRequires:  bzip2
+# %%check validates the AppStream metadata and the desktop entries.
+BuildRequires:  appstream
+BuildRequires:  desktop-file-utils
 
 Requires:       quickshell
 Requires:       sway
@@ -271,6 +274,14 @@ make selinux
 
 %install
 make install VERSION=%{version} DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} LIBEXECDIR=%{_libexecdir}
+# AppStream metadata for software centers (basalt-os docs/appstream.md):
+# this version, dated by the newest changelog entry (SOURCE_DATE_EPOCH),
+# and the icon the catalog shows.
+appstream_date=$(date -u -d "@${SOURCE_DATE_EPOCH:-$(date +%%s)}" +%%Y-%%m-%%d)
+install -d %{buildroot}%{_metainfodir}
+sed -e "s/@VERSION@/%{version}/" -e "s/@DATE@/$appstream_date/" config/metainfo/org.basalt_os.Shell.metainfo.xml.in \
+    >%{buildroot}%{_metainfodir}/org.basalt_os.Shell.metainfo.xml
+install -Dpm 0644 config/icons/org.basalt_os.Shell.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/org.basalt_os.Shell.svg
 install -Dpm 0644 config/desktop/greetd.toml %{buildroot}%{_sysconfdir}/basalt/greetd.toml
 # The login screen's copy of display layouts (basalt-greeter-displays).
 install -dm 0755 %{buildroot}%{_sharedstatedir}/basalt-greeter
@@ -295,6 +306,16 @@ done
 %check
 # The four skill programs: four files, four labels (see the top).
 scripts/check-skill-files.sh %{buildroot}%{_libexecdir}/basalt-shell
+appstreamcli validate --no-net %{buildroot}%{_metainfodir}/org.basalt_os.Shell.metainfo.xml
+# The entries name the Basalt desktop in OnlyShowIn, a name the desktop
+# entry specification does not register (it wants X-Basalt); that one
+# message is expected until the session's desktop name changes, any other
+# finding fails the build.
+for f in %{buildroot}%{_datadir}/applications/org.basalt.*.desktop; do
+    out=$(desktop-file-validate "$f" 2>&1) || true
+    rest=$(printf '%%s\n' "$out" | grep -v 'key "OnlyShowIn" in group "Desktop Entry" contains an unregistered value "Basalt"' | grep . || true)
+    if [ -n "$rest" ]; then printf '%%s\n' "$rest" >&2; exit 1; fi
+done
 
 %post
 # The voice service starts with every person's session (user preset).
@@ -377,6 +398,8 @@ fi
 %{_datadir}/wayland-sessions/basalt-sway.desktop
 %{_datadir}/applications/org.basalt.Settings.desktop
 %{_datadir}/applications/org.basalt.Screenshot.desktop
+%{_metainfodir}/org.basalt_os.Shell.metainfo.xml
+%{_datadir}/icons/hicolor/scalable/apps/org.basalt_os.Shell.svg
 %config(noreplace) %{_sysconfdir}/xdg/xdg-desktop-portal/sway-portals.conf
 %{_userunitdir}/basalt-session.target
 %{_userunitdir}/basalt-headless.service
