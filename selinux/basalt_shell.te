@@ -1,4 +1,4 @@
-policy_module(basalt_shell, 0.6.1)
+policy_module(basalt_shell, 0.7.0)
 
 ########################################
 #
@@ -10,6 +10,11 @@ policy_module(basalt_shell, 0.6.1)
 #   basalt_shell_ui_t   the shell UI (Quickshell), entered only through
 #                       basalt-shell-ui-launch. The one domain the daemon
 #                       lets confirm (basalt_agent_confirmer).
+#   basalt_settings_t   Settings (Quickshell), entered only through
+#                       basalt-settings-launch: the daemon's settings role
+#                       (the person's own settings changes, never a
+#                       confirmation). It runs only while its window is
+#                       open.
 #   basalt_agent_mcp_t  the shell's MCP server and command line
 #                       (basalt-shell): an agent domain. It may read and
 #                       request through the daemon's socket, nothing else
@@ -43,6 +48,10 @@ type basalt_shell_ui_t;
 type basalt_shell_ui_exec_t;
 application_domain(basalt_shell_ui_t, basalt_shell_ui_exec_t)
 
+type basalt_settings_t;
+type basalt_settings_exec_t;
+application_domain(basalt_settings_t, basalt_settings_exec_t)
+
 type basalt_agent_mcp_t;
 type basalt_agent_mcp_exec_t;
 application_domain(basalt_agent_mcp_t, basalt_agent_mcp_exec_t)
@@ -55,10 +64,13 @@ userdom_user_tmp_file(basalt_shell_runtime_t)
 optional_policy(`
 	unconfined_domain(basalt_shell_t)
 	unconfined_domain(basalt_shell_ui_t)
+	unconfined_domain(basalt_settings_t)
 	# The session (unconfined_t) starts the daemon, the UI and clients
-	# in their domains.
+	# in their domains; Settings is started by the user manager (a
+	# transient service, as every application the shell starts).
 	unconfined_run_to(basalt_shell_t, basalt_shell_exec_t)
 	unconfined_run_to(basalt_shell_ui_t, basalt_shell_ui_exec_t)
+	unconfined_run_to(basalt_settings_t, basalt_settings_exec_t)
 	unconfined_run_to(basalt_agent_mcp_t, basalt_agent_mcp_exec_t)
 ')
 
@@ -76,6 +88,7 @@ userdom_user_tmp_filetrans(basalt_shell_t, basalt_shell_runtime_t, dir, "basalt-
 # basalt-shell (the client) in the agent domain too: the UI domain never
 # leaks into a command line.
 domtrans_pattern(basalt_shell_ui_t, basalt_agent_mcp_exec_t, basalt_agent_mcp_t)
+domtrans_pattern(basalt_settings_t, basalt_agent_mcp_exec_t, basalt_agent_mcp_t)
 domtrans_pattern(basalt_shell_t, basalt_agent_mcp_exec_t, basalt_agent_mcp_t)
 
 ########################################
@@ -145,6 +158,11 @@ neverallow basalt_agent_domain basalt_shell_ui_t:process { transition dyntransit
 neverallow basalt_agent_domain basalt_shell_ui_t:unix_stream_socket connectto;
 neverallow basalt_agent_domain basalt_shell_ui_exec_t:file { entrypoint execute };
 neverallow basalt_agent_domain { basalt_shell_t basalt_shell_ui_t }:process { transition dyntransition ptrace };
+# Settings makes the person's settings changes without a confirmation:
+# no agent domain may become it, trace it, talk to it or run its launcher.
+neverallow basalt_agent_domain basalt_settings_t:process { transition dyntransition ptrace };
+neverallow basalt_agent_domain basalt_settings_t:unix_stream_socket connectto;
+neverallow basalt_agent_domain basalt_settings_exec_t:file { entrypoint execute };
 
 ########################################
 #
@@ -608,7 +626,7 @@ gen_require(`
 	type usr_t, etc_t, lib_t, ld_so_t, textrel_shlib_t, user_home_t, tmpfs_t;
 	type basalt_agent_tmp_t, basalt_agent_tmpfs_t;
 ')
-neverallow basalt_skill_family basalt_shell_ui_t:process { transition dyntransition ptrace };
+neverallow basalt_skill_family { basalt_shell_ui_t basalt_settings_t }:process { transition dyntransition ptrace };
 # No shell, no general program, no setuid helper (sudo, su, pkexec and
 # newgrp are bin_t, passwd, chfn, chsh, gpasswd, mount, fusermount), no
 # interpreter: only the programs labeled for them above.

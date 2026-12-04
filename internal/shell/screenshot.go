@@ -441,7 +441,12 @@ func (ss *session) shotOp(ctx context.Context, req Request) (any, error) {
 	if req.Op == "shortcuts.state" {
 		return c.ShortcutsInfo(), nil
 	}
-	if err := ss.requireUI(); err != nil {
+	check := ss.requireUI
+	if req.Op == "shortcuts.set" {
+		// Settings, Keyboard, Shortcuts.
+		check = ss.requirePerson
+	}
+	if err := check(); err != nil {
 		_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
 		return nil, err
 	}

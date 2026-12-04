@@ -9,12 +9,18 @@ import "shellupdate.js" as SU
 // Connection to the basalt-shell daemon (newline-delimited JSON over a
 // Unix socket). The UI takes the "ui" role: it receives events (desktop,
 // theme, proposals, activity) and is the only client allowed to confirm
-// proposals or act directly.
+// proposals or act directly. In Settings (App.settings) the same QML takes
+// the "settings" role: the events its pages show and the person's own
+// settings changes; what needs a confirmation goes to the shell UI's
+// sheet through the daemon (settings.confirm).
 Singleton {
     id: bus
 
     property bool connected: false
     property bool ready: false
+    // The role the daemon gave this connection ("ui", "settings"; "agent"
+    // when it refused the one asked for).
+    property string role: ""
     property var desktop: ({ compositor: "", windows: [], workspaces: [], outputs: [], caps: {} })
     property var themeState: null
     property var tokens: themeState ? themeState.tokens : ({})
@@ -41,7 +47,8 @@ Singleton {
     property var gate: ({ present: false, enforce: [] })
     // Referencing the gate connection creates it (singletons are lazy):
     // it must be connected before the person decides.
-    readonly property bool gateReady: GateBus.ready
+    // Settings never talks to the gate (it is not one of its deciders).
+    readonly property bool gateReady: App.settings ? false : GateBus.ready
     // The UI's language is the session's (uiCatalog translates it, see
     // Tr.qml); the voice and the answers follow the person's own
     // settings (Settings, Voice and assistant).
@@ -139,6 +146,7 @@ Singleton {
     }
     function decide(id, approve, cb) {
         const p = bus._proposal(id);
+        if (p && p.settings) { bus._settingsDecide(p, approve, cb); return; }
         if (p && p.gate_mode === "enforce" && p.gate && p.gate.id) { bus._gateDecide(p, approve, false, cb); return; }
         call("decide", { id: id, approve: approve }, cb);
     }
@@ -146,6 +154,7 @@ Singleton {
     // asks once and then remembers).
     function decideRemember(id, cb) {
         const p = bus._proposal(id);
+        if (p && p.settings) { bus._settingsDecide(p, true, cb); return; }
         if (p && p.gate && p.gate.id && p.gate.remember) bus._gateDecide(p, true, true, cb);
         else decide(id, true, cb);
     }
@@ -163,6 +172,30 @@ Singleton {
         }
         call("decide", { id: id, approve: true, edits: edits }, cb);
     }
+    // A confirmation Settings asked for (settings.confirm), shown on the
+    // confirmation sheet like an agent's request. The shell UI runs what
+    // the person confirmed (the assistant's apply, the gate's approval)
+    // and the daemon passes the result back to Settings.
+    function _settingsRequest(r) {
+        const steps = [r.summary].concat(r.steps || []).filter(x => !!x);
+        return { id: "settings:" + r.id, status: "pending", origin: "settings", from: Tr.t("Settings"),
+                 steps: steps, calls: [], expires: r.expires, settings: r };
+    }
+    function _settingsDecide(p, approve, cb) {
+        const r = p.settings;
+        // Off the sheet at once: an apply may take minutes.
+        bus.pending = bus.pending.filter(x => x.id !== p.id);
+        const answer = (yes, result) => call("settings.confirmed", { id: r.id, approve: yes, result: result || null }, cb || (() => {}));
+        if (!approve) { answer(false, null); return; }
+        if (r.kind === "assistant") {
+            bus.assistantApply(r.target, r.code, (ok, res) => answer(true, ok ? res : { ok: false, output: String(res) }));
+        } else if (r.kind === "gate") {
+            GateBus.decide(r.target, true, false, (ok, res) => answer(true, ok ? { ok: true } : { ok: false, output: String(res) }));
+        } else {
+            answer(false, null);
+        }
+    }
+
     // The dictation shown on the voice card: type it, or drop it.
     function dictationDecide(approve) {
         const id = bus.voice ? bus.voice.proposal : "";
@@ -174,6 +207,12 @@ Singleton {
     // gate's executor applies it; else the assistant's own confirmation
     // (pkexec, the code) as before. cb(ok, { ok, output }).
     function assistantApply(id, code, cb) {
+        if (App.settings) {
+            // Settings asks; the person confirms on the shell's sheet,
+            // where the shell UI applies it as below. cb(ok, { ok, output }).
+            call("settings.confirm", { kind: "assistant", id: id, code: code || "" }, cb);
+            return;
+        }
         if (!GateBus.enforced("apply") || !GateBus.connected) {
             call("assistant.apply", { id: id, code: code }, cb);
             return;
@@ -229,6 +268,14 @@ Singleton {
     // here; the download then starts (the models state shows it).
     function _modelsGate(cb) {
         return (ok, res) => {
+            if (ok && res && res.gate && res.gate.decision === "asked" && App.settings) {
+                // Settings cannot approve at the gate: the shell's sheet asks.
+                call("settings.confirm", { kind: "gate", id: res.gate.id }, (cok, r) => {
+                    const good = cok && r && r.ok;
+                    if (cb) cb(good, good ? res : (cok ? (r.output || Tr.t("Nothing was changed.")) : r));
+                });
+                return;
+            }
             if (ok && res && res.gate && res.gate.decision === "asked") {
                 GateBus.decide(res.gate.id, true, false, (dok, r) => { if (cb) cb(dok, dok ? res : r); });
                 return;
@@ -308,6 +355,25 @@ Singleton {
             case "grid": bus.grid = m.data || ({ active: false }); break;
             case "panel": if (m.data) bus.panel = m.data; break;
             case "update": bus.update = m.data || null; break;
+            // The shell UI: whether Settings runs, its confirmations, and
+            // a shortcut it records (the key bindings tell it the key).
+            case "settings-app":
+                if (App.settings) break;
+                Ui.settings = !!(m.data && m.data.open);
+                if (m.data && m.data.page) Ui.settingsPage = m.data.page;
+                break;
+            case "settings-confirm": if (!App.settings) bus._upsertPending(bus._settingsRequest(m.data)); break;
+            case "settings-confirm-done":
+                bus.pending = bus.pending.filter(x => x.id !== "settings:" + m.data.id);
+                break;
+            case "settings-recorder":
+                if (App.settings) break;
+                Ui.keyRecorder = m.data && m.data.on ? (what => bus.call("ui.relay", { kind: "recorded", key: what })) : null;
+                break;
+            // Settings: the page to show, close, a key a binding saw.
+            case "settings-page": Ui.settingsPage = m.data.page || Ui.settingsPage; Ui.focusVisible = true; break;
+            case "settings-close": Qt.quit(); break;
+            case "settings-recorded": if (Ui.keyRecorder) Ui.keyRecorder(m.data.key); break;
             }
             return;
         }
@@ -320,7 +386,8 @@ Singleton {
 
     function _onConnected() {
         bus.unknownOpSeen = false;
-        call("hello", { role: "ui", client: "quickshell", version: bus.uiVersion }, (ok, res) => {
+        call("hello", { role: App.settings ? "settings" : "ui", client: App.settings ? "basalt-settings" : "quickshell", version: bus.uiVersion }, (ok, res) => {
+            bus.role = ok && res ? (res.role || "") : "agent";
             if (!ok) {
                 // Without the ui role the shell cannot confirm anything:
                 // reconnect and ask again in a moment.
@@ -352,11 +419,13 @@ Singleton {
             if (s.dock) bus.dock = s.dock;
             bus.panel = s.panel || ({ display: "", outputs: [], choices: [], fallback: false });
             bus.update = s.update || null;
+            if (!App.settings) Ui.settings = !!s.settings_open;
             bus.ready = true;
+            bus.refreshAssistant();
+            if (App.settings) return;
             // Connect to the approval gate now, not on the first decision.
             GateBus.ensure();
             bus.call("ui.state", { modal: Ui.modal, locked: Ui.locked });
-            bus.refreshAssistant();
         });
     }
 
@@ -400,6 +469,7 @@ Singleton {
     // and push to talk and agent input while the screen is locked.
     Connections {
         target: Ui
+        enabled: !App.settings
         function onModalChanged() { bus.call("ui.state", { modal: Ui.modal, locked: Ui.locked }); }
         function onLockedChanged() { bus.call("ui.state", { modal: Ui.modal, locked: Ui.locked }); }
     }
@@ -435,7 +505,7 @@ Singleton {
     // when it changed).
     Timer {
         interval: 800
-        running: bus.connected && bus.dock.visibility === "autohide"
+        running: !App.settings && bus.connected && bus.dock.visibility === "autohide"
         repeat: true
         onTriggered: bus.call("desktop", {})
     }

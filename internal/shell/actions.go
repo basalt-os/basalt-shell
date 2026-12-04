@@ -530,8 +530,8 @@ var Actions = []*ActionDef{
 				return step{}, fmt.Errorf("unknown page %q", pg)
 			}
 			return step{Summary: i18n.G("Open settings: %s", pg), run: func(ctx context.Context) (any, error) {
-				p.c.Broadcast("ui", map[string]any{"open": "settings", "page": pg})
-				return nil, nil
+				// Settings is its own program (settingsapp.go).
+				return nil, p.c.OpenSettings(ctx, pg)
 			}}, nil
 		},
 	},
