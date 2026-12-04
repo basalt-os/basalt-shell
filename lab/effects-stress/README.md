@@ -52,12 +52,18 @@ scenefx 0.5-2 with it), and on the shell's side the daemon never clears
 `blur_ignore_transparent` and applies one style at a time
 (`internal/compositor/sway`).
 
-Results on the lab host (GTX 1070, NVIDIA 580):
+Results on the lab host (GTX 1070, NVIDIA 580; each run is a few
+thousand actions, about a third of them theme applies):
 
 | Run | scenefx | daemon | Result |
 |---|---|---|---|
-| A, A2 | 0.5-1 (Fedora) | before the fix | crashed after 46 s and 167 s |
-| B | 0.5-1 (Fedora) | this tree | clean for 30 minutes |
-| C | 0.5-2 (patched) | before the fix | clean for 30 minutes |
-| D | 0.5-2 (patched) | this tree | clean for 30 minutes |
-| E | 0.5-1 (Fedora) | before the fix, effects off | clean for 15 minutes |
+| A | 0.5-1 (Fedora) | before the fix | crashed after 46 s (40 theme applies) |
+| A2 | 0.5-1 (Fedora) | before the fix | crashed after 167 s (102 theme applies) |
+| B | 0.5-1 (Fedora) | this tree | clean for 30 minutes (1053 theme applies) |
+| C | 0.5-2 (patched) | before the fix | clean for 30 minutes (1068 theme applies) |
+| D | 0.5-2 (patched) | this tree | clean for 30 minutes (1081 theme applies) |
+| E | 0.5-1 (Fedora) | before the fix, effects off | clean for 15 minutes (556 theme applies) |
+
+In A2, gdb on the crashing frame: the layer's namespace `basalt-panel`,
+`blur_enabled = true`, `blur_ignore_transparent = false` (between the
+daemon's `blur enable` and `blur_ignore_transparent enable`).

@@ -247,7 +247,9 @@ func Text(g *Group, env Env, logs []string, z Sanitizer, loc *time.Location) str
 			for _, l := range kept {
 				w("  %s", l)
 			}
-			if left > 0 {
+			if left == 1 {
+				w("  (1 other line left out)")
+			} else if left > 1 {
 				w("  (%d other lines left out)", left)
 			}
 		}
