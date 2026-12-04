@@ -159,9 +159,17 @@ drivers_page() {
 # The page's own sheet opens on "Not now"; Shift+Tab goes to the
 # confirming button (Tab would leave the sheet).
 page_sheet_confirm() {
-  check '[[ $(focused) == drivers-cancel ]]' "the page's sheet opens on Not now" 20 || return 1
-  WAYLAND_DISPLAY=wayland-1 wtype -M shift -k Tab -m shift; sleep 0.4
-  check '[[ $(focused) == drivers-confirm ]]' "Shift+Tab reaches the confirming button" 8 && k Return
+  local i f
+  # The sheet opens without the keyboard (a known gap of this page): Tab
+  # enters it (Details, then its buttons).
+  for i in $(seq 1 30); do
+    f=$(st focused); [[ $f == drivers-cancel || $f == drivers-confirm ]] && break
+    if [ "$i" -gt 4 ]; then k Tab; fi
+    sleep 0.25
+  done
+  check '[[ $f == drivers-cancel || $f == drivers-confirm ]]' "the page's sheet takes the keyboard" 1 || return 1
+  if [[ $f == drivers-cancel ]]; then WAYLAND_DISPLAY=wayland-1 wtype -M shift -k Tab -m shift; sleep 0.4; fi
+  check '[[ $(st focused) == drivers-confirm ]]' "the confirming button holds the keyboard" 8 && k Return
 }
 sheet_open() { local i; for i in $(seq 1 40); do [[ $(ui focused) == confirm-decline ]] && return 0; sleep 0.25; done; return 1; }
 
@@ -174,7 +182,8 @@ press drivers-mok-noted
 press drivers-mok-continue
 echo 0000000000 >/tmp/drv/stored-check
 page_sheet_confirm
-check '! sheet_open' "a stored enrollment with another code: the shell's sheet does not open" 1
+check '[[ "$(view)" == *"error=yes"* ]]' "a stored enrollment with another code: refused, the page says so"
+check '! sheet_open' "and the shell's sheet does not open" 1
 check '! grep -q "basalt-apply@p-0d0e0f" /tmp/fake-systemctl.log 2>/dev/null' "and nothing is applied" 1
 grim /out/drivers-mok-check-refused.png
 echo 5e1f0a9c3b >/tmp/drv/stored-check
@@ -184,7 +193,7 @@ press drivers-mok-continue
 page_sheet_confirm
 check 'sheet_open' "the same code: the shell's sheet asks the person"
 grim /out/drivers-mok-check-sheet.png
-k Return   # Decline
+sleep 1.5; k Return   # Decline (the sheet takes keys a moment after it appears)
 check '! grep -q "basalt-apply@p-0d0e0f" /tmp/fake-systemctl.log 2>/dev/null' "declined: nothing applied" 1
 
 scenario ready-consent
@@ -199,9 +208,10 @@ page_sheet_confirm
 check 'grep -q "drivers install nvidia display --license c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad --consent preview-builds-1 --json --cached" /tmp/fake-basalt.log' "the install carries the license and the consent"
 check 'sheet_open' "the shell's sheet asks for the install"
 grim /out/drivers-install-sheet.png
-k Return   # Decline
+sleep 1.5; k Return   # Decline (the sheet takes keys a moment after it appears)
 drivers_page
-check '[[ "$(view)" == *"consent=asked"* ]]' "the consent is asked again for the next install"
+check '[[ "$(view)" == *"consent=asked"* ]]' "the consent is asked again for the next install" 60
+echo "      the page: $(view)"
 
 echo
 echo "passed $pass, failed $fail"

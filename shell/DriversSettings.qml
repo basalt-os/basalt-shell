@@ -70,7 +70,8 @@ ColumnLayout {
         value: [ds.view, ds.pg && ds.pg.reason ? ds.pg.reason : "-", ds.busy || "-",
                 "install=" + (ds.view === "ready" ? "shown" : "hidden"),
                 "consent=" + (ds.view === "ready" && ds.consentToken !== "" ? (ds.previewConsent ? "given" : "asked") : "-"),
-                "check=" + (ds.otp !== "" && ds.otpCheck !== "" ? ds.otpCheck : "-")].join(" ")
+                "check=" + (ds.otp !== "" && ds.otpCheck !== "" ? ds.otpCheck : "-"),
+                "error=" + (ds.statusError ? "yes" : "no")].join(" ")
     }
     readonly property bool testingChannel: pg !== null && pg.channel === "basalt-nonfree-testing"
 
