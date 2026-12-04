@@ -24,7 +24,16 @@ fail=0
 keeper=""
 
 swaysock() { find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'sway-ipc.*.sock' 2>/dev/null | head -1; }
-ui() { qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null; }
+# The shell's IPC; Settings is a program of its own, so what its pages
+# hold (the focused control, the drivers page's view) is asked there when
+# the shell has nothing to say.
+ui() {
+  local r
+  r=$(qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null)
+  case $1 in focused | focusedRect | driversView) [ -z "$r" ] && r=$(basalt-settings ipc call settings "$1" 2>/dev/null) ;; esac
+  [ -n "$r" ] && printf '%s\n' "$r"
+  return 0
+}
 start_keeper() {
   wtype -k XF86WakeUp -s 900000 -k XF86WakeUp &
   keeper=$!
@@ -134,6 +143,27 @@ check 'activity | grep -q "display settings reverted: not kept in time"' "the ac
 check '[ ! -e "$conf" ]' "nothing saved"
 shot 04-timed-out
 close_settings
+
+echo "== 125%, Apply, Settings closed during the countdown: the daemon reverts"
+# Settings is a program of its own; the keep-or-revert timer is the
+# daemon's, so closing (or losing) Settings does not keep a change.
+open_page
+reach displays-scale-0-100
+k Right; k Return; sleep 0.5
+to_apply
+k Return; sleep 1.5
+check '[ "$(out HEADLESS-1 .scale)" = 1.25 ]' "Apply: scale 1.25"
+expect displays-revert "the sheet opens on Revert"
+t0=$(date +%s)
+close_settings
+check '! basalt-settings ipc call settings page >/dev/null 2>&1' "Settings closed (its process ended) during the countdown"
+for _ in $(seq 1 60); do
+  [ "$(out HEADLESS-1 .scale)" = 1.0 ] && break
+  sleep 0.5
+done
+t1=$(date +%s)
+check '[ "$(out HEADLESS-1 .scale)" = 1.0 ] && [ $((t1 - t0)) -ge 15 ] && [ $((t1 - t0)) -le 25 ]' "the daemon reverted without Settings after $((t1 - t0)) s"
+check '[ ! -e "$conf" ]' "nothing saved"
 
 echo "== 150%, Apply, Keep"
 open_page
