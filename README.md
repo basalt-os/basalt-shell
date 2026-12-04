@@ -207,7 +207,7 @@ installed: "why nginx", "disk", "snapshots".
 
 Read tools: `desktop_state`, `toplevels_list`, `theme_get`, `apps_list`,
 `activity_recent`, `proposal_status`, `agent_control_status`,
-`network_status`. Write tools:
+`network_status`, `pointer_status`, `bluetooth_status`. Write tools:
 `window_focus`, `window_close`, `window_move`, `window_set_floating`,
 `window_set_state`, `window_to_workspace`, `windows_arrange`, `workspace_switch`,
 `app_launch`, `theme_set_tokens`, `theme_switch`, `theme_reset`,

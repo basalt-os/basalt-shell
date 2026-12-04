@@ -352,6 +352,42 @@ Who may run the helper as root is polkit's decision
 (`org.openbasalt.shell.greeter-displays`: administrators of the active
 local session, no one else).
 
+## Bluetooth and the mouse and touchpad (0.11)
+
+Bluetooth adds one peer on the system bus and no new domain. The daemon
+(`basalt_shell_t`) talks to bluetoothd (`bluetooth_t`) and exports BlueZ's
+pairing agent; `basalt_shell.te` states it with the reference policy's
+interface in an optional block, `bluetooth_dbus_chat(basalt_shell_t)`
+(send and receive messages with bluetoothd, both ways, since bluetoothd
+calls the agent), left out where the bluetooth policy module is absent.
+The daemon is an unconfined domain today, so the rule states the intent
+and keeps working once it is confined. The shell UI, Settings and the
+agent domains never talk to bluetoothd: they talk to the daemon.
+
+What keeps agents out of pairing:
+
+- The system bus's policy for BlueZ (`/usr/share/dbus-1/system.d/bluetooth.conf`)
+  lets only root send to the `org.bluez.Agent1` interface, so no process
+  of the person can call the shell's agent; the agent also answers only
+  the current owner of `org.bluez` (AccessDenied for anyone else).
+- `basalt_agent_mcp_t` and the rest of the agent family have no system or
+  session bus access of their own: they cannot reach bluetoothd to pair,
+  connect or watch scans.
+- On the daemon's socket every Bluetooth change and the full state are the
+  shell UI's and Settings', the pairing questions and answers the shell
+  UI's only; agents get the coarse `bluetooth.status`, with no names or
+  addresses.
+
+The mouse and touchpad settings need no rule: on sway they go over the
+compositor's IPC socket the daemon already uses, on niri into an include
+in the person's config directory the daemon already writes; on niri the
+daemon reads `/proc/bus/input/devices`.
+
+Tested in a lab VM with SELinux enforcing (`lab/bluetooth/vm.sh`): the
+kernel's virtual Bluetooth controller (`hci_vhci`, BlueZ's `btvirt`)
+under a real bluetoothd, the daemon in `basalt_shell_t`; the AVC denials
+of the run are listed in the pull request.
+
 ## Who reads the activity log
 
 The activity log (`$XDG_STATE_HOME/basalt-shell/audit.jsonl`) is the

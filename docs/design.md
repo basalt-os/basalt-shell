@@ -120,6 +120,13 @@ passes its limit.
 | `network.state` | ui | the panel's network popover and Settings, Network: devices, the Wi-Fi networks in range, saved connections, VPNs, why an activation failed, airplane mode, and the secret requests waiting |
 | `network.connect`, `network.disconnect`, `network.forget`, `network.autoconnect`, `network.wifi.connect`, `network.wifi.radio`, `network.wifi.scan`, `network.airplane`, `network.import`, `network.settings` | ui | the person's network changes, each audited (never a password) |
 | `network.secrets.answer`, `network.secrets.cancel` | ui | the person's answer to a secret request of NetworkManager (a VPN password, a one time code) |
+| `pointer.status` | any | the coarse touchpad state: whether there is a touchpad and whether it is on (no device names) |
+| `pointer.state` | ui, settings | Settings, Mouse and touchpad: the person's settings, the devices and what they support |
+| `pointer.set`, `pointer.touchpad` | ui, settings | the person's mouse and touchpad changes; the touchpad on, off or toggled (the tile, the touchpad keys, the shortcut); not right after agent input, audited |
+| `bluetooth.status` | any | the coarse Bluetooth status: whether there is Bluetooth, on or off, blocked, how many devices are connected by type (no names or addresses) |
+| `bluetooth.state` | ui, settings | the panel's Bluetooth popover and Settings, Bluetooth: the adapter, the devices, rfkill, what each device is doing |
+| `bluetooth.power`, `bluetooth.discoverable`, `bluetooth.scan`, `bluetooth.pair`, `bluetooth.connect`, `bluetooth.disconnect`, `bluetooth.forget`, `bluetooth.trust`, `bluetooth.untrust`, `bluetooth.cancel` | ui, settings | the person's Bluetooth changes, each audited with the device's name (scanning is not a change) |
+| `bluetooth.questions`, `bluetooth.answer` | ui | the pairing agent's questions waiting, and the person's answer (a PIN or passkey is never logged) |
 | `toplevels` | any | the windows (with their foreign-toplevel identifiers) |
 | `capture` | agent | a screenshot for this agent: confirmed by the person, or inside its control session |
 | `input` | agent | one synthetic input step (type, key, move, click, scroll), only inside the agent's control session |
@@ -170,7 +177,7 @@ after its own confirmation.
 
 Read tools for MCP: `desktop_state`, `toplevels_list`, `theme_get`,
 `apps_list`, `activity_recent`, `proposal_status`, `agent_control_status`,
-`network_status`.
+`network_status`, `pointer_status`, `bluetooth_status`.
 Write tools are the actions above, named with underscores (`window_move`,
 `theme_set_tokens` and so on), and the last-resort tools below.
 
@@ -886,6 +893,169 @@ Wi-Fi networks joined and the VPN files imported for the person's view;
 agents read those records only in their coarse form ("a Wi-Fi network
 joined", whether it worked), with no names and no hashes.
 
+## Mouse and touchpad
+
+Settings, Mouse and touchpad (pt-BR "Mouse e touchpad"), quick settings'
+Touchpad tile, the touchpad keys and a shortcut of the person's own:
+
+- Touchpad (shown only where there is one): on or off; off while a mouse
+  is connected (libinput's `disabled_on_external_mouse`); tap to click;
+  natural scrolling; speed; disable while typing; scrolling with two
+  fingers or along the edge; secondary click in the bottom right corner
+  or with two fingers.
+- Mouse (shown while one is connected): speed, acceleration (adaptive or
+  flat), natural scrolling, left handed.
+- A control shows only when a device reports the setting: sway's
+  `get_inputs` lists, for each device, the libinput settings it has. While
+  the person never changed a setting the page shows what the device uses
+  and the daemon leaves it alone.
+- The tile (Super+S) turns the touchpad on or off; so do the keys
+  XF86TouchpadToggle, XF86TouchpadOn and XF86TouchpadOff, bound in the
+  shipped configs, and "Turn the touchpad on or off" in Settings, Keyboard,
+  Shortcuts (no key by default). Turning it on while a mouse keeps it off
+  also ends "off while a mouse is connected".
+
+Where it is kept. `~/.config/basalt/pointer.json`, written only by the
+daemon (`internal/pointer`). Nothing goes into the person's sway or niri
+config: on sway the daemon sends input commands on the device types
+(`input type:touchpad events disabled`, `input type:pointer
+accel_profile flat`) over IPC, which sway keeps for the session and
+applies to devices plugged in later; on niri it writes the managed include
+`basalt-pointer.kdl` next to the theme's, which the shipped config.kdl
+includes after its own input section and niri reloads at once. The daemon
+applies the settings when it starts and follows sway's input events (a
+device plugged in or out). A file that cannot be used is reported on the
+page and nothing of it applies, so the touchpad stays on.
+
+The way back. A touchpad turned off while it is the only pointing device
+still leaves the keyboard: the tile under Super+S, the touchpad key, the
+shortcut. When that happens, and when the last mouse is unplugged while
+the touchpad is off, a notification says so and how to turn it back on.
+A mouse is a pointing device that is not the touchpad's own (a touchpad's
+buttons and trackpoint report the touchpad's vendor and product ids) and
+that moves the pointer (sway reports acceleration for it: the keyboard
+interface some mice and keyboards add does not count). When a session
+starts with the touchpad turned off and no mouse, the touchpad is left on
+for that session and a notification says why; the saved choice is not
+changed, and the next toggle applies again. The touchpad keys fall back to
+sway's own command (`swaymsg input type:touchpad events toggle enabled
+disabled`) when the shell UI is not running. If the touchpad still stays
+off: from a text console (Ctrl+Alt+F3), delete
+`~/.config/basalt/pointer.json` (and, on niri,
+`~/.config/niri/basalt-pointer.kdl`) and log in again.
+
+niri. Its IPC lists no input devices and sets no input settings: the
+devices come from the kernel's list (`/proc/bus/input/devices`, a
+touchpad and a mouse told apart by their event bits) without their
+settings or what they support, so the page shows every control and says
+that one a device lacks changes nothing; the settings go through the
+include. The touchpad keys have no fallback there.
+
+Agents. `pointer.status` (the MCP tool `pointer_status`) says whether
+there is a touchpad and whether it is on, nothing else: no device names.
+Changing it is the person's alone: there is no typed action or MCP tool
+for it, `pointer.set` and `pointer.touchpad` are refused to any
+connection but the shell UI's and Settings', and right after agent input
+(an agent in a control session could press the touchpad key). Every
+change is written to the activity log (kinds `pointer` and
+`pointer.touchpad`); agents read those records coarse, with whether the
+touchpad ended on and whether it worked.
+
+## Bluetooth
+
+The panel's Bluetooth item shows while Bluetooth is on, in the accent
+while a device is connected, and opens the Bluetooth popover: on or off,
+the paired devices with what each is doing and its battery, a click to
+connect or disconnect, and Settings. Quick settings' Bluetooth tile turns
+Bluetooth on or off and shows the connected device; its arrow (or the
+Menu key, Shift+F10, a right click) shows the same list under the tiles.
+Both lists are built only when shown (`LazyLoader`, a `Loader`): the
+always-on shell holds the small `Bt` singleton and the panel item.
+
+Settings, Bluetooth (pt-BR "Bluetooth"): on or off; visible to other
+devices for two minutes (only needed when the other device starts the
+pairing); My devices with connect or disconnect, battery, the device's
+kind, and behind each row's second button, trust ("let it connect
+without asking") and forget (asked first); Nearby devices, found by a
+scan that runs while the page shows (a minute at a time, restarted while
+it stays open, stopped when it goes), each with Pair. Paired at the
+person's request, a device is trusted and connected, as GNOME does.
+Errors are sentences: pairing refused, pairing cancelled, the device did
+not answer (off or out of range), no adapter, blocked by airplane mode
+or a switch, the Bluetooth service is not running (with the command an
+administrator runs to start it).
+
+How. The daemon talks to BlueZ (bluetoothd) over the system bus with the
+shell's own D-Bus client (`internal/dbus`, `internal/bluez`): BlueZ's
+object manager (`GetManagedObjects`) at start and after its signals
+(InterfacesAdded, InterfacesRemoved, PropertiesChanged, debounced), only
+from the current owner of `org.bluez`; bluetoothd starting or stopping
+(NameOwnerChanged) is followed too. It never asks the bus to start
+bluetoothd: without an owner of `org.bluez` the state says the service is
+not running. Names and icons come from radios nearby, so they are
+cleaned (printable, no direction overrides, at most 64 characters) and
+objects whose paths are not BlueZ's forms are left out. The default
+adapter is the first powered one, else the first. The "bluetooth" event
+carries the state to the shell UI and Settings.
+
+Airplane mode stays one switch. Airplane mode blocks every radio with
+rfkill (the network's code). Turning Bluetooth on while its radio is
+blocked in software unblocks only the Bluetooth radio
+(`RFKILL_OP_CHANGE_ALL` for `RFKILL_TYPE_BLUETOOTH`), which ends airplane
+mode, as on a phone, then powers the adapter; a hardware switch is
+reported and not fought. Turning Bluetooth off powers the adapter off and
+leaves rfkill alone.
+
+The pairing agent. The daemon registers BlueZ's agent
+(`org.bluez.Agent1`, `KeyboardDisplay`, the default agent) and registers
+again when bluetoothd restarts. Every question is the person's, on a sheet
+of the shell UI (BluetoothPrompt.qml, built only while a question waits):
+
+| BlueZ asks | The sheet |
+|---|---|
+| `RequestConfirmation` | the six digits both devices show: Pair or Cancel |
+| `RequestPasskey`, `RequestPinCode` | a field for the passkey or the PIN the other device shows |
+| `DisplayPasskey`, `DisplayPinCode` | the code to type on the other device; it closes when pairing ends (`Cancel`) |
+| `RequestAuthorization` | a device asks to pair by itself: Allow or Don't allow |
+| `AuthorizeService` | a device that is not trusted asks for a service, named in words (audio, keyboard or mouse input) |
+
+The agent follows the NetworkManager secret agent's hardening: the bus's
+policy for BlueZ lets only root send to the agent interface, and the agent
+also answers only the current owner of `org.bluez` (everyone else gets
+AccessDenied); every call's signature and arguments are checked (device
+paths of BlueZ's form, passkeys of six digits at most, PINs of 1 to 16
+printable characters, what the person typed included) before anything is
+shown; a failed check, a handler error or a panic is a refusal
+(`org.bluez.Error.Rejected`). No answer within a minute is a refusal; a
+device asking by itself is never accepted without the person, and without
+a shell UI connected the answer is no. The sheet opens on its refusing
+button (or on the empty code field, where Return does nothing), its
+positive button takes no input for 0.7 s, and the shell is modal while it
+is up, so the daemon refuses agent input.
+
+Who may do what. The person changes Bluetooth from the shell UI and
+Settings (`bluetooth.*`, never right after agent input except a scan),
+each change audited with the device's name (kinds `bluetooth.adapter`,
+`bluetooth.device`). Only the shell UI sees and answers a question
+(`bluetooth-question` events go to its connection only;
+`bluetooth.questions`, `bluetooth.answer`); the activity log records that
+one was asked and the decision (kind `bluetooth.pairing`), never a code.
+Agents read `bluetooth.status` (the MCP tool `bluetooth_status`): whether
+there is Bluetooth, on or off, blocked, how many devices are connected by
+type (audio, input, phone, other); no device names or addresses, since
+they identify the person and the places they go, no pairing, no
+connecting. They read the activity records coarse ("a Bluetooth device
+paired, connected, disconnected or forgotten", the operation, whether it
+worked).
+
+Without bluez (a weak dependency of the package) or without an adapter,
+the tile and the panel item stay hidden and the page says why. Tests: a
+fake BlueZ (`internal/bluez/fakebluez`) on a private dbus-daemon for the
+unit tests (the object tree, signals, every pairing method, an incoming
+pairing with no answer, hostile callers and arguments) and for
+`lab/bluetooth` in the dev container; in a lab VM, the kernel's virtual
+controller drives a real bluetoothd (`lab/bluetooth/vm.sh`).
+
 ## Dock
 
 The dock is a strip of application icons, in the spirit of GNOME's Dash
@@ -896,9 +1066,13 @@ owned by the daemon (`internal/dock`, `internal/shell/dock.go`), so its
 rules are tested in Go and agents read the same state.
 
 - Placement (Settings, Dock): bottom (the default), left or right; icon
-  sizes of 32 to 64 logical pixels, smaller when they do not fit; every
-  display or one (a display that is not connected falls back to the
-  first). It is a layer shell surface on the top layer inside what the
+  sizes of 20 to 64 logical pixels, smaller when they do not fit (at 20
+  and 24 px a cell, the icon and its padding, is still 28 and 32 px, above
+  the 24 px a pointer target needs; the running dots get smaller with
+  them); the distance from the screen edge, 0 (flush), 4, 8 (the default,
+  the look the dock always had) or 16 px, where flush makes the corners on
+  the edge square; every display or one (a display that is not connected
+  falls back to the first). It is a layer shell surface on the top layer inside what the
   panel leaves: it never covers the panel, and the compositor hides it
   under a fullscreen window. Sizes are logical pixels, so each display
   draws it at its own scale.
@@ -1421,7 +1595,7 @@ How it fits:
 | Started by | the daemon, as a transient service of the user manager (`app-basalt-org.basalt.Settings-*.service`, launch.go), never as a child of the daemon or the shell UI: a restart of the shell does not close Settings |
 | Entry points | the panel's and quick settings' buttons, Super+comma (a toggle: the daemon closes the program), the launcher and the dock (the desktop entry, `Exec=basalt-settings`), notifications that open a page, `basalt-shell-ui ipc call shell settingsPage PAGE`, the update notice, and the typed action `settings.open` (an agent's, after the person confirms): all reach `settings.launch` or the program directly |
 | Daemon role | `settings` (below) |
-| Stays in the shell UI | confirmation sheets, the network's password dialog, polkit's password dialog, the chooser, the power menu's countdown, the lock screen. The keep-or-revert timer of Displays is the daemon's (displays.go): closing Settings, or Settings crashing, during the countdown reverts the change when the time runs out, as before |
+| Stays in the shell UI | confirmation sheets, the network's password dialog, the Bluetooth pairing sheet, polkit's password dialog, the chooser, the power menu's countdown, the lock screen. The keep-or-revert timer of Displays is the daemon's (displays.go): closing Settings, or Settings crashing, during the countdown reverts the change when the time runs out, as before |
 
 The settings role. The daemon grants it to a peer of the same user in
 `basalt_settings_t` running Quickshell (`selinux` mode), to Quickshell by
@@ -1431,15 +1605,17 @@ settings changes, the ones the shell UI made when the pages lived there:
 `execute` of the appearance and windows controls only (`theme.*`,
 `motion.set`, `windows.arrange`), `theme.save_as`, `reload`, `keyboard.set`,
 `keyboard.system`, `displays.*`, `panel.set`, `dock.set`, `shortcuts.set`,
-`network.*` except the secret answers, `voice.settings.set`, `models.*`,
+`pointer.*`, `network.*` except the secret answers, `bluetooth.*` except
+the pairing questions and answers, `voice.settings.set`, `models.*`,
 and storing the system assistant's proposals (`drivers.*`, `updates.*`,
 `channels.propose`, `fallback.propose`). It receives the events its pages
 show (desktop, theme, displays, keyboard, dock, panel, voice settings,
-models, network, update) and not proposals, the activity log,
+models, network, update, pointer, bluetooth) and not proposals, the activity log,
 notifications, choices, agent activity, push to talk or the network's
 secret requests. It may not confirm: `decide`, `edit`, `chosen`,
 `assistant.apply`, `assistant.submit`, the approval gate, the secret
-answers and push to talk stay the shell UI's.
+answers, the Bluetooth pairing questions and push to talk stay the shell
+UI's.
 
 What Settings cannot confirm goes to the shell. Applying a system
 assistant proposal (Additional drivers, Updates, Keyboard's login screen
@@ -1707,6 +1883,7 @@ these (`internal/shortcuts` keeps the list in step with the configs).
 | Shift+Print | screenshot of the whole display | changeable |
 | Alt+Print | screenshot of the focused window | changeable |
 | Volume and brightness keys | volume, mute, backlight | |
+| Touchpad keys (XF86TouchpadToggle, On, Off) | the touchpad on or off | sway falls back to its own command without the shell UI |
 
 While the screenshot tool shows its frozen picture, the keys that would
 open a shell surface over it or move windows under it (the launcher,
