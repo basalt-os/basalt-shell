@@ -8,7 +8,7 @@ installed by a package.
 | File | What |
 |---|---|
 | `smoke.sh` | in the dev container, after `lab/keyboard/session.sh`: opened from the shell on a page, its daemon role, a second open (the same process goes to the new page), `basalt-settings PAGE`, the toggle that closes it, its process gone |
-| `vm.sh` | as root in a lab VM with SELinux enforcing (the VM of `lab/network`: `run-net-vm.sh`, `vm-prep.sh`, `dev-install.sh`, the `basalt_agent_base` and `basalt_shell` modules loaded): every entry point, the domain, its own service of the user manager, one per display, closing the window ends it, an agent's confirmed `settings.open`, what an unconfined process and an agent cannot do, `sesearch` on the policy, and the AVC denials of the run |
+| `vm.sh` | as root in a lab VM with SELinux enforcing (the VM of `lab/network`: `run-net-vm.sh`, `vm-prep.sh`, `dev-install.sh`, the `basalt_agent_base` and `basalt_shell` modules loaded): every entry point, the domain, its own service of the user manager, one per display, closing the window ends it, Settings open across a restart of the shell, an agent's confirmed `settings.open`, what an unconfined process and an agent cannot do, `sesearch` on the policy, and the AVC denials of the run |
 
 ```sh
 # dev container (as lab/keyboard/run.sh does), then:
@@ -20,7 +20,7 @@ bash vm.sh /root/settings-out
 ## The run (2026-12-04)
 
 `smoke.sh`: 12 checks, all pass. `vm.sh` (Fedora 44, sway 1.11, virtio-vga
-without a GPU, enforcing): 28 checks, all pass, 0 AVC denials for the
+without a GPU, enforcing): 32 checks, all pass, 0 AVC denials for the
 shell's domains.
 
 The settings pages' own labs (`lab/keyboard`, `lab/displays`, `lab/dock`,

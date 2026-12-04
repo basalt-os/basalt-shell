@@ -159,6 +159,18 @@ func (c *Core) broadcastSettings(name string, data any) {
 	}
 }
 
+// SettingsPage is the page the running Settings shows ("" when closed or
+// not told yet).
+func (c *Core) SettingsPage() string {
+	sa := c.settingsState()
+	sa.mu.Lock()
+	defer sa.mu.Unlock()
+	if sa.pid == 0 {
+		return ""
+	}
+	return sa.page
+}
+
 // SettingsOpen reports whether the Settings program is running (connected).
 func (c *Core) SettingsOpen() bool {
 	sa := c.settingsState()

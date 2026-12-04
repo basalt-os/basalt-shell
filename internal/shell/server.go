@@ -543,7 +543,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			// the running session (update.go).
 			"panel": c.PanelState(ctx), "update": c.UpdateState(),
 			// Settings runs as its own program (settingsapp.go).
-			"settings_open": c.SettingsOpen(),
+			"settings_open": c.SettingsOpen(), "settings_page": c.SettingsPage(),
 		}, nil
 	case "desktop":
 		return c.Refresh(ctx), nil

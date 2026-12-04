@@ -380,6 +380,7 @@ Tests (lab VM, Fedora 44, enforcing, `lab/settings/vm.sh`):
 | Settings' QML started directly with Quickshell | runs in `unconfined_t`, gets the agent role |
 | `basalt-shell ctl settings.launch`, `settings.confirm` (`basalt_agent_mcp_t`) | refused |
 | `sesearch`: agent domains executing the launcher, transitioning into or tracing `basalt_settings_t` | no rule |
+| Settings open across `basalt-shell-ui restart` | the same process, back with the settings role |
 | AVC denials for the shell's domains during the run | 0 |
 
 ## Limits

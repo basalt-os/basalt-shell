@@ -70,6 +70,18 @@ close_app
 check '[ -z "$(app_pid)" ]' "closing the window (sway kill, the title bar's close) ends the process"
 check 'wait_for "! ui surfaces | grep -qw settings"' "the shell sees it closed"
 
+echo "== Settings open across a restart of the shell"
+ui settingsPage network >/dev/null
+check 'wait_for "[ \"\$(st page)\" = network ]"' "Settings open on Network"
+p=$(app_pid)
+P basalt-shell-ui restart >/dev/null 2>&1
+sleep 3
+check 'wait_for "ui surfaces >/dev/null && [[ \$(ui surfaces) == *\"settings page:network\"* ]]"' "the restarted shell sees Settings open on Network ($(ui surfaces))"
+check '[ "$(app_pid)" = "$p" ] && [ "$(st role)" = settings ]' "the same Settings, back with the settings role"
+ui settingsPage displays >/dev/null
+check 'wait_for "[ \"\$(st page)\" = displays ]"' "the restarted shell sends it to Displays"
+close_app
+
 echo "== from the launcher's desktop entry and a terminal"
 P setsid -f basalt-settings network >/dev/null 2>&1
 check 'wait_for "[ \"\$(st page)\" = network ]"' "basalt-settings network starts it on Network"

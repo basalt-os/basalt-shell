@@ -388,6 +388,9 @@ Singleton {
         bus.unknownOpSeen = false;
         call("hello", { role: App.settings ? "settings" : "ui", client: App.settings ? "basalt-settings" : "quickshell", version: bus.uiVersion }, (ok, res) => {
             bus.role = ok && res ? (res.role || "") : "agent";
+            // Settings tells the (maybe restarted) daemon and shell UI
+            // which page it shows.
+            if (ok && App.settings) call("settings.relay", { kind: "page", page: Ui.settingsPage });
             if (!ok) {
                 // Without the ui role the shell cannot confirm anything:
                 // reconnect and ask again in a moment.
@@ -419,7 +422,10 @@ Singleton {
             if (s.dock) bus.dock = s.dock;
             bus.panel = s.panel || ({ display: "", outputs: [], choices: [], fallback: false });
             bus.update = s.update || null;
-            if (!App.settings) Ui.settings = !!s.settings_open;
+            if (!App.settings) {
+                Ui.settings = !!s.settings_open;
+                if (s.settings_page) Ui.settingsPage = s.settings_page;
+            }
             bus.ready = true;
             bus.refreshAssistant();
             if (App.settings) return;
