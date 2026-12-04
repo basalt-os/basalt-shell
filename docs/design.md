@@ -75,6 +75,10 @@ session runs on SwayFX where Basalt OS ships it (same i3 IPC).
 ## IPC protocol
 
 Newline-delimited JSON over a Unix socket (mode 0600, directory 0700).
+A request line is at most 1 MiB, newline included (48 MiB once the
+connection holds the shell UI role, for a screenshot's drawings): the
+daemon never reads further into a line and closes a connection that
+passes its limit.
 
 ```
 -> {"id": 1, "op": "hello", "args": {"role": "ui", "client": "quickshell"}}

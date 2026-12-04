@@ -171,13 +171,10 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 		s.releaseUI(ss)
 	}()
 	for {
-		line, err := r.ReadBytes('\n')
+		// A bound before the newline: the line is never held beyond it,
+		// and the connection closes when it is passed.
+		line, err := readRequest(r, ss.requestLimit())
 		if err != nil {
-			return
-		}
-		// 1 MiB a request; the shell UI may send more (a screenshot's
-		// drawings layer, a PNG in base64).
-		if len(line) > 1<<20 && (ss.role != RoleUI || len(line) > 48<<20) {
 			return
 		}
 		var req Request
@@ -231,6 +228,44 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 			}
 			ss.send(Reply{ID: req.ID, OK: true, Result: res})
 		}(req)
+	}
+}
+
+// Request size limits, the newline included: 1 MiB for anyone; the shell
+// UI may send more (a screenshot's drawings layer, a PNG in base64).
+const (
+	maxRequest   = 1 << 20
+	maxUIRequest = 48 << 20
+)
+
+func (ss *session) requestLimit() int {
+	if ss.role == RoleUI {
+		return maxUIRequest
+	}
+	return maxRequest
+}
+
+var errRequestTooLong = errors.New("request too long")
+
+// readRequest reads one line of at most max bytes (the newline included).
+// It reads in the reader's buffer-sized pieces, so a peer that sends more
+// without a newline costs at most max bytes before it is cut off.
+func readRequest(r *bufio.Reader, max int) ([]byte, error) {
+	var line []byte
+	for {
+		chunk, err := r.ReadSlice('\n')
+		if len(line)+len(chunk) > max {
+			return nil, errRequestTooLong
+		}
+		line = append(line, chunk...)
+		switch err {
+		case nil:
+			return line, nil
+		case bufio.ErrBufferFull:
+			continue
+		default:
+			return nil, err
+		}
 	}
 }
 
