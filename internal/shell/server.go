@@ -198,6 +198,9 @@ type session struct {
 	helloed bool
 	// inflight bounds this connection's requests running at once.
 	inflight chan struct{}
+	// ctx ends with the connection (requests that wait on the person for
+	// this client alone use it).
+	ctx context.Context
 }
 
 func (ss *session) send(v any) {
@@ -229,8 +232,10 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 		return
 	}
 	defer pool.leave(p.Ident)
+	cctx, ccancel := context.WithCancel(ctx)
+	defer ccancel()
 	ss := &session{s: s, conn: conn, w: bufio.NewWriter(conn), role: RoleAgent, pid: p.PID, peer: p, ident: p.Ident,
-		inflight: make(chan struct{}, pool.perConnInflight)}
+		inflight: make(chan struct{}, pool.perConnInflight), ctx: cctx}
 	// A small buffer: the line grows as it arrives (readRequest), so an
 	// idle connection holds a few kilobytes, not the request bound.
 	r := bufio.NewReaderSize(conn, 4<<10)
@@ -638,10 +643,10 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "state":
 		d := c.Refresh(ctx)
 		return map[string]any{
-			"desktop": d, "theme": c.Theme(), "pending": ss.proposalsFor(c.Pending()), "activity": ss.activityFor(c.Audit.Tail(60)),
+			"desktop": d, "theme": c.Theme(), "pending": ss.proposalsFor(c.Pending()), "activity": ss.activityFor(c.Audit.Tail(0), 60, false),
 			"actions": Catalog(), "assistant": c.Assistant != nil && c.Assistant.Available(),
 			"translator": c.translator() != nil, "version": Version, "control": ss.controlFor(),
-			"ui_check": ss.s.UI, "agent_io": c.AgentIO(), "keyboard": c.KeyboardIndicator(ctx),
+			"ui_check": ss.s.UI, "agent_io": c.AgentIO(), "keyboard": ss.keyboardFor(c.KeyboardIndicator(ctx)),
 			"voice": ss.voiceFor()["voice"], "grants": ss.grantsFor(), "skills": c.Skills != nil,
 			// The shell UI's own language is the session's (the desktop's
 			// texts); the voice and the answers have the person's own
@@ -664,6 +669,12 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			"settings_open": c.SettingsOpen(), "settings_page": c.SettingsPage(),
 			// The touchpad's coarse state (the quick settings tile).
 			"pointer": c.PointerStatus(ctx),
+			// What Settings waits for the person to confirm on the
+			// shell's sheet, and whether it records a key shortcut: a
+			// shell UI that (re)connects shows them again.
+			"settings_confirms": ss.settingsConfirmsFor(), "settings_recorder": ss.person() && c.settingsRecording(),
+			// A plan running now (the banner with its Stop button).
+			"running_plan": ss.runningPlanFor(),
 		}, nil
 	case "desktop":
 		return c.Refresh(ctx), nil
@@ -683,11 +694,20 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// Best first: the same ranking app.launch uses.
 		return apps.Search(list, a.Query), nil
 	case "activity":
+		// n (or limit): how many records, the most recent ones; counted
+		// after the agent view leaves out what agents do not read, so an
+		// agent gets as many as it asked for when the log has them.
+		// newest_first: the most recent record first.
 		var a struct {
-			N int `json:"n"`
+			N           int  `json:"n"`
+			Limit       int  `json:"limit"`
+			NewestFirst bool `json:"newest_first"`
 		}
 		_ = decode(req.Args, &a)
-		return ss.activityFor(c.Audit.Tail(a.N)), nil
+		if a.N <= 0 {
+			a.N = a.Limit
+		}
+		return ss.activityFor(c.Audit.Tail(0), a.N, a.NewestFirst), nil
 	case "pending":
 		return ss.proposalsFor(c.Pending()), nil
 	case "proposal":
@@ -717,6 +737,44 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			origin = "mcp"
 		}
 		pr, err := c.Propose(ctx, ss.meta(origin, a.Request), a.Calls)
+		if err != nil {
+			return nil, err
+		}
+		if a.Wait <= 0 {
+			return pr.public(), nil
+		}
+		if a.Wait > 600 {
+			a.Wait = 600
+		}
+		wctx, cancel := context.WithTimeout(ctx, time.Duration(a.Wait)*time.Second)
+		defer cancel()
+		p, err := c.Wait(wctx, pr.ID)
+		if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+			return nil, err
+		}
+		return p, nil
+	case "plan":
+		// Any client: several steps, one confirmation (plan.go). With
+		// wait, the reply comes after the plan ran (or was declined).
+		var a struct {
+			Steps   []Call `json:"steps"`
+			Request string `json:"request"`
+			Wait    int    `json:"wait"`
+		}
+		if err := decode(req.Args, &a); err != nil {
+			return nil, err
+		}
+		origin := "ipc"
+		if strings.HasPrefix(ss.client, "mcp") {
+			origin = "mcp"
+		}
+		if ss.person() {
+			return nil, errors.New("plans are for agents; the shell UI and Settings run their own actions")
+		}
+		m := ss.meta(origin, a.Request)
+		// The plan stops (or is withdrawn) when this connection ends.
+		m.conn = ss.ctx
+		pr, err := c.ProposePlan(ctx, m, a.Steps)
 		if err != nil {
 			return nil, err
 		}
@@ -790,11 +848,13 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			ID      string         `json:"id"`
 			Approve bool           `json:"approve"`
 			Edits   map[string]any `json:"edits"`
+			// PlanHash: the plan the sheet showed (plans only).
+			PlanHash string `json:"plan_hash"`
 		}
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return c.DecideEdited(ctx, a.ID, a.Approve, "ui", a.Edits)
+		return c.DecidePlan(ctx, a.ID, a.Approve, "ui", a.Edits, a.PlanHash)
 	case "edit":
 		// The person's edits of an editable proposal (an e-mail draft)
 		// before deciding; where the gate decides, the edited plan becomes
@@ -876,11 +936,15 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		_, _ = c.Audit.Append(actThemeSaved, "apply", "ui", "saved theme "+f.ID, nil)
+		_, _ = c.Audit.Append(actThemeSaved, "apply", ss.actor(), "saved theme "+f.ID, nil)
 		c.Broadcast("theme", c.Theme())
 		return map[string]any{"id": f.ID}, nil
 	case "reload":
 		if err := ss.requirePerson(); err != nil {
+			return nil, err
+		}
+		// It applies whatever the theme files now say: the person's.
+		if err := c.refuseAfterInput("reload"); err != nil {
 			return nil, err
 		}
 		if err := c.Themes.Load(); err != nil {
@@ -998,7 +1062,12 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		// Whether basalt-nonfree is published (repoprobe.go), and what
 		// became of a module CA enrollment asked for here (drivers.go).
-		return c.annotateMOK(ctx, annotateDrivers(ctx, raw)), nil
+		rep := c.annotateMOK(ctx, annotateDrivers(ctx, raw))
+		if !ss.person() {
+			// Agents: no hardware identifiers, no license text (agentview.go).
+			return driversForAgents(rep), nil
+		}
+		return rep, nil
 	case "drivers.progress":
 		// A driver change being applied: its step (read only).
 		if c.Assistant == nil || !c.Assistant.Available() {
@@ -1008,11 +1077,13 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "drivers.mok":
 		// Enroll the Basalt kernel module CA: store the assistant's
 		// mok.enroll proposal with a new one-time password. Only the
-		// person, in Settings: the password goes to the shell UI alone, is
-		// never logged or stored, and the enrollment is applied like any
-		// other proposal (the approval gate always asks for it).
+		// person's own programs: the password goes back to the one that
+		// asked (Settings, where the Drivers page shows it, or the shell
+		// UI), never to an agent; it is never logged or stored, and the
+		// enrollment is applied like any other proposal (the approval gate
+		// always asks for it).
 		if err := ss.requirePerson(); err != nil {
-			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "drivers.mok refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "drivers.mok refused: not the shell UI or Settings", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		if c.recentInput() {
@@ -1026,7 +1097,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append(actSystemChange, "propose", "ui", req.Op, data)
+		_, _ = c.Audit.Append(actSystemChange, "propose", ss.actor(), req.Op, data)
 		if err != nil {
 			return nil, err
 		}
@@ -1074,7 +1145,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append(actSystemChange, "propose", "ui", req.Op, data)
+		_, _ = c.Audit.Append(actSystemChange, "propose", ss.actor(), req.Op, data)
 		if err != nil {
 			return nil, err
 		}
@@ -1125,10 +1196,21 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			// (repoprobe.go).
 			raw = annotateChannels(ctx, raw)
 		}
+		if err == nil && !ss.person() {
+			// Agents: counts and states, not the packages or the person's
+			// sources (agentview.go).
+			if req.Op == "updates.state" {
+				return updatesForAgents(raw), nil
+			}
+			return channelsForAgents(raw), nil
+		}
 		return raw, err
 	case "updates.check":
 		// update.check: refresh the package lists (nothing is installed).
 		if err := ss.requirePerson(); err != nil {
+			return nil, err
+		}
+		if err := c.refuseAfterInput(req.Op); err != nil {
 			return nil, err
 		}
 		if c.Assistant == nil || !c.Assistant.Available() {
@@ -1139,7 +1221,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append(actUpdateCheck, "ask", "ui", "check for updates", data)
+		_, _ = c.Audit.Append(actUpdateCheck, "ask", ss.actor(), "check for updates", data)
 		return raw, err
 	case "updates.propose", "updates.rollback", "channels.propose":
 		// Store the assistant's proposal (update.install, update.rollback,
@@ -1177,7 +1259,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append(actSystemChange, "propose", "ui", req.Op, data)
+		_, _ = c.Audit.Append(actSystemChange, "propose", ss.actor(), req.Op, data)
 		if err != nil {
 			return nil, err
 		}
@@ -1232,7 +1314,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return c.FallbackProposal(ctx, a.Target)
+		return c.FallbackProposalBy(ctx, a.Target, ss.actor())
 	case "pointer.status":
 		// The coarse touchpad state, for anyone: whether there is a
 		// touchpad and whether it is on (no device names).
@@ -1270,13 +1352,17 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return c.SetPointer(ctx, req.Args, "pointer.set")
 	case "keyboard.state":
 		// Settings, Keyboard: the person's settings, the system's, the
-		// layouts in use (read only).
+		// layouts in use (read only). Agents: how many layouts and which
+		// one is active (agentview.go).
+		if !ss.person() {
+			return keyboardForAgents(c.KeyboardInfo(ctx)), nil
+		}
 		return c.KeyboardInfo(ctx), nil
 	case "keyboard.layouts":
 		// The picker: every layout and variant of the system's registry.
 		return c.KeyboardLayouts()
 	case "keyboard.indicator":
-		return c.KeyboardIndicator(ctx), nil
+		return ss.keyboardFor(c.KeyboardIndicator(ctx)), nil
 	case "keyboard.set":
 		// Only the person, in Settings, changes their keyboard.
 		if err := ss.requirePerson(); err != nil {
@@ -1322,7 +1408,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if c.recentInput() {
 			return nil, errors.New("a request right after agent input is not accepted; ask again")
 		}
-		return c.KeyboardSystemProposal(ctx)
+		return c.KeyboardSystemProposalBy(ctx, ss.actor())
 	case "displays.state":
 		// Settings, Displays: the connected displays, their modes, scales
 		// and arrangement, and a change waiting to be kept (read only).
@@ -1472,18 +1558,29 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return ss.controlFor(), nil
 	case "control.stop":
 		// Anyone may stop a control session: it only takes power away.
+		// It stops a running plan too (Super+Shift+Escape, the banner's
+		// Stop button).
 		by := ss.actor()
-		return map[string]any{"stopped": c.StopControl(by, "control session stopped by "+by)}, nil
+		stopped := c.StopControl(by, "control session stopped by "+by)
+		if c.StopPlan(by) {
+			stopped = true
+		}
+		return map[string]any{"stopped": stopped}, nil
 	case "ui.state":
 		if err := ss.requireUI(); err != nil {
 			return nil, err
 		}
 		var a struct {
-			Modal  bool `json:"modal"`
-			Locked bool `json:"locked"`
+			Modal   bool  `json:"modal"`
+			Locked  bool  `json:"locked"`
+			Sheet   bool  `json:"sheet"`
+			Dialog  *bool `json:"dialog"`
+			Surface bool  `json:"surface"`
 		}
 		_ = decode(req.Args, &a)
-		c.SetUIModal(a.Modal)
+		// dialog and sheet: the UI tells its confirmation sheet apart
+		// from its other dialogs (an older UI sends modal alone).
+		c.SetUIState(UIState{Modal: a.Modal, Split: a.Dialog != nil, Sheet: a.Sheet, Dialog: a.Dialog != nil && *a.Dialog, Surface: a.Surface})
 		c.SetUILocked(a.Locked)
 		return nil, nil
 	case "voice.press":
@@ -1555,13 +1652,14 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
-		// A download is the person's consent: not right after agent input.
-		if req.Op == "models.download" {
+		// A download is the person's consent, a removal deletes what they
+		// downloaded, a retry downloads again: not right after agent input.
+		if req.Op == "models.download" || req.Op == "models.remove" || req.Op == "models.retry" {
 			if err := c.refuseAfterInput(req.Op); err != nil {
 				return nil, err
 			}
 		}
-		res, err := c.modelsOp(ctx, req.Op, req.Args)
+		res, err := c.modelsOpAs(ctx, req.Op, req.Args, ss.actor())
 		if err == nil && ss.role == RoleSettings && req.Op == "models.download" {
 			// Where the approval gate asks, Settings cannot approve: it
 			// asks the shell (settings.confirm), for this request only.
@@ -1632,7 +1730,12 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return c.settingsConfirm(ctx, a.Kind, a.ID, a.Code)
+		// The connection's context: the wait ends when Settings goes away.
+		cctx := ss.ctx
+		if cctx == nil {
+			cctx = ctx // a session made without a socket (tests)
+		}
+		return c.settingsConfirm(cctx, a.Kind, a.ID, a.Code)
 	case "settings.confirmed":
 		if err := ss.requireUI(); err != nil {
 			return nil, err
@@ -1641,11 +1744,14 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			ID      string         `json:"id"`
 			Approve bool           `json:"approve"`
 			Result  map[string]any `json:"result"`
+			// Applying: confirmed, the shell UI starts applying it now;
+			// the result follows.
+			Applying bool `json:"applying"`
 		}
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return nil, c.settingsConfirmed(a.ID, a.Approve, a.Result)
+		return nil, c.settingsAnswered(a.ID, a.Approve, a.Applying, a.Result)
 	case "settings.relay":
 		// Settings tells the shell UI: it records a key shortcut (the
 		// shell's key bindings then tell it the key), or the restart into
@@ -1738,6 +1844,12 @@ func modelsOf(c *Core) any {
 
 // modelsOp serves the UI's model download requests (shell UI only).
 func (c *Core) modelsOp(ctx context.Context, op string, raw json.RawMessage) (any, error) {
+	return c.modelsOpAs(ctx, op, raw, "ui")
+}
+
+// modelsOpAs is modelsOp for the person's program by (ui or settings),
+// named in the records.
+func (c *Core) modelsOpAs(ctx context.Context, op string, raw json.RawMessage, by string) (any, error) {
 	if c.Models == nil {
 		return nil, errors.New("model downloads are not available")
 	}
@@ -1785,10 +1897,10 @@ func (c *Core) modelsOp(ctx context.Context, op string, raw json.RawMessage) (an
 		data := map[string]any{"kind": a.Kind, "what": a.Target}
 		if err != nil {
 			data["error"] = err.Error()
-			_, _ = c.Audit.Append(actModels, "refuse", "ui", "model not removed: "+a.Kind+" "+a.Target, data)
+			_, _ = c.Audit.Append(actModels, "refuse", by, "model not removed: "+a.Kind+" "+a.Target, data)
 			return nil, err
 		}
-		_, _ = c.Audit.Append(actModels, "apply", "ui", "model removed: "+a.Kind+" "+a.Target, data)
+		_, _ = c.Audit.Append(actModels, "apply", by, "model removed: "+a.Kind+" "+a.Target, data)
 		c.Ledger.Append("model.remove.consent", "allowed", "", data)
 		if a.Kind == "llm" && !models.HasLLMModel() {
 			c.reloadLocalModel()

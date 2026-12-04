@@ -547,7 +547,7 @@ PanelWindow {
                     id: bellBtn
                     icon: "bell"
                     e2e: "panel-notifications"
-                    readonly property int waiting: Bus.pending.length + Bus.assistantPending.filter(p => !p.report_only).length
+                    readonly property int waiting: Bus.pending.length + Bus.assistantPending.filter(p => !p.report_only && !p.stale).length
                     accessibleName: waiting > 0 ? Tr.n("Notifications, %1 request waiting", "Notifications, %1 requests waiting", waiting)
                         : (Notifs.unread > 0 ? Tr.n("Notifications, %1 new", "Notifications, %1 new", Notifs.unread) : Tr.t("Notifications"))
                     implicitHeight: Theme.panelHeight - Theme.s2

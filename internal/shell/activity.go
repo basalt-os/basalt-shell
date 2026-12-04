@@ -47,6 +47,8 @@ const (
 	// lifecycle: request, decision, edit, apply, done, expire, and the
 	// approval gate's part in it.
 	actProposal audit.Kind = "proposal"
+	// One step of a confirmed plan (plan.go): done, failed or skipped.
+	actPlanStep audit.Kind = "plan.step"
 	// Actions the person ran from the shell UI (a click, a slider).
 	actExecute audit.Kind = "ui.execute"
 	// A choice an agent asked of the person (the screen-share output).
@@ -144,6 +146,7 @@ type activityRule struct {
 
 var activityRules = map[audit.Kind]activityRule{
 	actProposal:        {Own: true, Coarse: "a proposal and what became of it", Keep: []string{"proposal", "origin", "gate_mode", "decision"}},
+	actPlanStep:        {Own: true, Coarse: "a step of a plan and what became of it", Keep: []string{"proposal", "step", "status"}},
 	actExecute:         {Coarse: "actions the person ran from the shell"},
 	actChoice:          {Own: true, Coarse: "a choice asked of the person", Keep: []string{"choice"}},
 	actGateRequest:     {Coarse: "a request of the person through the approval gate", Keep: []string{"decision"}},
@@ -255,11 +258,13 @@ func (c *Core) RecordStart(text string, data map[string]any) {
 	_, _ = c.Audit.Append(actStart, "start", "daemon", text, data)
 }
 
-// activityFor is the activity a connection reads: every record for the
-// shell UI, the agent view for anyone else.
-func (ss *session) activityFor(rs []audit.Record) any {
+// activityFor is the activity a connection reads, the last n records (0:
+// all) of rs, oldest first unless newest: every record for the shell UI,
+// the agent view for anyone else (n counted after the view leaves out
+// what agents do not read).
+func (ss *session) activityFor(rs []audit.Record, n int, newest bool) any {
 	if ss.role == RoleUI {
-		return rs
+		return lastN(rs, n, newest)
 	}
 	reader := ss.actor()
 	out := make([]AgentRecord, 0, len(rs))
@@ -267,6 +272,24 @@ func (ss *session) activityFor(rs []audit.Record) any {
 		if v, ok := agentView(reader, r); ok {
 			out = append(out, v)
 		}
+	}
+	return lastN(out, n, newest)
+}
+
+// lastN is the last n items of list (all when n <= 0), reversed when
+// newest is set.
+func lastN[T any](list []T, n int, newest bool) []T {
+	if n > 0 && n < len(list) {
+		list = list[len(list)-n:]
+	}
+	out := append([]T(nil), list...)
+	if newest {
+		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+			out[i], out[j] = out[j], out[i]
+		}
+	}
+	if out == nil {
+		out = []T{}
 	}
 	return out
 }

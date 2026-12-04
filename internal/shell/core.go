@@ -53,6 +53,9 @@ const (
 	StatusFailed   = "failed"
 	StatusStale    = "stale"
 	StatusRefused  = "refused" // the approval gate refused it (a rule, a hard limit)
+	// StatusRunning: confirmed and running (a plan, an agent's launch that
+	// waits for its window); the sheet is gone, the decision is final.
+	StatusRunning = "running"
 )
 
 // Proposal is a set of actions waiting for the person's decision.
@@ -89,7 +92,23 @@ type Proposal struct {
 	// GateMode: "enforce" (the gate decides), "observe" (the shell decides
 	// and tells the gate) or "" (no gate).
 	GateMode string `json:"gate_mode,omitempty"`
+	// Plan: several steps confirmed at once (plan.go); PlanHash binds the
+	// approval to them; PlanResults says what became of each step.
+	Plan        bool             `json:"plan,omitempty"`
+	PlanHash    string           `json:"plan_hash,omitempty"`
+	PlanResults []PlanStepResult `json:"plan_results,omitempty"`
+	// PlanAt: the step a running plan is at (from 1).
+	PlanAt int `json:"plan_at,omitempty"`
+	// StepInfo: per step, an agent's own words the sheet quotes apart
+	// from the step and whether the step closes something (steptext.go).
+	StepInfo []StepInfo `json:"step_info,omitempty"`
 
+	plan *planState
+	// conn ends with the connection of the agent that asked (plans).
+	conn context.Context
+	// slow: running may take a while (a launch waiting for its window):
+	// the proposal shows as running, off the sheet, until it ends.
+	slow bool
 	base theme.Settings
 	next *theme.Settings
 	runs []func(context.Context) (any, error)
@@ -173,6 +192,26 @@ type Core struct {
 	uiModal   bool
 	uiLocked  bool
 	lastInput time.Time
+	// The shell UI's dialogs as it reports them (agent.go, SetUIState):
+	// uiSplit when it tells the confirmation sheet (uiSheet) from its
+	// other dialogs (uiDialog); uiChanged is closed at each report.
+	uiSplit, uiDialog, uiSheet bool
+	uiChanged                  chan struct{}
+	// sheetClosed: when the UI last reported its sheet closed. uiSurface:
+	// a panel or menu of the shell holds the keyboard. modalCh is closed
+	// when something of the shell opens (typing runs stop).
+	sheetClosed time.Time
+	uiSurface   bool
+	modalCh     chan struct{}
+	// inputRuns counts input steps running now (recentInput); inputHold
+	// holds agent input back until then (InputHold), for inputHoldWhy.
+	inputRuns    int
+	inputHold    time.Time
+	inputHoldWhy string
+	// focusID is the focused window Refresh last saw; focusCh is closed
+	// when it changes (a typing run is cut then).
+	focusID string
+	focusCh chan struct{}
 	// voice is the push-to-talk state shown by the UI.
 	voice        VoiceState
 	voicePress   time.Time
@@ -228,6 +267,10 @@ type Core struct {
 	update updateState
 	// sapp is the Settings program (settingsapp.go).
 	sapp *settingsApp
+	// planRun is the plan running now (plan.go).
+	planRun *planRunning
+	// launchWith replaces the user manager's launch in tests (the unit).
+	launchWith func(ctx context.Context, id string, argv []string) (string, error)
 }
 
 // placement is a window the shell maximized or snapped.
@@ -338,8 +381,12 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 	c.mu.Lock()
 	reframe := c.markPlaced(d.Windows)
 	changed := !reflect.DeepEqual(c.desktop, d)
+	hold := c.noteFocus(d.Windows)
 	c.desktop = d
 	c.mu.Unlock()
+	if hold != "" {
+		c.holdInput(hold)
+	}
 	// A maximized window the person dragged or resized out of its place
 	// gets its title bar and frame back.
 	if f, ok := c.Comp.(compositor.Framer); ok {
@@ -661,8 +708,16 @@ func (c *Core) plan(ctx context.Context, calls []Call, m Meta) (*Proposal, error
 	}
 	p := c.planner(ctx)
 	p.meta = m
+	if agentOrigin(m.Origin) {
+		// An agent's launch waits for its window (and keeps it where the
+		// person is): app.launch.
+		p.launchWait = launchWindowWait / 2
+	}
 	pr := &Proposal{Calls: calls, base: p.settings.Clone()}
 	for _, call := range calls {
+		if call.Action == "app.launch" && p.launchWait > 0 {
+			pr.slow = true
+		}
 		def, ok := ActionByName(call.Action)
 		if !ok {
 			return nil, fmt.Errorf("unknown action %q", call.Action)
@@ -704,6 +759,7 @@ func (c *Core) plan(ctx context.Context, calls []Call, m Meta) (*Proposal, error
 			return nil, fmt.Errorf("%s: %w", def.Name, err)
 		}
 		pr.Steps = append(pr.Steps, st.Summary)
+		pr.StepInfo = append(pr.StepInfo, StepInfo{Quote: st.Quote, Detail: st.Detail, Destructive: st.Destructive})
 		if st.Preview != nil {
 			pr.Previews = append(pr.Previews, st.Preview)
 		}
@@ -742,16 +798,28 @@ type Meta struct {
 	Domain string
 	// Client is the name the client gave itself in hello (a label only).
 	Client string
+	// conn ends with the requesting connection (a plan stops then).
+	conn context.Context
 }
+
+// agentOrigin reports a request of an agent connection (MCP, IPC).
+func agentOrigin(origin string) bool { return origin == "mcp" || origin == "ipc" }
 
 // Propose stores a proposal for the person to confirm in the shell UI.
 func (c *Core) Propose(ctx context.Context, m Meta, calls []Call) (*Proposal, error) {
-	origin, actor, request := m.Origin, m.Actor, m.Request
 	pr, err := c.plan(ctx, calls, m)
 	if err != nil {
-		_, _ = c.Audit.Append(actProposal, "refuse", actor, "invalid request: "+err.Error(), map[string]any{"calls": calls, "request": request, "domain": m.Domain})
+		_, _ = c.Audit.Append(actProposal, "refuse", m.Actor, "invalid request: "+err.Error(), map[string]any{"calls": calls, "request": m.Request, "domain": m.Domain})
 		return nil, err
 	}
+	return c.store(ctx, m, pr)
+}
+
+// store gives a planned proposal its identity, records it and puts it
+// before the person (or the approval gate).
+func (c *Core) store(ctx context.Context, m Meta, pr *Proposal) (*Proposal, error) {
+	origin, actor, request := m.Origin, m.Actor, m.Request
+	calls := pr.Calls
 	pr.ID, pr.Origin, pr.Actor, pr.Request = newID(), origin, actor, request
 	pr.From, pr.FromKind = c.requester(m)
 	pr.Explain, pr.Backend, pr.meta = m.Explain, m.Backend, m
@@ -769,7 +837,11 @@ func (c *Core) Propose(ctx context.Context, m Meta, calls []Call) (*Proposal, er
 	}
 	pr.GateMode = c.gateMode(gatePath(calls))
 	c.mu.Unlock()
-	_, _ = c.Audit.Append(actProposal, "request", actor, pr.summary(), map[string]any{"proposal": pr.ID, "origin": origin, "calls": calls, "diff": pr.Diff, "request": request, "pid": m.PID, "domain": m.Domain, "previews": pr.Previews, "gate_mode": pr.GateMode})
+	data := map[string]any{"proposal": pr.ID, "origin": origin, "calls": calls, "diff": pr.Diff, "request": request, "pid": m.PID, "domain": m.Domain, "previews": pr.Previews, "gate_mode": pr.GateMode}
+	if pr.Plan {
+		data["plan"], data["plan_hash"], data["steps"] = true, pr.PlanHash, pr.Steps
+	}
+	_, _ = c.Audit.Append(actProposal, "request", actor, pr.summary(), data)
 	var gateErr error
 	if pr.GateMode == gateEnforce {
 		// The gate decides: a rule may allow or refuse it at once; else the
@@ -777,6 +849,11 @@ func (c *Core) Propose(ctx context.Context, m Meta, calls []Call) (*Proposal, er
 		gateErr = c.gateSubmit(pr)
 	}
 	c.Broadcast("proposal", pr.public())
+	if !personOrigin(origin) {
+		// The sheet opens over whatever an agent types into: a piece
+		// being typed stops (and input waits while it is pending).
+		c.modalOpened()
+	}
 	switch {
 	case gateErr != nil:
 		c.finish(pr, StatusRefused, "gate", gateErr.Error())
@@ -800,19 +877,24 @@ func (pr *Proposal) summary() string {
 	if len(pr.Steps) == 1 {
 		return pr.Steps[0]
 	}
+	if pr.Plan {
+		return fmt.Sprintf("a plan of %d steps: %s (+%d more)", len(pr.Steps), pr.Steps[0], len(pr.Steps)-1)
+	}
 	return fmt.Sprintf("%s (+%d more)", pr.Steps[0], len(pr.Steps)-1)
 }
 
 // public returns a copy safe to send.
 func (pr *Proposal) public() Proposal {
 	cp := *pr
-	cp.runs, cp.next, cp.done, cp.ends = nil, nil, nil, nil
+	cp.runs, cp.next, cp.done, cp.ends, cp.plan, cp.conn = nil, nil, nil, nil, nil, nil
 	return cp
 }
 
 func (c *Core) finish(pr *Proposal, status, by, msg string) bool {
 	c.mu.Lock()
-	if pr.Status != StatusPending {
+	// A pending proposal ends any way; a running one only by its result
+	// (it does not expire while it runs).
+	if pr.Status != StatusPending && !(pr.Status == StatusRunning && status != StatusExpired) {
 		c.mu.Unlock()
 		return false
 	}
@@ -838,7 +920,11 @@ func (c *Core) finish(pr *Proposal, status, by, msg string) bool {
 		}
 	}
 	typ := map[string]string{StatusDeclined: "decline", StatusExpired: "expire", StatusStale: "refuse", StatusFailed: "fail", StatusApplied: "apply"}[status]
-	_, _ = c.Audit.Append(actProposal, typ, by, pr.summary(), map[string]any{"proposal": pr.ID, "origin": pr.Origin, "actor": pr.Actor, "error": msg})
+	data := map[string]any{"proposal": pr.ID, "origin": pr.Origin, "actor": pr.Actor, "error": msg}
+	if pr.Plan {
+		data["plan_hash"] = pr.PlanHash
+	}
+	_, _ = c.Audit.Append(actProposal, typ, by, pr.summary(), data)
 	c.Broadcast("proposal", pr.public())
 	return true
 }
@@ -876,11 +962,27 @@ func (c *Core) Decide(ctx context.Context, id string, approve bool, by string) (
 // parameters (the text of an e-mail draft): the action is planned again
 // with them, the new preview is recorded, and that is what runs.
 func (c *Core) DecideEdited(ctx context.Context, id string, approve bool, by string, edits map[string]any) (Proposal, error) {
+	return c.decide(ctx, id, approve, by, edits, "")
+}
+
+// DecidePlan is Decide for the shell UI's sheet, with the hash of the
+// plan it showed: a plan is approved only with its own hash.
+func (c *Core) DecidePlan(ctx context.Context, id string, approve bool, by string, edits map[string]any, hash string) (Proposal, error) {
+	return c.decide(ctx, id, approve, by, edits, hash)
+}
+
+func (c *Core) decide(ctx context.Context, id string, approve bool, by string, edits map[string]any, hash string) (Proposal, error) {
 	c.mu.Lock()
 	pr, ok := c.proposals[id]
 	c.mu.Unlock()
 	if !ok {
 		return Proposal{}, fmt.Errorf("no proposal %s", id)
+	}
+	if approve && pr.Plan && hash != pr.PlanHash {
+		// What the person approved is not this plan (another version, or
+		// a decision that did not say which).
+		_, _ = c.Audit.Append(actProposal, "refuse", by, "plan approval refused: it names another plan", map[string]any{"proposal": pr.ID, "actor": pr.Actor, "plan_hash": pr.PlanHash, "approved_hash": hash})
+		return pr.public(), errors.New("this approval is for another version of the plan; look at it again")
 	}
 	if pr.GateMode == gateEnforce {
 		return pr.public(), errGateDecides
@@ -928,8 +1030,34 @@ func (c *Core) execute(ctx context.Context, pr *Proposal, by string) (Proposal, 
 		c.finish(pr, StatusStale, by, "the theme changed since this was proposed; ask again")
 		return pr.public(), errors.New(pr.Error)
 	}
-	res, err := c.run(ctx, pr.runs, pr.next)
+	if pr.slow {
+		// Off the sheet now: the decision is made, the steps may take a
+		// while (a launch waits for its window).
+		c.mu.Lock()
+		running := pr.Status == StatusPending
+		if running {
+			pr.Status = StatusRunning
+		}
+		c.mu.Unlock()
+		if !running {
+			return pr.public(), fmt.Errorf("proposal %s is %s", pr.ID, pr.Status)
+		}
+		c.Broadcast("proposal", pr.public())
+	}
+	var res []any
+	var err error
+	if pr.plan != nil {
+		var results []PlanStepResult
+		results, err = c.runPlan(ctx, pr)
+		c.mu.Lock()
+		pr.PlanResults = results
+		c.mu.Unlock()
+	} else {
+		res, err = c.run(ctx, pr.runs, pr.next)
+	}
+	c.mu.Lock()
 	pr.Result = res
+	c.mu.Unlock()
 	if err != nil {
 		c.finish(pr, StatusFailed, by, err.Error())
 		return pr.public(), err
@@ -1139,6 +1267,7 @@ func (c *Core) Choose(ctx context.Context, actor, title, body string, opts []Opt
 		c.Broadcast("choice-done", map[string]any{"id": id})
 	}()
 	c.Broadcast("choose", map[string]any{"id": id, "title": title, "body": body, "options": opts, "actor": actor})
+	c.modalOpened()
 	select {
 	case v := <-ch:
 		typ := "confirm"

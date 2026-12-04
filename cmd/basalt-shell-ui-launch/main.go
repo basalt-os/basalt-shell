@@ -46,7 +46,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "basalt-shell-ui-launch: single instance check:", err)
 	}
 	argv := []string{qs, "-p", qml}
-	if err := syscall.Exec(qs, argv, append(uilaunch.Clean(os.Environ()), uilaunch.WatchEnv(dev))); err != nil {
+	if err := syscall.Exec(qs, argv, append(uilaunch.Clean(os.Environ()), uilaunch.WatchEnv(dev), uilaunch.NoDiskCache)); err != nil {
 		fmt.Fprintln(os.Stderr, "basalt-shell-ui-launch:", err)
 		os.Exit(1)
 	}

@@ -33,7 +33,9 @@ WlSessionLockSurface {
     // The session's language for the clock and the date.
     readonly property var loc: Bus.ready && Bus.uiLang !== "" ? Qt.locale(Bus.uiLang.replace("-", "_")) : Qt.locale()
 
-    readonly property string wallSize: surf.width > 2000 ? "3840x2160" : "1920x1080"
+    // By the display's own pixels (a 4K panel at scale 2 gets the 4K file).
+    readonly property real dpr: surf.screen && surf.screen.devicePixelRatio > 0 ? surf.screen.devicePixelRatio : 1
+    readonly property string wallSize: surf.width * surf.dpr > 2000 ? "3840x2160" : "1920x1080"
 
     function focusKeys() {
         if (surf.cardHere) card.focusField(); else relay.forceActiveFocus();

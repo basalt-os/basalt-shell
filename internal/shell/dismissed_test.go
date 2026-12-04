@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/assistant"
 )
@@ -59,5 +60,27 @@ func TestReportID(t *testing.T) {
 		if reportID(id) != want {
 			t.Errorf("reportID(%q) = %v", id, !want)
 		}
+	}
+}
+
+// A proposal the assistant has not seen again for days may no longer
+// apply: marked stale (not counted as waiting); reports never are.
+func TestAssistantStale(t *testing.T) {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	ps := markStale([]assistant.Proposal{
+		{ID: "a", LastSeen: now.Add(-time.Hour)},
+		{ID: "b", LastSeen: now.Add(-4 * 24 * time.Hour)},
+		{ID: "c", Created: now.Add(-5 * 24 * time.Hour)},
+		{ID: "d", ReportOnly: true, LastSeen: now.Add(-9 * 24 * time.Hour)},
+		{ID: "e"},
+	}, now)
+	got := ""
+	for _, p := range ps {
+		if p.Stale {
+			got += p.ID
+		}
+	}
+	if got != "bc" {
+		t.Fatalf("stale %q", got)
 	}
 }

@@ -43,6 +43,10 @@ type Window struct {
 	// restores it), "maximized", "left" or "right" (snapped halves) or
 	// "grid" (on cells of the window grid).
 	State string `json:"state,omitempty"`
+	// Shown is how the shell names the window on a confirmation sheet when
+	// it was fixed earlier (a plan's steps keep the words the person
+	// approved); set by the daemon, never by a compositor.
+	Shown string `json:"-"`
 	// Decoration is who draws the title bar: "client" (the app's own
 	// headerbar), "server" (the compositor's themed title bar) or "".
 	Decoration string `json:"decoration,omitempty"`

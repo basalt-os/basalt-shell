@@ -76,11 +76,11 @@ func TestPowerMenuAndAgents(t *testing.T) {
 		t.Fatal(err)
 	}
 	locked := false
-	for _, call := range fk.Calls {
+	for _, call := range fk.CallLog() {
 		locked = locked || strings.Contains(call, "basalt-lock")
 	}
 	if !locked {
-		t.Errorf("lock: compositor calls %v", fk.Calls)
+		t.Errorf("lock: compositor calls %v", fk.CallLog())
 	}
 	for _, origin := range []string{"agent", "mcp", "ipc"} {
 		_, err := c.Propose(ctx, Meta{Origin: origin, Actor: origin}, []Call{{Action: "session.power", Args: map[string]any{"op": "poweroff"}}})

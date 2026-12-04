@@ -70,7 +70,7 @@ func main() {
 			}
 		}
 	}
-	env := append(uilaunch.Clean(os.Environ()), uilaunch.WatchEnv(dev), "BASALT_APP=settings")
+	env := append(uilaunch.Clean(os.Environ()), uilaunch.WatchEnv(dev), uilaunch.NoDiskCache, "BASALT_APP=settings")
 	if page != "" {
 		env = append(env, "BASALT_SETTINGS_PAGE="+page)
 	}

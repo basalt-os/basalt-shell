@@ -34,9 +34,9 @@ func TestWindowSetState(t *testing.T) {
 
 	exec("maximized")
 	if s := stateOf(); s != "maximized" {
-		t.Fatalf("state after maximize: %q (calls %v)", s, fk.Calls)
+		t.Fatalf("state after maximize: %q (calls %v)", s, fk.CallLog())
 	}
-	last := fk.Calls[len(fk.Calls)-2]
+	last := fk.CallLog()[len(fk.CallLog())-2]
 	// 1920x1080, the attached panel 40 at the top: the whole work area,
 	// no gaps at the edges (basalt theme).
 	if last != "move 1 0 40 1920 1040" {
@@ -47,19 +47,19 @@ func TestWindowSetState(t *testing.T) {
 		t.Fatalf("state after snap: %q", s)
 	}
 	// Halves: the gap (6) only between them, none at the edges.
-	if last := fk.Calls[len(fk.Calls)-2]; last != "move 1 0 40 957 1040" {
+	if last := fk.CallLog()[len(fk.CallLog())-2]; last != "move 1 0 40 957 1040" {
 		t.Errorf("snap left placed %q", last)
 	}
 	exec("right")
-	if last := fk.Calls[len(fk.Calls)-2]; last != "move 1 963 40 957 1040" {
+	if last := fk.CallLog()[len(fk.CallLog())-2]; last != "move 1 963 40 957 1040" {
 		t.Errorf("snap right placed %q", last)
 	}
 	exec("normal")
 	if s := stateOf(); s != "" {
 		t.Fatalf("state after restore: %q", s)
 	}
-	if !strings.Contains(strings.Join(fk.Calls, ","), "move 1 100 100 800 500") {
-		t.Errorf("restore did not return to the first geometry: %v", fk.Calls)
+	if !strings.Contains(strings.Join(fk.CallLog(), ","), "move 1 100 100 800 500") {
+		t.Errorf("restore did not return to the first geometry: %v", fk.CallLog())
 	}
 
 	exec("minimized")
@@ -101,22 +101,22 @@ func TestMaximizeUnframes(t *testing.T) {
 		}
 		c.Refresh(ctx)
 	}
-	calls := func() string { return strings.Join(fk.Calls, ",") }
+	calls := func() string { return strings.Join(fk.CallLog(), ",") }
 
 	exec("foot", "maximized")
 	if !strings.Contains(calls(), "frame 1 false,move 1 0 40 1920 1040") {
-		t.Fatalf("maximize did not take the frame first: %v", fk.Calls)
+		t.Fatalf("maximize did not take the frame first: %v", fk.CallLog())
 	}
 	exec("foot", "normal")
 	if !strings.Contains(calls(), "frame 1 true,move 1 100 100 800 500") {
-		t.Fatalf("restore did not give the frame back first: %v", fk.Calls)
+		t.Fatalf("restore did not give the frame back first: %v", fk.CallLog())
 	}
 
 	// Maximized, then snapped: the frame comes back for the half.
 	exec("foot", "maximized")
 	exec("foot", "left")
 	if n := strings.Count(calls(), "frame 1 true"); n != 2 {
-		t.Fatalf("snap after maximize: frame restored %d times: %v", n, fk.Calls)
+		t.Fatalf("snap after maximize: frame restored %d times: %v", n, fk.CallLog())
 	}
 
 	// Dragged out of its maximized place: the frame comes back.
@@ -129,13 +129,13 @@ func TestMaximizeUnframes(t *testing.T) {
 	c.mu.Unlock()
 	c.Refresh(ctx)
 	if n := strings.Count(calls(), "frame 1 true"); n != 3 {
-		t.Fatalf("drag out: frame restored %d times: %v", n, fk.Calls)
+		t.Fatalf("drag out: frame restored %d times: %v", n, fk.CallLog())
 	}
 
 	// Client-side decorations are left alone.
 	exec("org.gnome.TextEditor", "maximized")
 	if strings.Contains(calls(), "frame 2") {
-		t.Fatalf("a CSD window was reframed: %v", fk.Calls)
+		t.Fatalf("a CSD window was reframed: %v", fk.CallLog())
 	}
 }
 
@@ -174,7 +174,7 @@ func TestMaximizeOnGappedWorkspace(t *testing.T) {
 		if _, err := c.Execute(ctx, "ui", []Call{{Action: "window.set_state", Args: map[string]any{"window": "foot", "state": "maximized"}}}); err != nil {
 			t.Fatal(err)
 		}
-		if last := fk.Calls[len(fk.Calls)-2]; last != "move 1 0 40 1920 1040" {
+		if last := fk.CallLog()[len(fk.CallLog())-2]; last != "move 1 0 40 1920 1040" {
 			t.Errorf("workspace %v: maximize placed %q", ws, last)
 		}
 	}

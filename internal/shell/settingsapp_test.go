@@ -149,6 +149,7 @@ func TestSettingsConfirmRelay(t *testing.T) {
 	c, _, dir := newCore(t)
 	ui, cancel := c.Subscribe()
 	defer cancel()
+	c.setSettingsPID(4321)
 	c.noteSettingsGate("g-1", "Download the model base")
 	run := func(approve bool) map[string]any {
 		done := make(chan map[string]any, 1)

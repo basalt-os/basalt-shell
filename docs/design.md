@@ -94,10 +94,11 @@ passes its limit.
 
 | Op | Who | What |
 |---|---|---|
-| `state`, `desktop`, `theme`, `apps`, `actions`, `activity`, `pending`, `proposal` | any | read; an agent reads `activity` through its view (its own records in full, the rest coarse and name free, no hashes) and the proposals of others as id, origin and status only ([selinux.md](selinux.md), "Who reads the activity log") |
+| `state`, `desktop`, `theme`, `apps`, `actions`, `activity`, `pending`, `proposal` | any | read (`activity`: `n` or `limit` records, the most recent ones, counted after the agent view; `newest_first`; the shell UI's `state` also carries the confirmations Settings waits for and the shortcut recorder, so a UI that restarts shows them again); an agent reads `activity` through its view (its own records in full, the rest coarse and name free, no hashes) and the proposals of others as id, origin and status only ([selinux.md](selinux.md), "Who reads the activity log") |
 | `propose` (optionally `wait`), `wait` | any | ask for typed actions; they run only after the person confirms |
+| `plan` (optionally `wait`) | agents | several typed actions confirmed once, run in order (Plans, below) |
 | `execute` | ui | run actions the person started in the UI (a click, a slider) |
-| `decide` | ui | confirm or decline a proposal |
+| `decide` | ui | confirm or decline a proposal (a plan with `plan_hash`, the hash of the plan the sheet showed) |
 | `ask` | ui | command bar request (understand, then propose) |
 | `theme.save_as`, `reload` | ui | save the current look as a user theme, reload theme files |
 | `choose` | any | ask the person to pick one of fixed options (the screen-share output chooser); waits for the answer |
@@ -105,15 +106,15 @@ passes its limit.
 | `assistant.pending` | any | the system assistant's proposals (agents: id, kind, status, never the report) |
 | `assistant.show` | ui | one system assistant report in full |
 | `assistant.apply`, `assistant.ignore` | ui | the system assistant's own confirmation flow |
-| `drivers.state` | any | Additional drivers: the report basalt-drivers-refresh.service writes, read with `basalt drivers --json --cached` (GPUs, the driver that fits, its state, the NVIDIA license text, the `page` block), plus `mok_attempt` (what became of a key enrollment asked for here), or `{"coming_soon": true}` with an assistant older than `basalt drivers` |
+| `drivers.state` | any (agents: GPU vendor, class and support, the recommendation, the driver's state, Secure Boot; no PCI ids, names or license text) | Additional drivers: the report basalt-drivers-refresh.service writes, read with `basalt drivers --json --cached` (GPUs, the driver that fits, its state, the NVIDIA license text, the `page` block), plus `mok_attempt` (what became of a key enrollment asked for here), or `{"coming_soon": true}` with an assistant older than `basalt drivers` |
 | `drivers.progress` | any | the step of a driver change being applied (`basalt drivers progress --json`) |
 | `drivers.propose`, `drivers.remove`, `drivers.rollback` | ui | store the assistant's driver.install proposal (with `license`, the SHA-256 of the license text the person accepted; refused without it), driver.remove, or the rollback to the snapshot taken before the install, for the confirmation step |
 | `drivers.mok` | ui | store the assistant's mok.enroll proposal (the Basalt kernel module CA) and return its one-time password, which is never logged or stored |
-| `updates.state`, `channels.state` | any | Updates and channels: the assistant's `basalt updates --json` and `basalt channels --json`, or `{"coming_soon": true}` with an assistant older than them |
+| `updates.state`, `channels.state` | any (agents: the counts, sizes, times and states; Basalt's own channels; not the packages, the history or the person's sources) | Updates and channels: the assistant's `basalt updates --json` and `basalt channels --json`, or `{"coming_soon": true}` with an assistant older than them |
 | `updates.check` | ui | update.check: the assistant's unit basalt-updates-check.service refreshes the package lists and the report (nothing is installed) |
 | `updates.restart` | ui | the restart into a staged offline update, when the power menu's countdown ends: the assistant's unit basalt-offline-reboot.service |
 | `updates.propose`, `updates.rollback`, `channels.propose` | ui | store the assistant's update.install, update.rollback, repo.enable, repo.disable, source.add or source.remove proposal for the confirmation step |
-| `keyboard.state`, `keyboard.layouts`, `keyboard.indicator` | any | Settings, Keyboard: the person's settings, the system's keyboard, the layouts in use; every layout and variant of the XKB registry for the picker; the panel's indicator (labels, the active one) |
+| `keyboard.state`, `keyboard.layouts`, `keyboard.indicator` | any (agents: how many layouts and which one is active, not the layouts) | Settings, Keyboard: the person's settings, the system's keyboard, the layouts in use; every layout and variant of the XKB registry for the picker; the panel's indicator (labels, the active one) |
 | `keyboard.set`, `keyboard.switch` | ui | save and apply the person's keyboard (checked against the XKB registry); switch to the next layout or to one |
 | `keyboard.system` | ui | store the assistant's keyboard.system proposal (the login screen, the console, new accounts) for the confirmation step |
 | `network.status` | any | the coarse network status: online or not, over what kind of link, NetworkManager's connectivity check, whether a VPN is up, whether Wi-Fi is on (no names, networks or addresses) |
@@ -130,8 +131,8 @@ passes its limit.
 | `toplevels` | any | the windows (with their foreign-toplevel identifiers) |
 | `capture` | agent | a screenshot for this agent: confirmed by the person, or inside its control session |
 | `input` | agent | one synthetic input step (type, key, move, click, scroll), only inside the agent's control session |
-| `control`, `control.stop` | any | the control session (another agent's without its reason); anyone may stop it |
-| `ui.state` | ui | the UI tells whether it shows a modal dialog |
+| `control`, `control.stop` | any | the control session (another agent's without its reason); anyone may stop it, and a running plan with it |
+| `ui.state` | ui | the UI tells whether it shows a modal dialog: its confirmation sheet (`sheet`) apart from its other dialogs (`dialog`), and whether one of its panels or menus holds the keyboard (`surface`) |
 | `audit.verify` | any | check the activity log's chain |
 
 Roles. Every connection starts as `agent`. The `ui` role is granted only
@@ -151,14 +152,14 @@ and runs only through the daemon:
 
 | Action | Parameters |
 |---|---|
-| `window.focus`, `window.close` | window (id, app id, title fragment or "focused") |
+| `window.focus`, `window.close` | window (id, app id, the desktop id the app was launched with, title fragment or "focused"; several matches are an error for an agent, which lists them) |
 | `window.move` | window, x, y, width, height (floats the window) |
 | `window.set_floating` | window, floating |
 | `window.set_state` | window, state: normal, minimized, maximized, left, right (the shell remembers the size to restore) |
 | `window.to_workspace` | window, workspace |
-| `windows.arrange` | layout: grid, columns, rows, cascade, center, tile, float; workspace |
+| `windows.arrange` | layout: grid, columns, rows, cascade, center, tile, float; workspace; windows (the ids to arrange, default every window of the workspace) |
 | `workspace.switch` | workspace |
-| `app.launch` | app (installed desktop entry only; no free-form command) |
+| `app.launch` | app (installed desktop entry only; no free-form command), workspace (default: the focused one when asked) |
 | `theme.set_tokens` | tokens {key: value}, mode |
 | `theme.switch` | theme, mode (light, dark, toggle), reset |
 | `theme.reset` | tokens (default: all) |
@@ -176,10 +177,22 @@ refused. `session.power` may also be run by the shell UI's power menu,
 after its own confirmation.
 
 Read tools for MCP: `desktop_state`, `toplevels_list`, `theme_get`,
-`apps_list`, `activity_recent`, `proposal_status`, `agent_control_status`,
-`network_status`, `pointer_status`, `bluetooth_status`.
-Write tools are the actions above, named with underscores (`window_move`,
-`theme_set_tokens` and so on), and the last-resort tools below.
+`apps_list`, `activity_recent` (newest first, `limit`),
+`proposal_status`, `agent_control_status`, `network_status`,
+`pointer_status`, `bluetooth_status`. Write tools are the actions above,
+named with underscores (`window_move`, `theme_set_tokens` and so on),
+`desktop_plan` (Plans, below) and the last-resort tools below.
+
+An agent's `app.launch` waits, up to 5 seconds, for the new window: it
+gives the window's id back (the next request can name it) and keeps the
+window on the workspace the person was on when the agent asked, or on
+the one the agent named. sway places a new window on the focused
+workspace when it maps and niri on the active workspace of the focused
+output; neither lets a program started outside the compositor's own
+exec choose, so when the focus went elsewhere meanwhile (another
+output, a sheet that took the keyboard) the shell moves the window
+there and focuses it once it maps. The confirmation sheet closes while
+the launch waits (the proposal shows as running).
 
 ## Agents' last resort: screen and input
 
@@ -202,8 +215,24 @@ person has a confirmation, a choice or an authentication dialog open, and
 while a terminal, a window of the shell itself (Settings) or a system tool (settings, firewall, disks, packages,
 password managers) has the keyboard focus or lies under the pointer
 target; when the focused window cannot be identified, input is refused
-too. Text is typed line by line, with the focus checked again before
-each line. The keys the compositor binds to the person's own tools (the
+too. Text is typed in pieces of at most 16 characters, line breaks and
+tabs on their own, with the target checked again before each piece; a
+change of the focused window the compositor reports while a piece is
+typed cuts it, so does a sheet, a choice or a dialog of the shell that
+opens meanwhile (its buttons never get the rest of the piece), and a run
+counts as recent input for its whole length. Control characters in the
+text (escape, backspace, delete) are refused: keys go through
+`input_key`. While a panel, popover or menu of the shell holds the
+keyboard (the launcher, the command bar, quick settings, the
+notification center, the panel or the dock in keyboard mode, the
+screenshot tool), input is refused: the compositor still reports the
+app window as focused then, so the shell UI tells the daemon
+(`ui.state`, `surface`).
+Input waits 2 s after Settings opens, after a dialog of the shell
+opens and after a window of the shell, a terminal or a system tool
+maps, so keys meant for an app never drive what just took the
+keyboard. The first key of a new session waits, up to 1.5 s, for the
+sheet that granted it to close. The keys the compositor binds to the person's own tools (the
 microphone, the command bar, the dictation, the power menu, the lock
 screen, the screenshot tool) are refused as input, and the shell UI's
 own actions are refused for 1.5 s after agent input
@@ -285,6 +314,122 @@ it is installed, the daemon asks the gate which approval paths it decides
   version (observed only).
 - without a gate, nothing changes.
 
+## Plans
+
+Several typed actions an agent asks for at once, confirmed once
+(`plan`, the MCP tool `desktop_plan`): opening a browser and placing it
+on the window grid, or nine terminals arranged on the second display,
+is one request and one decision instead of one per step.
+
+What a plan may hold:
+
+- only actions an agent could propose one by one: windows (`window.*`,
+  `windows.arrange`), workspaces, `app.launch`, `notification.show`,
+  `settings.open`. Never input, a screenshot, a control session, a theme
+  change (those keep their own sheet and token diff), a shell surface
+  (the command bar, the launcher) or anything planned only from the
+  person's words;
+- `window.focus` only as the last step, and only for a window the plan
+  itself launched (the sheet says "Focus the new X window of step N");
+- no step that changes nothing (a window floated that already floats, a
+  workspace shown that is already shown): it is refused when the plan is
+  made;
+- no terminal or system tool as `app.launch` (the apps an agent's input is
+  refused into): a plan would put one under the person's keyboard;
+- at most 20 steps (they fit a 1080-line screen without scrolling); a
+  confirmed plan runs for at most 90 seconds, and its launches wait for
+  their windows 30 seconds in all;
+- no critical notification; an agent's texts (a notification's summary
+  and body, window and workspace references) are refused when they hold
+  control characters, line breaks, invisible or blank characters (every
+  default-ignorable code point, fillers such as U+3164 or U+2800, spaces
+  other than the ordinary and the no-break one), a variation selector or
+  a zero-width joiner out of place (they stay between letters and inside
+  emoji), or more than two combining marks on one letter; a quoted text
+  may not start like a step number in any script ("7.", "７.", "⑦."). A
+  single request's pasted carriage returns and tabs become line breaks
+  and spaces.
+
+What the sheet shows is what runs:
+
+- each step is planned against the desktop as the earlier steps leave
+  it (a launch adds its window, a switch moves the focus, a window sent
+  to another workspace is there), and every value that would otherwise be
+  read when it runs is written into the step: the window's id (from a
+  title, an app id, a desktop id or "focused"), the workspace by its
+  stable id (a number or name the agent gives is the workspace it saw when
+  it asked; the words show its number at that point of the plan, as niri
+  numbers workspaces again when one empties; one that is gone by then is
+  refused), an arrangement or a launch without a workspace: the focused one
+  at that point of the plan, the windows an arrangement places (named on
+  the sheet by app, three and "and N more"), the app's exact desktop
+  entry (a name that matches several apps is refused), the size of a
+  move, the notification's urgency, the page. A later step names the
+  window an earlier launch opened as `$N` (N counts the steps from 1):
+  `[{"action":"app.launch","args":{"app":"org.gnome.TextEditor"}},
+  {"action":"window.set_state","args":{"window":"$1","state":"grid",
+  "cells":"0,0"}}]`; the sheet says "the new Text Editor window of step
+  1" and where on the grid it goes;
+- when it runs, each step is planned again from exactly those values:
+  windows by id only (a window that is gone fails the step, nothing else
+  is picked), the launch's desktop entry and program unchanged, and the
+  words must be the ones approved (windows keep the labels the sheet
+  showed), else the step fails. `$N` is the window of the launched
+  process (the systemd unit the launch runs in, from the process id the
+  compositor reports); only when none appears in 3 seconds is a single
+  window of the same app that did not exist before the launch taken (an
+  app that hands a launch to its running instance), the step's result
+  says so (`by_app`), and a plan does not close such a window (it may be
+  one the person opened meanwhile); several are refused. A launch whose
+  window never appears fails the plan. A launched window that takes the
+  keyboard when it maps (sway and niri focus a new window on the focused
+  workspace, and neither lets a program started outside their own exec
+  map without it) gives it back to the window that had it, unless the
+  plan's last step focuses it;
+- a launch's words name the exact desktop id first, then the entry's name
+  (cleaned and cut), and say "from your home folder" for an entry there
+  (any program of the person's can write one);
+- the steps are shown one per line, numbered, with the shell's words; an
+  agent's text is shown apart, quoted, on a line of its own, a
+  notification's body cut with a count of what is not shown; a step that
+  closes a window is marked. Window titles and app names are cleaned of
+  such characters and cut;
+- when the steps do not all fit, the list has a scroll bar, scrolls with
+  the keyboard (Up, Down, Page Up, Page Down, Home, End) and says how
+  many steps are below (counted from where the rows are), and Confirm
+  takes no input until the list has been shown to its end. That is
+  decided for each request anew, only once its own list was laid out
+  (the rows are built again for every request) and from the scroll
+  position then; `shell/tests/qml` checks it under Quickshell, offscreen
+  (`make test-qml`);
+- the approval is bound to the plan's hash, which covers every pinned
+  value, every word shown (steps, quoted texts) and each launch's
+  program: `decide` carries the hash of the plan the sheet showed and the
+  daemon compares it with the one it stored. Where the approval gate
+  decides, the hash is a line of the request's preview, which the claim
+  must match; a plan is approved only by the person ("Approve and
+  remember" is not offered, and a remembered rule that would allow one
+  makes the daemon refuse it).
+
+While it runs:
+
+- a banner on every screen says which agent's plan runs and at which
+  step, with a Stop button; Super+Shift+Escape (`control.stop`) stops it
+  too;
+- it stops when the screen locks (no step ever runs while it is locked;
+  it does not resume afterwards) and when the agent's connection ends (a
+  plan still waiting is withdrawn then);
+- each step counts as agent input: the shell UI's own actions (the
+  command bar, a launch, the dock, push to talk) are refused for 1.5 s
+  after it, as after an agent's keys;
+- the steps run in order and stop at the first failure; the agent gets a
+  result per step (done, failed with the reason, skipped). The activity
+  log records the plan with its steps and hash, each step's result and a
+  stop (kind `plan.step`).
+
+The rules of every proposal apply as well: no confirmation within 1.5 s
+of synthetic input, expiry after 5 minutes.
+
 ## Audit log
 
 `$XDG_STATE_HOME/basalt-shell/audit.jsonl`: one JSON record per line with
@@ -332,6 +477,12 @@ The result is a proposal shown with its diff; nothing runs until Apply.
 ## System assistant bridge
 
 The `basalt` assistant (basalt-os repository) keeps its state root-only.
+A pending proposal the assistant has not seen again for three days may
+no longer apply (the person fixed it by hand): the Activity list shows
+its age and "it may no longer apply", and the panel does not count it
+as waiting. The assistant itself closes the proposals it can check
+again (a unit running again, a disk with room again, a transaction that
+finished).
 The shell reads it through `/usr/libexec/basalt-shell/assistant-read`, run
 with pkexec: it accepts only read commands (status, why UNIT, fix
 selinux, disk, snapshots, pending, show ID, audit N). A polkit rule lets
@@ -1627,9 +1778,19 @@ the code the assistant gives for it. The shell UI then applies it exactly
 as it did before (polkit's password, or its decision at the gate as the
 desktop decider) and answers `settings.confirmed` with the result, which
 the daemon hands back to the page. The daemon accepts gate requests only
-when it made them for this Settings program's own model downloads. While
-Settings records a key shortcut, the shell's key bindings tell it the key
-through the daemon (`settings.relay`, `ui.relay`).
+when it made them for this Settings program's own model downloads. A
+confirmation waiting on the sheet counts as an open dialog (agent input
+waits), a shell UI that restarts gets it again in its `state`, and it is
+withdrawn at once when Settings closes (the wait follows Settings'
+connection). A change the person confirmed and the shell UI is applying
+is not withdrawn: the log says Settings closed while it was being
+applied, and records its result when it ends. While Settings records a key shortcut, the shell's key
+bindings tell it the key through the daemon (`settings.relay`,
+`ui.relay`); a restarted shell UI learns that from its `state` too.
+
+Records of what Settings prepares or changes (the system changes it
+stores for the assistant, a theme saved, a model removed) name it as
+the actor (`settings`), not the shell UI.
 
 | Op | Who | What |
 |---|---|---|

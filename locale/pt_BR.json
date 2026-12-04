@@ -66,6 +66,10 @@
   "falta %1 min",
   "faltam %1 min"
  ],
+ "%1 more step below: scroll to see it before you confirm": [
+  "Mais %1 passo abaixo: role para vê-lo antes de confirmar",
+  "Mais %1 passos abaixo: role para vê-los antes de confirmar"
+ ],
  "%1 ms": [
   "%1 ms"
  ],
@@ -92,6 +96,9 @@
  "%1 px": [
   "%1 px"
  ],
+ "%1 runs a plan: step %2 of %3": [
+  "%1 executa um plano: passo %2 de %3"
+ ],
  "%1 s": [
   "%1 s"
  ],
@@ -102,6 +109,10 @@
  "%1 security update": [
   "%1 atualização de segurança",
   "%1 atualizações de segurança"
+ ],
+ "%1 step, run in this order once you confirm. It stops at the first step that fails.": [
+  "%1 passo, feito nesta ordem quando você confirmar. Para no primeiro passo que falhar.",
+  "%1 passos, feitos nesta ordem quando você confirmar. Para no primeiro passo que falhar."
  ],
  "%1 to %2": [
   "%1 para %2"
@@ -263,6 +274,9 @@
  "(%1 more waiting)": [
   "(mais %1 esperando)",
   "(mais %1 esperando)"
+ ],
+ "(%d more characters)": [
+  "(mais %d caracteres)"
  ],
  "(not allowed by your administrator)": [
   "(não permitido pelo administrador)"
@@ -498,6 +512,9 @@
  "An app wants to change your desktop": [
   "Um app quer mudar sua área de trabalho"
  ],
+ "An assistant asks for several changes": [
+  "Um assistente pede várias mudanças"
+ ],
  "An assistant wants to change your desktop": [
   "Um assistente quer mudar sua área de trabalho"
  ],
@@ -579,8 +596,8 @@
  "April": [
   "abril"
  ],
- "Arrange %d windows of workspace %s: %s": [
-  "Organizar %d janelas da área de trabalho %s: %s"
+ "Arrange %d windows of workspace %s (%s): %s": [
+  "Organizar %d janelas da área de trabalho %s (%s): %s"
  ],
  "Arrange the windows of a workspace: grid, columns, rows, cascade, center (floating placements), tile (hand them to the compositor's tiling) or float (all floating, cascaded).": [
   "Organiza as janelas de uma área de trabalho: grade, colunas, linhas, cascata, centralizar (posições flutuantes), lado a lado (entrega ao lado a lado do compositor) ou flutuar (todas flutuantes, em cascata)."
@@ -1648,6 +1665,9 @@
  "In range": [
   "Ao alcance"
  ],
+ "In the assistant's words:": [
+  "Nas palavras do assistente:"
+ ],
  "In use": [
   "Em uso"
  ],
@@ -1821,11 +1841,24 @@
  "Last resort for apps without a typed action: ask the person for a time-limited control session in which this agent may see the screen and use a virtual keyboard and pointer. The shell shows that an agent is in control and the person can stop it at any time.": [
   "Último recurso para aplicativos sem uma ação tipada: pede à pessoa uma sessão de controle com tempo limitado, em que este agente pode ver a tela e usar um teclado e um ponteiro virtuais. O shell mostra que um agente está no controle e a pessoa pode pará-lo a qualquer momento."
  ],
+ "Last seen %1 day ago: it may no longer apply. Review it before you apply it, or ignore it.": [
+  "Visto pela última vez há %1 dia: pode não valer mais. Revise antes de aplicar, ou ignore.",
+  "Visto pela última vez há %1 dias: pode não valer mais. Revise antes de aplicar, ou ignore."
+ ],
  "Later": [
   "Depois"
  ],
- "Launch %s (%s)": [
-  "Abrir %s (%s)"
+ "Launch %s (named \"%s\")": [
+  "Abrir %s (chamado \"%s\")"
+ ],
+ "Launch %s (named \"%s\") on workspace %s": [
+  "Abrir %s (chamado \"%s\") na área de trabalho %s"
+ ],
+ "Launch %s (named \"%s\", from your home folder)": [
+  "Abrir %s (chamado \"%s\", da sua pasta pessoal)"
+ ],
+ "Launch %s (named \"%s\", from your home folder) on workspace %s": [
+  "Abrir %s (chamado \"%s\", da sua pasta pessoal) na área de trabalho %s"
  ],
  "Launch %s: %s": [
   "Abrir %s: %s"
@@ -2612,8 +2645,11 @@
  "Pixelate": [
   "Pixelizar"
  ],
- "Place %s on the window grid": [
-  "Colocar %s na grade de janelas"
+ "Place %s on the window grid at column %d, row %d": [
+  "Colocar %s na grade de janelas na coluna %d, linha %d"
+ ],
+ "Place %s on the window grid at column %d, row %d, %d by %d cells": [
+  "Colocar %s na grade de janelas na coluna %d, linha %d, %d por %d células"
  ],
  "Plain text, no attachment. You can change the subject and the text; exactly this is sent, and only when you press Send.": [
   "Texto simples, sem anexo. Você pode mudar o assunto e o texto; é enviado exatamente isto, e só quando você toca em Enviar."
@@ -3317,8 +3353,8 @@
  "Stable. Turning it off stops updates of those tools.": [
   "Estável. Desligar interrompe as atualizações dessas ferramentas."
  ],
- "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command.": [
-  "Abre um aplicativo instalado pelo id do desktop ou pelo nome (veja apps_list). Só entradas de desktop instaladas podem ser abertas; não há comando livre."
+ "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command. Its window opens on the workspace the person is on (the focused one when you ask), or on the workspace you name; the result gives the window's id when it appeared in time.": [
+  "Abre um aplicativo instalado pelo id do desktop ou pelo nome (veja apps_list). Só entradas de desktop instaladas podem ser abertas; não há comando livre. A janela abre na área de trabalho em que a pessoa está (a que tem o foco quando você pede) ou na área de trabalho que você indicar; o resultado traz o id da janela quando ela aparece a tempo."
  ],
  "Step %1 of %2: %3": [
   "Passo %1 de %2: %3"
@@ -3883,6 +3919,9 @@
  ],
  "The start with the NVIDIA driver did not finish: it froze, or the computer was switched off.": [
   "A inicialização com o driver NVIDIA não terminou: travou, ou o computador foi desligado."
+ ],
+ "The steps": [
+  "Os passos"
  ],
  "The suggested text was not used (%s); the draft has your own words.": [
   "O texto sugerido não foi usado (%s); o rascunho tem as suas próprias palavras."
@@ -4645,6 +4684,9 @@
  "and %1 more": [
   "e mais %1"
  ],
+ "and %d more": [
+  "e mais %d"
+ ],
  "arrange windows side by side": [
   "organize as janelas lado a lado"
  ],
@@ -4683,6 +4725,9 @@
  ],
  "close %s": [
   "fechar %s"
+ ],
+ "closes a window": [
+  "fecha uma janela"
  ],
  "contacts and messages": [
   "contatos e mensagens"
@@ -4944,6 +4989,9 @@
  ],
  "the mail password file is missing or not private (0600)": [
   "o arquivo de senha do e-mail não existe ou não é privado (0600)"
+ ],
+ "the new %s window of step %s": [
+  "a nova janela de %s do passo %s"
  ],
  "theme %s": [
   "tema %s"

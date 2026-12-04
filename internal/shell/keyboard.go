@@ -278,6 +278,12 @@ func (c *Core) SwitchKeyboardLayout(ctx context.Context, index int) error {
 // for the layouts and options the person uses now (their own, or the
 // given ones): the login screen, the console and new accounts.
 func (c *Core) KeyboardSystemProposal(ctx context.Context) (assistant.Proposal, error) {
+	return c.KeyboardSystemProposalBy(ctx, "ui")
+}
+
+// KeyboardSystemProposalBy is KeyboardSystemProposal asked by the person's
+// program by (ui or settings), named in the record.
+func (c *Core) KeyboardSystemProposalBy(ctx context.Context, by string) (assistant.Proposal, error) {
 	if c.Assistant == nil || !c.Assistant.Available() {
 		return assistant.Proposal{}, errors.New(i18n.G("The system assistant (basalt) is not installed: changing the keyboard of the login screen needs it."))
 	}
@@ -304,7 +310,7 @@ func (c *Core) KeyboardSystemProposal(ctx context.Context) (assistant.Proposal, 
 	if err != nil {
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append(actSystemChange, "propose", "ui", "keyboard.system", data)
+	_, _ = c.Audit.Append(actSystemChange, "propose", by, "keyboard.system", data)
 	return p, err
 }
 

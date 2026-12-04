@@ -26,25 +26,11 @@ PanelWindow {
     WlrLayershell.keyboardFocus: hasKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     Binding { target: Ui; property: "confirmActive"; value: win.current !== null }
 
-    onCurrentChanged: if (current !== null) { shown = current; armed = false; armTimer.restart(); Ui.focusVisible = true; declineBtn.forceActiveFocus(Qt.TabFocusReason); }
+    // A new request: the content starts over (nothing armed or seen) before
+    // it shows the request.
+    onCurrentChanged: if (current !== null) { content.begin(current); shown = current; Ui.focusVisible = true; content.focusDecline(); }
 
-    // The positive buttons take no input for a moment after a request
-    // appears, so a click or a key meant for something else does not
-    // approve it. Declining is always safe and needs no delay.
-    property bool armed: false
-    Timer { id: armTimer; interval: 700; onTriggered: win.armed = true }
-    readonly property var actionNames: shown ? (shown.calls || []).map(c => c.action) : []
-    readonly property bool asksControl: actionNames.indexOf("agent.control") >= 0
-    readonly property bool asksScreen: actionNames.indexOf("screen.capture") >= 0
-    readonly property string controlReason: {
-        const pv = shown && shown.previews ? shown.previews.find(p => p.kind === "control") : null;
-        return pv && pv.reason ? "" + pv.reason : "";
-    }
-    readonly property bool fromApp: shown !== null && shown.from_kind === "app"
-    // Settings (its own program) cannot confirm: what it asks the system
-    // assistant or the approval gate is confirmed here (Bus._settingsRequest).
-    readonly property bool fromSettings: shown !== null && shown.origin === "settings"
-    onHasKeyboardChanged: if (hasKeyboard) declineBtn.forceActiveFocus(Qt.TabFocusReason)
+    onHasKeyboardChanged: if (hasKeyboard) content.focusDecline()
 
     property int remaining: 0
     Timer {
@@ -52,17 +38,9 @@ PanelWindow {
         onTriggered: win.remaining = win.current ? Math.max(0, Math.round((new Date(win.current.expires) - new Date()) / 1000)) : 0
     }
 
-    // Where the approval gate decides, the decision goes to it from here
-    // (Bus routes it); the gate may offer "Approve and remember".
-    readonly property bool viaGate: shown !== null && shown.gate_mode === "enforce" && !!shown.gate
-    readonly property string remember: viaGate && shown.gate.remember ? shown.gate.remember : ""
     function decide(approve) {
-        if (!current || (approve && !armed)) return;
+        if (!current) return;
         Bus.decide(current.id, approve, () => {});
-    }
-    function decideRemember() {
-        if (!current || !armed) return;
-        Bus.decideRemember(current.id, () => {});
     }
 
     Rectangle {
@@ -77,7 +55,7 @@ PanelWindow {
         id: sheet
         radius: Theme.radiusXl
         width: Math.min(640, parent.width - Theme.s6 * 2)
-        height: Math.min(col.implicitHeight + Theme.s6 * 2, parent.height * 0.85)
+        height: Math.min(content.implicitHeight + Theme.s6 * 2, parent.height * 0.85)
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: win.current !== null ? 0 : Theme.s6
@@ -87,102 +65,22 @@ PanelWindow {
         Behavior on scale { NumberAnimation { duration: Theme.normal; easing.type: Theme.easing } }
         Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: Theme.normal; easing.type: Theme.easing } }
         Accessible.role: Accessible.Dialog
-        Accessible.name: sheetTitle.text
+        Accessible.name: content.title
         // Escape declines, wherever the focus is on the sheet.
-        Keys.onEscapePressed: win.decide(false)
+        Keys.onEscapePressed: content.decide(false)
 
-        Column {
-            id: col
+        ConfirmContent {
+            id: content
             anchors.fill: parent
             anchors.margins: Theme.s6
-            spacing: Theme.s4
-
-            Row {
-                spacing: Theme.s3
-                Rectangle {
-                    width: Theme.fontTitle * 2.4; height: width; radius: Theme.radiusMd
-                    color: Theme.accentSoft
-                    Icon { anchors.centerIn: parent; name: "spark"; color: Theme.accent; size: parent.width * 0.55 }
-                }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    Txt {
-                        id: sheetTitle
-                        text: win.fromSettings ? Tr.t("Confirm the change you asked for in Settings")
-                            : win.asksControl ? Tr.t("An assistant wants to control your desktop")
-                            : (win.asksScreen ? Tr.t("An assistant wants to see your screen")
-                               : (win.fromApp ? Tr.t("An app wants to change your desktop") : Tr.t("An assistant wants to change your desktop")))
-                        role: "title"
-                    }
-                    Txt {
-                        // Plain words only; the technical facts (program,
-                        // SELinux domain, connection) are in the activity log.
-                        text: win.shown ? (Tr.t("Asked by %1").arg(win.shown.from || Tr.t("an AI agent")) +
-                              (win.queue.length > 1 ? "  " + Tr.n("(%1 more waiting)", "(%1 more waiting)", win.queue.length - 1) : "")) : ""
-                        color: Theme.textMuted; role: "small"
-                    }
-                }
-            }
-
-            ProposalView { width: parent.width; proposal: win.shown }
-
-            // The agent's reason, quoted and apart from the shell's own
-            // text: its words, not something the shell checked.
-            Rectangle {
-                visible: win.asksControl && win.controlReason !== ""
-                width: parent.width
-                height: reasonCol.implicitHeight + Theme.s3 * 2
-                radius: Theme.radiusMd
-                color: Theme.bg
-                border.width: 1
-                border.color: Theme.border
-                Rectangle { width: 3; radius: 1; color: Theme.textMuted; anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: Theme.s2 } }
-                Column {
-                    id: reasonCol
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s3; leftMargin: Theme.s6 }
-                    spacing: Theme.s1
-                    Txt { text: Tr.t("Its reason, in its own words (not checked by Basalt):"); role: "small"; color: Theme.textMuted; width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideNone }
-                    Txt { text: "“" + win.controlReason + "”"; textFormat: Text.PlainText; font.italic: true; width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideNone }
-                }
-            }
-
-            Rectangle {
-                visible: win.asksControl || win.asksScreen
-                width: parent.width
-                height: warnTxt.implicitHeight + Theme.s3 * 2
-                radius: Theme.radiusMd
-                color: Qt.rgba(Theme.warning.r, Theme.warning.g, Theme.warning.b, 0.16)
-                border.width: 1
-                border.color: Theme.warning
-                Txt {
-                    id: warnTxt
-                    anchors.fill: parent
-                    anchors.margins: Theme.s3
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideNone
-                    text: win.asksControl
-                        ? Tr.t("Until the time runs out it acts as you: it sees everything on your screens and can do anything you can do in the apps it types and clicks in, with your files, accounts and permissions. Terminals and system tools are refused to it. A frame shows while it is in control; stop it any time with the Stop button or Super+Shift+Escape. It cannot answer this kind of request for itself.")
-                        : Tr.t("It will receive an image of what is on the screen now, including any private content shown there.")
-                }
-            }
-
-            Txt {
-                width: parent.width
-                wrapMode: Text.Wrap
-                role: "small"
-                color: Theme.textMuted
-                text: (win.viaGate ? Tr.t("Nothing runs unless you confirm. Your decision goes to the approvals queue and is recorded.")
-                                   : Tr.t("Nothing runs unless you confirm. Your decision is recorded in the activity log.")) +
-                      (win.remaining > 0 ? "  " + Tr.t("Expires in %1.").arg(Math.floor(win.remaining / 60) + ":" + ("0" + win.remaining % 60).slice(-2)) : "")
-            }
-
-            Row {
-                spacing: Theme.s2
-                anchors.right: parent.right
-                Btn { id: declineBtn; text: Tr.t("Decline"); variant: "outline"; e2e: "confirm-decline"; KeyNavigation.right: rememberBtn.visible ? rememberBtn : confirmBtn; onClicked: win.decide(false) }
-                Btn { id: rememberBtn; visible: win.remember !== ""; text: Tr.t("Approve and remember (%1)").arg(win.remember); variant: "outline"; e2e: "confirm-remember"; opacity: win.armed ? 1 : 0.5; KeyNavigation.left: declineBtn; KeyNavigation.right: confirmBtn; onClicked: win.decideRemember() }
-                Btn { id: confirmBtn; text: win.asksControl ? Tr.t("Allow control") : (win.asksScreen ? Tr.t("Show screenshot") : Tr.t("Confirm")); icon: "check"; variant: "primary"; e2e: "confirm-allow"; opacity: win.armed ? 1 : 0.5; KeyNavigation.left: rememberBtn.visible ? rememberBtn : declineBtn; onClicked: win.decide(true) }
-            }
+            shown: win.shown
+            active: win.current !== null
+            queueLength: win.queue.length
+            remaining: win.remaining
+            maxHeight: win.height
+            onDecided: approve => win.decide(approve)
+            onRememberRequested: if (win.current) Bus.decideRemember(win.current.id, () => {})
         }
+
     }
 }

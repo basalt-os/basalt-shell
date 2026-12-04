@@ -62,13 +62,13 @@ func TestControlSessionInputRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := false
-	for _, call := range fk.Calls {
+	for _, call := range fk.CallLog() {
 		if call == "pointer click left" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("no click in %v", fk.Calls)
+		t.Fatalf("no click in %v", fk.CallLog())
 	}
 	// A confirmation right after synthetic input is refused.
 	other, err := c.Propose(ctx, agentMeta(7), []Call{{Action: "theme.switch", Args: map[string]any{"mode": "light"}}})
@@ -224,7 +224,8 @@ func TestControlSessionInputTargets(t *testing.T) {
 	}
 	quiet()
 
-	// Typing stops at the line where the focus moved to a terminal.
+	// Typing stops where the focus moved to a terminal: here before the
+	// Return that would have run the line.
 	typed = nil
 	c.TypeText = func(_ context.Context, s string) error {
 		typed = append(typed, s)
@@ -233,7 +234,7 @@ func TestControlSessionInputTargets(t *testing.T) {
 	if _, err := c.Input(ctx, m, InputRequest{Kind: "type", Text: "first\nrm -rf ~\n"}); err == nil {
 		t.Fatal("typing went on into a terminal")
 	}
-	if len(typed) != 1 || typed[0] != "first\n" {
+	if len(typed) != 1 || typed[0] != "first" {
 		t.Fatalf("typed %q", typed)
 	}
 	quiet()

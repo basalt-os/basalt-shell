@@ -412,7 +412,15 @@ reads of it (`internal/shell/activity.go`):
   for anyone;
 - in the same way `pending`, `proposal` and `wait` give an agent its own
   proposals in full and only the id, origin and status of the others (the
-  command bar's and the voice's proposals carry the person's words).
+  command bar's and the voice's proposals carry the person's words);
+- the reports of Settings' pages reach agents coarse too (`agentview.go`,
+  a test seeds identifying values and fails if one comes through):
+  `drivers.state` without PCI ids, slots, GPU names or the license text;
+  `updates.state` with the counts, sizes and times, not the packages or
+  the history; `channels.state` with Basalt's own channels and only how
+  many sources the person added; `shortcuts.state` with which shortcuts
+  have a key, not the keys; `keyboard.state` and the indicator with how
+  many layouts and which one is active, not the layouts.
 
 An agent is told apart by its actor, whose identity part comes from the
 kernel (above, "Agent identity"): two agents in one domain that choose
@@ -475,7 +483,7 @@ seconds), as a confirmation is:
 | Super+L | the lock screen | refused as input; while the screen is locked all agent input is refused, so the lock screen's password field never gets an agent's keys |
 | Super+Space, Super+D | the launcher | `execute` (the launch) refused after agent input |
 | Super+Comma | Settings, a program of its own | its window is Quickshell's (app id `org.quickshell`): agent input into it or onto it is refused, like a terminal's; its changes are refused right after agent input too |
-| Super+S, Super+N, Super+B, Ctrl+Alt+Tab | quick settings, notifications, the panel | each change behind them refused after agent input (`execute`, the network, displays, keyboard, shortcuts, dock, panel, voice settings, models, drivers, updates, fallback ops) |
+| Super+S, Super+N, Super+B, Ctrl+Alt+Tab | quick settings, notifications, the panel | each change behind them refused after agent input (`execute`, the network, displays, keyboard, shortcuts, dock, panel, voice settings, models, drivers, updates, fallback, theme save and reload ops; the full list of the Settings program's writes and why a few are not refused is in `internal/shell/settingswrites_test.go`) |
 | Super+Up, Down, Left, Right, H, Super+Alt+Space, a right click on a title bar | window states and the window menu | `execute` refused after agent input |
 | Super+Alt+1 to 9 | the dock's items | `dock.activate`, `dock.launch` refused after agent input |
 | Super and the keypad, Super+Ctrl and the letters | the window grid | `grid.key` refused after agent input |
@@ -500,17 +508,36 @@ transition into, trace, connect to or run the launcher of
 become or trace it. Like the UI's domain it is `unconfined_domain` for
 now: its type is its identity, the boundary is the daemon's role check.
 
-What the domain gets is narrower than the UI's: the daemon gives
-`basalt_settings_t` the `settings` role, never `ui`. It cannot decide a
-proposal, answer a choice, apply a system assistant proposal, decide at
-the approval gate (the gate's deciders do not include it, and it is not
-given the gate's socket) or answer the network's secret requests. Where
-a page needs one of those, the person confirms on the shell UI's sheet
-and the shell UI acts (`settings.confirm`). So an agent cannot start a
-Settings process that can confirm or apply anything (it cannot enter the
+The domain is not a sandbox. `basalt_settings_t` is an
+`unconfined_domain`, like the UI's and the daemon's: as a process it can
+do whatever the person can (read and write their files, talk to the
+session bus, start programs). What is narrower is what the daemon lets
+it do on the shell's socket: the daemon gives `basalt_settings_t` the
+`settings` role, never `ui`. It cannot decide a proposal, answer a
+choice, apply a system assistant proposal, decide at the approval gate
+(the gate's deciders do not include it, and it is not given the gate's
+socket) or answer the network's secret requests. Where a page needs one
+of those, the person confirms on the shell UI's sheet and the shell UI
+acts (`settings.confirm`). So the type is an identity at the daemon's
+boundary: an agent cannot start a Settings process (it cannot enter the
 domain at all), and Settings adds no one to who can answer a
 confirmation. A copy of Settings' QML started directly with Quickshell
 runs in the caller's domain and gets the agent role.
+
+Planned, not done: a confined `basalt_settings_t`. Settings needs far
+less than the person: Qt and Quickshell's files, its QML, the fonts and
+icon themes, the Wayland socket and the GPU (Mesa and NVIDIA's libraries
+and caches, as the greeter's policy lists them), the daemon's socket, the
+session bus for the portals and the keyring it does not use today, and
+read access to the person's theme and wallpaper files. It does not need
+the rest of the home directory, the network, or to run programs (it asks
+the daemon, which starts what Settings opens as services of the user
+manager). The steps: drop `unconfined_domain(basalt_settings_t)`; give it
+the Wayland, GPU and font interfaces of the greeter's module; a type for
+its QML disk cache; run the Settings lab with every page open and the
+keyboard, displays, network, Bluetooth, drivers, updates and voice
+flows in enforcing mode; and add each needed rule with the page that
+needs it, written down here.
 
 Tests (lab VM, Fedora 44, enforcing, `lab/settings/vm.sh`):
 
@@ -533,8 +560,9 @@ Tests (lab VM, Fedora 44, enforcing, `lab/settings/vm.sh`):
   (the running shell would have to go away first), it does not prevent
   it. Confined user roles (`staff_u`/`user_u`) and confined agent
   launchers (basalt-agent) are the way to shrink what runs unconfined.
-- The daemon and the UI are `unconfined_domain` for now: their types
-  identify them, they are not themselves confined.
+- The daemon, the UI and Settings are `unconfined_domain` for now: their
+  types identify them, they are not themselves confined (a confined
+  Settings domain is planned, above).
 - An agent CLI that is not confined can bypass the MCP server and talk to
   the socket directly; it is still only an agent there.
 - The VPN import and the VPN plugins' dialogs leave the daemon's domain

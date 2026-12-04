@@ -119,7 +119,7 @@ func TestDockStateAndClicks(t *testing.T) {
 	}
 	// The activity log has each step, as the person's.
 	b, _ := os.ReadFile(filepath.Join(dir, "audit.jsonl"))
-	for _, want := range []string{"Launch Firefox (org.mozilla.firefox)", "Launch Firefox: New Private Window", `"actor":"ui"`} {
+	for _, want := range []string{`Launch org.mozilla.firefox (named \"Firefox\")`, "Launch Firefox: New Private Window", `"actor":"ui"`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("activity log lacks %q", want)
 		}
