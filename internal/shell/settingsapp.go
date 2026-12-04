@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"sort"
 	"strconv"
 	"sync"
 	"time"
@@ -85,6 +86,9 @@ type settingsReq struct {
 	Steps   []string  `json:"steps,omitempty"`
 	Expires time.Time `json:"expires"`
 	done    chan settingsAnswer
+	seq     int
+	// gone is closed when the Settings program that asked goes away.
+	gone chan struct{}
 }
 
 type settingsAnswer struct {
@@ -205,8 +209,60 @@ func (c *Core) setSettingsPID(pid int) {
 		c.Broadcast("settings-recorder", map[string]any{"on": false})
 	}
 	for _, r := range gone {
+		close(r.gone)
 		c.Broadcast("settings-confirm-done", map[string]any{"id": r.ID})
 	}
+	if pid != 0 {
+		// Its window is about to map and take the keyboard.
+		c.holdInput("Settings opened")
+	}
+}
+
+// settingsConfirmPending reports a confirmation of Settings waiting on
+// the shell's sheet (agent input waits for it, as for any request).
+func (c *Core) settingsConfirmPending() bool {
+	c.mu.Lock()
+	sa := c.sapp
+	c.mu.Unlock()
+	if sa == nil {
+		return false
+	}
+	sa.mu.Lock()
+	defer sa.mu.Unlock()
+	return len(sa.reqs) > 0
+}
+
+// SettingsConfirms are the confirmations Settings waits for, oldest
+// first: a shell UI that (re)connects shows them again (its state).
+func (c *Core) SettingsConfirms() []settingsReq {
+	sa := c.settingsState()
+	sa.mu.Lock()
+	defer sa.mu.Unlock()
+	out := make([]settingsReq, 0, len(sa.reqs))
+	for _, r := range sa.reqs {
+		cp := *r
+		cp.done, cp.gone = nil, nil
+		out = append(out, cp)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].seq < out[j].seq })
+	return out
+}
+
+// settingsConfirmsFor: the confirmations of Settings for the shell UI,
+// nothing for anyone else.
+func (ss *session) settingsConfirmsFor() any {
+	if ss.role != RoleUI {
+		return nil
+	}
+	return ss.s.Core.SettingsConfirms()
+}
+
+// settingsRecording reports Settings recording a key shortcut.
+func (c *Core) settingsRecording() bool {
+	sa := c.settingsState()
+	sa.mu.Lock()
+	defer sa.mu.Unlock()
+	return sa.recorder
 }
 
 // settingsPage records the page Settings shows and tells the shell UI.
@@ -238,6 +294,7 @@ func (c *Core) OpenSettings(ctx context.Context, page string) error {
 		if page != "" {
 			c.sendSettings("settings-page", map[string]any{"page": page})
 		}
+		c.holdInput("Settings is coming to the front")
 		c.focusSettings(ctx)
 		return nil
 	}
@@ -248,6 +305,9 @@ func (c *Core) OpenSettings(ctx context.Context, page string) error {
 	if _, err := exec.LookPath(SettingsProgram); err != nil {
 		return errors.New(i18n.G("Settings (basalt-settings) is not installed"))
 	}
+	// Its window maps in a moment and takes the keyboard: agent input
+	// waits (InputHold), and again once it connects (setSettingsPID).
+	c.holdInput("Settings is opening")
 	return c.Launch(ctx, SettingsAppID, argv)
 }
 
@@ -285,7 +345,7 @@ func (c *Core) focusSettings(ctx context.Context) {
 // UI's result of the apply, and returns that result.
 func (c *Core) settingsConfirm(ctx context.Context, kind, target, code string) (map[string]any, error) {
 	sa := c.settingsState()
-	r := &settingsReq{Kind: kind, Target: target, Code: code, Expires: time.Now().Add(settingsConfirmWait), done: make(chan settingsAnswer, 1)}
+	r := &settingsReq{Kind: kind, Target: target, Code: code, Expires: time.Now().Add(settingsConfirmWait), done: make(chan settingsAnswer, 1), gone: make(chan struct{})}
 	switch kind {
 	case "assistant":
 		if c.Assistant == nil || !c.Assistant.Available() {
@@ -324,7 +384,13 @@ func (c *Core) settingsConfirm(ctx context.Context, kind, target, code string) (
 		return nil, errors.New(i18n.G("The shell is not running: nothing was changed."))
 	}
 	sa.mu.Lock()
+	if sa.pid == 0 {
+		// Settings went away while its request was prepared.
+		sa.mu.Unlock()
+		return nil, errors.New("Settings is not running")
+	}
 	sa.seq++
+	r.seq = sa.seq
 	r.ID = "s-" + strconv.Itoa(sa.seq)
 	sa.reqs[r.ID] = r
 	sa.mu.Unlock()
@@ -349,6 +415,10 @@ func (c *Core) settingsConfirm(ctx context.Context, kind, target, code string) (
 	case <-t.C:
 		c.Broadcast("settings-confirm-done", map[string]any{"id": r.ID})
 		return map[string]any{"ok": false, "output": i18n.G("Not confirmed in time: nothing was changed.")}, nil
+	case <-r.gone:
+		// Settings closed: withdrawn (setSettingsPID told the shell UI).
+		_, _ = c.Audit.Append(actSettingsConfirm, "expire", "settings", "Settings request withdrawn: "+r.Summary, map[string]any{"id": r.ID, "kind": kind})
+		return nil, errors.New("Settings closed: nothing was changed")
 	case <-ctx.Done():
 		c.Broadcast("settings-confirm-done", map[string]any{"id": r.ID})
 		return nil, ctx.Err()

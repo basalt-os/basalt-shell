@@ -145,7 +145,27 @@ func (c *Core) AssistantPending(ctx context.Context) ([]assistant.Proposal, erro
 	if err != nil {
 		return nil, err
 	}
-	return withoutDismissed(ps, c.dismissed.has), nil
+	return markStale(withoutDismissed(ps, c.dismissed.has), time.Now()), nil
+}
+
+// AssistantStaleAfter: a proposal the system assistant has not seen again
+// for this long may no longer apply (the person fixed it by hand, the
+// problem went away). The assistant closes the proposals it can check
+// again (a unit running again, a disk with room again); for the others
+// the shell says how old they are and stops counting them as waiting.
+var AssistantStaleAfter = 72 * time.Hour
+
+// markStale marks the proposals with changes that were last seen (or
+// found) more than AssistantStaleAfter before now.
+func markStale(ps []assistant.Proposal, now time.Time) []assistant.Proposal {
+	for i := range ps {
+		seen := ps[i].LastSeen
+		if seen.IsZero() {
+			seen = ps[i].Created
+		}
+		ps[i].Stale = !ps[i].ReportOnly && !seen.IsZero() && now.Sub(seen) > AssistantStaleAfter
+	}
+	return ps
 }
 
 // AssistantDismiss hides a report (nothing to apply) from this person's

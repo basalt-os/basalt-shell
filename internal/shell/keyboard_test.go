@@ -28,7 +28,9 @@ func kbdCore(t *testing.T) (*Core, string) {
 // daemon) applies them again.
 func TestSetKeyboard(t *testing.T) {
 	c, dir := kbdCore(t)
-	fk := c.Comp.(interface{ SwitchLayout(context.Context, int) error })
+	fk := c.Comp.(interface {
+		SwitchLayout(context.Context, int) error
+	})
 	ctx := context.Background()
 	s := keyboard.Settings{Layouts: []keyboard.Choice{{Layout: "br"}, {Layout: "us", Variant: "intl"}}, Switch: keyboard.SwitchAltShift, Compose: keyboard.ComposeRAlt}
 	if err := c.SetKeyboard(ctx, s); err != nil {

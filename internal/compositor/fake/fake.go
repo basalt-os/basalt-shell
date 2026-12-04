@@ -45,8 +45,16 @@ type Adapter struct {
 	Pointers    []compositor.InputDevice
 	PointerCfg  compositor.PointerConfig
 	PointerSets int
-	subs        []chan compositor.Event
+	// SpawnWorkspace is the workspace a spawned window maps on ("" : the
+	// first one, "10").
+	SpawnWorkspace string
+	subs           []chan compositor.Event
 }
+
+// Lock and Unlock guard the fields for a test that changes the desktop
+// while the daemon reads it.
+func (a *Adapter) Lock()   { a.mu.Lock() }
+func (a *Adapter) Unlock() { a.mu.Unlock() }
 
 // New returns a desktop with two workspaces and two windows.
 func New() *Adapter {
@@ -201,7 +209,11 @@ func (a *Adapter) Spawn(_ context.Context, argv []string) error {
 	a.rec(fmt.Sprintf("spawn %q", argv))
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.Wins = append(a.Wins, compositor.Window{ID: strconv.Itoa(a.nextID), AppID: argv[0], Title: argv[0], Workspace: "10", Floating: true})
+	ws := a.SpawnWorkspace
+	if ws == "" {
+		ws = "10"
+	}
+	a.Wins = append(a.Wins, compositor.Window{ID: strconv.Itoa(a.nextID), AppID: argv[0], Title: argv[0], Workspace: ws, Floating: true})
 	a.nextID++
 	return nil
 }

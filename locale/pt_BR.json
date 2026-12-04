@@ -103,6 +103,10 @@
   "%1 atualização de segurança",
   "%1 atualizações de segurança"
  ],
+ "%1 step, run in this order once you confirm. It stops at the first step that fails.": [
+  "%1 passo, feito nesta ordem quando você confirmar. Para no primeiro passo que falhar.",
+  "%1 passos, feitos nesta ordem quando você confirmar. Para no primeiro passo que falhar."
+ ],
  "%1 to %2": [
   "%1 para %2"
  ],
@@ -503,6 +507,9 @@
  ],
  "An assistant wants to control your desktop": [
   "Um assistente quer controlar sua área de trabalho"
+ ],
+ "An assistant wants to do several things on your desktop": [
+  "Um assistente quer fazer várias coisas na sua área de trabalho"
  ],
  "An assistant wants to see your screen": [
   "Um assistente quer ver sua tela"
@@ -1821,11 +1828,18 @@
  "Last resort for apps without a typed action: ask the person for a time-limited control session in which this agent may see the screen and use a virtual keyboard and pointer. The shell shows that an agent is in control and the person can stop it at any time.": [
   "Último recurso para aplicativos sem uma ação tipada: pede à pessoa uma sessão de controle com tempo limitado, em que este agente pode ver a tela e usar um teclado e um ponteiro virtuais. O shell mostra que um agente está no controle e a pessoa pode pará-lo a qualquer momento."
  ],
+ "Last seen %1 day ago: it may no longer apply. Review it before you apply it, or ignore it.": [
+  "Visto pela última vez há %1 dia: pode não valer mais. Revise antes de aplicar, ou ignore.",
+  "Visto pela última vez há %1 dias: pode não valer mais. Revise antes de aplicar, ou ignore."
+ ],
  "Later": [
   "Depois"
  ],
  "Launch %s (%s)": [
   "Abrir %s (%s)"
+ ],
+ "Launch %s (%s) on workspace %s": [
+  "Abrir %s (%s) na área de trabalho %s"
  ],
  "Launch %s: %s": [
   "Abrir %s: %s"
@@ -3317,8 +3331,8 @@
  "Stable. Turning it off stops updates of those tools.": [
   "Estável. Desligar interrompe as atualizações dessas ferramentas."
  ],
- "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command.": [
-  "Abre um aplicativo instalado pelo id do desktop ou pelo nome (veja apps_list). Só entradas de desktop instaladas podem ser abertas; não há comando livre."
+ "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command. Its window opens on the workspace the person is on (the focused one when you ask), or on the workspace you name; the result gives the window's id when it appeared in time.": [
+  "Abre um aplicativo instalado pelo id do desktop ou pelo nome (veja apps_list). Só entradas de desktop instaladas podem ser abertas; não há comando livre. A janela abre na área de trabalho em que a pessoa está (a que tem o foco quando você pede) ou na área de trabalho que você indicar; o resultado traz o id da janela quando ela aparece a tempo."
  ],
  "Step %1 of %2: %3": [
   "Passo %1 de %2: %3"
@@ -4944,6 +4958,9 @@
  ],
  "the mail password file is missing or not private (0600)": [
   "o arquivo de senha do e-mail não existe ou não é privado (0600)"
+ ],
+ "the new %s window of step %s": [
+  "a nova janela de %s do passo %s"
  ],
  "theme %s": [
   "tema %s"

@@ -121,20 +121,31 @@ func (c *Core) inputTargetRefused(ctx context.Context, in InputRequest) string {
 	return ""
 }
 
-// typeSegments splits text after each line break, so the focus is checked
-// again before the text that follows a line (Return may open or focus
-// another window).
+// typeSegments splits text into the pieces typed one at a time: line
+// breaks and tabs alone (Return and Tab may move the focus or open a
+// window), the rest in runs of at most typeChunk characters, so the focus
+// is checked again often while a long text is typed.
 func typeSegments(text string) []string {
 	var segs []string
-	for text != "" {
-		i := strings.IndexAny(text, "\n\r")
-		if i < 0 {
-			segs = append(segs, text)
-			break
+	var cur []rune
+	flush := func() {
+		if len(cur) > 0 {
+			segs = append(segs, string(cur))
+			cur = cur[:0]
 		}
-		segs = append(segs, text[:i+1])
-		text = text[i+1:]
 	}
+	for _, r := range text {
+		if r == '\n' || r == '\r' || r == '\t' {
+			flush()
+			segs = append(segs, string(r))
+			continue
+		}
+		cur = append(cur, r)
+		if len(cur) == typeChunk {
+			flush()
+		}
+	}
+	flush()
 	return segs
 }
 

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/basalt-os/basalt-shell/internal/apps"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/dock"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/theme"
 	"github.com/basalt-os/basalt-shell/internal/wingrid"
@@ -83,12 +83,33 @@ type planner struct {
 	settings theme.Settings
 	touched  bool // settings changed
 	meta     Meta // who asks
+	// desk maps a window to its application's desktop id (deskID).
+	desk func(compositor.Window) string
+	// launchWait: app.launch waits this long for the new window (agents'
+	// requests and plans; 0: the person's own launch returns at once).
+	launchWait time.Duration
+	// bound resolves the references of a plan's steps to the windows its
+	// earlier steps launched ("$1"; plan.go); ok false: not such a reference.
+	bound func(ref string) (w compositor.Window, ok bool, err error)
 }
 
+// window resolves a window reference: "focused", a window id, the
+// window's app id, the desktop id of its application (the dock's mapping
+// between desktop entries and windows: an agent launches
+// com.google.Chrome and gets a window whose app id is google-chrome), or
+// a fragment of an app id or title. When several windows match, an agent
+// gets an error that lists them (it picks one by id); the person's own
+// requests (the command bar, the voice) take the focused one, else the
+// first.
 func (p *planner) window(ref any) (compositor.Window, error) {
-	s := fmt.Sprint(ref)
+	s := strings.TrimSpace(fmt.Sprint(ref))
 	if s == "" || s == "<nil>" {
 		return compositor.Window{}, errors.New("window: missing")
+	}
+	if p.bound != nil {
+		if w, ok, err := p.bound(s); ok || err != nil {
+			return w, err
+		}
 	}
 	if s == "focused" {
 		for _, w := range p.windows {
@@ -103,19 +124,65 @@ func (p *planner) window(ref any) (compositor.Window, error) {
 			return w, nil
 		}
 	}
-	// Then by app id or title, case-insensitive.
-	ls := strings.ToLower(s)
-	for _, w := range p.windows {
-		if strings.ToLower(w.AppID) == ls {
-			return w, nil
+	ls := strings.ToLower(strings.TrimSuffix(s, ".desktop"))
+	pick := func(match func(compositor.Window) bool) []compositor.Window {
+		var out []compositor.Window
+		for _, w := range p.windows {
+			if match(w) {
+				out = append(out, w)
+			}
+		}
+		return out
+	}
+	// The window's app id, exactly (case aside).
+	cands := pick(func(w compositor.Window) bool { return strings.ToLower(w.AppID) == ls })
+	if len(cands) == 0 {
+		// The desktop id of the window's application.
+		if desk := p.deskID(); desk != nil {
+			cands = pick(func(w compositor.Window) bool { return strings.ToLower(desk(w)) == ls })
 		}
 	}
-	for _, w := range p.windows {
-		if strings.Contains(strings.ToLower(w.AppID), ls) || strings.Contains(strings.ToLower(w.Title), ls) {
-			return w, nil
+	if len(cands) == 0 {
+		cands = pick(func(w compositor.Window) bool {
+			return strings.Contains(strings.ToLower(w.AppID), ls) || strings.Contains(strings.ToLower(w.Title), ls)
+		})
+	}
+	switch {
+	case len(cands) == 1:
+		return cands[0], nil
+	case len(cands) > 1 && (p.meta.Origin == "mcp" || p.meta.Origin == "ipc"):
+		names := make([]string, 0, len(cands))
+		for _, w := range cands {
+			names = append(names, label(w))
+		}
+		return compositor.Window{}, fmt.Errorf("%d windows match %q: %s; give the window id", len(cands), s, strings.Join(names, ", "))
+	case len(cands) > 1:
+		for _, w := range cands {
+			if w.Focused {
+				return w, nil
+			}
+		}
+		return cands[0], nil
+	}
+	return compositor.Window{}, fmt.Errorf("no window matches %q (give a window id from desktop_state, an app id or the desktop id the app was launched with)", s)
+}
+
+// deskID maps a window to the desktop id of its application (the dock's
+// matcher), computed once per plan.
+func (p *planner) deskID() func(compositor.Window) string {
+	if p.desk == nil && p.c != nil {
+		match := p.c.dockMatcher(dock.NewIndex(p.c.Apps()), p.windows)
+		cache := map[string]string{}
+		p.desk = func(w compositor.Window) string {
+			id, ok := cache[w.ID]
+			if !ok {
+				id = match(w)
+				cache[w.ID] = id
+			}
+			return id
 		}
 	}
-	return compositor.Window{}, fmt.Errorf("no window matches %q", s)
+	return p.desk
 }
 
 func (p *planner) workspace(ref any) (compositor.Workspace, error) {
@@ -131,6 +198,10 @@ func (p *planner) workspace(ref any) (compositor.Workspace, error) {
 }
 
 func label(w compositor.Window) string {
+	if strings.HasPrefix(w.ID, "$") {
+		// The window an earlier step of a plan opens (plan.go).
+		return i18n.G("the new %s window of step %s", w.AppID, strings.TrimPrefix(w.ID, "$"))
+	}
 	name := w.AppID
 	if name == "" {
 		name = "window"
@@ -204,7 +275,7 @@ var Actions = []*ActionDef{
 	{
 		Name: "window.focus", Title: "Focus a window",
 		Description: "Bring a window to the front and focus it (switches to its workspace).",
-		Params:      []Param{{Name: "window", Type: "string", Required: true, Description: "window id from desktop_state, or an app id / title fragment, or \"focused\""}},
+		Params:      []Param{{Name: "window", Type: "string", Required: true, Description: "window id from desktop_state, an app id, the desktop id the app was launched with, a title fragment, or \"focused\""}},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
 			w, err := p.window(a["window"])
 			if err != nil {
@@ -218,7 +289,7 @@ var Actions = []*ActionDef{
 	{
 		Name: "window.close", Title: "Close a window",
 		Description: "Ask a window to close (the app may ask to save first).",
-		Params:      []Param{{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""}},
+		Params:      []Param{{Name: "window", Type: "string", Required: true, Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\""}},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
 			w, err := p.window(a["window"])
 			if err != nil {
@@ -233,7 +304,7 @@ var Actions = []*ActionDef{
 		Name: "window.move", Title: "Move and resize a window",
 		Description: "Float a window and place it at x, y with a size, in global logical pixels (see outputs in desktop_state).",
 		Params: []Param{
-			{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""},
+			{Name: "window", Type: "string", Required: true, Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\""},
 			{Name: "x", Type: "integer", Required: true, Description: "left edge"},
 			{Name: "y", Type: "integer", Required: true, Description: "top edge"},
 			{Name: "width", Type: "integer", Description: "width (default: current)"},
@@ -270,7 +341,7 @@ var Actions = []*ActionDef{
 		Name: "window.set_floating", Title: "Float or tile a window",
 		Description: "Make a window floating (free placement) or tiled.",
 		Params: []Param{
-			{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""},
+			{Name: "window", Type: "string", Required: true, Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\""},
 			{Name: "floating", Type: "boolean", Required: true, Description: "true to float, false to tile"},
 		},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
@@ -295,7 +366,7 @@ var Actions = []*ActionDef{
 		Name: "window.set_state", Title: "Minimize, maximize, snap or restore a window",
 		Description: "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, place it on cells of its display's window grid (grid, with cells), or restore it (normal: back from minimized, or to its size before maximize, snap or grid).",
 		Params: []Param{
-			{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""},
+			{Name: "window", Type: "string", Required: true, Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\""},
 			{Name: "state", Type: "string", Required: true, Enum: windowStates, Description: "normal, minimized, maximized, left, right or grid"},
 			{Name: "cells", Type: "string", Description: "grid only: \"column,row\" or \"column,row,width,height\" in cells of the display's grid (3x3 unless Settings say otherwise), from the top left cell 0,0"},
 		},
@@ -305,7 +376,7 @@ var Actions = []*ActionDef{
 		Name: "window.to_workspace", Title: "Send a window to a workspace",
 		Description: "Move a window to another workspace without following it.",
 		Params: []Param{
-			{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""},
+			{Name: "window", Type: "string", Required: true, Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\""},
 			{Name: "workspace", Type: "string", Required: true, Description: "workspace number, id or name"},
 		},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
@@ -347,25 +418,39 @@ var Actions = []*ActionDef{
 	},
 	{
 		Name: "app.launch", Title: "Launch an application",
-		Description: "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command.",
-		Params:      []Param{{Name: "app", Type: "string", Required: true, Description: "desktop id (org.gnome.TextEditor) or name (Text Editor)"}},
+		Description: "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command. Its window opens on the workspace the person is on (the focused one when you ask), or on the workspace you name; the result gives the window's id when it appeared in time.",
+		Params: []Param{
+			{Name: "app", Type: "string", Required: true, Description: "desktop id (org.gnome.TextEditor) or name (Text Editor)"},
+			{Name: "workspace", Type: "string", Description: "workspace number, id or name for its window (default: the focused one when you ask)"},
+		},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
-			ref := argStr(a, "app")
-			app, ok := apps.Find(p.c.Apps(), ref)
-			if !ok {
-				return step{}, personError{i18n.G("No installed application is called \"%s\".", ref)}
+			app, ws, err := p.launchTarget(a)
+			if err != nil {
+				return step{}, err
 			}
 			argv, err := app.Argv()
 			if err != nil {
 				return step{}, err
 			}
-			return step{Summary: i18n.G("Launch %s (%s)", app.Name, app.ID), run: func(ctx context.Context) (any, error) {
-				err := p.c.Launch(ctx, app.ID, argv)
-				if err == nil {
-					// The launcher's "frequently used" (dock.go).
-					p.c.dockNoteLaunch(app.ID)
+			sum := i18n.G("Launch %s (%s)", app.Name, app.ID)
+			if argStr(a, "workspace") != "" {
+				sum = i18n.G("Launch %s (%s) on workspace %s", app.Name, app.ID, ws.Name)
+			}
+			wait := p.launchWait
+			return step{Summary: sum, run: func(ctx context.Context) (any, error) {
+				if wait <= 0 {
+					// The person's own launch (the launcher, the command
+					// bar): it opens where they are.
+					err := p.c.Launch(ctx, app.ID, argv)
+					if err == nil {
+						// The launcher's "frequently used" (dock.go).
+						p.c.dockNoteLaunch(app.ID)
+					}
+					return map[string]any{"app": app.ID}, err
 				}
-				return map[string]any{"app": app.ID}, err
+				// An agent's: wait for the window, keep it where the person
+				// is (or where the agent said), give its id back.
+				return p.c.launchPlaced(ctx, app, argv, ws, wait)
 			}}, nil
 		},
 	},

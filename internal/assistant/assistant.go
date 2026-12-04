@@ -371,6 +371,15 @@ type Proposal struct {
 	// ReportOnly: nothing to apply, a report to read ("Nothing will be
 	// changed"). The desktop does not count it as waiting for a decision.
 	ReportOnly bool `json:"report_only"`
+	// Created and LastSeen: when the assistant found the problem and when
+	// it saw it last (its daemon sees a problem again on each check).
+	Created  time.Time `json:"created,omitempty"`
+	LastSeen time.Time `json:"last_seen,omitempty"`
+	// Stale: set by the shell (not the assistant) for a proposal the
+	// assistant has not seen again for a while: the problem may have been
+	// fixed by hand. Shown as "may no longer apply", not counted as
+	// waiting for a decision (internal/shell, dismissed.go).
+	Stale bool `json:"stale,omitempty"`
 	// Result is the outcome of an apply: the checks that ran after it.
 	Result *ProposalResult `json:"result,omitempty"`
 	// ChecksLocal and ChecksOutputLocal are result.checks[].what and

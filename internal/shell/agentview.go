@@ -129,13 +129,15 @@ type AgentAssistantProposal struct {
 	Status     string  `json:"status"`
 	Severity   float64 `json:"severity"`
 	ReportOnly bool    `json:"report_only"`
-	Coarse     bool    `json:"coarse"`
+	// Stale: not seen again for days, it may no longer apply.
+	Stale  bool `json:"stale,omitempty"`
+	Coarse bool `json:"coarse"`
 }
 
 func assistantForAgents(ps []assistant.Proposal) []AgentAssistantProposal {
 	out := make([]AgentAssistantProposal, 0, len(ps))
 	for _, p := range ps {
-		out = append(out, AgentAssistantProposal{ID: p.ID, Kind: p.Kind, Status: p.Status, Severity: p.Severity, ReportOnly: p.ReportOnly, Coarse: true})
+		out = append(out, AgentAssistantProposal{ID: p.ID, Kind: p.Kind, Status: p.Status, Severity: p.Severity, ReportOnly: p.ReportOnly, Stale: p.Stale, Coarse: true})
 	}
 	return out
 }

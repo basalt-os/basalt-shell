@@ -6,6 +6,8 @@ Column {
     id: pv
     property var proposal: null
     property int maxDiffRows: 14
+    // A plan's steps run in this order: they show their number.
+    property bool numbered: false
     spacing: Theme.s2
 
     readonly property var diff: proposal && proposal.diff ? proposal.diff : []
@@ -23,9 +25,10 @@ Column {
         model: pv.proposal ? pv.proposal.steps : []
         delegate: Row {
             required property var modelData
+            required property int index
             spacing: Theme.s2
             Icon { name: "arrow"; size: Theme.fontSize * 1.3; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-            Txt { text: modelData; width: pv.width - Theme.s6; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            Txt { text: (pv.numbered ? (index + 1) + ". " : "") + modelData; width: pv.width - Theme.s6; wrapMode: Text.Wrap; elide: Text.ElideNone }
         }
     }
 

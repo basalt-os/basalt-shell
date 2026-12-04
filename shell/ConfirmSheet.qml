@@ -41,6 +41,8 @@ PanelWindow {
         return pv && pv.reason ? "" + pv.reason : "";
     }
     readonly property bool fromApp: shown !== null && shown.from_kind === "app"
+    // Several steps confirmed at once (a plan): approved with its hash.
+    readonly property bool isPlan: shown !== null && !!shown.plan
     // Settings (its own program) cannot confirm: what it asks the system
     // assistant or the approval gate is confirmed here (Bus._settingsRequest).
     readonly property bool fromSettings: shown !== null && shown.origin === "settings"
@@ -110,6 +112,7 @@ PanelWindow {
                         id: sheetTitle
                         text: win.fromSettings ? Tr.t("Confirm the change you asked for in Settings")
                             : win.asksControl ? Tr.t("An assistant wants to control your desktop")
+                            : win.isPlan ? Tr.t("An assistant wants to do several things on your desktop")
                             : (win.asksScreen ? Tr.t("An assistant wants to see your screen")
                                : (win.fromApp ? Tr.t("An app wants to change your desktop") : Tr.t("An assistant wants to change your desktop")))
                         role: "title"
@@ -124,7 +127,27 @@ PanelWindow {
                 }
             }
 
-            ProposalView { width: parent.width; proposal: win.shown }
+            // A plan may hold many steps: they scroll, the buttons stay.
+            Flickable {
+                id: stepsFlick
+                width: parent.width
+                height: Math.min(pview.implicitHeight, win.height * 0.45)
+                contentHeight: pview.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ProposalView { id: pview; width: stepsFlick.width; proposal: win.shown; numbered: win.isPlan }
+            }
+
+            Txt {
+                visible: win.isPlan
+                width: parent.width
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+                role: "small"
+                text: win.shown ? Tr.n("%1 step, run in this order once you confirm. It stops at the first step that fails.",
+                                       "%1 steps, run in this order once you confirm. It stops at the first step that fails.",
+                                       (win.shown.steps || []).length) : ""
+            }
 
             // The agent's reason, quoted and apart from the shell's own
             // text: its words, not something the shell checked.

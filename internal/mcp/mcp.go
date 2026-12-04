@@ -229,8 +229,11 @@ func (s *Server) tools() []tool {
 			Description: "Installed applications (desktop entries) that app_launch can start; optional query filters by name, id or keyword.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{"query": map[string]any{"type": "string", "description": "filter"}}, "additionalProperties": false}},
 		{Name: "activity_recent", Title: "Recent activity", read: "activity",
-			Description: "The shell's activity log as agents see it: your own requests and what became of them in full; everything else (other agents, the person's own activity) in a coarse form without names, files, networks or words. \"Your own\" means this MCP server process: the shell tells agents apart by the process the kernel reports on its socket, not by any name a client gives, so requests made through another process (another MCP server, a `basalt-shell ctl` call) read as coarse here.",
-			InputSchema: map[string]any{"type": "object", "properties": map[string]any{"n": map[string]any{"type": "integer", "description": "how many records (default 20)"}}, "additionalProperties": false}},
+			Description: "The shell's activity log as agents see it, newest first: your own requests and what became of them in full; everything else (other agents, the person's own activity) in a coarse form without names, files, networks or words. \"Your own\" means this MCP server process: the shell tells agents apart by the process the kernel reports on its socket, not by any name a client gives, so requests made through another process (another MCP server, a `basalt-shell ctl` call) read as coarse here.",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+				"limit": map[string]any{"type": "integer", "description": "how many records, the most recent ones, newest first (default 20, at most 200)"},
+				"n":     map[string]any{"type": "integer", "description": "the same as limit (older name)"},
+			}, "additionalProperties": false}},
 		{Name: "proposal_status", Title: "Proposal status", read: "proposal",
 			Description: "Status of a proposal returned by a write tool (pending, applied, declined, expired, failed, stale). In full for proposals this MCP server process made; for any other only its status and times.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "string"}}, "required": []string{"id"}, "additionalProperties": false}},
@@ -255,6 +258,20 @@ func (s *Server) tools() []tool {
 	for i := range ts {
 		ts[i].Annotations = map[string]any{"readOnlyHint": true, "openWorldHint": false}
 	}
+	ts = append(ts, tool{Name: "desktop_plan", Title: "Do several things, confirmed once", special: "plan",
+		Description: "Ask for several typed actions at once: the person sees every step on one sheet and approves or declines the whole plan once; the steps then run in order and the plan stops at the first step that fails, with a result for each step. " +
+			"A step is {\"action\": ..., \"args\": {...}} with one of: " + strings.Join(planActionNames(), ", ") + " (the same arguments as their own tools). " +
+			"A later step names the window an earlier app.launch step opened as \"$N\" (N counts the steps from 1), so launching and placing needs one request: " +
+			"[{\"action\":\"app.launch\",\"args\":{\"app\":\"org.gnome.TextEditor\"}}, {\"action\":\"window.set_state\",\"args\":{\"window\":\"$1\",\"state\":\"grid\",\"cells\":\"0,0\"}}]. " +
+			"At most 24 steps; no input, screenshots or theme changes (ask for those on their own).",
+		InputSchema: obj(map[string]any{
+			"steps": map[string]any{"type": "array", "description": "the steps, in order", "items": obj(map[string]any{
+				"action": map[string]any{"type": "string", "enum": planActionNames()},
+				"args":   map[string]any{"type": "object", "additionalProperties": true},
+			}, "action")},
+			"request": str("what the plan is for, in a few words (kept in the activity log)"),
+		}, "steps"),
+		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}})
 	const lastResort = " Last resort: prefer the typed tools (window_*, app_launch, theme_*); use this only for apps without one."
 	ts = append(ts,
 		tool{Name: "screen_capture", Title: "Screenshot", special: "capture",
@@ -445,9 +462,13 @@ func (s *Server) call(ctx context.Context, name string, args map[string]any) map
 		if t.read != "" {
 			var out any
 			if t.read == "activity" {
-				if _, ok := args["n"]; !ok {
-					args["n"] = 20
+				// The most recent records, newest first.
+				_, hasN := args["n"]
+				_, hasLimit := args["limit"]
+				if !hasN && !hasLimit {
+					args["limit"] = 20
 				}
+				args["newest_first"] = true
 			}
 			if err := cl.Call(ctx, t.read, args, &out); err != nil {
 				return textResult(err.Error(), true)
@@ -483,8 +504,40 @@ func (s *Server) call(ctx context.Context, name string, args map[string]any) map
 	return textResult("unknown tool "+name, true)
 }
 
+// planActionNames are the actions a plan may hold (shell.PlanActions).
+func planActionNames() []string { return shell.PlanActions() }
+
 func (s *Server) callSpecial(ctx context.Context, cl *Client, special string, args map[string]any) map[string]any {
 	switch {
+	case special == "plan":
+		var pr shell.Proposal
+		req := map[string]any{"steps": args["steps"], "wait": s.WaitSeconds + int(shell.PlanRunLimit.Seconds())}
+		if r, ok := args["request"]; ok {
+			req["request"] = r
+		}
+		if err := cl.Call(ctx, "plan", req, &pr); err != nil {
+			return textResult("refused: "+err.Error(), true)
+		}
+		out := map[string]any{"proposal": pr.ID, "status": pr.Status, "steps": pr.PlanResults}
+		if len(pr.PlanResults) == 0 {
+			out["steps"] = pr.Steps
+		}
+		if pr.Error != "" {
+			out["error"] = pr.Error
+		}
+		switch pr.Status {
+		case shell.StatusApplied:
+			out["message"] = "The person approved the plan and every step ran."
+		case shell.StatusFailed:
+			out["message"] = "The person approved the plan; it stopped at the step that failed (see steps). The steps before it ran; the ones after it did not."
+		case shell.StatusDeclined:
+			out["message"] = "The person declined the plan. Nothing ran. Do not retry it without asking."
+		case shell.StatusPending, shell.StatusRunning:
+			out["message"] = "Not finished yet; check later with proposal_status."
+		case shell.StatusExpired:
+			out["message"] = "Nobody confirmed the plan in time. Nothing ran."
+		}
+		return textResult(out, pr.Status != shell.StatusApplied && pr.Status != shell.StatusPending && pr.Status != shell.StatusRunning)
 	case special == "capture":
 		var res shell.CaptureResult
 		if err := cl.Call(ctx, "capture", map[string]any{"args": args, "wait": s.WaitSeconds}, &res); err != nil {

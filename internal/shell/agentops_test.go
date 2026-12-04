@@ -113,6 +113,7 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		"activity": {map[string]any{"n": 500}, nil},
 		"pending":  none, "proposal": ids, "wait": waits,
 		"propose": {map[string]any{"request": "agent A's own request", "calls": []Call{{Action: "theme.switch", Args: map[string]any{"mode": "light"}}}}},
+		"plan":    {map[string]any{"request": "agent A's own plan", "steps": []Call{{Action: "notification.show", Args: map[string]any{"summary": "a"}}, {Action: "workspace.switch", Args: map[string]any{"workspace": "2"}}}}},
 		"execute": none, "decide": ids, "edit": ids, "gate": none,
 		"assistant.submit": ids, "ask": {map[string]any{"text": "x"}},
 		"ask.open":      {map[string]any{"text": "what does this setting do?"}},

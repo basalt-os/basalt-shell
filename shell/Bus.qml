@@ -151,7 +151,8 @@ Singleton {
         const p = bus._proposal(id);
         if (p && p.settings) { bus._settingsDecide(p, approve, cb); return; }
         if (p && p.gate_mode === "enforce" && p.gate && p.gate.id) { bus._gateDecide(p, approve, false, cb); return; }
-        call("decide", { id: id, approve: approve }, cb);
+        // A plan is approved with the hash of what the sheet showed.
+        call("decide", { id: id, approve: approve, plan_hash: p && p.plan_hash ? p.plan_hash : "" }, cb);
     }
     // "Approve and remember": only where the gate offers it (a rule that
     // asks once and then remembers).
@@ -436,7 +437,12 @@ Singleton {
             if (App.settings) return;
             // Connect to the approval gate now, not on the first decision.
             GateBus.ensure();
-            bus.call("ui.state", { modal: Ui.modal, locked: Ui.locked });
+            // What Settings still waits for the person to confirm (this UI
+            // restarted while it was on the sheet), and a key shortcut it
+            // records.
+            for (const r of (s.settings_confirms || [])) bus._upsertPending(bus._settingsRequest(r));
+            Ui.keyRecorder = s.settings_recorder ? (what => bus.call("ui.relay", { kind: "recorded", key: what })) : null;
+            bus.reportUi();
         });
     }
 
@@ -481,8 +487,14 @@ Singleton {
     Connections {
         target: Ui
         enabled: !App.settings
-        function onModalChanged() { bus.call("ui.state", { modal: Ui.modal, locked: Ui.locked }); }
-        function onLockedChanged() { bus.call("ui.state", { modal: Ui.modal, locked: Ui.locked }); }
+        function onModalChanged() { bus.reportUi(); }
+        function onConfirmActiveChanged() { bus.reportUi(); }
+        function onDialogModalChanged() { bus.reportUi(); }
+        function onLockedChanged() { bus.reportUi(); }
+    }
+    // The confirmation sheet apart from the other dialogs (ui.state).
+    function reportUi() {
+        bus.call("ui.state", { modal: Ui.modal, locked: Ui.locked, sheet: Ui.confirmActive, dialog: Ui.dialogModal });
     }
 
     function stopControl() { call("control.stop", {}); }

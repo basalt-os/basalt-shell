@@ -198,6 +198,9 @@ type session struct {
 	helloed bool
 	// inflight bounds this connection's requests running at once.
 	inflight chan struct{}
+	// ctx ends with the connection (requests that wait on the person for
+	// this client alone use it).
+	ctx context.Context
 }
 
 func (ss *session) send(v any) {
@@ -229,8 +232,10 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 		return
 	}
 	defer pool.leave(p.Ident)
+	cctx, ccancel := context.WithCancel(ctx)
+	defer ccancel()
 	ss := &session{s: s, conn: conn, w: bufio.NewWriter(conn), role: RoleAgent, pid: p.PID, peer: p, ident: p.Ident,
-		inflight: make(chan struct{}, pool.perConnInflight)}
+		inflight: make(chan struct{}, pool.perConnInflight), ctx: cctx}
 	// A small buffer: the line grows as it arrives (readRequest), so an
 	// idle connection holds a few kilobytes, not the request bound.
 	r := bufio.NewReaderSize(conn, 4<<10)
@@ -638,7 +643,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "state":
 		d := c.Refresh(ctx)
 		return map[string]any{
-			"desktop": d, "theme": c.Theme(), "pending": ss.proposalsFor(c.Pending()), "activity": ss.activityFor(c.Audit.Tail(60)),
+			"desktop": d, "theme": c.Theme(), "pending": ss.proposalsFor(c.Pending()), "activity": ss.activityFor(c.Audit.Tail(0), 60, false),
 			"actions": Catalog(), "assistant": c.Assistant != nil && c.Assistant.Available(),
 			"translator": c.translator() != nil, "version": Version, "control": ss.controlFor(),
 			"ui_check": ss.s.UI, "agent_io": c.AgentIO(), "keyboard": c.KeyboardIndicator(ctx),
@@ -664,6 +669,10 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			"settings_open": c.SettingsOpen(), "settings_page": c.SettingsPage(),
 			// The touchpad's coarse state (the quick settings tile).
 			"pointer": c.PointerStatus(ctx),
+			// What Settings waits for the person to confirm on the
+			// shell's sheet, and whether it records a key shortcut: a
+			// shell UI that (re)connects shows them again.
+			"settings_confirms": ss.settingsConfirmsFor(), "settings_recorder": ss.person() && c.settingsRecording(),
 		}, nil
 	case "desktop":
 		return c.Refresh(ctx), nil
@@ -683,11 +692,20 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// Best first: the same ranking app.launch uses.
 		return apps.Search(list, a.Query), nil
 	case "activity":
+		// n (or limit): how many records, the most recent ones; counted
+		// after the agent view leaves out what agents do not read, so an
+		// agent gets as many as it asked for when the log has them.
+		// newest_first: the most recent record first.
 		var a struct {
-			N int `json:"n"`
+			N           int  `json:"n"`
+			Limit       int  `json:"limit"`
+			NewestFirst bool `json:"newest_first"`
 		}
 		_ = decode(req.Args, &a)
-		return ss.activityFor(c.Audit.Tail(a.N)), nil
+		if a.N <= 0 {
+			a.N = a.Limit
+		}
+		return ss.activityFor(c.Audit.Tail(0), a.N, a.NewestFirst), nil
 	case "pending":
 		return ss.proposalsFor(c.Pending()), nil
 	case "proposal":
@@ -717,6 +735,41 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			origin = "mcp"
 		}
 		pr, err := c.Propose(ctx, ss.meta(origin, a.Request), a.Calls)
+		if err != nil {
+			return nil, err
+		}
+		if a.Wait <= 0 {
+			return pr.public(), nil
+		}
+		if a.Wait > 600 {
+			a.Wait = 600
+		}
+		wctx, cancel := context.WithTimeout(ctx, time.Duration(a.Wait)*time.Second)
+		defer cancel()
+		p, err := c.Wait(wctx, pr.ID)
+		if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+			return nil, err
+		}
+		return p, nil
+	case "plan":
+		// Any client: several steps, one confirmation (plan.go). With
+		// wait, the reply comes after the plan ran (or was declined).
+		var a struct {
+			Steps   []Call `json:"steps"`
+			Request string `json:"request"`
+			Wait    int    `json:"wait"`
+		}
+		if err := decode(req.Args, &a); err != nil {
+			return nil, err
+		}
+		origin := "ipc"
+		if strings.HasPrefix(ss.client, "mcp") {
+			origin = "mcp"
+		}
+		if ss.person() {
+			return nil, errors.New("plans are for agents; the shell UI and Settings run their own actions")
+		}
+		pr, err := c.ProposePlan(ctx, ss.meta(origin, a.Request), a.Steps)
 		if err != nil {
 			return nil, err
 		}
@@ -790,11 +843,13 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			ID      string         `json:"id"`
 			Approve bool           `json:"approve"`
 			Edits   map[string]any `json:"edits"`
+			// PlanHash: the plan the sheet showed (plans only).
+			PlanHash string `json:"plan_hash"`
 		}
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return c.DecideEdited(ctx, a.ID, a.Approve, "ui", a.Edits)
+		return c.DecidePlan(ctx, a.ID, a.Approve, "ui", a.Edits, a.PlanHash)
 	case "edit":
 		// The person's edits of an editable proposal (an e-mail draft)
 		// before deciding; where the gate decides, the edited plan becomes
@@ -1479,11 +1534,15 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		var a struct {
-			Modal  bool `json:"modal"`
-			Locked bool `json:"locked"`
+			Modal  bool  `json:"modal"`
+			Locked bool  `json:"locked"`
+			Sheet  bool  `json:"sheet"`
+			Dialog *bool `json:"dialog"`
 		}
 		_ = decode(req.Args, &a)
-		c.SetUIModal(a.Modal)
+		// dialog and sheet: the UI tells its confirmation sheet apart
+		// from its other dialogs (an older UI sends modal alone).
+		c.SetUIState(UIState{Modal: a.Modal, Split: a.Dialog != nil, Sheet: a.Sheet, Dialog: a.Dialog != nil && *a.Dialog})
 		c.SetUILocked(a.Locked)
 		return nil, nil
 	case "voice.press":
@@ -1632,7 +1691,12 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return c.settingsConfirm(ctx, a.Kind, a.ID, a.Code)
+		// The connection's context: the wait ends when Settings goes away.
+		cctx := ss.ctx
+		if cctx == nil {
+			cctx = ctx // a session made without a socket (tests)
+		}
+		return c.settingsConfirm(cctx, a.Kind, a.ID, a.Code)
 	case "settings.confirmed":
 		if err := ss.requireUI(); err != nil {
 			return nil, err
