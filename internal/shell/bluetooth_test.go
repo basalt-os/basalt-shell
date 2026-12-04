@@ -194,7 +194,7 @@ func TestBluetoothPairThroughTheShell(t *testing.T) {
 	}
 	// Agents read the records without names.
 	for _, r := range c.Audit.Tail(100) {
-		v := agentView("agent:other", r)
+		v, _ := agentView("agent:other", r)
 		vb, _ := json.Marshal(v)
 		if strings.Contains(string(vb), "Person") {
 			t.Fatalf("an agent reads a device name: %s", vb)

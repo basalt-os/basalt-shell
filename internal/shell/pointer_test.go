@@ -164,7 +164,7 @@ func TestTouchpadToggleAndWayBack(t *testing.T) {
 	}
 	// Agents read the records coarse: no device names.
 	for _, r := range c.Audit.Tail(50) {
-		v := agentView("agent:other", r)
+		v, _ := agentView("agent:other", r)
 		vb, _ := json.Marshal(v)
 		if strings.Contains(string(vb), "Example") {
 			t.Fatalf("an agent reads a device name: %s", vb)

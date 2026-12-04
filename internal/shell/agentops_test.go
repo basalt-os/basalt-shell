@@ -125,6 +125,15 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		"updates.restart": none, "updates.progress": none, "updates.state": none, "channels.state": none,
 		"updates.check": none, "updates.propose": none, "updates.rollback": none, "channels.propose": none,
 		"network.status": none, "network.state": none,
+		// Mouse and touchpad, Bluetooth: agents read the coarse status
+		// only (no device names or addresses); the rest is the person's.
+		"pointer.status": none, "pointer.state": none, "pointer.set": {map[string]any{"touchpad": map[string]any{"off": true}}},
+		"pointer.touchpad": {map[string]any{"op": "off"}},
+		"bluetooth.status": none, "bluetooth.state": none, "bluetooth.questions": none,
+		"bluetooth.power": {map[string]any{"on": false}}, "bluetooth.discoverable": {map[string]any{"on": true}},
+		"bluetooth.scan": {map[string]any{"on": true}}, "bluetooth.pair": {map[string]any{"device": "dev_AA_BB_CC_DD_EE_FF"}},
+		"bluetooth.connect": none, "bluetooth.disconnect": none, "bluetooth.forget": none, "bluetooth.trust": none,
+		"bluetooth.untrust": none, "bluetooth.cancel": none, "bluetooth.answer": {map[string]any{"id": "bt-1", "accept": true, "value": "0000"}},
 		"network.connect": none, "network.disconnect": none, "network.forget": none, "network.autoconnect": none,
 		"network.wifi.connect": none, "network.wifi.radio": none, "network.wifi.scan": none, "network.airplane": none,
 		"network.import": none, "network.settings": none, "network.secrets.answer": none, "network.secrets.cancel": none,
@@ -192,6 +201,9 @@ func TestAgentOpsReadNoMarkers(t *testing.T) {
 		{Name: "DP-1", Rect: compositor.Rect{X: 1920, W: 2560, H: 1440}, Scale: 1, Make: "Dell Inc.", Model: "DELL U2720Q", Serial: mkSerial},
 	}
 	fk.Disps = []compositor.Display{{Name: "DP-1", Make: "Dell Inc.", Model: "DELL U2720Q", Serial: mkSerial, Enabled: true, Scale: 1, Transform: "normal"}}
+	// The person's touchpad and mouse, by name.
+	fk.Pointers = []compositor.InputDevice{{ID: "1:2:MARKER-DEVICE-Touchpad", Name: "MARKER-DEVICE Touchpad", Kind: "touchpad", Vendor: 1, Product: 2, SendEvents: "enabled"},
+		{ID: "3:4:MARKER-DEVICE-Mouse", Name: "MARKER-DEVICE Mouse", Kind: "mouse", Vendor: 3, Product: 4}}
 	if _, err := netCall(ui, "panel.set", map[string]any{"display": "DP-1"}); err != nil {
 		t.Fatal(err)
 	}
