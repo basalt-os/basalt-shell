@@ -160,6 +160,11 @@ func run(ctx context.Context) error {
 		// back to nouveau, or a kernel waits for its module.
 		go core.WatchDrivers(ctx)
 	}
+	if os.Getenv("BASALT_HEADLESS") != "1" && os.Getenv("BASALT_NESTED") != "1" {
+		// The login screen of the next start, when it is not Basalt's
+		// (basalt fallback gnome): told once, and in Settings, About.
+		go core.WatchFallback(ctx)
+	}
 	if core.Voice != nil && os.Getenv("BASALT_SHELL_DICTATION") != "0" && os.Getenv("WAYLAND_DISPLAY") != "" {
 		// Dictation: the shell is the session's input method.
 		go core.WatchInputMethod(ctx)

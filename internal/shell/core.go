@@ -283,6 +283,14 @@ func (c *Core) Subscribe() (chan Event, func()) {
 	}
 }
 
+// hasSubscribers reports whether a client (the shell UI) listens to the
+// daemon's events.
+func (c *Core) hasSubscribers() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.subs) > 0
+}
+
 // Broadcast sends an event to every subscriber (dropped for slow ones).
 func (c *Core) Broadcast(name string, data any) {
 	c.mu.Lock()
