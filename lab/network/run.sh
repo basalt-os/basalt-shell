@@ -7,6 +7,8 @@
 #   lab/network/run.sh greeter OUT    the layout copy and the login screen
 #   lab/network/run.sh network OUT    VPNs, the password dialog, Wi-Fi
 #   lab/network/run.sh main OUT       the main display and the login card
+#   lab/network/run.sh security OUT   what agents, another user and a VPN
+#                                     file reach (after network)
 #
 # Settings: NET_TOP (the VM's directory: vssh, vm/monitor.sock,
 # user.pass), SRC (this source tree, default: two levels up).
@@ -14,8 +16,8 @@ set -uo pipefail
 top=${NET_TOP:-$(pwd)}
 src=${SRC:-$(cd "$(dirname "$0")/../.." && pwd)}
 mode=${1:?greeter or network}
-out=$(readlink -f "${2:?OUT directory}")
-mkdir -p "$out"
+mkdir -p "${2:?OUT directory}"
+out=$(readlink -f "$2")
 fails=0
 pass() { echo "PASS $*"; }
 fail() { echo "FAIL $*"; fails=$((fails + 1)); }
@@ -275,6 +277,149 @@ network_run() {
   else fail "after the restart: no password dialog (focus: $(focused))"; fi
 }
 
+# security: what agents, another local user and a VPN file can reach
+# (run after network: the lab's connections exist and the Wi-Fi network
+# was joined).
+#   - agents read the activity log without the person's network names
+#     (the MCP tool activity_recent and the activity op);
+#   - another local user's valid signals that the client used to refuse
+#     do not cut the daemon's system bus connection, and the secret agent
+#     still answers;
+#   - the VPN plugin's dialog and nmcli's import never run in the daemon's
+#     domain (basalt_shell_t);
+#   - an agent streaming bytes without a newline is cut off at 1 MiB;
+#   - agents read the displays without their serial numbers.
+security_run() {
+  echo "== security"
+  local uid pid pw
+  uid=$(vm "id -u basalt")
+  pid=$(person "systemctl --user show -p MainPID --value basalt-shelld.service")
+  [ -n "$pid" ] && [ "$pid" != 0 ] || { fail "basalt-shelld.service does not run"; return; }
+  pw=$(vm "cat /etc/basalt-net/vpn.pass")
+  local t0; t0=$(vm "date '+%m/%d/%Y %H:%M:%S'")
+
+  # Process domains of the VPN dialog and the import, sampled every 50 ms.
+  vm "nohup sh -c 'for i in \$(seq 3000); do ps -e -o label=,args= | grep -E \"nm-openvpn-auth-dialog|nmcli connection import\" | grep -v grep; sleep 0.05; done' >/tmp/secfix-psz.log 2>&1 & echo \$! >/tmp/secfix-psz.pid"
+
+  # Another local user's probes to every system bus connection of the daemon.
+  vm "id intruder >/dev/null 2>&1 || useradd -m intruder"
+  vm "install -m 0755 /dev/stdin /tmp/bus-probe.py" <"$src/lab/network/bus-probe.py"
+  local names before after
+  names() { vm "busctl --system list --no-legend --no-pager" | awk -v p="$pid" '$1 ~ /^:/ && $2 == p {print $1}' | sort | tr '\n' ' '; }
+  before=$(names)
+  echo "  the daemon's system bus names: $before"
+  vm "runuser -u intruder -- python3 /tmp/bus-probe.py $before" | sed 's/^/  /'
+  sleep 3
+  after=$(names)
+  if [ -n "$before" ] && [ "$before" = "$after" ]; then
+    pass "another user's big endian, deeply nested and 17 MiB signals: the daemon kept its system bus connection ($after)"
+  else fail "the daemon's system bus names changed: '$before' -> '$after'"; fi
+  # The secret agent still answers: the VPN that asks every time.
+  # From the popover, as the person does (polkit lets the active session
+  # control networking).
+  local ask; ask=$(vm "nmcli -g connection.uuid connection show basalt-net-vpn-ask")
+  ui open network >/dev/null; sleep 2
+  focus_to "net-vpn:" "net-vpn:$ask" && key -k space
+  if wait_for 30 is_focused net-secret-password; then
+    pass "after the probes the secret agent still asks for the VPN password"
+    person "wtype '$pw'"; key -k Return
+    wait_for 40 state_is basalt-net-vpn-ask activated && pass "VPN up with the password typed after the probes" || fail "VPN did not come up after the probes"
+    vm "nmcli connection down basalt-net-vpn-ask" >/dev/null 2>&1
+  else fail "no password dialog after the probes (focus: $(focused))"; fi
+
+  # A VPN file imported from Settings, Network, through the portal's file
+  # chooser.
+  vm "cat > /home/basalt/secfix-import.ovpn" <<'OVPN'
+client
+dev tun
+proto udp
+remote 10.231.0.1 1194
+ca /etc/pki/basalt-net/ca.crt
+auth-user-pass
+OVPN
+  vm "chown basalt: /home/basalt/secfix-import.ovpn; restorecon /home/basalt/secfix-import.ovpn"
+  ui settingsPage network >/dev/null; sleep 3
+  local f
+  for _ in $(seq 40); do f=$(focused); [ "$f" = net-import ] && break; key -k Tab; sleep 0.3; done
+  if [ "$(focused)" = net-import ]; then
+    key -k space; sleep 6
+    # GTK's location field: Return selects the typed file in the list, two
+    # Escapes leave the field with it selected, Return picks it. Synthetic
+    # keys in the chooser are not always taken at once: up to three tries.
+    for _ in 1 2 3; do
+      person "wtype -M ctrl -k l -m ctrl"; sleep 1; person "wtype -M ctrl -k a -m ctrl"
+      person "wtype /home/basalt/secfix-import.ovpn"; sleep 1
+      key -k Return; sleep 1; key -k Escape; sleep 1; key -k Escape; sleep 1; key -k Return; sleep 4
+      person "swaymsg -t get_tree" | grep -q "Import a VPN" || break
+    done
+    if wait_for 30 vm "nmcli -g connection.id connection show secfix-import"; then
+      pass "a VPN file imported from Settings, Network (portal file chooser)"
+    else fail "the VPN file was not imported"; shot person "$(person "swaymsg -t get_outputs -r" | python3 -c 'import json,sys; print([o["name"] for o in json.load(sys.stdin) if o.get("focused")][0])')" "import-failed"; fi
+  else fail "Settings, Network: no import button in focus (focus: $(focused))"; fi
+  ui close >/dev/null
+  vm "kill \$(cat /tmp/secfix-psz.pid)" 2>/dev/null
+  # The programs themselves (systemd-run, the daemon's child that asks the
+  # user manager to start them, names them on its command line).
+  vm "sort -u /tmp/secfix-psz.log" | awk '$2 !~ /systemd-run$/' >"$out/process-domains.log"
+  sed 's/^/  /' "$out/process-domains.log"
+  if grep -q basalt_shell_t "$out/process-domains.log"; then
+    fail "a VPN dialog or nmcli import ran in basalt_shell_t"
+  elif grep -q nm-openvpn-auth-dialog "$out/process-domains.log" && grep -q "nmcli connection import" "$out/process-domains.log"; then
+    pass "the VPN dialog and nmcli's import ran outside the daemon's domain ($(awk '{print $1}' "$out/process-domains.log" | cut -d: -f3 | sort -u | tr '\n' ' '))"
+  else fail "the sampler did not see both the dialog and the import"; fi
+
+  # Agents and the activity log.
+  local q='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"lab","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"activity_recent","arguments":{"n":200}}}'
+  printf '%s\n' "$q" | person "timeout 20 basalt-shell mcp" >"$out/agent-activity-mcp.json" 2>&1
+  person "basalt-shell ctl activity '{\"n\":500}'" >"$out/agent-activity-ctl.json" 2>&1
+  local leaked=""
+  for n in basalt-net-lab basalt-net-vpn basalt-net-wg secfix-import Screenshot; do
+    grep -qF "$n" "$out/agent-activity-mcp.json" "$out/agent-activity-ctl.json" && leaked="$leaked $n"
+  done
+  if [ -z "$leaked" ] && grep -q "a Wi-Fi network joined" "$out/agent-activity-ctl.json" && grep -q "a VPN configuration imported" "$out/agent-activity-mcp.json"; then
+    pass "agents (MCP activity_recent, ctl activity) read the network records without names"
+  else fail "agents read:$leaked (or the coarse records are missing)"; fi
+  if vm "cat /home/basalt/.local/state/basalt-shell/audit.jsonl" | grep -q basalt-net-lab && person "basalt-shell audit verify" >/dev/null 2>&1; then
+    pass "the person's log keeps the names and its chain verifies"
+  else fail "the person's log lost the names or its chain does not verify"; fi
+
+  # An agent streaming 64 MiB without a newline.
+  local res
+  res=$(person "python3 -c '
+import socket, sys
+pid = int(sys.argv[1])
+rss = lambda: int([l for l in open(\"/proc/%d/status\" % pid) if l.startswith(\"VmRSS\")][0].split()[1])
+r0 = rss()
+s = socket.socket(socket.AF_UNIX); s.connect(\"/run/user/$uid/basalt-shell/shell.sock\")
+chunk = b\"x\" * 65536; sent = 0
+try:
+    while sent < 64 << 20:
+        sent += s.send(chunk)
+    s.settimeout(5); closed = s.recv(1) == b\"\"
+except OSError:
+    closed = True
+print(sent, closed, rss() - r0)
+' $pid")
+  echo "  bytes sent, closed, RSS growth (KiB): $res"
+  set -- $res
+  if [ "${2:-}" = True ] && [ "${1:-0}" -lt $((16 << 20)) ] && [ "${3:-99999}" -lt 20480 ]; then
+    pass "an agent streaming 64 MiB without a newline is cut off after $(( ${1} >> 10 )) KiB, RSS +${3} KiB"
+  else fail "request bound: $res"; fi
+
+  # Displays: no serial numbers for agents.
+  person "basalt-shell ctl displays.state" >"$out/agent-displays.json" 2>&1
+  if ! grep -q '"label"' "$out/agent-displays.json"; then fail "agents' displays.state: $(head -c 200 "$out/agent-displays.json")"
+  elif grep -qE '"(serial|make|model|key)"' "$out/agent-displays.json"; then fail "agents read the monitors' identities"
+  else pass "agents read the displays (labels, modes) without make, model or serial"; fi
+
+  local denials
+  denials=$(vm "ausearch -m avc -ts $t0 2>/dev/null | grep -E 'basalt_shell|basalt_agent' | grep -v dontaudit" | head -5)
+  if [ -z "$denials" ]; then pass "no SELinux denials for the shell's domains during the run"; else fail "SELinux denials:"; echo "$denials"; fi
+  vm "nmcli connection delete secfix-import; rm -f /home/basalt/secfix-import.ovpn /tmp/bus-probe.py /tmp/secfix-*; userdel -r intruder" >/dev/null 2>&1
+}
+
 # main: the main display (Settings, Displays) and the login card. The
 # VM's outputs have no eDP name, so the session's daemon and the greeter
 # treat HEADLESS-1 as the built-in panel (BASALT_SHELL_INTERNAL_OUTPUT in
@@ -355,6 +500,7 @@ main_run() {
 case $mode in
   greeter) greeter_run ;;
   network) network_run ;;
+  security) security_run ;;
   main) main_run ;;
   *) echo "greeter, network or main" >&2; exit 2 ;;
 esac
