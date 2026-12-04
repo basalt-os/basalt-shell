@@ -156,7 +156,14 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		"voice.settings": none, "voice.settings.set": none, "voice.status": none,
 		"models": none, "models.list": none, "models.download": none, "models.dismiss": none,
 		"models.retry": none, "models.cancel": none, "models.remove": none,
-		"grants": none, "grant.revoke": none, "audit.verify": none,
+		// The person's voices: agents neither list the catalog nor add,
+		// import, remove, test or cancel; voice.status says only whether
+		// answers are spoken.
+		"voices": none, "voices.list": none, "voices.catalog": {map[string]any{"lang": "pt-BR"}},
+		"voices.add": {map[string]any{"key": "pt_BR-faber-medium"}}, "voices.import": {map[string]any{"path": mkFile}},
+		"voices.remove": {map[string]any{"name": "pt_BR-faber-medium"}}, "voices.test": {map[string]any{"name": "en_US-ljspeech-medium"}},
+		"voices.cancel": {map[string]any{"key": "pt_BR-faber-medium"}},
+		"grants":        none, "grant.revoke": none, "audit.verify": none,
 		"shot.begin": none, "shot.plan": none, "shot.finish": {map[string]any{"id": "x"}}, "shot.cancel": none,
 		"shortcuts.state": none, "shortcuts.set": none,
 		"settings.launch": {map[string]any{"page": "network"}}, "settings.close": none, "settings.focus": none,

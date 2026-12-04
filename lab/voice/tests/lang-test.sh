@@ -22,11 +22,28 @@ trap 'rm -rf "$work" "$lab_wav"' EXIT
 set -a; . /etc/basalt/voice.conf; set +a
 
 synth() { # synth VOICE TEXT FILE: 16 kHz mono WAV
-  echo "$2" | LD_LIBRARY_PATH=$(dirname "$piper") "$piper" --model "$piper_dir/$1.onnx" --output_raw --quiet >"$work/raw"
-  python3 - "$work/raw" "$3" <<'PY'
+  # A WAV file on standard output (--output_file -): the same with the
+  # packaged program (piper1-gpl, basalt-voice-piper) and the older one.
+  echo "$2" | LD_LIBRARY_PATH=$(dirname "$piper") "$piper" --model "$piper_dir/$1.onnx" --output_file - --quiet >"$work/out.wav"
+  python3 - "$work/out.wav" "$3" <<'PY'
 import array, struct, sys
-d = array.array("h"); d.frombytes(open(sys.argv[1], "rb").read())
-r = 22050 / 16000; n = int(len(d) / r); o = array.array("h")
+# A RIFF file of 16-bit integer (the older program) or 32-bit float
+# (piper1-gpl) samples.
+b = open(sys.argv[1], "rb").read()
+i, fmt, src, data = 12, 1, 22050, b""
+while i + 8 <= len(b):
+    cid, size = b[i:i + 4], struct.unpack("<I", b[i + 4:i + 8])[0]
+    if cid == b"fmt ":
+        fmt, _, src = struct.unpack("<HHI", b[i + 8:i + 16])
+    elif cid == b"data":
+        data = b[i + 8:i + 8 + size]
+    i += 8 + size + (size & 1)
+if fmt == 3:
+    f = array.array("f"); f.frombytes(data[:len(data) // 4 * 4])
+    d = array.array("h", (max(-32768, min(32767, int(x * 32767))) for x in f))
+else:
+    d = array.array("h"); d.frombytes(data[:len(data) // 2 * 2])
+r = src / 16000; n = int(len(d) / r); o = array.array("h")
 for i in range(n):
     x = i * r; j = int(x); f = x - j
     a = d[j] if j < len(d) else 0; b = d[j + 1] if j + 1 < len(d) else a

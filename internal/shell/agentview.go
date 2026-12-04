@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 
@@ -70,10 +71,14 @@ func (ss *session) grantsFor() any {
 // voiceFor is the voice status op's result for this connection.
 func (ss *session) voiceFor() map[string]any {
 	c := ss.s.Core
+	// Whether answers are spoken now (spoken answers on, a synthesizer and
+	// a voice for the answer language): agents may read it, not which
+	// voices the person has.
+	spoken := c.spokenAvailable(context.Background())
 	if ss.person() {
-		return map[string]any{"voice": c.VoiceStatus(), "dictation": c.DictationState()}
+		return map[string]any{"voice": c.VoiceStatus(), "dictation": c.DictationState(), "spoken_answers": spoken}
 	}
-	return map[string]any{"voice": voiceForAgents(c.VoiceStatus()), "dictation": dictationForAgents(c.DictationState())}
+	return map[string]any{"voice": voiceForAgents(c.VoiceStatus()), "dictation": dictationForAgents(c.DictationState()), "spoken_answers": spoken}
 }
 
 // controlFor is the control session for this connection: in full for the

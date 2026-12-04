@@ -43,6 +43,8 @@ Singleton {
     // Model downloads (zero setup): offers waiting for Download or Not
     // now, and the downloads the person agreed to.
     property var models: ({ offers: [], jobs: [], ask: "person" })
+    // The person's catalog voice downloads (voices.add): their progress.
+    property var voices: ({ jobs: [] })
     property bool skillsAvailable: false
     // The approval gate (basalt-gate): present, which paths it decides.
     // Where it decides, this UI sends the person's decisions to it
@@ -309,6 +311,14 @@ Singleton {
     function modelsRetry(id) { call("models.retry", { id: id }); }
     function modelsCancel(id) { call("models.cancel", { id: id }); }
     function modelsRemove(kind, name, cb) { call("models.remove", { kind: kind, target: name }, cb); }
+    // The person's voices (Settings, Voice): a catalog voice for them only
+    // (after the license sheet; the gate asks where it decides models), a
+    // voice file they have, removing one they added, a test sentence.
+    function voicesAdd(key, cb) { call("voices.add", { key: key }, bus._modelsGate(cb)); }
+    function voicesCancel(key, cb) { call("voices.cancel", { key: key }, cb); }
+    function voicesImport(path, cb) { call("voices.import", { path: path }, cb); }
+    function voicesRemove(name, cb) { call("voices.remove", { name: name }, cb); }
+    function voicesTest(name, cb) { call("voices.test", { name: name }, cb); }
     function setTokens(obj) { act("theme.set_tokens", { tokens: obj }); }
     function setToken(key, value) { const t = {}; t[key] = value; setTokens(t); }
     // Whether the person overrides a token (colors: in the current mode).
@@ -376,6 +386,7 @@ Singleton {
             case "voice-settings": bus.voiceSettings(m.data); break;
             case "displays": bus.displaysChanged(m.data); break;
             case "models": bus.models = m.data || ({ offers: [], jobs: [], ask: "person" }); break;
+            case "voices": bus.voices = m.data || ({ jobs: [] }); break;
             case "translator": bus.translatorAvailable = !!(m.data && m.data.available); break;
             case "keyboard": bus.keyboard = m.data || ({ labels: [], current: 0, live: false, names: [] }); break;
             case "dock": if (m.data) bus.dock = m.data; break;

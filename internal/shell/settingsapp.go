@@ -46,7 +46,7 @@ const SettingsAppID = "org.basalt.Settings"
 // are the shell UI's.
 var settingsEvents = map[string]bool{
 	"desktop": true, "theme": true, "displays": true, "keyboard": true, "dock": true, "panel": true,
-	"voice-settings": true, "models": true, "translator": true, "update": true, "network": true,
+	"voice-settings": true, "models": true, "voices": true, "translator": true, "update": true, "network": true,
 	"grants": true, "pointer": true, "bluetooth": true, "assistant-pending": true, "crash": true,
 }
 

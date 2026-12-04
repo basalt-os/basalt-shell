@@ -35,6 +35,11 @@ var settingsWriteOps = map[string]string{
 	"models.retry":       "refused",
 	"models.dismiss":     "declines an offer (nothing starts)",
 	"models.cancel":      "stops a download (takes power away)",
+	"voices.add":         "refused",
+	"voices.import":      "refused",
+	"voices.remove":      "refused",
+	"voices.test":        "speaks a fixed sentence with an installed voice (changes nothing)",
+	"voices.cancel":      "stops a download (takes power away)",
 	"drivers.mok":        "refused",
 	"drivers.propose":    "refused",
 	"drivers.rollback":   "refused",
@@ -85,7 +90,7 @@ func TestSettingsWritesAfterAgentInput(t *testing.T) {
 		"ask.open": true, "assistant.pending": true, "assistant.show": true, "drivers.progress": true, "updates.progress": true,
 		"keyboard.layouts": true, "keyboard.indicator": true, "toplevels": true, "capture": true, "input": true, "control": true,
 		"control.stop": true, "voice.settings": true, "grants": true, "audit.verify": true, "gate": true, "models": true,
-		"models.list": true, "update.state": true, "grid.state": true, "crash.list": true, "crash.preview": true}
+		"models.list": true, "voices": true, "voices.list": true, "voices.catalog": true, "update.state": true, "grid.state": true, "crash.list": true, "crash.preview": true}
 	for _, op := range dispatchedOps(t) {
 		if _, ok := settingsWriteOps[op]; ok || others[op] || strings.HasSuffix(op, ".state") || strings.HasSuffix(op, ".status") {
 			continue

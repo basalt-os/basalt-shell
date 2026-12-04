@@ -118,6 +118,9 @@ const (
 	actVoice audit.Kind = "voice"
 	// Voice and assistant settings.
 	actVoicePrefs audit.Kind = "voice.settings"
+	// The person's voices: a catalog voice downloaded, a voice file added,
+	// a voice removed or tested.
+	actVoices audit.Kind = "voices"
 	// What an assistant skill did (mail sent, files moved, an index built).
 	actSkill audit.Kind = "skill"
 	// The daemon started (its version, the hardware report, the UI check).
@@ -190,6 +193,7 @@ var activityRules = map[audit.Kind]activityRule{
 	actModels:     {Coarse: "a model download or removal"},
 	actVoice:      {Coarse: "push to talk"},
 	actVoicePrefs: {Coarse: "voice and assistant settings changed"},
+	actVoices:     {Coarse: "a voice added, removed or tested"},
 	actSkill:      {Coarse: "an assistant skill acted"},
 	actStart:      {Coarse: "the shell daemon started"},
 

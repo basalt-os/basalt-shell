@@ -35,6 +35,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/skills"
 	"github.com/basalt-os/basalt-shell/internal/theme"
 	"github.com/basalt-os/basalt-shell/internal/voice"
+	"github.com/basalt-os/basalt-shell/internal/voices"
 )
 
 var version = "0.2.0-dev"
@@ -119,6 +120,15 @@ func run(ctx context.Context) error {
 	if os.Getenv("BASALT_SHELL_MODELS") != "0" {
 		core.Models = models.New()
 		core.WireModels()
+	}
+	// The person's own voices (Settings, Voice): catalog downloads into
+	// their data directory, by basalt-voice-get after their confirmation.
+	if os.Getenv("BASALT_SHELL_VOICE") != "0" {
+		// Labs and tests may point at another catalog snapshot.
+		if d := os.Getenv("BASALT_VOICE_CATALOG_DIR"); d != "" {
+			voices.CatalogDir = d
+		}
+		core.WireVoices()
 	}
 	// The audit trail the shell cannot rewrite (ADR 0010), when installed.
 	if os.Getenv("BASALT_SHELL_LEDGER") != "0" {
