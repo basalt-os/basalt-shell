@@ -43,6 +43,41 @@ func TestWantClientSide(t *testing.T) {
 	}
 }
 
+func TestElectron(t *testing.T) {
+	root := t.TempDir()
+	link := func(pid, target string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(root, "proc", pid), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(root, "proc", pid, "exe")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Slack from Flathub: /app/extra/slack next to resources/app.asar
+	// (inside the sandbox, seen through /proc/PID/root).
+	link("20", "/app/extra/slack")
+	write(t, filepath.Join(root, "app/extra/resources/app.asar"), "")
+	// An app run by the generic electron runtime.
+	link("21", "/usr/lib64/electron/electron")
+	write(t, filepath.Join(root, "usr/lib64/electron/resources/default_app.asar"), "")
+	// Chromium: no app next to it.
+	link("22", "/usr/lib64/chromium-browser/chromium-browser")
+	write(t, filepath.Join(root, "usr/lib64/chromium-browser/resources.pak"), "")
+	// An unpacked app.
+	link("23", "/opt/Thing/thing")
+	write(t, filepath.Join(root, "opt/Thing/resources/app/package.json"), "{}")
+
+	for pid, want := range map[int]bool{20: true, 21: true, 22: false, 23: true, 99: false} {
+		if got := IsElectron(root, pid); got != want {
+			t.Errorf("IsElectron(%d) = %v, want %v", pid, got, want)
+		}
+		if ok, why := WantClientSide(root, pid); ok != want {
+			t.Errorf("WantClientSide(%d) = %v (%s), want %v", pid, ok, why, want)
+		}
+	}
+}
+
 func TestButtonLayout(t *testing.T) {
 	if ButtonLayout(false, false) != "appmenu:close" || ButtonLayout(true, false) != "appmenu:maximize,close" || ButtonLayout(true, true) != "appmenu:minimize,maximize,close" {
 		t.Error("button layouts")

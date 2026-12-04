@@ -3694,6 +3694,9 @@
  "This is a problem of Basalt OS's packages, not of this computer. Check again later.": [
   "Isto é um problema nos pacotes do Basalt OS, não neste computador. Verifique de novo mais tarde."
  ],
+ "This is an older (X11) app: its title bar has no buttons. Right-click the title bar for this menu, middle-click it to close.": [
+  "Este é um app mais antigo (X11): a barra de título dele não tem botões. Clique com o botão direito na barra de título para abrir este menu, ou com o botão do meio para fechar."
+ ],
  "This page contains %s. I ignored it and did nothing it asked.": [
   "Esta página contém %s. Ignorei e não fiz nada do que ela pede."
  ],

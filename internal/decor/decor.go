@@ -13,6 +13,16 @@
 // qt6-qtwayland-adwaita-decoration, qadwaitadecorations-qt5); without the
 // plugin Qt would draw its plain fallback frame, so the window keeps the
 // compositor's title bar.
+//
+// Electron is the other case. An Electron window with a frame (frame:
+// true, the default, as Slack, Element and most Electron apps use on
+// Linux) asks for server-side decorations whenever the compositor offers
+// them (xdg-decoration), and sway grants it: the window got sway's title
+// bar, which has no buttons. Told to decorate itself, Electron draws its
+// own title bar with the buttons, as it does on compositors without
+// server-side decorations. Chromium itself is left alone: it draws its
+// own bar by default and asks for server-side ones only when the person
+// turned on its "use system title bar" setting.
 package decor
 
 import (
@@ -86,12 +96,43 @@ func decorationsDisabled(root string, pid int) bool {
 	return false
 }
 
+// electronMarkers are files next to an Electron app's program: its
+// packed app (resources/app.asar), an unpacked one (resources/app), or
+// the generic electron runtime's default app. Chromium has none of them.
+var electronMarkers = []string{"resources/app.asar", "resources/app", "resources/default_app.asar"}
+
+// IsElectron reports whether process pid runs an Electron app, from the
+// directory of its program (seen through /proc/PID/root, so a Flatpak
+// app's own tree counts). root is "/" (tests use a fake tree, which is
+// then also the process's root).
+func IsElectron(root string, pid int) bool {
+	exe, err := os.Readlink(filepath.Join(root, "proc", strconv.Itoa(pid), "exe"))
+	if err != nil || !filepath.IsAbs(exe) {
+		return false
+	}
+	exe = strings.TrimSuffix(exe, " (deleted)")
+	procRoot := filepath.Join(root, "proc", strconv.Itoa(pid), "root")
+	if root != "/" {
+		procRoot = root
+	}
+	dir := filepath.Dir(exe)
+	for _, m := range electronMarkers {
+		if _, err := os.Stat(filepath.Join(procRoot, dir, m)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 // WantClientSide reports whether the shell should ask the window of
 // process pid to draw its own decorations, and why. root is "/" (tests
 // use a fake tree).
 func WantClientSide(root string, pid int) (bool, string) {
 	if pid <= 0 {
 		return false, ""
+	}
+	if IsElectron(root, pid) {
+		return true, "electron"
 	}
 	qt := Toolkit(root, pid)
 	if qt == "" {

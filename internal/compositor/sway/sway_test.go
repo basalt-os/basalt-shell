@@ -77,6 +77,7 @@ func TestSwayAdapter(t *testing.T) {
 	f := &fakeSway{}
 	go f.serve(t, l)
 	a := New(p)
+	a.WantCSD = func(int) (bool, string) { return false, "" }
 	ctx := context.Background()
 	if a.Name() != "sway" {
 		t.Fatalf("name %s", a.Name())
@@ -180,6 +181,41 @@ func TestSwayAdapter(t *testing.T) {
 		}
 	}
 	_ = json.Valid
+}
+
+// A window that should draw its own title bar (Electron, Qt with the
+// Adwaita plugin) but that this daemon has not seen as client-decorated
+// (the shell restarted while it was tiled or maximized) is asked to draw
+// it: never `border normal`, which would give it sway's bar without
+// buttons. X11 windows are never asked.
+func TestOwnBarAfterRestart(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "sway.sock")
+	l, err := net.Listen("unix", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	f := &fakeSway{}
+	go f.serve(t, l)
+	a := New(p)
+	// pid 42 is window 10 (reported "normal"); pid 43 is the X11 xeyes.
+	a.WantCSD = func(pid int) (bool, string) { return pid == 42 || pid == 43, "test" }
+	ctx := context.Background()
+	if err := a.ApplyStyle(ctx, compositor.Style{BorderWidth: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetFrame(ctx, "10", true); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	joined := strings.Join(f.cmds, "\n")
+	f.mu.Unlock()
+	if !strings.Contains(joined, "[con_id=10] border csd") || strings.Contains(joined, "[con_id=10] border normal") {
+		t.Errorf("window 10 not asked to draw its own bar:\n%s", joined)
+	}
+	if strings.Contains(joined, "[con_id=11] border csd") || !strings.Contains(joined, "[con_id=11] border normal 2") {
+		t.Errorf("the X11 window was asked for client-side decorations:\n%s", joined)
+	}
 }
 
 // The panel's layer gets blur (only where it draws) with a GPU and

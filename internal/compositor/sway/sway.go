@@ -597,8 +597,18 @@ func (a *Adapter) ApplyStyle(ctx context.Context, s compositor.Style) error {
 			if w.Decoration != "server" && w.Decoration != "none" {
 				continue
 			}
-			if id, err := strconv.ParseInt(w.ID, 10, 64); err == nil && a.isUnframed(id) {
+			id, perr := strconv.ParseInt(w.ID, 10, 64)
+			if perr == nil && a.isUnframed(id) {
 				continue // maximized: no frame until it is restored
+			}
+			// A window that should draw its own title bar but is not known
+			// as one (this daemon just started, and the window is tiled or
+			// was still negotiating): ask it to, never force sway's bar.
+			if perr == nil && a.ownBar(w) {
+				if err := a.clientSide(id); err != nil && first == nil {
+					first = err
+				}
+				continue
 			}
 			if err := a.run(fmt.Sprintf("[con_id=%s] border normal %d", w.ID, bw)); err != nil && first == nil {
 				first = err
@@ -660,10 +670,45 @@ func (a *Adapter) SetFrame(_ context.Context, id string, on bool) error {
 	if !on {
 		return a.run(c + "border none")
 	}
+	// Restoring a window this daemon did not see draw its own title bar
+	// (it was maximized before a restart of the shell): one that should
+	// draw it gets it back instead of sway's bar.
+	if wins, err := a.Windows(context.Background()); err == nil {
+		for _, w := range wins {
+			if w.ID == id && a.ownBar(w) {
+				a.mu.Lock()
+				delete(a.unframed, n)
+				a.mu.Unlock()
+				return a.clientSide(n)
+			}
+		}
+	}
 	if bw < 0 {
 		bw = 1
 	}
 	return a.run(fmt.Sprintf("%sborder normal %d", c, bw))
+}
+
+// ownBar reports whether window w should draw its own title bar by the
+// shell's rule (decor.WantClientSide: Electron, Qt with the Adwaita
+// plugin). X11 windows never can.
+func (a *Adapter) ownBar(w compositor.Window) bool {
+	if w.XWayland || w.PID <= 0 || a.WantCSD == nil {
+		return false
+	}
+	ok, _ := a.WantCSD(w.PID)
+	return ok
+}
+
+// clientSide asks window id to draw its own decorations and remembers it.
+func (a *Adapter) clientSide(id int64) error {
+	if err := a.run(fmt.Sprintf("[con_id=%d] border csd", id)); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.csd[id] = true
+	a.mu.Unlock()
+	return nil
 }
 
 func (a *Adapter) isUnframed(id int64) bool {
@@ -743,7 +788,8 @@ func (a *Adapter) Unminimize(_ context.Context, id string) error {
 
 // decorate applies the decoration rule to a new window: a toolkit that
 // draws good client-side decorations but asks for server-side ones (Qt
-// with the Adwaita plugin) is switched to client-side.
+// with the Adwaita plugin, Electron with a frame) is switched to
+// client-side.
 func (a *Adapter) decorate(id int64, pid int, shell string) {
 	if shell != "xdg_shell" || a.WantCSD == nil {
 		return
@@ -752,11 +798,7 @@ func (a *Adapter) decorate(id int64, pid int, shell string) {
 	if !ok {
 		return
 	}
-	if err := a.run(fmt.Sprintf("[con_id=%d] border csd", id)); err == nil {
-		a.mu.Lock()
-		a.csd[id] = true
-		a.mu.Unlock()
-	}
+	_ = a.clientSide(id)
 }
 
 // hasForeignIDs reports whether this sway puts foreign-toplevel
