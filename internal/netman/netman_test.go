@@ -713,3 +713,12 @@ func TestTrustedProgram(t *testing.T) {
 		}
 	}
 }
+
+// The keyring's Completed signal is taken from the Secret Service only
+// (dbus.Conn matches a well-known sender against its current owner).
+func TestPromptMatchPinsSender(t *testing.T) {
+	m := promptMatch("/org/freedesktop/secrets/prompt/p1")
+	if m.Sender != "org.freedesktop.secrets" || m.Path != "/org/freedesktop/secrets/prompt/p1" || m.Member != "Completed" {
+		t.Fatalf("match %+v", m)
+	}
+}

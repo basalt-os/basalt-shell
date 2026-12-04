@@ -278,3 +278,11 @@ func TestValidSSID(t *testing.T) {
 		t.Fatalf("uri: %q", got)
 	}
 }
+
+// The file chooser's Response is taken from the portal only.
+func TestPortalResponseMatchPinsSender(t *testing.T) {
+	m := portalResponseMatch("/org/freedesktop/portal/desktop/request/1_42/basalt1")
+	if m.Sender != "org.freedesktop.portal.Desktop" || m.Member != "Response" || m.Interface != "org.freedesktop.portal.Request" {
+		t.Fatalf("match %+v", m)
+	}
+}

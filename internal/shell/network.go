@@ -660,6 +660,12 @@ func (c *Core) PickVPNFile(ctx context.Context) (string, error) {
 	return pickFile(ctx, bus, i18n.G("Import a VPN configuration"), i18n.G("VPN configurations"), []string{"*.ovpn", "*.conf"})
 }
 
+// portalResponseMatch is the Response of the portal request at path,
+// from the portal only.
+func portalResponseMatch(path dbus.ObjectPath) dbus.Match {
+	return dbus.Match{Sender: "org.freedesktop.portal.Desktop", Path: path, Interface: "org.freedesktop.portal.Request", Member: "Response"}
+}
+
 // pickFile opens org.freedesktop.portal.FileChooser.OpenFile and waits
 // for its Response.
 func pickFile(ctx context.Context, bus *dbus.Conn, title, filterName string, globs []string) (string, error) {
@@ -672,11 +678,20 @@ func pickFile(ctx context.Context, bus *dbus.Conn, title, filterName string, glo
 	// first, so the answer cannot be missed.
 	sender := strings.ReplaceAll(strings.TrimPrefix(bus.Name(), ":"), ".", "_")
 	reqPath := dbus.ObjectPath("/org/freedesktop/portal/desktop/request/" + sender + "/" + token)
-	ch, cancel, err := bus.Subscribe(ctx, dbus.Match{Path: reqPath, Interface: "org.freedesktop.portal.Request", Member: "Response"})
+	// The answer must come from the portal itself, not from another
+	// program of the session sending a Response on that path: the match
+	// names the portal, whose unique name Subscribe resolves. A call first
+	// starts the portal when it is not running yet, so that its name has an
+	// owner to resolve.
+	_, _ = bus.Call(ctx, dest, ppath, "org.freedesktop.DBus.Peer", "Ping", "")
+	ch, cancel, err := bus.Subscribe(ctx, portalResponseMatch(reqPath))
 	if err != nil {
 		return "", err
 	}
 	defer cancel()
+	if bus.Owner(dest) == "" {
+		return "", errors.New(i18n.G("The file chooser is not available: %s", "no portal"))
+	}
 	var patterns []any
 	for _, g := range globs {
 		patterns = append(patterns, []any{uint32(0), g})

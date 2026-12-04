@@ -800,7 +800,11 @@ calls NetworkManager checks with polkit. On the system bus any local user
 may send the daemon a signal, so the client never drops its connection
 over one message: a message it does not decode (too large, nested too
 deeply, a signature outside the specification) is read whole and
-skipped, and only a stream that is no longer D-Bus closes it. The
+skipped, and only a stream that is no longer D-Bus closes it. On the
+session bus the answers the daemon waits for (the file chooser's
+Response, the keyring prompt's Completed) are taken only from the
+portal's and the Secret Service's own connections, not from another
+program of the session sending the same signal. The
 "network" event carries the state to the shell UI; nothing in QML runs
 nmcli. Importing a file is the
 one place the daemon runs nmcli (`nmcli connection import`): the parsers
