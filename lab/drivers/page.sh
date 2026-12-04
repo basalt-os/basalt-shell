@@ -84,7 +84,8 @@ check 'ui surfaces >/dev/null' "the session is up, with the stand-in assistant"
 want() {
   scenario "$1"
   open_page
-  check '[[ "$(view)" == '"'$2'"'* ]]' "$1: $3 ($(view))" 60
+  check '[[ "$(view)" == '"'$2'"'* ]]' "$1: $3" 60
+  echo "      the page: $(view)"
   sleep 1
   grim "/out/drivers-$1.png"
 }
@@ -108,12 +109,14 @@ echo "== A change still applied when the page opens (the shell restarted under i
 scenario ready
 echo '{"running":true,"proposal":"p-0a0b0c","kind":"driver.install","step":5,"steps":7,"what":"install the packages","key":"packages"}' >/tmp/drv/progress.json
 open_page
-check '[[ "$(view)" == "applying - install install=hidden"* ]]' "the page picks up the install and shows its steps ($(view))" 60
+check '[[ "$(view)" == "applying - install install=hidden"* ]]' "the page picks up the install and shows its steps" 60
+echo "      the page: $(view)"
 sleep 1
 grim /out/drivers-resumed.png
 scenario restart
 rm -f /tmp/drv/progress.json
-check '[[ "$(view)" == restart* ]]' "when it ends, the report says what follows ($(view))" 80
+check '[[ "$(view)" == restart* ]]' "when it ends, the report says what follows" 80
+echo "      the page: $(view)"
 grep -q "drivers install\|drivers mok\|drivers remove" /tmp/fake-basalt.log && { fail=$((fail + 1)); echo "FAIL  the page asked the assistant for a change"; } || { pass=$((pass + 1)); echo "ok    nothing but reports was asked of the assistant"; }
 
 echo
