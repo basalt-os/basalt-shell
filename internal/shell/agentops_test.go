@@ -121,6 +121,7 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		"choose": {map[string]any{"title": "t", "options": []Option{{ID: "a", Label: "A"}}, "wait": 1}},
 		"chosen": ids, "assistant.pending": none, "assistant.dismiss": ids, "assistant.show": ids,
 		"assistant.apply": ids, "assistant.ignore": ids,
+		"snapshots.state": none, "snapshots.changes": {map[string]any{"snapshot": 2}}, "snapshots.propose": {map[string]any{"op": "delete", "snapshots": []int{2}}}, "snapshots.keep": {map[string]any{"snapshot": 2}},
 		"drivers.state": none, "drivers.progress": none, "drivers.mok": none,
 		"drivers.propose": none, "drivers.rollback": none, "drivers.remove": none,
 		"updates.restart": none, "updates.progress": none, "updates.state": none, "channels.state": none,

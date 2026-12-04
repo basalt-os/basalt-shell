@@ -82,6 +82,9 @@ func readArgs(args []string) error {
 	if args[0] == "fallback" {
 		return fallbackArgs(args[1:])
 	}
+	if args[0] == "snapshots" {
+		return snapshotsArgs(args[1:])
+	}
 	for _, a := range args {
 		if !reWord.MatchString(a) && !strings.HasPrefix(a, "--") {
 			return fmt.Errorf("invalid argument %q", a)
@@ -91,7 +94,7 @@ func readArgs(args []string) error {
 		return driversArgs(args[1:])
 	}
 	switch args[0] {
-	case "status", "disk", "pending", "snapshots", "audit":
+	case "status", "disk", "pending", "audit":
 	case "why", "show":
 		if len(args) < 2 {
 			return fmt.Errorf("%s needs an argument", args[0])
@@ -761,6 +764,11 @@ func Understood(out string) []string {
 	}
 	// The keyboard: storing keyboard.system starts from Settings, Keyboard.
 	if args[0] == "keyboard" && (len(args) < 2 || args[1] == "set") {
+		return nil
+	}
+	// Snapshots: only the list. Storing a rollback, a delete, a cleanup
+	// or a snapshot by hand starts from Settings, Snapshots.
+	if args[0] == "snapshots" && len(args) > 1 && args[1] != "--json" {
 		return nil
 	}
 	// The fallback's login screen: storing desktop.fallback starts from

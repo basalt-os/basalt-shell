@@ -205,6 +205,10 @@ Singleton {
         call("settings.confirmed", { id: r.id, approve: true, applying: true }, () => {});
         if (r.kind === "assistant") {
             bus.assistantApply(r.target, r.code, (ok, res) => answer(true, ok ? res : { ok: false, output: String(res) }));
+        } else if (r.kind === "snapshot-keep") {
+            // Started from a snapshot of the boot menu: keep it (the
+            // daemon checks it is this start's snapshot; polkit asks).
+            call("snapshots.keep", { snapshot: Number(r.target) }, (ok, res) => answer(true, ok ? res : { ok: false, output: String(res) }));
         } else if (r.kind === "gate") {
             GateBus.decide(r.target, true, false, (ok, res) => answer(true, ok ? { ok: true } : { ok: false, output: String(res) }));
         } else {

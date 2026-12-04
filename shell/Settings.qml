@@ -67,6 +67,7 @@ FloatingWindow {
         { id: "ai", label: Tr.t("Assistant and AI"), icon: "spark" },
         { id: "voice", label: Tr.t("Voice and assistant"), icon: "mic" },
         { id: "updates", label: Tr.t("Updates and channels"), icon: "download" },
+        { id: "snapshots", label: Tr.t("Snapshots"), icon: "undo" },
         { id: "drivers", label: Tr.t("Additional drivers"), icon: "chip" },
         { id: "about", label: Tr.t("About"), icon: "info" }
     ]
@@ -562,6 +563,15 @@ FloatingWindow {
                 UpdatesSettings {
                     visible: Ui.settingsPage === "updates" && Ui.settings
                     Layout.fillWidth: true
+                }
+
+                // Snapshots: roll the system back, clean up, take one. Loaded
+                // only while shown (its reports and sizes cost nothing else).
+                Loader {
+                    visible: Ui.settingsPage === "snapshots" && Ui.settings
+                    active: visible
+                    Layout.fillWidth: true
+                    source: "SnapshotsSettings.qml"
                 }
 
                 // Additional drivers (the NVIDIA driver of basalt-nonfree).

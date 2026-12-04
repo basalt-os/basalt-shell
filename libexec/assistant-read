@@ -4,7 +4,7 @@
 # org.openbasalt.shell.assistant-read) and accepts only read commands:
 # status, why UNIT, fix selinux, disk, snapshots, pending, show ID, audit N,
 # submit ID (queue the proposal in the approval gate: a person decides
-# there, nothing runs here), ask TEXT (the assistant's translator, which itself never runs a
+# there, nothing runs here), dismiss ID (close a proposal the person declined), ask TEXT (the assistant's translator, which itself never runs a
 # change) and translate (the desktop command bar's request to the same
 # local model: a chat completions body on stdin, forwarded to the model's
 # Unix socket, which only the assistant and administrators may open; the
@@ -14,7 +14,11 @@
 # report, or storing the keyboard.system proposal: localectl runs only in
 # the assistant's executor, after the person applied it), fallback (the
 # GNOME fallback's display manager: storing the desktop.fallback
-# proposal; systemctl runs only in the assistant's executor). Package queries never run here:
+# proposal; systemctl runs only in the assistant's executor), snapshots (the
+# list; the Snapshots page's report and a snapshot's changes as root's unit
+# basalt-snapshots-report@ wrote them; storing a rollback, delete, cleanup or
+# snapshot.create proposal, whose numbers and description the assistant
+# checks again; snapper runs only in the assistant's executor). Package queries never run here:
 # the updates and drivers reports are the ones the assistant's root units
 # wrote (basalt-updates-check, basalt-drivers-refresh), and a test of the
 # shell (internal/assistant/policy_test.go) refuses rpm or dnf in this
@@ -25,18 +29,47 @@ word='^[A-Za-z0-9@._:-]{1,100}$'
 [ $# -ge 1 ] || { echo "usage: assistant-read COMMAND [ARGS]" >&2; exit 2; }
 for a in "$@"; do
   case "$a" in --apply|--yes|--confirm|--confirm=*) echo "refused: $a is a change" >&2; exit 3 ;; esac
-  # A rollback proposal is stored only by `drivers rollback --json` and
-  # `updates rollback --json` below.
-  if [ "$a" = rollback ] && [ "$1" != drivers ] && [ "$1" != updates ]; then echo "refused: $a is a change" >&2; exit 3; fi
+  # A rollback proposal is stored only by `drivers rollback --json`,
+  # `updates rollback --json` and `snapshots propose rollback N --json` below.
+  if [ "$a" = rollback ] && [ "$1" != drivers ] && [ "$1" != updates ] && { [ "$1" != snapshots ] || [ "${2:-}" != propose ]; }; then
+    echo "refused: $a is a change" >&2; exit 3
+  fi
 done
 cmd=$1; shift
 case "$cmd" in
-  status|disk|snapshots|pending)
+  status|disk|pending)
     for a in "$@"; do case "$a" in --json|--all) ;; *) echo "refused argument" >&2; exit 3 ;; esac; done
     exec basalt "$cmd" "$@" ;;
+  snapshots)
+    # The list; the Snapshots page's reports (--cached: written by root's
+    # unit basalt-snapshots-report@, no rpm, snapper or btrfs here); the
+    # proposals (numbers checked against the list by the assistant, the
+    # description as hexadecimal UTF-8, decoded and checked by it).
+    num='^[1-9][0-9]{0,6}$'
+    list='^[1-9][0-9]{0,6}(,[1-9][0-9]{0,6}){0,199}$'
+    hexd='^([0-9a-f]{2}){1,320}$'
+    ok=no
+    case $# in
+      0) ok=yes ;;
+      1) [ "$1" = --json ] && ok=yes ;;
+      3) [ "$1" = page ] && [ "$2" = --json ] && [ "$3" = --cached ] && ok=yes ;;
+      4) if [ "$1" = changes ] && [[ $2 =~ $num ]] && [ "$3" = --json ] && [ "$4" = --cached ]; then ok=yes; fi
+         if [ "$1" = propose ] && [ "$2" = rollback ] && [[ $3 =~ $num ]] && [ "$4" = --json ]; then ok=yes; fi
+         if [ "$1" = propose ] && [ "$2" = delete ] && [[ $3 =~ $list ]] && [ "$4" = --json ]; then ok=yes; fi ;;
+      5) if [ "$1" = changes ] && [[ $2 =~ $num ]] && [ "$3" = --files ] && [ "$4" = --json ] && [ "$5" = --cached ]; then ok=yes; fi
+         if [ "$1" = propose ] && [ "$2" = cleanup ] && [ "$3" = --expect ] && [[ $4 =~ $list ]] && [ "$5" = --json ]; then ok=yes; fi
+         if [ "$1" = propose ] && [ "$2" = create ] && [ "$3" = --description-hex ] && [[ $4 =~ $hexd ]] && [ "$5" = --json ]; then ok=yes; fi ;;
+    esac
+    [ "$ok" = yes ] || { echo "refused argument" >&2; exit 3; }
+    exec basalt snapshots "$@" ;;
   submit)
     [ $# -eq 1 ] && [[ $1 =~ ^p-[0-9a-f]{6}$ ]] || { echo "refused argument" >&2; exit 3; }
     exec basalt submit "$1" --json ;;
+  dismiss)
+    # The person declined the proposal on the shell's sheet: close it, so it
+    # is never applied later (taking power away; nothing else changes).
+    [ $# -eq 1 ] && [[ $1 =~ ^p-[0-9a-f]{6}$ ]] || { echo "refused argument" >&2; exit 3; }
+    exec basalt ignore "$1" --reason "declined on the desktop" ;;
   why|show)
     [ $# -ge 1 ] && [[ $1 =~ $word ]] || { echo "refused argument" >&2; exit 3; }
     arg=$1; shift

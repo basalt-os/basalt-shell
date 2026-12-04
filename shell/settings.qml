@@ -39,6 +39,8 @@ ShellRoot {
         // Additional drivers as the page shows it ("VIEW REASON BUSY
         // install=shown|hidden", lab/drivers).
         function driversView(): string { return Ui.driversView; }
+        // What Settings, Snapshots shows (the lab).
+        function snapshotsView(): string { return Ui.snapshotsView; }
         // The daemon role this program got and its process (the lab).
         function role(): string { return Bus.role; }
     }

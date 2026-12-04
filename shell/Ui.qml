@@ -54,6 +54,7 @@ Singleton {
     // Settings, Additional drivers as it shows now, for the lab
     // (lab/drivers/page.sh): its view, the reason, the change it follows.
     property string driversView: ""
+    property string snapshotsView: ""
     // The dock windows by screen (ipc dockIcons).
     property var dockWindows: ({})
 
@@ -240,6 +241,14 @@ Singleton {
         powerStart = "update";
         powerMenu = true;
     }
+    // Restart now (Settings, Snapshots: a rollback waits for it): the
+    // power menu's own restart confirmation, focused on Cancel.
+    function restartConfirm() {
+        if (App.settings) { Bus.call("settings.relay", { kind: "power-restart" }); return; }
+        originScreen = "";
+        powerStart = "restart";
+        powerMenu = true;
+    }
     function dismiss() {
         const back = returnTo;
         returnTo = null;
@@ -363,6 +372,7 @@ Singleton {
             Bus.call("settings.launch", { page: page || "" }, (ok, res) => { if (!ok) console.warn("basalt-shell: Settings:", res); });
             break;
         case "power-update": restartForUpdate(); break;
+        case "power-restart": restartConfirm(); break;
         case "power": powerMenu = true; break;
         case "network": network = true; break;
         case "bluetooth": bluetooth = true; break;

@@ -377,10 +377,20 @@ func (c *Core) settingsConfirm(ctx context.Context, kind, target, code string) (
 		if err := c.checkMOK(p); err != nil {
 			return nil, err
 		}
-		r.Steps = append(append([]string{}, p.Evidence...), driverSheetLines(p)...)
+		r.Steps = append(append(append([]string{}, p.Evidence...), driverSheetLines(p)...), snapshotSheetLines(p)...)
 		if p.Code != "" {
 			r.Code = p.Code
 		}
+	case "snapshot-keep":
+		// Started read-only from the boot menu's snapshot: keep it. Not a
+		// proposal (the store is read-only); the target must be the
+		// snapshot this start really uses, and the texts are the daemon's.
+		n, err := strconv.Atoi(target)
+		if err != nil || n <= 0 || n != bootedSnapshot() {
+			return nil, errors.New("this start does not use that snapshot from the boot menu")
+		}
+		r.Summary = i18n.G("Keep snapshot %d as the system", n)
+		r.Steps = keepSheetLines(n)
 	case "gate":
 		sa.mu.Lock()
 		what, ok := sa.gates[target]
@@ -464,6 +474,10 @@ func (c *Core) settingsConfirm(ctx context.Context, kind, target, code string) (
 // settingsConfirmed is the shell UI's answer to a confirmation of the
 // Settings program: declined, or confirmed with the result of what the
 // shell UI then ran (the assistant's apply, the gate's approval).
+// dismissRetries are the waits before each try to close a declined
+// proposal (variable for tests).
+var dismissRetries = []time.Duration{0, 2 * time.Second, 10 * time.Second}
+
 func (c *Core) settingsConfirmed(id string, approve bool, result map[string]any) error {
 	return c.settingsAnswered(id, approve, false, result)
 }
@@ -513,6 +527,28 @@ func (c *Core) settingsAnswered(id string, approve, applying bool, result map[st
 		data["ok"] = okRes
 	}
 	_, _ = c.Audit.Append(actSettingsConfirm, verb, "ui", "Settings request: "+r.Summary, data)
+	if !approve && r.Kind == "assistant" && c.Assistant != nil && c.Assistant.Available() {
+		// Declined: the stored proposal is closed, never applied later.
+		// A failure is tried again (the helper may be busy); a proposal that
+		// still cannot be closed is said in the audit log, and it expires on
+		// its own (the assistant's guard refuses it after its "until").
+		go func(id string) {
+			var err error
+			for i, wait := range dismissRetries {
+				time.Sleep(wait)
+				ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+				err = c.Assistant.Dismiss(ctx, id)
+				cancel()
+				if err == nil {
+					_, _ = c.Audit.Append(actAssistant, "ignore", "ui", "declined in Settings: proposal closed",
+						map[string]any{"assistant_proposal": id, "tries": i + 1})
+					return
+				}
+			}
+			_, _ = c.Audit.Append(actAssistant, "ignore", "ui", "declined in Settings: the proposal could not be closed; it expires on its own",
+				map[string]any{"assistant_proposal": id, "error": err.Error(), "tries": len(dismissRetries)})
+		}(r.Target)
+	}
 	select {
 	case r.done <- settingsAnswer{Approve: approve, Result: result}:
 	default:

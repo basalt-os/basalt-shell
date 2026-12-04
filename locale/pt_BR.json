@@ -39,12 +39,23 @@
   "%1 dispositivo",
   "%1 dispositivos"
  ],
+ "%1 file differs": [
+  "%1 arquivo difere",
+  "%1 arquivos diferem"
+ ],
+ "%1 free of %2 on the system disk": [
+  "%1 livres de %2 no disco do sistema"
+ ],
  "%1 h left": [
   "falta %1 h",
   "faltam %1 h"
  ],
  "%1 inches": [
   "%1 polegadas"
+ ],
+ "%1 installed": [
+  "%1 instalado",
+  "%1 instalados"
  ],
  "%1 is now the default layout.": [
   "%1 agora é o layout padrão."
@@ -79,6 +90,9 @@
  "%1 needs a password or a code to connect.": [
   "%1 precisa de uma senha ou de um código para conectar."
  ],
+ "%1 of %2 snapshots taken by hand.": [
+  "%1 de %2 snapshots tirados à mão."
+ ],
  "%1 on": [
   "%1 ligada",
   "%1 ligadas"
@@ -96,6 +110,10 @@
  "%1 px": [
   "%1 px"
  ],
+ "%1 removed": [
+  "%1 removido",
+  "%1 removidos"
+ ],
  "%1 runs a plan: step %2 of %3": [
   "%1 executa um plano: passo %2 de %3"
  ],
@@ -109,6 +127,10 @@
  "%1 security update": [
   "%1 atualização de segurança",
   "%1 atualizações de segurança"
+ ],
+ "%1 snapshot": [
+  "%1 snapshot",
+  "%1 snapshots"
  ],
  "%1 step, run in this order once you confirm. It stops at the first step that fails.": [
   "%1 passo, feito nesta ordem quando você confirmar. Para no primeiro passo que falhar.",
@@ -127,6 +149,10 @@
  "%1 update is ready": [
   "%1 atualização está pronta",
   "%1 atualizações estão prontas"
+ ],
+ "%1 updated": [
+  "%1 atualizado",
+  "%1 atualizados"
  ],
  "%1 uses a company login (802.1X) or WEP: join it in the network settings.": [
   "%1 usa login de empresa (802.1X) ou WEP: conecte nas configurações de rede."
@@ -281,11 +307,20 @@
  "(not allowed by your administrator)": [
   "(não permitido pelo administrador)"
  ],
+ "(the first %1 below)": [
+  "(os primeiros %1 abaixo)"
+ ],
  "(the sender of the message; not editable)": [
   "(o remetente da mensagem; não editável)"
  ],
  ", ": [
   ", "
+ ],
+ "/etc comes with it: passwords, users and groups, Wi-Fi and VPN connections, fstab and crypttab, the kernel command line. /home and the other data volumes stay as they are.": [
+  "O /etc vem junto: senhas, usuários e grupos, conexões Wi-Fi e VPN, fstab e crypttab, a linha de comando do kernel. O /home e os outros volumes de dados ficam como estão."
+ ],
+ "/etc goes back too: passwords, users and groups, Wi-Fi and VPN connections, fstab and crypttab, the kernel command line.": [
+  "O /etc também volta: senhas, usuários e grupos, conexões Wi-Fi e VPN, fstab e crypttab, a linha de comando do kernel."
  ],
  "1 to 8": [
   "1 a 8"
@@ -301,6 +336,9 @@
  ],
  "A Wi-Fi password has 8 to 63 characters (or 64 hexadecimal digits), on one line.": [
   "Uma senha de Wi-Fi tem de 8 a 63 caracteres (ou 64 dígitos hexadecimais), em uma linha."
+ ],
+ "A change that never finished": [
+  "Uma mudança que nunca terminou"
  ],
  "A coming update of Basalt OS installs drivers such as NVIDIA's from this page. Until then the open drivers in use keep your hardware working, and nothing needs to be done.": [
   "Uma próxima atualização do Basalt OS instala drivers como o da NVIDIA por esta página. Até lá, os drivers abertos em uso mantêm o seu hardware funcionando, e não é preciso fazer nada."
@@ -323,6 +361,12 @@
  "A name for it": [
   "Um nome para ela"
  ],
+ "A package change is running": [
+  "Uma mudança de pacotes está em andamento"
+ ],
+ "A package change that did not finish, or is still running": [
+  "Uma mudança de pacotes que não terminou, ou ainda está em andamento"
+ ],
  "A package or a source failed its signature check, so it was not used.": [
   "Um pacote ou uma fonte não passou na verificação de assinatura, então não foi usado."
  ],
@@ -337,6 +381,9 @@
  ],
  "A restart is needed at the end.": [
   "No final é preciso reiniciar."
+ ],
+ "A rollback waits for the restart": [
+  "Uma reversão espera a reinicialização"
  ],
  "A screenshot of a screen or of one window, for the agent that asked.": [
   "Uma captura de uma tela ou de uma janela, para o agente que pediu."
@@ -356,11 +403,20 @@
  "A snapshot of the system is taken first. The driver is downloaded and installed, which takes a few minutes; then restart the computer to finish. Approving the install on the next screen accepts the NVIDIA Driver License Agreement shown on this page.": [
   "Um snapshot do sistema é tirado antes. O driver é baixado e instalado, o que leva alguns minutos; depois reinicie o computador para terminar. Aprovar a instalação na próxima tela aceita o Contrato de Licença do Driver NVIDIA mostrado nesta página."
  ],
+ "A snapshot taken by hand stays until you delete it: neither a cleanup nor snapper removes it.": [
+  "Um snapshot tirado à mão fica até você apagá-lo: nem a limpeza nem o snapper o removem."
+ ],
+ "A software change is running. Rolling back and deleting wait until it ends.": [
+  "Uma mudança de software está em andamento. Reverter e apagar esperam até ela terminar."
+ ],
  "A step that points where you release (Ctrl: where you pressed)": [
   "Um passo que aponta para onde você soltar (Ctrl: para onde clicou)"
  ],
  "A switch on the computer turns Bluetooth off. Turn it on there first.": [
   "Uma chave do computador desliga o Bluetooth. Ligue por ela primeiro."
+ ],
+ "A whole older system (release %1)": [
+  "Um sistema antigo inteiro (versão %1)"
  ],
  "About": [
   "Sobre"
@@ -665,6 +721,9 @@
  "At most %1 layouts can be used at once. Remove one first.": [
   "No máximo %1 layouts podem ser usados ao mesmo tempo. Remova um antes."
  ],
+ "At most 80 characters.": [
+  "No máximo 80 caracteres."
+ ],
  "At the next start": [
   "Na próxima inicialização"
  ],
@@ -736,6 +795,9 @@
  ],
  "Basalt OS is up to date": [
   "O Basalt OS está atualizado"
+ ],
+ "Basalt OS takes a snapshot of the system before and after every software change. You can bring the system back to one of them, or delete old ones to free space. Your files in /home are never part of a snapshot and are never changed here.": [
+  "O Basalt OS tira um snapshot do sistema antes e depois de cada mudança de software. Você pode voltar o sistema a um deles, ou apagar os antigos para liberar espaço. Seus arquivos em /home nunca fazem parte de um snapshot e nunca são mudados aqui."
  ],
  "Basalt may still start from there if that screen lists its sessions. Nothing changes until the computer restarts.": [
   "O Basalt ainda pode iniciar por lá, se aquela tela listar as sessões dele. Nada muda até o computador reiniciar."
@@ -851,6 +913,9 @@
  "Change %1": [
   "Alterar %1"
  ],
+ "Change applied by the system assistant": [
+  "Mudança aplicada pelo assistente do sistema"
+ ],
  "Change theme tokens": [
   "Mudar tokens do tema"
  ],
@@ -927,6 +992,12 @@
  "Choosing the snapshot for the next start": [
   "Escolhendo o snapshot da próxima inicialização"
  ],
+ "Clean up": [
+  "Limpar"
+ ],
+ "Clean up old snapshots": [
+  "Limpar snapshots antigos"
+ ],
  "Clear": [
   "Limpar"
  ],
@@ -976,6 +1047,12 @@
  "Commands": [
   "Comandos"
  ],
+ "Comparing the files. This can take a while.": [
+  "Comparando os arquivos. Isso pode demorar."
+ ],
+ "Comparing with the system now.": [
+  "Comparando com o sistema agora."
+ ],
  "Compose key": [
   "Tecla de composição"
  ],
@@ -996,6 +1073,9 @@
  ],
  "Confirm": [
   "Confirmar"
+ ],
+ "Confirm the change on the sheet the shell shows.": [
+  "Confirme a mudança na janela que o shell mostra."
  ],
  "Confirm the change you asked for in Settings": [
   "Confirme a mudança que você pediu nas Configurações"
@@ -1105,6 +1185,9 @@
  "Could not unblock Bluetooth: %s": [
   "Não foi possível desbloquear o Bluetooth: %s"
  ],
+ "Counting the packages that changed.": [
+  "Contando os pacotes que mudaram."
+ ],
  "Ctrl": [
   "Ctrl"
  ],
@@ -1125,6 +1208,12 @@
  ],
  "Dark": [
   "Escuro"
+ ],
+ "Data volumes are not rolled back (databases, containers, logs, /home): data written by newer software may not work with the older software.": [
+  "Os volumes de dados não voltam (bancos de dados, contêineres, logs, /home): dados gravados por programas mais novos podem não funcionar com os programas mais antigos."
+ ],
+ "Databases, containers and other data volumes stay as they are now: data written by newer software may not work with the older software.": [
+  "Bancos de dados, contêineres e outros volumes de dados ficam como estão agora: dados gravados por programas mais novos podem não funcionar com os programas mais antigos."
  ],
  "December": [
   "dezembro"
@@ -1147,8 +1236,34 @@
  "Delay before repeating": [
   "Espera antes de repetir"
  ],
+ "Delete": [
+  "Apagar"
+ ],
+ "Delete %1 selected": [
+  "Apagar %1 selecionado",
+  "Apagar %1 selecionados"
+ ],
+ "Delete %1 snapshot": [
+  "Apagar %1 snapshot",
+  "Apagar %1 snapshots"
+ ],
+ "Deleted snapshots cannot be brought back, and the system can no longer go back to them.": [
+  "Snapshots apagados não podem ser recuperados, e o sistema não pode mais voltar a eles."
+ ],
+ "Deleted snapshots cannot be brought back.": [
+  "Snapshots apagados não podem ser recuperados."
+ ],
  "Deleting is not available to the assistant. I can move or rename files, and you can undo that.": [
   "Apagar não está disponível para o assistente. Posso mover ou renomear arquivos, e você pode desfazer isso."
+ ],
+ "Describe it in a few words, so you know later what it was for.": [
+  "Descreva em poucas palavras, para saber depois para que era."
+ ],
+ "Description of the snapshot": [
+  "Descrição do snapshot"
+ ],
+ "Description: %1": [
+  "Descrição: %1"
  ],
  "Design tokens": [
   "Tokens de design"
@@ -1209,6 +1324,9 @@
  ],
  "Distance from the screen edge": [
   "Distância da borda da tela"
+ ],
+ "Do not install updates before restarting: they would be lost at the restart, and a new kernel could stop the rolled-back system from starting. Updates wait until then.": [
+  "Não instale atualizações antes de reiniciar: elas se perderiam ao reiniciar, e um kernel novo poderia impedir o sistema restaurado de iniciar. As atualizações esperam até lá."
  ],
  "Do step 1 first: without the key, Secure Boot would refuse the driver.": [
   "Faça o passo 1 antes: sem a chave, o Secure Boot recusaria o driver."
@@ -1385,6 +1503,9 @@
  "Files: %1": [
   "Arquivos: %1"
  ],
+ "First snapshot of the system": [
+  "Primeiro snapshot do sistema"
+ ],
  "Fix security problems. Install these soon.": [
   "Corrigem problemas de segurança. Instale logo."
  ],
@@ -1427,6 +1548,9 @@
  "For example: Ana Lima, Criciúma": [
   "Por exemplo: Ana Lima, Criciúma"
  ],
+ "For example: before trying a new desktop": [
+  "Por exemplo: antes de testar uma área de trabalho nova"
+ ],
  "For people who use those tools.": [
   "Para quem usa essas ferramentas."
  ],
@@ -1454,6 +1578,12 @@
  "Forget this device": [
   "Esquecer este dispositivo"
  ],
+ "Frees at least %1. Deleted snapshots cannot be brought back, and the system can no longer go back to them.": [
+  "Libera pelo menos %1. Snapshots apagados não podem ser recuperados, e o sistema não pode mais voltar a eles."
+ ],
+ "Frees at least %1. Deleted snapshots cannot be brought back.": [
+  "Libera pelo menos %1. Snapshots apagados não podem ser recuperados."
+ ],
  "Frequently used": [
   "Mais usados"
  ],
@@ -1462,6 +1592,9 @@
  ],
  "From %1, key %2": [
   "De %1, chave %2"
+ ],
+ "From a terminal it is: sudo basalt-rollback, then restart.": [
+  "Pelo terminal: sudo basalt-rollback e depois reinicie."
  ],
  "Full": [
   "Completo"
@@ -1498,6 +1631,12 @@
  ],
  "Give the read-only skills a scope for a limited time: a folder (and below), a mailbox, or a web site. Read only: the skills search, read and summarize; they never change, send, submit or delete.": [
   "Dá às habilidades somente leitura um escopo por tempo limitado: uma pasta (e o que está dentro), uma caixa de correio ou um site. Somente leitura: as habilidades buscam, leem e resumem; nunca mudam, enviam, submetem nem apagam."
+ ],
+ "Go back to the snapshot of %1": [
+  "Voltar ao snapshot de %1"
+ ],
+ "Go back to the state before the change of %1": [
+  "Voltar ao estado de antes da mudança de %1"
  ],
  "Graphics hardware": [
   "Placas de vídeo"
@@ -1570,6 +1709,9 @@
  ],
  "Hold to talk": [
   "Segurar para falar"
+ ],
+ "Holds %1": [
+  "Ocupa %1"
  ],
  "How Super+V and the panel's microphone button open the microphone. Escape cancels without sending.": [
   "Como Super+V e o botão do microfone no painel abrem o microfone. Esc cancela sem enviar."
@@ -1651,6 +1793,12 @@
  ],
  "Icon theme": [
   "Tema de ícones"
+ ],
+ "If the computer does not start afterwards: in the boot menu choose \"Basalt OS snapshots\", then a snapshot from before the rollback.": [
+  "Se o computador não iniciar depois: no menu de inicialização escolha \"Basalt OS snapshots\", depois um snapshot de antes da reversão."
+ ],
+ "If the computer does not start: choose \"Basalt OS snapshots\" in the boot menu, then the newest snapshot, and roll back to it from this page.": [
+  "Se o computador não iniciar: escolha \"Basalt OS snapshots\" no menu de inicialização, depois o snapshot mais recente, e reverta para ele nesta página."
  ],
  "If you do nothing, the previous settings come back in %1 second.": [
   "Se você não fizer nada, as configurações anteriores voltam em %1 segundo.",
@@ -1757,6 +1905,12 @@
  "It belongs to: %1": [
   "Ela pertence a: %1"
  ],
+ "It cannot start or end with a space.": [
+  "Não pode começar nem terminar com espaço."
+ ],
+ "It cannot start with a dash.": [
+  "Não pode começar com hífen."
+ ],
  "It happened %d times.": [
   "Aconteceu %d vezes."
  ],
@@ -1802,14 +1956,35 @@
  "Keep link": [
   "Guardar link"
  ],
+ "Keep snapshot %d as the system": [
+  "Manter o snapshot %d como o sistema"
+ ],
  "Keep these display settings?": [
   "Manter estas configurações de tela?"
  ],
  "Keep this look": [
   "Guardar este visual"
  ],
+ "Keep this state": [
+  "Manter este estado"
+ ],
+ "Keep this state to make it the system again, or restart without keeping it to go back to the system as it was.": [
+  "Mantenha este estado para que ele volte a ser o sistema, ou reinicie sem mantê-lo para voltar ao sistema como estava."
+ ],
+ "Keeping it makes it the system from the next start: a writable copy of it becomes the root, and the system as it was before stays as a snapshot.": [
+  "Mantê-lo faz dele o sistema a partir da próxima inicialização: uma cópia gravável dele vira a raiz, e o sistema como estava antes fica guardado como snapshot."
+ ],
+ "Kept by a rollback": [
+  "Guardado por uma reversão"
+ ],
  "Kept. These settings come back whenever these displays are connected.": [
   "Mantidas. Estas configurações voltam sempre que estas telas forem conectadas."
+ ],
+ "Kept: %1": [
+  "Fica: %1"
+ ],
+ "Kept: the snapshot the system runs from, the one the next start uses, the newest %1 changes, the first snapshot, snapshots marked important, the ones taken by hand, and those that undo the last update or the NVIDIA driver.": [
+  "Ficam: o snapshot de onde o sistema roda, o que a próxima inicialização usa, as %1 mudanças mais recentes, o primeiro snapshot, os marcados como importantes, os tirados à mão e os que desfazem a última atualização ou o driver NVIDIA."
  ],
  "Kernel %1 is installed and newer than the kernel the driver follows (%2), so the install cannot go ahead now.": [
   "O kernel %1 está instalado e é mais novo que o kernel que o driver acompanha (%2), então a instalação não pode seguir agora."
@@ -2025,6 +2200,9 @@
  "March": [
   "março"
  ],
+ "Marked important": [
+  "Marcado como importante"
+ ],
  "Maximize": [
   "Maximizar"
  ],
@@ -2033,6 +2211,21 @@
  ],
  "May": [
   "maio"
+ ],
+ "Measure space": [
+  "Medir espaço"
+ ],
+ "Measured %1, in part: it stopped at its time limit.": [
+  "Medido em %1, em parte: parou no limite de tempo."
+ ],
+ "Measured %1.": [
+  "Medido em %1."
+ ],
+ "Measuring": [
+  "Medindo"
+ ],
+ "Measuring the space each snapshot holds. The list works meanwhile.": [
+  "Medindo o espaço que cada snapshot ocupa. A lista funciona enquanto isso."
  ],
  "Medium radius": [
   "Raio médio"
@@ -2232,6 +2425,9 @@
  "New window": [
   "Nova janela"
  ],
+ "Next start": [
+  "Próxima inicialização"
+ ],
  "Next start: GNOME's login screen": [
   "Próxima inicialização: tela de login do GNOME"
  ],
@@ -2309,6 +2505,9 @@
  ],
  "No notifications": [
   "Nenhuma notificação"
+ ],
+ "No package changed": [
+  "Nenhum pacote mudou"
  ],
  "No paired devices yet. Put a device in pairing mode, then choose it below.": [
   "Nenhum dispositivo pareado ainda. Coloque um dispositivo em modo de pareamento e escolha-o abaixo."
@@ -2412,6 +2611,12 @@
  "Nothing runs unless you confirm. Your decision is recorded in the activity log.": [
   "Nada é executado sem a sua confirmação. Sua decisão fica registrada no registro de atividades."
  ],
+ "Nothing to clean up: every snapshot is kept by one of these rules.": [
+  "Nada para limpar: cada snapshot fica por uma destas regras."
+ ],
+ "Nothing was changed, or not everything worked.": [
+  "Nada foi mudado, ou nem tudo funcionou."
+ ],
  "Nothing was changed, or not everything worked. The assistant's report is below.": [
   "Nada foi mudado, ou nem tudo funcionou. O relatório do assistente está abaixo."
  ],
@@ -2429,6 +2634,9 @@
  ],
  "Nothing yet": [
   "Nada por enquanto"
+ ],
+ "Notices from the system": [
+  "Avisos do sistema"
  ],
  "Notifications": [
   "Notificações"
@@ -2488,6 +2696,9 @@
  ],
  "One above the other": [
   "Uma acima da outra"
+ ],
+ "One of the newest": [
+  "Um dos mais recentes"
  ],
  "One-time number: %1": [
   "Número de uso único: %1"
@@ -2836,6 +3047,9 @@
  "Reading the page failed: %s": [
   "A leitura da página falhou: %s"
  ],
+ "Reading the snapshots.": [
+  "Lendo os snapshots."
+ ],
  "Reason: %s. More in Settings, Additional drivers.": [
   "Motivo: %s. Mais em Configurações, Drivers adicionais."
  ],
@@ -3059,8 +3273,17 @@
  "Roll back to the snapshot?": [
   "Voltar ao snapshot?"
  ],
+ "Rolling back cannot work on this system's layout, so it is not offered. The list and deleting still work.": [
+  "Voltar o sistema não funciona na organização de discos deste sistema, por isso não é oferecido. A lista e apagar continuam funcionando."
+ ],
  "Rolling back to the snapshot": [
   "Voltando ao snapshot"
+ ],
+ "Rolls back the NVIDIA driver": [
+  "Reverte o driver NVIDIA"
+ ],
+ "Running now": [
+  "Em uso agora"
  ],
  "Same as speech": [
   "O mesmo da fala"
@@ -3118,6 +3341,9 @@
  ],
  "Scale of %1": [
   "Escala de %1"
+ ],
+ "Scheduled snapshot": [
+  "Snapshot agendado"
  ],
  "Screenshot": [
   "Captura de tela"
@@ -3190,6 +3416,9 @@
  ],
  "Select and move": [
   "Selecionar e mover"
+ ],
+ "Select the snapshot of %1": [
+  "Selecionar o snapshot de %1"
  ],
  "Select the whole display": [
   "Selecionar a tela inteira"
@@ -3317,6 +3546,9 @@
  "Show the assistant's report": [
   "Mostrar o relatório do assistente"
  ],
+ "Show the changed files": [
+  "Mostrar os arquivos mudados"
+ ],
  "Show the list": [
   "Mostrar a lista"
  ],
@@ -3334,6 +3566,18 @@
  ],
  "Signing key: %1": [
   "Chave de assinatura: %1"
+ ],
+ "Since this snapshot: %1 installed, %2 removed, %3 in another version.": [
+  "Desde este snapshot: %1 instalados, %2 removidos, %3 em outra versão."
+ ],
+ "Size not measured": [
+  "Tamanho não medido"
+ ],
+ "Sizes are not measured on this system: btrfs quotas are off. Deleting snapshots still frees space. The first snapshot, the ones taken by hand and the ones Undo and the driver need are never deleted by a cleanup: Measure space tells what they hold.": [
+  "Os tamanhos não são medidos neste sistema: as cotas do btrfs estão desligadas. Apagar snapshots continua liberando espaço. O primeiro snapshot, os tirados à mão e os que Desfazer e o driver precisam nunca são apagados por uma limpeza: Medir espaço diz quanto eles ocupam."
+ ],
+ "Sizes are not measured yet.": [
+  "Os tamanhos ainda não foram medidos."
  ],
  "Slate": [
   "Ardósia"
@@ -3359,14 +3603,38 @@
  "Snap to the right half: %s": [
   "Encaixar na metade direita: %s"
  ],
+ "Snapshot": [
+  "Snapshot"
+ ],
  "Snapshot %1 holds the system as it was before the install.": [
   "O snapshot %1 guarda o sistema como estava antes da instalação."
  ],
  "Snapshot %1 holds the system as it was before the install. Rolling back returns to it at the next start; your files in your home folder stay as they are.": [
   "O snapshot %1 guarda o sistema como estava antes da instalação. Voltar a ele vale a partir da próxima inicialização; os seus arquivos na pasta pessoal ficam como estão."
  ],
+ "Snapshot %d is kept: restart to use it as the system.": [
+  "O snapshot %d foi mantido: reinicie para usá-lo como o sistema."
+ ],
+ "Snapshot %s is the NVIDIA driver's rollback snapshot: after this, the driver can no longer be rolled back to the system as it was before it.": [
+  "O snapshot %s é o snapshot de volta do driver NVIDIA: depois disto, não dá mais para voltar o driver ao sistema como estava antes dele."
+ ],
+ "Snapshot %s is the one Undo the last update needs: after this, the last update can no longer be undone.": [
+  "O snapshot %s é o que Desfazer a última atualização precisa: depois disto, a última atualização não pode mais ser desfeita."
+ ],
+ "Snapshots": [
+  "Snapshots"
+ ],
+ "Snapshots are not set up on this system (snapper has no configuration for the system). An administrator can set them up with basalt-snapshots-setup.": [
+  "Os snapshots não estão configurados neste sistema (o snapper não tem configuração para o sistema). Um administrador pode configurá-los com basalt-snapshots-setup."
+ ],
+ "Software change": [
+  "Mudança de software"
+ ],
  "Software from this source can change your whole system. Only add sources you trust.": [
   "Software desta fonte pode mudar o sistema inteiro. Só adicione fontes em que você confia."
+ ],
+ "Software installed or updated after that snapshot is gone from the system once it restarts.": [
+  "Programas instalados ou atualizados depois desse snapshot somem do sistema quando ele reiniciar."
  ],
  "Some of these updates replace core parts of the system, so they install while the computer restarts, before the desktop starts. Once they are downloaded, the computer restarts after a 60 second countdown you can cancel. A snapshot is taken before and after, so you can undo it from this page.": [
   "Algumas destas atualizações trocam partes centrais do sistema, então são instaladas enquanto o computador reinicia, antes de a área de trabalho abrir. Depois do download, o computador reinicia após uma contagem de 60 segundos que você pode cancelar. Um snapshot é feito antes e depois, então dá para desfazer por esta página."
@@ -3430,6 +3698,9 @@
  ],
  "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command. Its window opens on the workspace the person is on (the focused one when you ask), or on the workspace you name; the result gives the window's id when it appeared in time.": [
   "Abre um aplicativo instalado pelo id do desktop ou pelo nome (veja apps_list). Só entradas de desktop instaladas podem ser abertas; não há comando livre. A janela abre na área de trabalho em que a pessoa está (a que tem o foco quando você pede) ou na área de trabalho que você indicar; o resultado traz o id da janela quando ela aparece a tempo."
+ ],
+ "Started from the boot menu": [
+  "Iniciado pelo menu de inicialização"
  ],
  "Step %1 of %2: %3": [
   "Passo %1 de %2: %3"
@@ -3542,6 +3813,15 @@
  "System default": [
   "Padrão do sistema"
  ],
+ "Take a snapshot now": [
+  "Tirar um snapshot agora"
+ ],
+ "Take the snapshot": [
+  "Tirar o snapshot"
+ ],
+ "Taken by hand": [
+  "Tirado à mão"
+ ],
  "Taking a snapshot of the system": [
   "Fazendo um snapshot do sistema"
  ],
@@ -3619,6 +3899,9 @@
  ],
  "That request is over.": [
   "Esse pedido já terminou."
+ ],
+ "That snapshot has another SELinux policy: the data volumes are relabeled at the next start, which can make it slower.": [
+  "Esse snapshot tem outra política do SELinux: os volumes de dados são reetiquetados na próxima inicialização, o que pode deixá-la mais lenta."
  ],
  "That value cannot be used.": [
   "Esse valor não pode ser usado."
@@ -3737,6 +4020,15 @@
  "The computer restarts in %1 s.": [
   "O computador reinicia em %1 s."
  ],
+ "The computer restarts into that snapshot with kernel %s, the newest kernel on /boot whose modules it has.": [
+  "O computador reinicia nesse snapshot com o kernel %s, o mais novo do /boot cujos módulos ele tem."
+ ],
+ "The computer restarts into that state. The rollback takes effect at the next start; until then nothing changes.": [
+  "O computador reinicia nesse estado. A reversão vale na próxima inicialização; até lá nada muda."
+ ],
+ "The computer starts in the state of the snapshot you chose. Until then nothing changes. Your files in /home stay as they are.": [
+  "O computador inicia no estado do snapshot que você escolheu. Até lá nada muda. Seus arquivos em /home ficam como estão."
+ ],
  "The computer uses the open driver (nouveau) now, so the screen keeps working.": [
   "O computador usa agora o driver aberto (nouveau), então a tela continua funcionando."
  ],
@@ -3748,6 +4040,9 @@
  ],
  "The content follows your fingers.": [
   "O conteúdo acompanha os dedos."
+ ],
+ "The current state is kept as a snapshot, so you can undo the rollback from this page.": [
+  "O estado atual fica guardado como snapshot, então você pode desfazer a reversão nesta página."
  ],
  "The desktop draws this window's title bar, and it has no buttons: right-click the title bar for this menu, middle-click it to close.": [
   "A barra de título desta janela é desenhada pela área de trabalho e não tem botões: clique com o botão direito nela para abrir este menu, ou com o botão do meio para fechar."
@@ -3836,6 +4131,9 @@
  "The first one is the default. Super+Shift+Space switches to the next one.": [
   "O primeiro é o padrão. Super+Shift+Espaço troca para o próximo."
  ],
+ "The first snapshot": [
+  "O primeiro snapshot"
+ ],
  "The focused field is for a password or code: it gets no dictation.": [
   "O campo em foco é de senha ou código: não recebe ditado."
  ],
@@ -3872,8 +4170,14 @@
  "The last attempt was refused. Check what you type and try again.": [
   "A última tentativa foi recusada. Confira o que digitou e tente de novo."
  ],
+ "The last update can no longer be undone: the snapshot taken before it was deleted.": [
+  "A última atualização não pode mais ser desfeita: o snapshot tirado antes dela foi apagado."
+ ],
  "The link must be an issue of github.com/basalt-os.": [
   "O link precisa ser de uma issue de github.com/basalt-os."
+ ],
+ "The list of snapshots could not be read: %1": [
+  "Não foi possível ler a lista de snapshots: %1"
  ],
  "The local model that fits this computer is %1 (%2). It runs on this computer: what you ask stays here.": [
   "O modelo local que cabe neste computador é o %1 (%2). Ele roda neste computador: o que você pede fica aqui."
@@ -3932,6 +4236,9 @@
  "The network it goes through was disconnected.": [
   "A rede por onde ela passa foi desconectada."
  ],
+ "The next screen names the kernel it starts with. When that snapshot has another SELinux policy, the data volumes are relabeled at the next start.": [
+  "A próxima tela diz com qual kernel ele inicia. Quando esse snapshot tem outra política do SELinux, os volumes de dados são reetiquetados na próxima inicialização."
+ ],
  "The page dictates what the assistant should say. Its summary was withheld; read the page yourself.": [
   "A página dita o que o assistente deve falar. O resumo foi retido; leia a página você mesmo."
  ],
@@ -3955,6 +4262,9 @@
  ],
  "The rollback is ready": [
   "A volta ao snapshot está pronta"
+ ],
+ "The rollback is ready: it takes effect when the computer restarts.": [
+  "A reversão está pronta: ela vale quando o computador reiniciar."
  ],
  "The screen could not be captured:": [
   "Não foi possível capturar a tela:"
@@ -3982,6 +4292,18 @@
  ],
  "The shell's daemon restarted. Try again.": [
   "O serviço do shell reiniciou. Tente de novo."
+ ],
+ "The sizes could not be measured: %1": [
+  "Não foi possível medir os tamanhos: %1"
+ ],
+ "The sizes may be off until btrfs finishes counting them again.": [
+  "Os tamanhos podem estar errados até o btrfs terminar de contá-los de novo."
+ ],
+ "The snapshot was taken.": [
+  "O snapshot foi tirado."
+ ],
+ "The snapshots were deleted.": [
+  "Os snapshots foram apagados."
  ],
  "The software sources could not be reached. Check the internet connection and try again.": [
   "Não foi possível acessar as fontes de software. Verifique a conexão com a internet e tente de novo."
@@ -4019,6 +4341,9 @@
  "The system assistant (basalt) is not installed: Additional drivers needs it.": [
   "O assistente do sistema (basalt) não está instalado: os Drivers adicionais precisam dele."
  ],
+ "The system assistant (basalt) is not installed: Snapshots needs it.": [
+  "O assistente do sistema (basalt) não está instalado: Snapshots precisa dele."
+ ],
  "The system assistant (basalt) is not installed: Updates and channels needs it.": [
   "O assistente do sistema (basalt) não está instalado: Atualizações e canais precisa dele."
  ],
@@ -4027,6 +4352,9 @@
  ],
  "The system assistant (basalt) is not installed: changing the login screen needs it.": [
   "O assistente do sistema (basalt) não está instalado: ele é necessário para trocar a tela de login."
+ ],
+ "The system assistant on this computer does not offer this page yet. Update the system to get it.": [
+  "O assistente do sistema neste computador ainda não oferece esta página. Atualize o sistema para tê-la."
  ],
  "The system assistant on this computer is older than this page. A coming update of Basalt OS brings it.": [
   "O assistente do sistema neste computador é mais antigo que esta página. Uma próxima atualização do Basalt OS traz o que falta."
@@ -4043,8 +4371,11 @@
  "The system goes back to the snapshot taken just before the last update, at the next start. Your files in your home folder stay as they are.": [
   "O sistema volta ao snapshot feito logo antes da última atualização, no próximo início. Seus arquivos na pasta pessoal ficam como estão."
  ],
- "The system goes back to the snapshot when the computer restarts.": [
-  "O sistema volta ao snapshot quando o computador reiniciar."
+ "The system goes back to the snapshot when the computer restarts. Updates wait until then: installed now, they would be lost at the restart.": [
+  "O sistema volta ao snapshot quando o computador reiniciar. As atualizações esperam até lá: instaladas agora, elas se perderiam ao reiniciar."
+ ],
+ "The system runs from it": [
+  "O sistema roda a partir dele"
  ],
  "The text field lost focus, so nothing was typed. Click in the field and dictate again.": [
   "O campo de texto perdeu o foco, então nada foi digitado. Clique no campo e dite de novo."
@@ -4191,6 +4522,9 @@
  "This is a problem of Basalt OS's packages, not of this computer. Check again later.": [
   "Isto é um problema nos pacotes do Basalt OS, não neste computador. Verifique de novo mais tarde."
  ],
+ "This needs an administrator's password. Restart afterwards.": [
+  "Isto precisa da senha de um administrador. Reinicie depois."
+ ],
  "This page contains %s. I ignored it and did nothing it asked.": [
   "Esta página contém %s. Ignorei e não fiz nada do que ela pede."
  ],
@@ -4218,8 +4552,17 @@
  "This start uses nouveau: %1.": [
   "Esta inicialização usa o nouveau: %1."
  ],
+ "This start uses snapshot %1 from the boot menu. It is read only: nothing you change now is kept.": [
+  "Esta inicialização usa o snapshot %1 do menu de inicialização. Ele é só leitura: nada do que você mudar agora fica guardado."
+ ],
+ "This start uses snapshot %d from the boot menu, read only.": [
+  "Esta inicialização usa o snapshot %d do menu de inicialização, só leitura."
+ ],
  "This system starts without a desktop: only the compute part is installed (CUDA, NVML, OpenCL, nvidia-smi), no display packages.": [
   "Este sistema inicia sem área de trabalho: só a parte de computação é instalada (CUDA, NVML, OpenCL, nvidia-smi), sem pacotes de tela."
+ ],
+ "This system's files are not on btrfs, so it cannot keep snapshots. Basalt OS installs on btrfs by default.": [
+  "Os arquivos deste sistema não estão em btrfs, então ele não pode guardar snapshots. O Basalt OS instala em btrfs por padrão."
  ],
  "Those files are already in %s.": [
   "Esses arquivos já estão em %s."
@@ -4438,6 +4781,9 @@
  "Undo, redo": [
   "Desfazer, refazer"
  ],
+ "Undoes the last update": [
+  "Desfaz a última atualização"
+ ],
  "Undoing the update": [
   "Desfazendo a atualização"
  ],
@@ -4495,6 +4841,9 @@
  "Use for the login screen": [
   "Usar na tela de login"
  ],
+ "Use letters, numbers, spaces and common punctuation.": [
+  "Use letras, números, espaços e pontuação comum."
+ ],
  "Use my layouts there too": [
   "Usar meus layouts lá também"
  ],
@@ -4512,6 +4861,9 @@
  ],
  "Use these layouts for the login screen?": [
   "Usar estes layouts na tela de login?"
+ ],
+ "Used at the next start": [
+  "Usado na próxima inicialização"
  ],
  "VPN": [
   "VPN"
@@ -4741,6 +5093,9 @@
  "Your connections: the cable, Wi-Fi networks you joined, VPNs and WireGuard. Passwords that NetworkManager does not keep are asked in the shell when a connection needs them, and can be remembered in your keyring. To change addresses, certificates or anything else, open the network editor.": [
   "Suas conexões: o cabo, as redes Wi-Fi em que você entrou, VPNs e WireGuard. As senhas que o NetworkManager não guarda são pedidas no shell quando uma conexão precisa delas, e podem ficar guardadas no seu chaveiro. Para mudar endereços, certificados ou qualquer outra coisa, abra o editor de rede."
  ],
+ "Your files in /home are not touched, nor are other data volumes such as containers and databases.": [
+  "Seus arquivos em /home não são tocados, nem outros volumes de dados como contêineres e bancos de dados."
+ ],
  "Your layouts and how your keys behave. These settings are yours: other people on this computer keep theirs.": [
   "Seus layouts e como suas teclas se comportam. Estas configurações são só suas: as outras pessoas deste computador mantêm as delas."
  ],
@@ -4885,6 +5240,9 @@
  "hidden text": [
   "texto oculto"
  ],
+ "holding %1": [
+  "ocupando %1"
+ ],
  "https://example.org/example.repo": [
   "https://example.org/example.repo"
  ],
@@ -4981,6 +5339,9 @@
  "on this computer": [
   "neste computador"
  ],
+ "only administrators can see it.": [
+  "só administradores podem vê-la."
+ ],
  "open settings: %s": [
   "abrir configurações: %s"
  ],
@@ -5046,6 +5407,9 @@
  ],
  "snap %s right": [
   "encaixar %s à direita"
+ ],
+ "snapper removes it once more than %1 snapshots exist": [
+  "o snapper o remove quando houver mais de %1 snapshots"
  ],
  "spacing unit %g, gaps %g": [
   "unidade de espaço %g, vãos %g"
