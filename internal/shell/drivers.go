@@ -25,7 +25,7 @@ var (
 	// /var/lib when the driver is removed, so without the command there
 	// is nothing to tell.
 	nvidiaTool = "/usr/bin/basalt-nvidia"
-	bootIDFile      = "/proc/sys/kernel/random/boot_id"
+	bootIDFile = "/proc/sys/kernel/random/boot_id"
 )
 
 // DriverNotice is what the person should hear about the NVIDIA driver at
