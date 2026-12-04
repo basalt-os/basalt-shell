@@ -50,7 +50,10 @@ PanelWindow {
     readonly property real panelHere: Ui.hasPanel(screen.name) ? Theme.panelZone : 0
     readonly property real avail: (vertical ? screen.height - panelHere : screen.width) - Theme.s6 * 2 - seps * sepSpace
     readonly property var f: D.fit(count, st.icon_size || 48, avail)
-    readonly property real margin: Theme.s2
+    // The gap to the screen edge (Settings, Dock): 0 is flush, 8 the
+    // look it always had. Older daemons do not send it.
+    readonly property real margin: st.edge_gap !== undefined ? st.edge_gap : Theme.s2
+    readonly property bool flush: margin < 1
     readonly property real thick: f.cell + 2 * f.strip
     readonly property real length: f.length + seps * sepSpace
     // Room beside the strip for an icon's name (input passes through it).
@@ -193,7 +196,13 @@ PanelWindow {
             height: win.vertical ? win.length : win.thick
             x: win.pos === "bottom" ? (win.width - width) / 2 : (win.pos === "left" ? win.margin - win.slide : win.width - win.margin - win.thick + win.slide)
             y: win.pos === "bottom" ? win.height - win.margin - win.thick + win.slide : (win.height - height) / 2
+            // Flush with the edge, the corners on the edge are square (a
+            // strip that grows out of the screen edge), the others round.
             radius: Theme.radiusLg
+            topLeftRadius: win.flush && (win.pos === "left") ? 0 : Theme.radiusLg
+            bottomLeftRadius: win.flush && (win.pos === "left" || win.pos === "bottom") ? 0 : Theme.radiusLg
+            topRightRadius: win.flush && (win.pos === "right") ? 0 : Theme.radiusLg
+            bottomRightRadius: win.flush && (win.pos === "right" || win.pos === "bottom") ? 0 : Theme.radiusLg
             color: Theme.alpha(Theme.surface, Theme.panelFill)
             border.width: 1
             border.color: Theme.border
@@ -349,16 +358,19 @@ PanelWindow {
         Grid {
             visible: di.nwin > 0
             columns: di.dock.vertical ? 1 : 3
-            spacing: 3
+            // Smaller dots for small icons (20 and 24 px), so three still
+            // fit under the icon.
+            readonly property real dot: di.dock.f.icon < 28 ? 3 : 4
+            spacing: di.dock.f.icon < 28 ? 2 : 3
             x: di.dock.pos === "bottom" ? (parent.width - width) / 2 : (di.dock.pos === "left" ? 1 : parent.width - width - 1)
             y: di.dock.pos === "bottom" ? parent.height - height - 1 : (parent.height - height) / 2
             Repeater {
                 model: D.dots(di.nwin)
                 delegate: Rectangle {
-                    readonly property real len: di.it.focused ? 9 : 4
-                    width: di.dock.vertical ? 4 : len
-                    height: di.dock.vertical ? len : 4
-                    radius: 2
+                    readonly property real len: di.it.focused ? Math.round(parent.dot * 2.25) : parent.dot
+                    width: di.dock.vertical ? parent.dot : len
+                    height: di.dock.vertical ? len : parent.dot
+                    radius: parent.dot / 2
                     color: di.it.focused ? Theme.accentFg : Theme.textMuted
                 }
             }

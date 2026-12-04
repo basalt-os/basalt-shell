@@ -40,11 +40,21 @@ const (
 	Off      = "off"
 )
 
-// Icon sizes in logical pixels.
+// Icon sizes in logical pixels. 20 and 24 px make a small dock: its
+// cells (the icon and a padding of a sixth on each side) stay 28 and 32 px,
+// above the 24 px a pointer target needs (WCAG 2.2, 2.5.8).
 const (
-	MinIcon     = 32
+	MinIcon     = 20
 	MaxIcon     = 72
 	DefaultIcon = 48
+)
+
+// The gap between the dock and its screen edge, in logical pixels: 0 is
+// flush (the strip's corners on the edge are square), 8 is the look the
+// dock always had (the design tokens' s2) and the default.
+const (
+	MaxEdgeGap     = 32
+	DefaultEdgeGap = 8
 )
 
 // maxUsage bounds the launch counts kept for the launcher's "frequently
@@ -56,6 +66,9 @@ type Settings struct {
 	Version  int    `json:"version"`
 	Position string `json:"position"`
 	IconSize int    `json:"icon_size"`
+	// EdgeGap is the gap to the screen edge (0 to MaxEdgeGap); nil in a
+	// file written before it existed means the default.
+	EdgeGap *int `json:"edge_gap,omitempty"`
 	// Display is the connector the dock shows on ("eDP-1"); empty: every
 	// display. A display that is not connected falls back to the first one.
 	Display    string `json:"display"`
@@ -72,7 +85,16 @@ type Settings struct {
 // Defaults are the settings of a person who never changed the dock: at
 // the bottom, always shown, 48 px icons, on every display.
 func Defaults() Settings {
-	return Settings{Version: 1, Position: Bottom, IconSize: DefaultIcon, Visibility: Always}
+	gap := DefaultEdgeGap
+	return Settings{Version: 1, Position: Bottom, IconSize: DefaultIcon, EdgeGap: &gap, Visibility: Always}
+}
+
+// Gap is the edge gap in use.
+func (s Settings) Gap() int {
+	if s.EdgeGap == nil {
+		return DefaultEdgeGap
+	}
+	return max(0, min(MaxEdgeGap, *s.EdgeGap))
 }
 
 // Normalize puts every value in range: unknown words become the default,
@@ -95,6 +117,8 @@ func (s Settings) Normalize() Settings {
 		s.IconSize = d.IconSize
 	}
 	s.IconSize = max(MinIcon, min(MaxIcon, s.IconSize))
+	gap := s.Gap()
+	s.EdgeGap = &gap
 	s.Display = strings.TrimSpace(s.Display)
 	if s.Pins != nil {
 		s.Pins = dedupe(s.Pins)
@@ -180,6 +204,7 @@ func Save(path string, s Settings) error {
 type Change struct {
 	Position   *string `json:"position,omitempty"`
 	IconSize   *int    `json:"icon_size,omitempty"`
+	EdgeGap    *int    `json:"edge_gap,omitempty"`
 	Display    *string `json:"display,omitempty"`
 	Visibility *string `json:"visibility,omitempty"`
 }
@@ -208,6 +233,13 @@ func (s Settings) Apply(c Change) (Settings, error) {
 			return s, fmt.Errorf("icon size must be %d to %d", MinIcon, MaxIcon)
 		}
 		s.IconSize = *c.IconSize
+	}
+	if c.EdgeGap != nil {
+		if *c.EdgeGap < 0 || *c.EdgeGap > MaxEdgeGap {
+			return s, fmt.Errorf("edge gap must be 0 to %d", MaxEdgeGap)
+		}
+		g := *c.EdgeGap
+		s.EdgeGap = &g
 	}
 	if c.Display != nil {
 		d := strings.TrimSpace(*c.Display)

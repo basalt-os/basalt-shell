@@ -85,12 +85,13 @@ ColumnLayout {
     }
 
     Section { title: Tr.t("Icon size"); visible: page.st.visibility !== "off" }
-    NavRow {
+    NavFlow {
         visible: page.st.visibility !== "off"
+        Layout.fillWidth: true
         spacing: Theme.s2
         Accessible.name: Tr.t("Icon size")
         Repeater {
-            model: [32, 40, 48, 56, 64]
+            model: [20, 24, 32, 40, 48, 56, 64]
             delegate: Btn {
                 required property int modelData
                 text: Tr.t("%1 px").arg(modelData)
@@ -99,6 +100,27 @@ ColumnLayout {
                 e2e: "dock-size-" + modelData
                 active: page.st.icon_size === modelData
                 onClicked: page.set({ icon_size: modelData })
+            }
+        }
+    }
+
+    // The gap between the dock and the screen edge: 0 puts it flush
+    // against the edge (its corners there square).
+    Section { title: Tr.t("Distance from the screen edge"); visible: page.st.visibility !== "off" }
+    NavRow {
+        visible: page.st.visibility !== "off"
+        spacing: Theme.s2
+        Accessible.name: Tr.t("Distance from the screen edge")
+        Repeater {
+            model: [0, 4, 8, 16]
+            delegate: Btn {
+                required property int modelData
+                text: modelData === 0 ? Tr.t("None (flush)") : Tr.t("%1 px").arg(modelData)
+                variant: "outline"
+                checkable: true
+                e2e: "dock-gap-" + modelData
+                active: (page.st.edge_gap !== undefined ? page.st.edge_gap : 8) === modelData
+                onClicked: page.set({ edge_gap: modelData })
             }
         }
     }

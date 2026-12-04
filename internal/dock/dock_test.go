@@ -349,3 +349,43 @@ func TestPlan(t *testing.T) {
 		}
 	}
 }
+
+func TestSmallIconsAndEdgeGap(t *testing.T) {
+	num := func(v int) *int { return &v }
+	s := Defaults()
+	if s.Gap() != DefaultEdgeGap {
+		t.Fatalf("default gap %d", s.Gap())
+	}
+	// A file from before the setting keeps today's look.
+	old := Settings{Position: Bottom, IconSize: 48}.Normalize()
+	if old.EdgeGap == nil || *old.EdgeGap != DefaultEdgeGap {
+		t.Fatalf("old file gap %v", old.EdgeGap)
+	}
+	for _, size := range []int{20, 24} {
+		got, err := s.Apply(Change{IconSize: num(size)})
+		if err != nil || got.IconSize != size {
+			t.Fatalf("icon %d: %+v %v", size, got, err)
+		}
+	}
+	got, err := s.Apply(Change{EdgeGap: num(0)})
+	if err != nil || got.Gap() != 0 || *got.EdgeGap != 0 {
+		t.Fatalf("flush: %+v %v", got, err)
+	}
+	// Flush survives a save and a load (0 is not "unset").
+	path := filepath.Join(t.TempDir(), "dock.json")
+	if err := Save(path, got); err != nil {
+		t.Fatal(err)
+	}
+	back, _, err := Load(path)
+	if err != nil || back.Gap() != 0 {
+		t.Fatalf("reload flush: %d %v", back.Gap(), err)
+	}
+	for _, c := range []Change{{EdgeGap: num(-1)}, {EdgeGap: num(MaxEdgeGap + 1)}, {IconSize: num(19)}} {
+		if _, err := s.Apply(c); err == nil {
+			t.Errorf("accepted %+v", c)
+		}
+	}
+	if n := (Settings{EdgeGap: num(500)}).Normalize(); n.Gap() != MaxEdgeGap {
+		t.Fatalf("gap clamp %d", n.Gap())
+	}
+}

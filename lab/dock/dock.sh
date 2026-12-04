@@ -314,6 +314,53 @@ close_settings
 shot_all 14-one-display
 check 'jq -e ".display == \"HEADLESS-2\" and .position == \"bottom\" and .visibility == \"always\"" "$conf" >/dev/null' "dock.json: HEADLESS-2, bottom, always"
 
+echo "== Small icons and the edge gap, on both displays"
+open_dock_page
+reach dock-display-HEADLESS-2
+for _ in $(seq "$pos"); do k Left; done
+k Return; sleep 1
+check '[ "$(ui docks)" = "HEADLESS-1:shown HEADLESS-2:shown" ]' "every display again"
+# Sizes: 20 24 32 40 48 56 64. A 20 px icon has a 28 px cell (4 px around
+# it), the strip 4 px more on each side: 36 px, 44 with the 8 px gap.
+reach dock-size-48
+expect dock-size-48 "Tab reaches Icon size, on 48 px"
+k Left Left Left Left Return; sleep 1
+check '[ "$(state | jq -r .icon_size)" = 20 ]' "dock.state: 20 px icons"
+check '[ "$(ws_rect HEADLESS-2)" = "$((1707 + gap)) $((panel + gap)) $((w2 - 2 * gap)) $((h2 - panel - 44 - 2 * gap))" ]' "20 px: 44 px reserved on HEADLESS-2: work area $(ws_rect HEADLESS-2)"
+check '[ "$(ws_rect HEADLESS-1)" = "$gap $((panel + gap)) $((w1 - 2 * gap)) $((h1 - panel - 44 - 2 * gap))" ]' "20 px: 44 px reserved on HEADLESS-1 at 150 %"
+close_settings
+shot_all 15-20px
+open_dock_page
+reach dock-size-20
+k Right Return; sleep 1
+check '[ "$(state | jq -r .icon_size)" = 24 ]' "dock.state: 24 px icons"
+reach dock-gap-8
+expect dock-gap-8 "Tab reaches the distance from the edge, on 8 px"
+k Left Left Return; sleep 1
+check '[ "$(state | jq -r .edge_gap)" = 0 ]' "dock.state: flush with the edge"
+check 'jq -e ".edge_gap == 0 and .icon_size == 24" "$conf" >/dev/null' "dock.json keeps 24 px and 0 (flush)"
+check '[ "$(ws_rect HEADLESS-2)" = "$((1707 + gap)) $((panel + gap)) $((w2 - 2 * gap)) $((h2 - panel - 40 - 2 * gap))" ]' "24 px flush: 40 px reserved: work area $(ws_rect HEADLESS-2)"
+close_settings
+shot_all 16-24px-flush
+shot 16-24px-flush-wide HEADLESS-2
+open_dock_page
+reach dock-vis-always
+k Right Return; sleep 1
+check '[ "$(state | jq -r .visibility)" = autohide ]' "auto hide at 24 px, flush"
+check '[ "$(ws_rect HEADLESS-2)" = "$((1707 + gap)) $((panel + gap)) $((w2 - 2 * gap)) $((h2 - panel - 2 * gap))" ]' "auto hide reserves nothing"
+close_settings
+check '[[ $(ui docks) == *"HEADLESS-1:"* && $(ui docks) == *"HEADLESS-2:"* ]]' "both displays have their dock: $(ui docks)"
+shot_all 17-24px-autohide
+open_dock_page
+reach dock-vis-autohide
+k Left Return; sleep 0.8
+reach dock-gap-0
+k Right Right Return; sleep 0.8
+reach dock-size-24
+k Right Right Right Return; sleep 1
+check '[ "$(state | jq -r ".visibility + \" \" + (.icon_size|tostring) + \" \" + (.edge_gap|tostring)")" = "always 48 8" ]' "back to always, 48 px, 8 px"
+close_settings
+
 echo
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
