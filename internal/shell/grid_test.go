@@ -29,12 +29,12 @@ func setDock(c *Core, pos, vis, display string) {
 // lastMove is the last placement the fake compositor was asked for.
 func lastMove(t *testing.T, fk *fake.Adapter) string {
 	t.Helper()
-	for i := len(fk.Calls) - 1; i >= 0; i-- {
-		if strings.HasPrefix(fk.Calls[i], "move ") {
-			return fk.Calls[i]
+	for i := len(fk.CallLog()) - 1; i >= 0; i-- {
+		if strings.HasPrefix(fk.CallLog()[i], "move ") {
+			return fk.CallLog()[i]
 		}
 	}
-	t.Fatalf("no placement: %v", fk.Calls)
+	t.Fatalf("no placement: %v", fk.CallLog())
 	return ""
 }
 
@@ -95,7 +95,7 @@ func TestGridKeys(t *testing.T) {
 	if c.GridShown().Active {
 		t.Error("hint still shown after Super was released")
 	}
-	if !strings.Contains(strings.Join(fk.Calls, ","), "gridkeys end") {
+	if !strings.Contains(strings.Join(fk.CallLog(), ","), "gridkeys end") {
 		t.Error("the key mode was not left")
 	}
 	for _, k := range []struct{ a, b, want string }{
@@ -294,13 +294,13 @@ func TestGridOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Refresh(ctx)
-	n := len(fk.Calls)
+	n := len(fk.CallLog())
 	if _, err := c.GridKey(ctx, "7"); err == nil {
 		t.Error("key accepted with the grid off")
 	}
-	for _, call := range fk.Calls[n:] {
+	for _, call := range fk.CallLog()[n:] {
 		if strings.HasPrefix(call, "move ") {
-			t.Errorf("moved with the grid off: %v", fk.Calls[n:])
+			t.Errorf("moved with the grid off: %v", fk.CallLog()[n:])
 		}
 	}
 	if c.GridShown().Active {
@@ -373,8 +373,8 @@ func fmtSscan(s string, id *string, r *compositor.Rect) (int, error) {
 func TestGridModeEndedAtDaemonStart(t *testing.T) {
 	c, fk, _ := newCore(t)
 	c.EndStaleGridKeys(context.Background())
-	if len(fk.Calls) == 0 || fk.Calls[len(fk.Calls)-1] != "gridkeys end" {
-		t.Fatalf("calls %v", fk.Calls)
+	if len(fk.CallLog()) == 0 || fk.CallLog()[len(fk.CallLog())-1] != "gridkeys end" {
+		t.Fatalf("calls %v", fk.CallLog())
 	}
 }
 
@@ -393,7 +393,7 @@ func TestGridKeyAfterAgentInput(t *testing.T) {
 	c.mu.Unlock()
 	moves := func() int {
 		n := 0
-		for _, call := range fk.Calls {
+		for _, call := range fk.CallLog() {
 			if strings.HasPrefix(call, "move ") || strings.HasPrefix(call, "state ") {
 				n++
 			}
@@ -407,7 +407,7 @@ func TestGridKeyAfterAgentInput(t *testing.T) {
 		}
 	}
 	if moves() != before {
-		t.Fatalf("the window moved right after agent input: %v", fk.Calls)
+		t.Fatalf("the window moved right after agent input: %v", fk.CallLog())
 	}
 	for _, k := range []string{"escape", "end"} {
 		if _, err := netCall(ui, "grid.key", map[string]any{"key": k}); err != nil {

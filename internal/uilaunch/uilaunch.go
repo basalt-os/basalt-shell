@@ -23,29 +23,65 @@ import (
 // loader ignores LD_PRELOAD and friends); Qt does not look at that flag.
 // BASALT_APP and BASALT_SETTINGS_PAGE are set by the launchers only (the
 // QML reads them to know which program it is and where to start).
+//
+// The graphics and audio libraries the UI loads read paths of their own:
+// Mesa's loader (LIBGL_DRIVERS_PATH, LIBGL_DRIVERS_DIR, GBM_BACKENDS_PATH)
+// and libglvnd (__EGL_VENDOR_LIBRARY_FILENAMES and _DIRS) check only that
+// the process is not setuid, and PipeWire reads SPA_PLUGIN_DIR and
+// PIPEWIRE_MODULE_DIR with getenv: all of them would load a library from
+// any directory into the UI's domain, so they go. GLib (GIO_MODULE_DIR)
+// and the Vulkan loader (VK_*) honor AT_SECURE already; they go too, as
+// a second guard. Without them every library uses the system's own
+// directories, where Mesa's, NVIDIA's and PipeWire's files are installed.
 var dropped = []string{
 	"QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH",
 	"QT_QUICK_CONTROLS_STYLE_PATH", "QML_DISK_CACHE_PATH", "QT_QML_GENERATE_QMLLS_INI",
 	"BASALT_SHELL_QML", "BASALT_SHELL_WATCH", "GCONV_PATH", "GIO_EXTRA_MODULES", "GTK_PATH", "PYTHONPATH",
 	"BASALT_APP", "BASALT_SETTINGS_PAGE",
+	"LIBGL_DRIVERS_PATH", "LIBGL_DRIVERS_DIR", "GBM_BACKENDS_PATH",
+	"__EGL_VENDOR_LIBRARY_FILENAMES", "__EGL_VENDOR_LIBRARY_DIRS",
+	"SPA_PLUGIN_DIR", "SPA_SUPPORT_LIB", "PIPEWIRE_MODULE_DIR", "GIO_MODULE_DIR",
+	"VK_ICD_FILENAMES", "VK_DRIVER_FILES", "VK_ADD_DRIVER_FILES", "VK_LAYER_PATH", "VK_ADD_LAYER_PATH",
+	"VK_INSTANCE_LAYERS", "VK_LOADER_LAYERS_ENABLE",
 }
+
+// vendorName: the GL vendor libglvnd loads by name (libGLX_NAME.so.0 from
+// the system's library path); a PRIME setup sets it to nvidia. Only a
+// plain name is kept: a name with a slash would be a path.
+var vendorName = map[string]bool{"__GLX_VENDOR_LIBRARY_NAME": true}
 
 // Clean returns env without the variables that would load other code.
 func Clean(env []string) []string {
 	var out []string
 	for _, kv := range env {
-		k, _, _ := strings.Cut(kv, "=")
+		k, v, _ := strings.Cut(kv, "=")
 		drop := strings.HasPrefix(k, "LD_") || strings.HasPrefix(k, "QS_")
 		for _, d := range dropped {
 			if k == d {
 				drop = true
 			}
 		}
+		if vendorName[k] && !plainName(v) {
+			drop = true
+		}
 		if !drop {
 			out = append(out, kv)
 		}
 	}
 	return out
+}
+
+// plainName: letters, digits, '_' and '-' only.
+func plainName(s string) bool {
+	if s == "" || len(s) > 32 {
+		return false
+	}
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 // QMLDir finds the shell's QML: installed next to the running program

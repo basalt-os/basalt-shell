@@ -67,6 +67,12 @@ func (c *Core) FallbackState() FallbackInfo {
 // FallbackProposal stores the assistant's desktop.fallback proposal for
 // target (gnome: GDM as the display manager; basalt: greetd again).
 func (c *Core) FallbackProposal(ctx context.Context, target string) (assistant.Proposal, error) {
+	return c.FallbackProposalBy(ctx, target, "ui")
+}
+
+// FallbackProposalBy is FallbackProposal asked by the person's program by
+// (ui or settings), named in the record.
+func (c *Core) FallbackProposalBy(ctx context.Context, target, by string) (assistant.Proposal, error) {
 	if target != "gnome" && target != "basalt" {
 		return assistant.Proposal{}, errors.New("target must be gnome or basalt")
 	}
@@ -86,7 +92,7 @@ func (c *Core) FallbackProposal(ctx context.Context, target string) (assistant.P
 	if err != nil {
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append(actSystemChange, "propose", "ui", "desktop.fallback", data)
+	_, _ = c.Audit.Append(actSystemChange, "propose", by, "desktop.fallback", data)
 	return p, err
 }
 

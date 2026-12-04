@@ -62,13 +62,13 @@ func TestControlSessionInputRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := false
-	for _, call := range fk.Calls {
+	for _, call := range fk.CallLog() {
 		if call == "pointer click left" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("no click in %v", fk.Calls)
+		t.Fatalf("no click in %v", fk.CallLog())
 	}
 	// A confirmation right after synthetic input is refused.
 	other, err := c.Propose(ctx, agentMeta(7), []Call{{Action: "theme.switch", Args: map[string]any{"mode": "light"}}})

@@ -646,7 +646,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			"desktop": d, "theme": c.Theme(), "pending": ss.proposalsFor(c.Pending()), "activity": ss.activityFor(c.Audit.Tail(0), 60, false),
 			"actions": Catalog(), "assistant": c.Assistant != nil && c.Assistant.Available(),
 			"translator": c.translator() != nil, "version": Version, "control": ss.controlFor(),
-			"ui_check": ss.s.UI, "agent_io": c.AgentIO(), "keyboard": c.KeyboardIndicator(ctx),
+			"ui_check": ss.s.UI, "agent_io": c.AgentIO(), "keyboard": ss.keyboardFor(c.KeyboardIndicator(ctx)),
 			"voice": ss.voiceFor()["voice"], "grants": ss.grantsFor(), "skills": c.Skills != nil,
 			// The shell UI's own language is the session's (the desktop's
 			// texts); the voice and the answers have the person's own
@@ -931,11 +931,15 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		_, _ = c.Audit.Append(actThemeSaved, "apply", "ui", "saved theme "+f.ID, nil)
+		_, _ = c.Audit.Append(actThemeSaved, "apply", ss.actor(), "saved theme "+f.ID, nil)
 		c.Broadcast("theme", c.Theme())
 		return map[string]any{"id": f.ID}, nil
 	case "reload":
 		if err := ss.requirePerson(); err != nil {
+			return nil, err
+		}
+		// It applies whatever the theme files now say: the person's.
+		if err := c.refuseAfterInput("reload"); err != nil {
 			return nil, err
 		}
 		if err := c.Themes.Load(); err != nil {
@@ -1053,7 +1057,12 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		// Whether basalt-nonfree is published (repoprobe.go), and what
 		// became of a module CA enrollment asked for here (drivers.go).
-		return c.annotateMOK(ctx, annotateDrivers(ctx, raw)), nil
+		rep := c.annotateMOK(ctx, annotateDrivers(ctx, raw))
+		if !ss.person() {
+			// Agents: no hardware identifiers, no license text (agentview.go).
+			return driversForAgents(rep), nil
+		}
+		return rep, nil
 	case "drivers.progress":
 		// A driver change being applied: its step (read only).
 		if c.Assistant == nil || !c.Assistant.Available() {
@@ -1063,11 +1072,13 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "drivers.mok":
 		// Enroll the Basalt kernel module CA: store the assistant's
 		// mok.enroll proposal with a new one-time password. Only the
-		// person, in Settings: the password goes to the shell UI alone, is
-		// never logged or stored, and the enrollment is applied like any
-		// other proposal (the approval gate always asks for it).
+		// person's own programs: the password goes back to the one that
+		// asked (Settings, where the Drivers page shows it, or the shell
+		// UI), never to an agent; it is never logged or stored, and the
+		// enrollment is applied like any other proposal (the approval gate
+		// always asks for it).
 		if err := ss.requirePerson(); err != nil {
-			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "drivers.mok refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "drivers.mok refused: not the shell UI or Settings", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		if c.recentInput() {
@@ -1081,7 +1092,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append(actSystemChange, "propose", "ui", req.Op, data)
+		_, _ = c.Audit.Append(actSystemChange, "propose", ss.actor(), req.Op, data)
 		if err != nil {
 			return nil, err
 		}
@@ -1129,7 +1140,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append(actSystemChange, "propose", "ui", req.Op, data)
+		_, _ = c.Audit.Append(actSystemChange, "propose", ss.actor(), req.Op, data)
 		if err != nil {
 			return nil, err
 		}
@@ -1180,10 +1191,21 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			// (repoprobe.go).
 			raw = annotateChannels(ctx, raw)
 		}
+		if err == nil && !ss.person() {
+			// Agents: counts and states, not the packages or the person's
+			// sources (agentview.go).
+			if req.Op == "updates.state" {
+				return updatesForAgents(raw), nil
+			}
+			return channelsForAgents(raw), nil
+		}
 		return raw, err
 	case "updates.check":
 		// update.check: refresh the package lists (nothing is installed).
 		if err := ss.requirePerson(); err != nil {
+			return nil, err
+		}
+		if err := c.refuseAfterInput(req.Op); err != nil {
 			return nil, err
 		}
 		if c.Assistant == nil || !c.Assistant.Available() {
@@ -1194,7 +1216,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append(actUpdateCheck, "ask", "ui", "check for updates", data)
+		_, _ = c.Audit.Append(actUpdateCheck, "ask", ss.actor(), "check for updates", data)
 		return raw, err
 	case "updates.propose", "updates.rollback", "channels.propose":
 		// Store the assistant's proposal (update.install, update.rollback,
@@ -1232,7 +1254,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append(actSystemChange, "propose", "ui", req.Op, data)
+		_, _ = c.Audit.Append(actSystemChange, "propose", ss.actor(), req.Op, data)
 		if err != nil {
 			return nil, err
 		}
@@ -1287,7 +1309,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return c.FallbackProposal(ctx, a.Target)
+		return c.FallbackProposalBy(ctx, a.Target, ss.actor())
 	case "pointer.status":
 		// The coarse touchpad state, for anyone: whether there is a
 		// touchpad and whether it is on (no device names).
@@ -1325,13 +1347,17 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return c.SetPointer(ctx, req.Args, "pointer.set")
 	case "keyboard.state":
 		// Settings, Keyboard: the person's settings, the system's, the
-		// layouts in use (read only).
+		// layouts in use (read only). Agents: how many layouts and which
+		// one is active (agentview.go).
+		if !ss.person() {
+			return keyboardForAgents(c.KeyboardInfo(ctx)), nil
+		}
 		return c.KeyboardInfo(ctx), nil
 	case "keyboard.layouts":
 		// The picker: every layout and variant of the system's registry.
 		return c.KeyboardLayouts()
 	case "keyboard.indicator":
-		return c.KeyboardIndicator(ctx), nil
+		return ss.keyboardFor(c.KeyboardIndicator(ctx)), nil
 	case "keyboard.set":
 		// Only the person, in Settings, changes their keyboard.
 		if err := ss.requirePerson(); err != nil {
@@ -1377,7 +1403,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if c.recentInput() {
 			return nil, errors.New("a request right after agent input is not accepted; ask again")
 		}
-		return c.KeyboardSystemProposal(ctx)
+		return c.KeyboardSystemProposalBy(ctx, ss.actor())
 	case "displays.state":
 		// Settings, Displays: the connected displays, their modes, scales
 		// and arrangement, and a change waiting to be kept (read only).
@@ -1614,13 +1640,14 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
-		// A download is the person's consent: not right after agent input.
-		if req.Op == "models.download" {
+		// A download is the person's consent, a removal deletes what they
+		// downloaded, a retry downloads again: not right after agent input.
+		if req.Op == "models.download" || req.Op == "models.remove" || req.Op == "models.retry" {
 			if err := c.refuseAfterInput(req.Op); err != nil {
 				return nil, err
 			}
 		}
-		res, err := c.modelsOp(ctx, req.Op, req.Args)
+		res, err := c.modelsOpAs(ctx, req.Op, req.Args, ss.actor())
 		if err == nil && ss.role == RoleSettings && req.Op == "models.download" {
 			// Where the approval gate asks, Settings cannot approve: it
 			// asks the shell (settings.confirm), for this request only.
@@ -1802,6 +1829,12 @@ func modelsOf(c *Core) any {
 
 // modelsOp serves the UI's model download requests (shell UI only).
 func (c *Core) modelsOp(ctx context.Context, op string, raw json.RawMessage) (any, error) {
+	return c.modelsOpAs(ctx, op, raw, "ui")
+}
+
+// modelsOpAs is modelsOp for the person's program by (ui or settings),
+// named in the records.
+func (c *Core) modelsOpAs(ctx context.Context, op string, raw json.RawMessage, by string) (any, error) {
 	if c.Models == nil {
 		return nil, errors.New("model downloads are not available")
 	}
@@ -1849,10 +1882,10 @@ func (c *Core) modelsOp(ctx context.Context, op string, raw json.RawMessage) (an
 		data := map[string]any{"kind": a.Kind, "what": a.Target}
 		if err != nil {
 			data["error"] = err.Error()
-			_, _ = c.Audit.Append(actModels, "refuse", "ui", "model not removed: "+a.Kind+" "+a.Target, data)
+			_, _ = c.Audit.Append(actModels, "refuse", by, "model not removed: "+a.Kind+" "+a.Target, data)
 			return nil, err
 		}
-		_, _ = c.Audit.Append(actModels, "apply", "ui", "model removed: "+a.Kind+" "+a.Target, data)
+		_, _ = c.Audit.Append(actModels, "apply", by, "model removed: "+a.Kind+" "+a.Target, data)
 		c.Ledger.Append("model.remove.consent", "allowed", "", data)
 		if a.Kind == "llm" && !models.HasLLMModel() {
 			c.reloadLocalModel()

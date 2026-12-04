@@ -296,8 +296,8 @@ func TestShortcutsSetAndApply(t *testing.T) {
 	c, fk, _ := newCore(t)
 	ctx := context.Background()
 	c.ApplyShortcuts(ctx)
-	if !strings.Contains(strings.Join(fk.Calls, "|"), "bind Print basalt-shell-ui ipc call screenshot take region") {
-		t.Fatalf("defaults not bound: %v", fk.Calls)
+	if !strings.Contains(strings.Join(fk.CallLog(), "|"), "bind Print basalt-shell-ui ipc call screenshot take region") {
+		t.Fatalf("defaults not bound: %v", fk.CallLog())
 	}
 	if err := c.SetShortcuts(ctx, map[string]string{"screenshot.region": "Super+L"}); err == nil {
 		t.Fatal("a key of the desktop accepted")
@@ -310,7 +310,7 @@ func TestShortcutsSetAndApply(t *testing.T) {
 	if !strings.Contains(rows, "Ctrl+Print") || !strings.Contains(rows, "Shift+Print") {
 		t.Fatalf("info %v", rows)
 	}
-	calls := strings.Join(fk.Calls, "|")
+	calls := strings.Join(fk.CallLog(), "|")
 	if !strings.Contains(calls, "bind Ctrl+Print") || strings.Contains(calls[strings.LastIndex(calls, "shortcuts"):], "take window") {
 		t.Fatalf("calls %v", calls)
 	}

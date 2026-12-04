@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/assistant"
@@ -145,3 +146,174 @@ func assistantForAgents(ps []assistant.Proposal) []AgentAssistantProposal {
 // agentDisplaysError is the one text agents read when the displays cannot
 // be read (the compositor's own message can name monitors).
 const agentDisplaysError = "the displays cannot be read now"
+
+// asMap turns a report (raw JSON or a value) into a generic map; nil when
+// it is not an object.
+func asMap(v any) map[string]any {
+	var b []byte
+	switch x := v.(type) {
+	case json.RawMessage:
+		b = x
+	case []byte:
+		b = x
+	default:
+		var err error
+		if b, err = json.Marshal(v); err != nil {
+			return nil
+		}
+	}
+	var m map[string]any
+	if json.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	return m
+}
+
+// keep copies the listed keys of m (those present).
+func keep(m map[string]any, keys ...string) map[string]any {
+	out := map[string]any{}
+	for _, k := range keys {
+		if v, ok := m[k]; ok {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// keepEach applies keep to every object of a list.
+func keepEach(v any, keys ...string) []any {
+	list, _ := v.([]any)
+	out := make([]any, 0, len(list))
+	for _, it := range list {
+		if m, ok := it.(map[string]any); ok {
+			out = append(out, keep(m, keys...))
+		}
+	}
+	return out
+}
+
+// driversForAgents is the Additional drivers report as agents read it:
+// what kind of graphics the computer has, what the assistant recommends
+// and the driver's state, without the hardware's identifiers (PCI slots,
+// vendor and device ids, model names), the license text, the page's own
+// texts or the key enrollment the person asked for.
+func driversForAgents(v any) any {
+	m := asMap(v)
+	if m == nil {
+		return map[string]any{}
+	}
+	if cs, ok := m["coming_soon"]; ok {
+		return map[string]any{"coming_soon": cs}
+	}
+	out := keep(m, "time")
+	out["gpus"] = keepEach(m["gpus"], "vendor", "class", "driver", "boot_vga", "support", "geforce")
+	if r, ok := m["recommendation"].(map[string]any); ok {
+		out["recommendation"] = keep(r, "action", "driver", "variant", "hybrid")
+	}
+	if s, ok := m["state"].(map[string]any); ok {
+		out["state"] = keep(s, "installed", "release_package", "nonfree_available", "repo_enabled", "mode", "loaded", "this_boot", "nonfree_published")
+	}
+	if s, ok := m["secure_boot"].(map[string]any); ok {
+		out["secure_boot"] = keep(s, "efi", "enabled", "ca_enrolled", "ca_pending")
+	}
+	if l, ok := m["license"].(map[string]any); ok {
+		out["license"] = keep(l, "name")
+	}
+	return out
+}
+
+// updatesForAgents is the Updates report as agents read it: how many
+// updates of each kind, their size, when the lists were checked, whether
+// a restart is needed and an update is running or waiting, not the
+// packages (what is installed), the history or the errors.
+func updatesForAgents(v any) any {
+	m := asMap(v)
+	if m == nil {
+		return map[string]any{}
+	}
+	if cs, ok := m["coming_soon"]; ok {
+		return map[string]any{"coming_soon": cs}
+	}
+	out := keep(m, "checked", "counts", "download_size", "auto_security", "cache_only")
+	if r, ok := m["restart"].(map[string]any); ok {
+		out["restart"] = keep(r, "needed", "rollback_pending")
+	}
+	if r, ok := m["running"].(map[string]any); ok {
+		out["running"] = keep(r, "kind", "step", "steps")
+	}
+	if p, _ := m["pending"].(string); p != "" {
+		out["pending"] = true
+	}
+	return out
+}
+
+// channelsForAgents is the channels report as agents read it: Basalt's
+// own channels and the catalog's entries (on or off), and how many other
+// sources the person added, without their names, addresses or keys.
+func channelsForAgents(v any) any {
+	m := asMap(v)
+	if m == nil {
+		return map[string]any{}
+	}
+	if cs, ok := m["coming_soon"]; ok {
+		return map[string]any{"coming_soon": cs}
+	}
+	out := keep(m, "nonfree_defined", "nonfree_testing_defined")
+	out["channels"] = keepEach(m["channels"], "id", "defined", "enabled", "testing", "nonfree", "published")
+	out["catalog"] = keepEach(m["catalog"], "id", "enabled", "present")
+	for _, k := range []string{"sources", "other"} {
+		list, _ := m[k].([]any)
+		out[k+"_count"] = len(list)
+	}
+	return out
+}
+
+// shortcutsForAgents: which of the shell's shortcuts have a key and
+// whether the person changed it, not the person's key combinations.
+func shortcutsForAgents(st map[string]any) map[string]any {
+	m := asMap(st)
+	out := keep(m, "live")
+	rows, _ := m["shortcuts"].([]any)
+	list := make([]any, 0, len(rows))
+	for _, it := range rows {
+		r, ok := it.(map[string]any)
+		if !ok {
+			continue
+		}
+		keys, _ := r["keys"].(string)
+		def, _ := r["default"].(string)
+		list = append(list, map[string]any{"id": r["id"], "title": r["title"], "set": keys != "", "changed": keys != def})
+	}
+	out["shortcuts"] = list
+	return out
+}
+
+// keyboardForAgents: how many layouts and which one (by position) is
+// active, not the layouts, options or the system's keyboard.
+func keyboardForAgents(info map[string]any) map[string]any {
+	ind, _ := info["indicator"].(map[string]any)
+	if ind == nil {
+		ind = info
+	}
+	return indicatorForAgents(ind)
+}
+
+// indicatorForAgents is the panel's layout indicator for agents.
+func indicatorForAgents(ind map[string]any) map[string]any {
+	n := 0
+	switch l := ind["labels"].(type) {
+	case []string:
+		n = len(l)
+	case []any:
+		n = len(l)
+	}
+	return map[string]any{"layouts": n, "current": ind["current"], "live": ind["live"], "coarse": true}
+}
+
+// keyboardFor is the keyboard indicator for this connection.
+func (ss *session) keyboardFor(ind map[string]any) map[string]any {
+	if ss.person() {
+		return ind
+	}
+	return indicatorForAgents(ind)
+}
