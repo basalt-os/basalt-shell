@@ -212,19 +212,26 @@ func driversArgs(rest []string) error {
 	case len(rest) == 2 && rest[0] == "progress" && rest[1] == "--json":
 		return nil
 	case len(rest) >= 4 && rest[0] == "install" && rest[1] == "nvidia" && rest[len(rest)-2] == "--json" && rest[len(rest)-1] == "--cached":
+		// Always with the license the page showed (the system records who
+		// sent it; the person accepts it by approving the install), and
+		// with the consent to preview builds when the page asked for it.
 		mid := rest[2 : len(rest)-2]
 		if len(mid) > 0 && (mid[0] == "display" || mid[0] == "compute") {
 			mid = mid[1:]
 		}
 		switch {
-		case len(mid) == 0:
-			return nil
 		case len(mid) == 2 && mid[0] == "--license" && reSHA256.MatchString(mid[1]):
+			return nil
+		case len(mid) == 4 && mid[0] == "--license" && reSHA256.MatchString(mid[1]) && mid[2] == "--consent" && ReConsent.MatchString(mid[3]):
 			return nil
 		}
 	}
 	return bad
 }
+
+// ReConsent is a consent token of the system assistant (the consent to
+// preview builds of the drivers: preview-builds-1).
+var ReConsent = regexp.MustCompile(`^preview-builds-[0-9]{1,3}$`)
 
 var reSHA256 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
@@ -266,13 +273,25 @@ func (b *Bridge) Drivers(ctx context.Context) (json.RawMessage, error) {
 // compute. license: the SHA-256 of the NVIDIA Driver License Agreement the
 // person read and accepted on the page; the assistant refuses any other
 // text and records it in the proposal.
-func (b *Bridge) DriversPropose(ctx context.Context, variant, license string) (Proposal, error) {
+//
+// consent: the person's consent to preview builds of the driver, given on
+// the page for this install when the report asks for it
+// (page.install_consent); "" otherwise. A system before that field never
+// asks, and the page sends none.
+func (b *Bridge) DriversPropose(ctx context.Context, variant, license, consent string) (Proposal, error) {
+	if !reSHA256.MatchString(license) {
+		return Proposal{}, errors.New("the install needs the SHA-256 of the license the person accepted")
+	}
+	if consent != "" && !ReConsent.MatchString(consent) {
+		return Proposal{}, errors.New("not a consent of the system assistant")
+	}
 	args := []string{"drivers", "install", "nvidia"}
 	if variant != "" {
 		args = append(args, variant)
 	}
-	if license != "" {
-		args = append(args, "--license", license)
+	args = append(args, "--license", license)
+	if consent != "" {
+		args = append(args, "--consent", consent)
 	}
 	return b.stored(ctx, append(args, "--json", "--cached"))
 }
@@ -283,23 +302,63 @@ func (b *Bridge) DriversRemove(ctx context.Context) (Proposal, error) {
 }
 
 // DriversMOK stores the mok.enroll proposal (the Basalt kernel module CA)
-// and returns it with the one-time password the assistant made for it.
-// The password is in this answer only: the assistant keeps its hash, the
-// shell shows it to the person and keeps it nowhere.
-func (b *Bridge) DriversMOK(ctx context.Context) (Proposal, string, error) {
-	var otp string
-	p, err := b.storedWith(ctx, []string{"drivers", "mok", "--json", "--cached"}, func(raw []byte) {
+// and returns it with the one-time password the assistant made for it and
+// its check code. The password is in this answer only: the assistant
+// keeps its hash, the shell shows it to the person and keeps it nowhere.
+// The check code (the first hex digits of the SHA-256 of that hash, since
+// basalt-os PR #33) is shown next to the password and kept with the
+// proposal id: before applying, the shell refuses a stored proposal whose
+// mok.enroll action carries another code. An older assistant gives none.
+func (b *Bridge) DriversMOK(ctx context.Context) (p Proposal, otp, check string, err error) {
+	p, err = b.storedWith(ctx, []string{"drivers", "mok", "--json", "--cached"}, func(raw []byte) {
 		var x struct {
-			OTP string `json:"one_time_password"`
+			OTP   string `json:"one_time_password"`
+			Check string `json:"check"`
 		}
 		if json.Unmarshal(raw, &x) == nil && reOTP.MatchString(x.OTP) {
 			otp = x.OTP
+			if ReMOKCheck.MatchString(x.Check) {
+				check = x.Check
+			}
 		}
 	})
 	if err == nil && otp == "" {
-		return Proposal{}, "", errors.New("the system assistant did not give a one-time password")
+		return Proposal{}, "", "", errors.New("the system assistant did not give a one-time password")
 	}
-	return p, otp, err
+	return p, otp, check, err
+}
+
+// ReMOKCheck is a mok.enroll check code.
+var ReMOKCheck = regexp.MustCompile(`^[0-9a-f]{6,64}$`)
+
+// MOKChecks are the check codes of the mok.enroll actions of a stored
+// proposal (none: not an enrollment). A code that is missing reads "".
+func (p Proposal) MOKChecks() (codes []string, enroll bool) {
+	for _, raw := range p.Actions {
+		var a struct {
+			Kind   string            `json:"kind"`
+			Params map[string]string `json:"params"`
+		}
+		if json.Unmarshal(raw, &a) != nil || a.Kind != "mok.enroll" {
+			continue
+		}
+		enroll = true
+		codes = append(codes, a.Params["check"])
+	}
+	return codes, enroll
+}
+
+// HasAction reports whether the stored proposal has an action of kind.
+func (p Proposal) HasAction(kind string) bool {
+	for _, raw := range p.Actions {
+		var a struct {
+			Kind string `json:"kind"`
+		}
+		if json.Unmarshal(raw, &a) == nil && a.Kind == kind {
+			return true
+		}
+	}
+	return false
 }
 
 var reOTP = regexp.MustCompile(`^[0-9]{6,16}$`)

@@ -353,8 +353,8 @@
  "A snapshot of the system is taken first, so you can undo the update from this page. Some updates need a restart to take effect.": [
   "Antes, é feito um snapshot do sistema, então você pode desfazer a atualização por esta página. Algumas atualizações só valem depois de reiniciar."
  ],
- "A snapshot of the system is taken first. The driver is downloaded and installed, which takes a few minutes; then restart the computer to finish.": [
-  "Primeiro é feito um snapshot do sistema. O driver é baixado e instalado, o que leva alguns minutos; depois reinicie o computador para terminar."
+ "A snapshot of the system is taken first. The driver is downloaded and installed, which takes a few minutes; then restart the computer to finish. Approving the install on the next screen accepts the NVIDIA Driver License Agreement shown on this page.": [
+  "Um snapshot do sistema é tirado antes. O driver é baixado e instalado, o que leva alguns minutos; depois reinicie o computador para terminar. Aprovar a instalação na próxima tela aceita o Contrato de Licença do Driver NVIDIA mostrado nesta página."
  ],
  "A switch on the computer turns Bluetooth off. Turn it on there first.": [
   "Uma chave do computador desliga o Bluetooth. Ligue por ela primeiro."
@@ -448,6 +448,9 @@
  ],
  "Agent in control: stop it": [
   "Agente no controle: parar"
+ ],
+ "Agree to the preview build above to install.": [
+  "Concorde com a versão de prévia acima para instalar."
  ],
  "Airplane mode": [
   "Modo avião"
@@ -586,6 +589,9 @@
  ],
  "Approve this request. Your password confirms it is you.": [
   "Aprovar este pedido. A sua senha confirma que é você."
+ ],
+ "Approving accepts the NVIDIA Driver License Agreement that Settings showed in full. The system records your approval as the acceptance.": [
+  "Aprovar aceita o Contrato de Licença do Driver NVIDIA que as Configurações mostraram por inteiro. O sistema registra sua aprovação como a aceitação."
  ],
  "Apps": [
   "Apps"
@@ -850,6 +856,12 @@
  ],
  "Check again": [
   "Verificar de novo"
+ ],
+ "Check code of this key enrollment: %s. It must match the code Settings showed next to the number.": [
+  "Código de verificação deste registro de chave: %s. Ele tem de ser igual ao código que as Configurações mostraram ao lado do número."
+ ],
+ "Check code: %1. The approval shows the same code; if it shows another one, decline.": [
+  "Código de verificação: %1. A aprovação mostra o mesmo código; se mostrar outro, recuse."
  ],
  "Check for updates": [
   "Procurar atualizações"
@@ -1558,6 +1570,9 @@
  ],
  "How updates are verified": [
   "Como as atualizações são conferidas"
+ ],
+ "I agree to install a preview build of the NVIDIA driver": [
+  "Concordo em instalar uma versão de prévia do driver NVIDIA"
  ],
  "I can reply to a message you name (for example: reply to Ana: Thursday works). Sending new messages and forwarding are not available.": [
   "Posso responder a uma mensagem que você indicar (por exemplo: responda à Ana: quinta-feira está bom). Enviar mensagens novas e encaminhar não estão disponíveis."
@@ -3575,6 +3590,9 @@
  "The NVIDIA driver did not start": [
   "O driver NVIDIA não iniciou"
  ],
+ "The NVIDIA driver for this computer comes from basalt-nonfree-testing, the channel of preview builds. Preview builds are tested on real hardware before they reach everyone, but they can break things, the display included. A snapshot is taken first, so you can go back.": [
+  "O driver NVIDIA para este computador vem do basalt-nonfree-testing, o canal das versões de prévia. As versões de prévia são testadas em hardware real antes de chegar a todos, mas podem quebrar coisas, inclusive a tela. Um snapshot é tirado antes, então você pode voltar."
+ ],
  "The NVIDIA driver is installed": [
   "O driver NVIDIA está instalado"
  ],
@@ -4094,6 +4112,9 @@
  ],
  "This download offer is no longer open.": [
   "Esta oferta de download não está mais aberta."
+ ],
+ "This install is a preview build": [
+  "Esta instalação é uma versão de prévia"
  ],
  "This is a problem of Basalt OS's packages, not of this computer. Check again later.": [
   "Isto é um problema nos pacotes do Basalt OS, não neste computador. Verifique de novo mais tarde."

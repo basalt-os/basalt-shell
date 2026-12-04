@@ -374,7 +374,10 @@ func (c *Core) settingsConfirm(ctx context.Context, kind, target, code string) (
 		if r.Summary == "" {
 			r.Summary = p.Title
 		}
-		r.Steps = p.Evidence
+		if err := c.checkMOK(p); err != nil {
+			return nil, err
+		}
+		r.Steps = append(append([]string{}, p.Evidence...), driverSheetLines(p)...)
 		if p.Code != "" {
 			r.Code = p.Code
 		}

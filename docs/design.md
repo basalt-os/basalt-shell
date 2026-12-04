@@ -533,8 +533,19 @@ covers every state):
 | `fallback` | why the trial failed (no GPU answered, the signature refused, no module, a hang, the check failed) with basalt-nvidia's own reason, Roll back to the snapshot, Remove the driver |
 
 The license: Install sends the SHA-256 of the text the page showed
-(`drivers.propose` with `license`); the assistant refuses any other text
-and records it in the proposal, as the command line does.
+(`drivers.propose` with `license`, always: the read helper has no install
+form without it); the assistant refuses any other text. The hash is public,
+so the assistant records who sent it (the account, through pkexec) and the
+person accepts the Agreement by approving the install: the page's sheet
+and the shell's sheet both say that approving accepts the Agreement shown
+in full on the page.
+
+Preview builds: when the report's page block has `install_consent` (the
+driver would come from basalt-nonfree-testing), the page asks the person,
+every time and for this install only, to agree to a preview build of the
+driver, and only then sends the token with the install (`drivers.propose`
+with `consent`, `--consent preview-builds-1` to the assistant). The consent
+is never kept between installs. A system without that field never asks.
 
 Secure Boot: when it is on and the Basalt module CA is not enrolled, step
 1 explains why the computer must learn Basalt's key once. "Get the
@@ -545,7 +556,12 @@ password) and keeps only its SHA-512 crypt hash, which
 `basalt-secureboot enroll-mok --password-hash` hands to mokutil. The page
 shows the number once, in memory only, asks the person to write it down,
 then applies the proposal like any other (the approval gate always asks
-for mok.enroll). It then rehearses the blue MokManager screen of the next
+for mok.enroll). With an assistant that gives one, the page shows the
+enrollment's check code next to the number; the daemon keeps it with the
+proposal id (never the number) and, before the shell applies or queues the
+proposal, reads the stored proposal (`basalt show ID --json`) and refuses
+it when its mok.enroll action carries another code. The shell's sheet
+shows the stored code too. It then rehearses the blue MokManager screen of the next
 start step by step (press a key within 10 seconds, Enroll MOK, Continue,
 Yes, the number, Reboot) with Restart now and Get a new number (which
 replaces the waiting request). The daemon keeps which proposal was asked

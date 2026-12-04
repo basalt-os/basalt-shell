@@ -44,7 +44,16 @@ ColumnLayout {
     // The one-time password of the key enrollment: in memory only, for
     // as long as this page lives; never written anywhere.
     property string otp: ""
+    // The check code of that enrollment (an assistant since basalt-os
+    // PR #33): shown next to the number; the daemon refuses to apply a
+    // stored enrollment that carries another code.
+    property string otpCheck: ""
     property bool otpNoted: false
+    // The consent to preview builds of the driver, asked every time the
+    // report says the install comes from the preview channel
+    // (page.install_consent); never kept between installs.
+    property bool previewConsent: false
+    readonly property string consentToken: pg !== null && typeof pg.install_consent === "string" ? pg.install_consent : ""
     property bool mokQueued: false
 
     readonly property var pg: D.pageOf(info)
@@ -59,12 +68,16 @@ ColumnLayout {
     Binding {
         target: Ui; property: "driversView"; when: ds.visible
         value: [ds.view, ds.pg && ds.pg.reason ? ds.pg.reason : "-", ds.busy || "-",
-                "install=" + (ds.view === "ready" ? "shown" : "hidden")].join(" ")
+                "install=" + (ds.view === "ready" ? "shown" : "hidden"),
+                "consent=" + (ds.view === "ready" && ds.consentToken !== "" ? (ds.previewConsent ? "given" : "asked") : "-"),
+                "check=" + (ds.otp !== "" && ds.otpCheck !== "" ? ds.otpCheck : "-"),
+                "error=" + (ds.statusError ? "yes" : "no")].join(" ")
     }
     readonly property bool testingChannel: pg !== null && pg.channel === "basalt-nonfree-testing"
 
     function load() {
         loading = true;
+        previewConsent = false;
         Bus.call("drivers.state", {}, (ok, res) => {
             loading = false;
             if (ok) { info = res; }
@@ -94,9 +107,13 @@ ColumnLayout {
             if (!ok) { status = ds.firstLine(String(res)); statusError = true; return; }
             if (op === "drivers.mok") {
                 otp = res.one_time_password || "";
+                otpCheck = res.check || "";
                 otpNoted = false; mokQueued = false;
                 proposal = res.proposal;
                 pkind = "mok";
+                // "Get the number" is gone now: the keyboard goes to the
+                // next step instead of falling back to the sidebar.
+                Qt.callLater(() => mokNoted.forceActiveFocus(Qt.TabFocusReason));
                 return;     // the sheet opens once the number is written down
             }
             proposal = res; pkind = kind;
@@ -112,12 +129,14 @@ ColumnLayout {
             // Not now: the stored proposal stays pending and is never
             // applied without a confirmation.
             sheetOpen = false; proposal = null;
-            if (pkind === "mok") { otp = ""; otpNoted = false; }
+            if (pkind === "mok") { otp = ""; otpCheck = ""; otpNoted = false; }
+            if (pkind === "install") previewConsent = false;
             pkind = "";
             return;
         }
         sheetOpen = false;
         const kind = pkind;
+        if (kind === "install") previewConsent = false;
         busy = kind; running = null; applyOK = false; statusError = false;
         // The progress card says it for the install, remove and rollback.
         status = kind === "mok" || kind === "channel" ? Tr.t("Waiting for your password.") : "";
@@ -127,7 +146,12 @@ ColumnLayout {
             result = ok && res.output ? res.output : (ok ? "" : String(res));
             applyOK = good;
             statusError = !good;
-            if (!good) status = Tr.t("Nothing was changed, or not everything worked. The assistant's report is below.");
+            if (!good) {
+                status = Tr.t("Nothing was changed, or not everything worked. The assistant's report is below.");
+                // A refused enrollment (another check code, declined): its
+                // number is useless now; the step offers a new one.
+                if (kind === "mok") { otp = ""; otpCheck = ""; otpNoted = false; }
+            }
             else {
                 status = "";
                 if (kind === "mok") mokQueued = true;
@@ -212,7 +236,7 @@ ColumnLayout {
     }
     function sheetText() {
         switch (pkind) {
-        case "install": return Tr.t("A snapshot of the system is taken first. The driver is downloaded and installed, which takes a few minutes; then restart the computer to finish.");
+        case "install": return Tr.t("A snapshot of the system is taken first. The driver is downloaded and installed, which takes a few minutes; then restart the computer to finish. Approving the install on the next screen accepts the NVIDIA Driver License Agreement shown on this page.");
         case "mok": return Tr.t("The computer's firmware is asked to trust Basalt OS's key for kernel modules. Nothing changes until you confirm it on the blue screen at the next start, with the number on this page.");
         case "channel": return Tr.t("The basalt-nonfree-testing channel has the preview builds of the drivers, tested on real hardware before they reach everyone. Preview builds can break things, the display included. A snapshot is taken before each update, so you can go back.");
         case "remove": return Tr.t("The NVIDIA driver and its kernel modules are removed, and the open driver (nouveau) drives the GPU again from the next start. A snapshot is taken first.");
@@ -414,11 +438,18 @@ ColumnLayout {
                     Accessible.name: Tr.t("One-time number: %1").arg(ds.otp.split("").join(" "))
                 }
             }
+            Txt {
+                visible: ds.otpCheck !== ""
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
+                text: Tr.t("Check code: %1. The approval shows the same code; if it shows another one, decline.").arg(ds.otpCheck)
+                font.family: "monospace"
+            }
             Para {
                 text: Tr.t("Write it down or take a picture of it: you type it after the restart, without the space. It is not saved anywhere and is gone once the computer restarts.")
             }
         }
         Btn {
+            id: mokNoted
             visible: ds.mok === "write-down"
             text: Tr.t("I wrote the number down")
             icon: ds.otpNoted ? "check" : ""; variant: "outline"; active: ds.otpNoted; checkable: true; accessibleRole: Accessible.CheckBox; e2e: "drivers-mok-noted"
@@ -529,6 +560,23 @@ ColumnLayout {
         }
     }
 
+    // The consent to preview builds: asked for this install, every time.
+    Card {
+        visible: ds.view === "ready" && ds.consentToken !== ""
+        accent: Theme.warning
+        property string e2e: "drivers-preview-consent"
+        Txt { text: Tr.t("This install is a preview build"); font.weight: Font.DemiBold }
+        Para {
+            text: Tr.t("The NVIDIA driver for this computer comes from basalt-nonfree-testing, the channel of preview builds. Preview builds are tested on real hardware before they reach everyone, but they can break things, the display included. A snapshot is taken first, so you can go back.")
+        }
+        Btn {
+            text: Tr.t("I agree to install a preview build of the NVIDIA driver")
+            icon: ds.previewConsent ? "check" : ""; variant: "outline"; active: ds.previewConsent; checkable: true; accessibleRole: Accessible.CheckBox
+            focusable: true; e2e: "drivers-preview-consent-accept"
+            onClicked: ds.previewConsent = !ds.previewConsent
+        }
+    }
+
     // Step: install, with what changes.
     Card {
         visible: ds.view === "ready"
@@ -558,10 +606,19 @@ ColumnLayout {
             color: Theme.textMuted
             text: Tr.t("Accept the license above to install.")
         }
+        Para {
+            visible: ds.consentToken !== "" && !ds.previewConsent && ds.accepted
+            color: Theme.textMuted
+            text: Tr.t("Agree to the preview build above to install.")
+        }
         Btn {
             text: Tr.t("Install the NVIDIA driver"); icon: "download"; variant: "primary"; focusable: true; e2e: "drivers-install"
-            enabled: D.installEnabled(ds.pg, ds.accepted, ds.busy) && ds.proposal === null
-            onClicked: ds.propose("drivers.propose", { variant: ds.rec ? ds.rec.variant : "", license: ds.info.license.sha256 }, "install")
+            enabled: D.installEnabled(ds.pg, ds.accepted, ds.busy) && ds.proposal === null && (ds.consentToken === "" || ds.previewConsent)
+            onClicked: {
+                const args = { variant: ds.rec ? ds.rec.variant : "", license: ds.info.license.sha256 };
+                if (ds.consentToken !== "") args.consent = ds.consentToken;
+                ds.propose("drivers.propose", args, "install");
+            }
         }
     }
 
