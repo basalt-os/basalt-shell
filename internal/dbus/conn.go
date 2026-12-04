@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"strconv"
@@ -70,6 +71,7 @@ type Conn struct {
 	owners   map[string]string // well-known name -> unique name, for matching signals
 	err      error
 	done     chan struct{}
+	skips    atomic.Int64 // messages read but not decoded
 }
 
 // SystemBus connects to the system bus.
@@ -373,34 +375,98 @@ func (c *Conn) loop(r *bufio.Reader) {
 		var m *Message
 		m, err = readMessage(r)
 		if err != nil {
+			var se *skipError
+			if errors.As(err, &se) {
+				// One message the client does not decode: it was read
+				// whole, the next one is intact. Dropping the connection
+				// here would let any peer that may send to this one (on
+				// the system bus, any local user's signal) cut it.
+				err = nil
+				c.skip(se)
+				continue
+			}
 			return
 		}
-		switch m.Type {
-		case TypeMethodReturn, TypeError:
-			c.mu.Lock()
-			ch, ok := c.calls[m.ReplySerial]
-			delete(c.calls, m.ReplySerial)
-			c.mu.Unlock()
-			if ok {
-				ch <- m
-			}
-		case TypeSignal:
-			c.mu.Lock()
-			for _, s := range c.subs {
-				if c.matches(s, m) {
-					select {
-					case s.ch <- m:
-					default:
-					}
-				}
-			}
-			c.mu.Unlock()
-		case TypeMethodCall:
-			c.mu.Lock()
-			h := c.handlers[string(m.Path)+"\x00"+m.Interface]
-			c.mu.Unlock()
-			go c.dispatch(m, h)
+		c.handle(m)
+	}
+}
+
+// handle routes one decoded message. A bug in routing must not end the
+// connection's loop (the locks are released by defer for that reason).
+func (c *Conn) handle(m *Message) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("dbus: a message from %s (%s.%s) panicked: %v", m.Sender, m.Interface, m.Member, p)
 		}
+	}()
+	switch m.Type {
+	case TypeMethodReturn, TypeError:
+		if ch, ok := c.takeCall(m.ReplySerial); ok {
+			ch <- m
+		}
+	case TypeSignal:
+		c.deliver(m)
+	case TypeMethodCall:
+		c.mu.Lock()
+		h := c.handlers[string(m.Path)+"\x00"+m.Interface]
+		c.mu.Unlock()
+		go c.dispatch(m, h)
+	}
+}
+
+// takeCall removes and returns the channel of a call waiting for serial.
+func (c *Conn) takeCall(serial uint32) (chan *Message, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ch, ok := c.calls[serial]
+	delete(c.calls, serial)
+	return ch, ok
+}
+
+// deliver passes a signal to every matching subscription that has room.
+func (c *Conn) deliver(m *Message) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, s := range c.subs {
+		if c.matches(s, m) {
+			select {
+			case s.ch <- m:
+			default:
+			}
+		}
+	}
+}
+
+// skip answers what waits on a message that was not decoded: a call of
+// this connection gets an error instead of waiting until its context
+// ends, and a caller of an exported method gets an error reply. Signals
+// are dropped. The first skips are logged, then one in a thousand.
+func (c *Conn) skip(se *skipError) {
+	if n := c.skips.Add(1); n <= 5 || n%1000 == 0 {
+		from := ""
+		if se.msg != nil {
+			from = " from " + se.msg.Sender
+		}
+		log.Printf("dbus: skipped a message%s (%d so far): %v", from, n, se.err)
+	}
+	m := se.msg
+	if m == nil {
+		return
+	}
+	switch m.Type {
+	case TypeMethodReturn, TypeError:
+		if ch, ok := c.takeCall(m.ReplySerial); ok {
+			ch <- &Message{Type: TypeError, ReplySerial: m.ReplySerial, Sender: m.Sender,
+				ErrorName: "org.freedesktop.DBus.Error.InvalidArgs", Signature: "s", Body: []any{"reply not decoded: " + se.err.Error()}}
+		}
+	case TypeMethodCall:
+		if m.Flags&FlagNoReplyExpected != 0 || m.Sender == "" {
+			return
+		}
+		go func() {
+			_ = c.send(&Message{Type: TypeError, Serial: c.nextSerial(), ReplySerial: m.Serial, Destination: m.Sender,
+				ErrorName: "org.freedesktop.DBus.Error.InvalidArgs", Signature: "s", Body: []any{"message not decoded"}})
+		}()
 	}
 }
 
@@ -413,7 +479,7 @@ func (c *Conn) dispatch(m *Message, h Handler) {
 	case h == nil:
 		err = &Error{Name: "org.freedesktop.DBus.Error.UnknownMethod", Message: "no such method"}
 	default:
-		sig, body, err = h(m)
+		sig, body, err = c.runHandler(h, m)
 	}
 	if m.Flags&FlagNoReplyExpected != 0 {
 		return
@@ -434,6 +500,18 @@ func (c *Conn) dispatch(m *Message, h Handler) {
 		_ = c.send(&Message{Type: TypeError, Serial: c.nextSerial(), ReplySerial: m.Serial, Destination: m.Sender,
 			ErrorName: "org.freedesktop.DBus.Error.Failed", Signature: "s", Body: []any{"reply could not be encoded"}})
 	}
+}
+
+// runHandler runs an exported method's handler; a panic in it becomes an error
+// reply instead of the end of the daemon.
+func (c *Conn) runHandler(h Handler, m *Message) (sig string, body []any, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("dbus: the handler of %s.%s panicked: %v", m.Interface, m.Member, p)
+			sig, body, err = "", nil, &Error{Name: "org.freedesktop.DBus.Error.Failed", Message: "internal error"}
+		}
+	}()
+	return h(m)
 }
 
 // GetProperty reads one property.

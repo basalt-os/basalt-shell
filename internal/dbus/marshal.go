@@ -10,11 +10,17 @@ import (
 	"unicode/utf8"
 )
 
-// Limits of what is decoded (the specification's own limits are larger;
-// nothing the daemon talks to comes close to these).
+// Limits of what is decoded. maxArrayBytes is the specification's;
+// maxDepth bounds the nesting of values (arrays, structures and variants
+// together; the specification allows 64 for arrays and structures, and
+// variants may add to it); maxValues bounds how many values one message
+// decodes into, so that a message within the size limit cannot make the
+// daemon allocate many times its size. A message beyond these is skipped
+// (readMessage), never a reason to drop the connection.
 const (
-	maxArrayBytes = 16 << 20
-	maxDepth      = 32
+	maxArrayBytes = 64 << 20
+	maxDepth      = 64
+	maxValues     = 1 << 20
 )
 
 var le = binary.LittleEndian
@@ -280,6 +286,17 @@ type decoder struct {
 	buf  []byte
 	pos  int
 	base int
+	// bo is the message's byte order (little endian when nil).
+	bo binary.ByteOrder
+	// values counts the values decoded, against maxValues.
+	values int
+}
+
+func (d *decoder) order() binary.ByteOrder {
+	if d.bo == nil {
+		return le
+	}
+	return d.bo
 }
 
 var errShort = errors.New("dbus: message too short")
@@ -311,7 +328,7 @@ func (d *decoder) u32() (uint32, error) {
 	if err != nil {
 		return 0, err
 	}
-	return le.Uint32(b), nil
+	return d.order().Uint32(b), nil
 }
 
 func (d *decoder) str() (string, error) {
@@ -337,6 +354,9 @@ func (d *decoder) decode(sig string, depth int) (any, error) {
 	if depth > maxDepth {
 		return nil, errors.New("dbus: value nested too deeply")
 	}
+	if d.values++; d.values > maxValues {
+		return nil, errors.New("dbus: too many values in one message")
+	}
 	switch sig[0] {
 	case 'y':
 		b, err := d.take(1)
@@ -359,9 +379,9 @@ func (d *decoder) decode(sig string, depth int) (any, error) {
 			return nil, err
 		}
 		if sig[0] == 'n' {
-			return int16(le.Uint16(b)), nil
+			return int16(d.order().Uint16(b)), nil
 		}
-		return le.Uint16(b), nil
+		return d.order().Uint16(b), nil
 	case 'i':
 		v, err := d.u32()
 		return int32(v), err
@@ -375,7 +395,7 @@ func (d *decoder) decode(sig string, depth int) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		u := le.Uint64(b)
+		u := d.order().Uint64(b)
 		switch sig[0] {
 		case 'x':
 			return int64(u), nil
@@ -483,6 +503,11 @@ func (d *decoder) decodeArray(elem string, depth int) (any, error) {
 			if err := d.align(8); err != nil {
 				return nil, err
 			}
+			if !isBasic(kt[0]) {
+				// nextType refuses such signatures; never hash a value
+				// that may be a slice or a map.
+				return nil, fmt.Errorf("dbus: dictionary key type %q", kt)
+			}
 			k, err := d.decode(kt, depth+1)
 			if err != nil {
 				return nil, err
@@ -508,9 +533,14 @@ func (d *decoder) decodeArray(elem string, depth int) (any, error) {
 	default:
 		out := []any{}
 		for d.pos < end {
+			before := d.pos
 			v, err := d.decode(elem, depth+1)
 			if err != nil {
 				return nil, err
+			}
+			if d.pos == before {
+				// An element that takes no bytes would repeat forever.
+				return nil, errors.New("dbus: array element of no size")
 			}
 			out = append(out, v)
 		}

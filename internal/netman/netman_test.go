@@ -671,6 +671,19 @@ func TestAgentHandle(t *testing.T) {
 	if len(kr.items) != 0 {
 		t.Fatalf("deleted: %v", kr.items)
 	}
+
+	// Every method checks its arguments before reading them: a call with
+	// a wrong signature or too few values is refused, never a panic.
+	for _, member := range []string{"GetSecrets", "CancelGetSecrets", "SaveSecrets", "DeleteSecrets"} {
+		for _, c := range []struct {
+			sig  string
+			body []any
+		}{{"", nil}, {"s", []any{"x"}}, {"os", nil}, {"a{sa{sv}}osasu", []any{office}}} {
+			if _, _, err := call(":1.5", member, c.sig, c.body...); err == nil && !(member == "CancelGetSecrets" && c.sig == "os" && len(c.body) == 2) {
+				t.Errorf("%s with %q %v: accepted", member, c.sig, c.body)
+			}
+		}
+	}
 }
 
 func TestDialogUI(t *testing.T) {

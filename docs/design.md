@@ -788,8 +788,13 @@ client of its own: the daemon has no third-party modules; internal/netman
 for NetworkManager): the state is read at start and again on every signal
 NetworkManager sends (debounced), the active connection's and VPN's state
 changes give the reason of a failure, and the person's changes are method
-calls NetworkManager checks with polkit. The "network" event carries the
-state to the shell UI; nothing in QML runs nmcli. Importing a file is the
+calls NetworkManager checks with polkit. On the system bus any local user
+may send the daemon a signal, so the client never drops its connection
+over one message: a message it does not decode (too large, nested too
+deeply, a signature outside the specification) is read whole and
+skipped, and only a stream that is no longer D-Bus closes it. The
+"network" event carries the state to the shell UI; nothing in QML runs
+nmcli. Importing a file is the
 one place the daemon runs nmcli (`nmcli connection import`): the parsers
 of `.ovpn` files live in the VPN plugins' libraries, which only libnm
 clients load. Automatic connection is changed with `Update2` and the

@@ -48,6 +48,7 @@ var (
 	errUserCanceled = &dbus.Error{Name: "org.freedesktop.NetworkManager.SecretAgent.UserCanceled", Message: "the person cancelled"}
 	errNoSecrets    = &dbus.Error{Name: "org.freedesktop.NetworkManager.SecretAgent.NoSecrets", Message: "no secrets"}
 	errNotAllowed   = &dbus.Error{Name: "org.freedesktop.NetworkManager.SecretAgent.PermissionDenied", Message: "only NetworkManager may ask"}
+	errBadArgs      = &dbus.Error{Name: "org.freedesktop.DBus.Error.InvalidArgs", Message: "unexpected arguments"}
 )
 
 // ErrCanceled is what a Prompter returns when the person cancels;
@@ -139,7 +140,7 @@ func (a *Agent) Handle(m *dbus.Message) (string, []any, error) {
 	}
 	switch m.Member {
 	case "GetSecrets":
-		if m.Signature != "a{sa{sv}}osasu" {
+		if m.Signature != "a{sa{sv}}osasu" || len(m.Body) != 5 {
 			return "", nil, errNoSecrets
 		}
 		conn := asSettings(m.Body[0])
@@ -177,6 +178,9 @@ func (a *Agent) Handle(m *dbus.Message) (string, []any, error) {
 		}
 		return "a{sa{sv}}", []any{secrets}, nil
 	case "CancelGetSecrets":
+		if m.Signature != "os" || len(m.Body) != 2 {
+			return "", nil, errBadArgs
+		}
 		cpath, _ := m.Body[0].(dbus.ObjectPath)
 		setting, _ := m.Body[1].(string)
 		a.mu.Lock()
@@ -186,12 +190,16 @@ func (a *Agent) Handle(m *dbus.Message) (string, []any, error) {
 		a.mu.Unlock()
 		return "", nil, nil
 	case "SaveSecrets":
-		if len(m.Body) >= 1 {
-			a.save(asSettings(m.Body[0]))
+		if m.Signature != "a{sa{sv}}o" || len(m.Body) != 2 {
+			return "", nil, errBadArgs
 		}
+		a.save(asSettings(m.Body[0]))
 		return "", nil, nil
 	case "DeleteSecrets":
-		if len(m.Body) >= 1 && a.Keyring != nil {
+		if m.Signature != "a{sa{sv}}o" || len(m.Body) != 2 {
+			return "", nil, errBadArgs
+		}
+		if a.Keyring != nil {
 			uuid := asSettings(m.Body[0]).UUID()
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
