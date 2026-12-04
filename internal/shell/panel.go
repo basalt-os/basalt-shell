@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"sync"
 
+	"github.com/basalt-os/basalt-shell/internal/compositor"
 	"github.com/basalt-os/basalt-shell/internal/display"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/panel"
@@ -56,9 +58,12 @@ func (c *Core) panelStateOf(d Desktop) map[string]any {
 	if p.Outputs == nil {
 		p.Outputs = []string{}
 	}
-	choices := make([]map[string]any, 0, len(d.Outputs))
-	for _, o := range d.Outputs {
-		choices = append(choices, map[string]any{"name": o.Name, "label": o.Label, "internal": o.Internal})
+	// By number, the main display first (the suggestion for one display).
+	outs := append([]compositor.Output(nil), d.Outputs...)
+	sort.SliceStable(outs, func(i, j int) bool { return outs[i].Number < outs[j].Number })
+	choices := make([]map[string]any, 0, len(outs))
+	for _, o := range outs {
+		choices = append(choices, map[string]any{"name": o.Name, "label": o.Label, "internal": o.Internal, "number": o.Number, "main": o.Main})
 	}
 	if problems == nil {
 		problems = []string{}

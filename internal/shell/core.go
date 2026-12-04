@@ -315,6 +315,7 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 	d.Workspaces, _ = c.Comp.Workspaces(ctx)
 	d.Outputs, _ = c.Comp.Outputs(ctx)
 	display.LabelOutputs(d.Outputs)
+	c.numberOutputs(d.Outputs)
 	c.mu.Lock()
 	reframe := c.markPlaced(d.Windows)
 	changed := !reflect.DeepEqual(c.desktop, d)

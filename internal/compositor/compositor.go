@@ -79,6 +79,11 @@ type Output struct {
 	Label string `json:"label,omitempty"`
 	// Internal is a laptop's built-in panel (eDP, LVDS, DSI).
 	Internal bool `json:"internal,omitempty"`
+	// Number is the display's number, the same on every page (1 is the
+	// main display: internal/display ChooseMain and Order), and Main says
+	// it is the main display; set by the daemon.
+	Number int  `json:"number,omitempty"`
+	Main   bool `json:"main,omitempty"`
 }
 
 // Caps says what a backend can do, so tools can be honest about it.

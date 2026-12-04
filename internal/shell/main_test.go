@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/basalt-os/basalt-shell/internal/display"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 )
 
@@ -40,6 +41,7 @@ func runIsolated(m *testing.M) int {
 		return p
 	}
 	procDir = sub("proc")
+	display.DRMDir = sub("drm")
 	i18n.Dir = sub("locale")
 	_ = os.Unsetenv("BASALT_SHELL_LOCALE_DIR")
 	_ = os.Setenv("HOME", sub("home"))

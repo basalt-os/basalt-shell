@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -41,11 +42,14 @@ type dispState struct {
 	file     display.File
 	problems []string
 	lastSet  string
-	applyErr string
-	source   string             // how the current set was configured (display.Plan)
-	defaults map[string]float64 // displays given a default scale this session
-	pending  *dispPending
-	gen      int
+	// chosenMain is the person's main display for the monitors connected
+	// now (the kept layout's Main), "" for the rule.
+	chosenMain string
+	applyErr   string
+	source     string             // how the current set was configured (display.Plan)
+	defaults   map[string]float64 // displays given a default scale this session
+	pending    *dispPending
+	gen        int
 	// The login screen's copy (greeterlayout.go): one helper at a time,
 	// and the note that this person cannot set it, logged once.
 	greeterMu   sync.Mutex
@@ -198,7 +202,12 @@ func (c *Core) displaysCheck(ctx context.Context) {
 			c.syncGreeterLayout(ctx, l)
 		}
 	}
+	chosen := ""
+	if l, ok := f.Find(display.Keys(ds)); ok {
+		chosen = l.Main
+	}
 	c.disp.mu.Lock()
+	c.disp.chosenMain = chosen
 	c.disp.source, c.disp.defaults = plan.Source, plan.Defaults
 	c.disp.applyErr = ""
 	if applyErr != nil {
@@ -251,6 +260,13 @@ func (c *Core) DisplaysInfo(ctx context.Context) map[string]any {
 		ms[i] = display.MonitorOf(d)
 	}
 	labels := display.Labels(ms)
+	cands := display.CandidatesOf(ds)
+	chosen := ""
+	if l, ok := f.Find(keys); ok {
+		chosen = l.Main
+	}
+	main := display.ChooseMain(cands, chosen)
+	nums := display.Numbers(display.Order(cands, main))
 	list := make([]any, 0, len(ds))
 	for i, d := range ds {
 		mode := d.Mode
@@ -277,9 +293,16 @@ func (c *Core) DisplaysInfo(ctx context.Context) map[string]any {
 			"x":             d.X, "y": d.Y, "width": d.Width, "height": d.Height,
 			"phys_width": d.PhysWidth, "phys_height": d.PhysHeight,
 			"ppi": display.PPI(mode, d.PhysWidth, d.PhysHeight), "diagonal": display.Diagonal(d.PhysWidth, d.PhysHeight),
-			"saved": saved,
+			"saved":  saved,
+			"number": nums[keys[i]], "main": keys[i] == main,
 		})
 	}
+	// By number: 1 is the main display (internal/display ChooseMain).
+	sort.SliceStable(list, func(a, b int) bool {
+		return list[a].(map[string]any)["number"].(int) < list[b].(map[string]any)["number"].(int)
+	})
+	info["main"] = main
+	info["main_choice"] = chosen
 	info["displays"] = list
 	info["arrangement"] = display.Detect(ds)
 	return info
@@ -386,8 +409,22 @@ func (c *Core) SetDisplays(ctx context.Context, req display.Request) (map[string
 	return info, nil
 }
 
-// keepLayout saves a layout and the compositor's start-up file.
+// keepLayout saves a layout and the compositor's start-up file. The
+// person's main display of that set of monitors stays as it was.
 func (c *Core) keepLayout(l display.Layout) error {
+	if l.Main == "" {
+		f, _ := c.dispFile()
+		if old, ok := f.Find(l.Keys()); ok {
+			if _, has := l.Get(old.Main); has {
+				l.Main = old.Main
+			}
+		}
+	}
+	return c.saveLayout(l)
+}
+
+// saveLayout writes a layout as it is (the main display included).
+func (c *Core) saveLayout(l display.Layout) error {
 	c.dispFile()
 	c.disp.mu.Lock()
 	f := c.disp.file
@@ -396,6 +433,9 @@ func (c *Core) keepLayout(l display.Layout) error {
 	err := display.Save(c.dispPath(), f)
 	if err == nil {
 		c.disp.file, c.disp.problems = f, nil
+		if c.disp.lastSet == display.SetKey(l.Keys()) {
+			c.disp.chosenMain = l.Main
+		}
 	}
 	c.disp.mu.Unlock()
 	if err != nil {
@@ -489,4 +529,79 @@ func (c *Core) revertDisplays(ctx context.Context, gen int, why string) {
 	}
 	_, _ = c.Audit.Append("apply", "ui", text, data)
 	c.Broadcast("displays", c.DisplaysInfo(ctx))
+}
+
+// SetMainDisplay keeps the person's main display for the monitors
+// connected now (Settings, Displays; the shell UI only): key is one of
+// them, or "" for the rule (the built-in panel, else the largest). It is
+// kept with the layout of this set of monitors, by monitor identity, and
+// copied for the login screen, which shows its card there.
+func (c *Core) SetMainDisplay(ctx context.Context, key string) (map[string]any, error) {
+	c.disp.apply.Lock()
+	ds, err := c.displays(ctx)
+	if err != nil {
+		c.disp.apply.Unlock()
+		return nil, err
+	}
+	keys := display.Keys(ds)
+	if len(ds) < 2 {
+		c.disp.apply.Unlock()
+		return nil, errors.New(i18n.G("A main display is chosen among two or more displays."))
+	}
+	known := key == ""
+	for _, k := range keys {
+		known = known || k == key
+	}
+	if !known {
+		c.disp.apply.Unlock()
+		return nil, errors.New(i18n.G("That display is not connected."))
+	}
+	f, _ := c.dispFile()
+	l, ok := f.Find(keys)
+	if !ok {
+		l = display.LayoutOf(ds)
+	}
+	l.Main = key
+	err = c.saveLayout(l)
+	c.disp.mu.Lock()
+	c.disp.chosenMain = key
+	c.disp.mu.Unlock()
+	c.disp.apply.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	what := key
+	if what == "" {
+		what = "automatic"
+	}
+	_, _ = c.Audit.Append("apply", "ui", "main display chosen", map[string]any{"main": what})
+	c.Refresh(ctx)
+	info := c.DisplaysInfo(ctx)
+	c.Broadcast("displays", info)
+	return info, nil
+}
+
+// numberOutputs numbers the desktop state's outputs (the panel's choice,
+// the dock's page, the window menu): 1 is the main display, the others
+// left to right (internal/display Order), the same as Settings, Displays.
+func (c *Core) numberOutputs(outs []compositor.Output) {
+	if len(outs) == 0 {
+		return
+	}
+	ds := make([]compositor.Display, len(outs))
+	for i, o := range outs {
+		w, h := c.physicalSize(o.Name)
+		ds[i] = compositor.Display{Name: o.Name, Make: o.Make, Model: o.Model, Serial: o.Serial, Enabled: true,
+			Scale: o.Scale, X: o.Rect.X, Y: o.Rect.Y, Width: o.Rect.W, Height: o.Rect.H, PhysWidth: w, PhysHeight: h}
+	}
+	cands := display.CandidatesOf(ds)
+	c.disp.mu.Lock()
+	chosen := c.disp.chosenMain
+	c.disp.mu.Unlock()
+	main := display.ChooseMain(cands, chosen)
+	nums := display.Numbers(display.Order(cands, main))
+	for i := range outs {
+		outs[i].Number = nums[cands[i].Key]
+		outs[i].Main = cands[i].Key == main
+	}
 }

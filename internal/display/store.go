@@ -39,6 +39,9 @@ func (s Saved) Mode() compositor.DisplayMode {
 // Layout is a kept configuration of a set of monitors connected together.
 type Layout struct {
 	Displays []Saved `json:"displays"`
+	// Main is the display the person chose as the main one (Settings,
+	// Displays): a key of this layout, or "" for the rule (ChooseMain).
+	Main string `json:"main,omitempty"`
 }
 
 // Keys are the layout's monitors.
@@ -117,6 +120,10 @@ func Load(path string) (File, []string, error) {
 				ok = false
 			}
 			seen[d.Key] = true
+		}
+		if ok && l.Main != "" && !seen[l.Main] {
+			problems = append(problems, fmt.Sprintf("%s: the main display is not one of its displays", l.Main))
+			l.Main = ""
 		}
 		if ok {
 			f.Layouts = append(f.Layouts, l)

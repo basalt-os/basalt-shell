@@ -275,6 +275,9 @@
  "A kernel update waits for its NVIDIA module": [
   "Uma atualização do kernel aguarda o seu módulo NVIDIA"
  ],
+ "A main display is chosen among two or more displays.": [
+  "A tela principal é escolhida entre duas ou mais telas."
+ ],
  "A message dictates what the assistant should say. Its summary was withheld; read the message yourself.": [
   "Uma mensagem dita o que o assistente deve falar. O resumo foi retido; leia a mensagem você mesmo."
  ],
@@ -3128,6 +3131,9 @@
  ],
  "That connection or device is not there any more.": [
   "Essa conexão ou esse dispositivo não existe mais."
+ ],
+ "That display is not connected.": [
+  "Essa tela não está conectada."
  ],
  "That file cannot be read.": [
   "Não é possível ler esse arquivo."

@@ -1011,6 +1011,23 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return c.SetDisplays(ctx, r)
+	case "displays.main":
+		// The main display (number 1, the login card's): the person, in
+		// Settings, never an agent.
+		if err := ss.requireUI(); err != nil {
+			_, _ = c.Audit.Append("refuse", ss.actor(), "main display refused: not the shell UI", map[string]any{"pid": ss.pid})
+			return nil, err
+		}
+		if c.recentInput() {
+			return nil, errors.New("a change right after agent input is not accepted; choose again")
+		}
+		var a struct {
+			Key string `json:"key"`
+		}
+		if err := decode(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return c.SetMainDisplay(ctx, a.Key)
 	case "displays.keep":
 		// "Keep changes" on the page's sheet: the person, never an agent
 		// typing into the shell.

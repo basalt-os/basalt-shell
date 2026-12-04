@@ -22,7 +22,8 @@ import (
 // the root helper through pkexec. Only administrators (group wheel) of
 // the active local session may (polkit), so for anyone else the daemon
 // does not try. The login screen shows its card on the largest display in
-// use (display.MainDisplay).
+// use: the main display (display.ChooseMain: the person's choice, else
+// the built-in panel, else the largest).
 
 // greeterHelper is the helper; greeterRun runs it with the request on its
 // standard input; greeterAdmin says whether this person administers the
@@ -70,10 +71,10 @@ func greeterRequest(l display.Layout, ds []compositor.Display) display.SystemReq
 	for i, d := range ds {
 		byKey[keys[i]] = d
 	}
-	main := display.MainDisplay(l, func(k string) (int, int) {
+	main := display.MainOfLayout(l, func(k string) string { return byKey[k].Name }, func(k string) (int, int) {
 		d := byKey[k]
 		return d.PhysWidth, d.PhysHeight
-	}, func(k string) bool { return display.Internal(byKey[k].Name) })
+	})
 	return display.SystemRequest{Layout: l, Main: main}
 }
 

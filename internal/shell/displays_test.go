@@ -371,8 +371,24 @@ func TestDisplaysGreeterCopy(t *testing.T) {
 	}
 	select {
 	case r := <-runs:
-		if r.Main != "Dell Inc. DELL U2720Q ABC123" || len(r.Layout.Displays) != 2 {
+		// The login card on the laptop's built-in panel, not the larger
+		// monitor (the main display: internal/display ChooseMain).
+		if r.Main != "BOE NE160QDM-NZ1 Unknown" || len(r.Layout.Displays) != 2 {
 			t.Fatalf("copied: %+v", r)
+		}
+		greeterCopyDone(c)
+	case <-time.After(3 * time.Second):
+		t.Fatal("the layout was not copied")
+	}
+	// The person chooses the monitor as the main display: copied again,
+	// the card goes there; the choice is kept by monitor identity.
+	if _, err := c.SetMainDisplay(ctx, "Dell Inc. DELL U2720Q ABC123"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case r := <-runs:
+		if r.Main != "Dell Inc. DELL U2720Q ABC123" || r.Layout.Main != "Dell Inc. DELL U2720Q ABC123" {
+			t.Fatalf("copied after the choice: %+v", r)
 		}
 		greeterCopyDone(c)
 	case <-time.After(3 * time.Second):

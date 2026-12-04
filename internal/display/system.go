@@ -223,49 +223,14 @@ func SaveSystem(path string, f SystemFile) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// MainDisplay picks the display that shows the login card: the largest
-// of those in use (physical diagonal from the EDID when known, else
-// logical area), an external monitor before a laptop's panel of the same
-// size. On a laptop with a monitor on the desk, the monitor is where the
-// person looks; a laptop alone has one display. phys gives a key's
-// physical size in millimeters (0, 0 when unknown); internal says whether
-// a key is a built-in panel.
+// MainDisplay is the largest display in use of a layout (Largest), the
+// rule the login card followed before the main display (ChooseMain).
+// phys gives a key's physical size in millimeters (0, 0 when unknown);
+// internal says whether a key is a built-in panel.
 func MainDisplay(l Layout, phys func(key string) (int, int), internal func(key string) bool) string {
-	best, bestDiag, bestArea, bestExt := "", -1, -1, false
-	for _, d := range l.Displays {
-		if !d.Enabled {
-			continue
-		}
-		w, h := phys(d.Key)
-		diag := 0
-		if w > 0 && h > 0 {
-			diag = Diagonal(w, h)
-		}
-		lw, lh := LogicalSize(d.Mode(), d.Scale, d.Transform)
-		area := lw * lh
-		ext := !internal(d.Key)
-		better := false
-		switch {
-		case best == "":
-			better = true
-		case diag > 0 && bestDiag > 0 && diag != bestDiag:
-			better = diag > bestDiag
-		case diag > 0 && bestDiag <= 0, diag <= 0 && bestDiag > 0:
-			// One size unknown: an external monitor wins over a panel,
-			// else the logical area decides.
-			if ext != bestExt {
-				better = ext
-			} else {
-				better = area > bestArea
-			}
-		case ext != bestExt:
-			better = ext
-		default:
-			better = area > bestArea
-		}
-		if better {
-			best, bestDiag, bestArea, bestExt = d.Key, diag, area, ext
-		}
+	cs := CandidatesOfLayout(l, func(string) string { return "" }, phys)
+	for i := range cs {
+		cs[i].Internal = internal(cs[i].Key)
 	}
-	return best
+	return Largest(cs)
 }

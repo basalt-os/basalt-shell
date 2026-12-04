@@ -9,6 +9,7 @@ package display
 import (
 	"fmt"
 	"math"
+	"os"
 	"sort"
 	"strings"
 
@@ -67,8 +68,18 @@ func SetKey(keys []string) string {
 	return strings.Join(s, "\n")
 }
 
+// labInternal names connectors to treat as built-in panels
+// (BASALT_SHELL_INTERNAL_OUTPUT, comma separated): for labs whose virtual
+// outputs have no eDP name. Empty on a real system.
+var labInternal = strings.Split(os.Getenv("BASALT_SHELL_INTERNAL_OUTPUT"), ",")
+
 // Internal reports a laptop's built-in panel, from its connector.
 func Internal(name string) bool {
+	for _, n := range labInternal {
+		if n != "" && n == name {
+			return true
+		}
+	}
 	for _, p := range []string{"eDP", "LVDS", "DSI"} {
 		if strings.HasPrefix(name, p) {
 			return true
