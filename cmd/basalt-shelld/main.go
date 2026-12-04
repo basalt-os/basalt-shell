@@ -47,6 +47,9 @@ func main() {
 		os.Stdout.WriteString("basalt-shelld " + version + "\n")
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "display-alive" {
+		os.Exit(displayAlive())
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	if len(os.Args) > 1 && os.Args[1] == "translate" {
@@ -177,6 +180,16 @@ func run(ctx context.Context) error {
 		// (basalt fallback gnome): told once, and in Settings, About.
 		go core.WatchFallback(ctx)
 	}
+	// The assistant's pending list for the Activity list and Settings:
+	// watched when the assistant publishes it, else looked at rarely.
+	go core.WatchAssistant(ctx)
+	// Problem reports: crashes of the desktop's parts since the last look
+	// (the previous session's compositor crash included), one notice per
+	// problem. Not in a headless session (nobody to ask) unless the lab
+	// asks for it (BASALT_SHELL_CRASH_NOTICE=1).
+	if v := os.Getenv("BASALT_SHELL_CRASH_NOTICE"); v == "1" || (v != "0" && os.Getenv("BASALT_HEADLESS") != "1") {
+		go core.WatchCrashes(ctx)
+	}
 	if core.Voice != nil && os.Getenv("BASALT_SHELL_DICTATION") != "0" && os.Getenv("WAYLAND_DISPLAY") != "" {
 		// Dictation: the shell is the session's input method.
 		go core.WatchInputMethod(ctx)
@@ -200,6 +213,32 @@ func run(ctx context.Context) error {
 	}
 	log.Printf("listening on %s", srv.Path)
 	return srv.Listen(ctx)
+}
+
+// displayAlive is the user units' ExecCondition (basalt-shelld.service,
+// basalt-shell-ui.service, the wlroots portal's drop-in): 0 when the
+// session's Wayland display accepts a connection, 1 when there is none.
+// After a compositor crash its socket file stays behind with nobody
+// listening; the units are then skipped, not failed, so they do not
+// restart in a loop against a dead display (each failed start of the UI
+// dumped core).
+func displayAlive() int {
+	d := os.Getenv("WAYLAND_DISPLAY")
+	if d == "" {
+		log.Print("display-alive: WAYLAND_DISPLAY is not set")
+		return 1
+	}
+	p := d
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), d)
+	}
+	c, err := net.DialTimeout("unix", p, 2*time.Second)
+	if err != nil {
+		log.Printf("display-alive: %s does not answer: the session's compositor is gone", d)
+		return 1
+	}
+	c.Close()
+	return 0
 }
 
 // exitWithCompositor stops the daemon when its compositor is gone (a

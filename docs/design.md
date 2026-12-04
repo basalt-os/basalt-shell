@@ -1445,7 +1445,9 @@ type Adapter interface {
   separator line under title bars, blur and dimming of inactive windows
   from the tokens, and blur behind the shell's panel (`layer_effects
   "basalt-panel"`, with `blur_ignore_transparent` for the floating
-  pill's margins). The popovers stay opaque with their own shadow: their
+  pill's margins; sent first and never cleared, since scenefx 0.5 crashes
+  the compositor when a blurred layer loses it, fixed upstream in scenefx
+  5c8fdc20). The popovers stay opaque with their own shadow: their
   layers cover the whole screen, and SwayFX's layer blur also fills a
   card's soft shadow, which then shows as a hard-edged dark block. SwayFX-only commands go
   through the daemon, never the config file, so plain sway starts

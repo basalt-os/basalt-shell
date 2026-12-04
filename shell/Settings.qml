@@ -588,6 +588,28 @@ FloatingWindow {
                         delegate: Txt { required property var modelData; text: Tr.t("Applied to apps: %1").arg(modelData); role: "small"; color: Theme.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
                     }
                     Btn { text: Tr.t("Reload themes"); variant: "outline"; onClicked: Bus.call("reload", {}, () => {}) }
+                    // Problem reports: the notice after a crash of the desktop
+                    // (crashes.go). Off: crashes are not looked at for it.
+                    Section { title: Tr.t("Problem reports") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s3
+                        onVisibleChanged: if (visible) Bus.call("crash.list", {}, (ok, res) => { if (ok && res) Bus.crash = res; })
+                        Toggle {
+                            id: crashToggle
+                            checked: Bus.crash.enabled !== false
+                            label: Tr.t("Offer to report a problem when the desktop stops unexpectedly")
+                            e2e: "about-crash-reports"
+                            onToggled: Bus.call("crash.settings", { enabled: !checked }, (ok, res) => {
+                                if (ok && res) Bus.crash = Object.assign({}, Bus.crash, { enabled: res.enabled });
+                            })
+                        }
+                        Txt { text: crashToggle.label; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
+                    }
+                    Txt {
+                        text: Tr.t("After a crash, a notice shows the whole text of the report first. Reports are public issues on GitHub, sent only when you choose Report. Saved reports are in ~/.local/state/basalt/reports.")
+                        role: "small"; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true; elide: Text.ElideNone
+                    }
                     // GNOME as the fallback session: which login screen starts.
                     FallbackSettings { Layout.fillWidth: true }
                 }

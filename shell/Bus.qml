@@ -30,6 +30,9 @@ Singleton {
     property bool assistantAvailable: false
     property bool translatorAvailable: false
     property var assistantPending: []
+    // Problem reports waiting for an answer, and whether the notice is on
+    // (crashes.go: {enabled, reports}).
+    property var crash: ({ enabled: true, reports: [] })
     property string version: ""
     property var control: null        // an agent's control session, or null
     property var uiCheck: null        // how the daemon recognizes this UI (selinux, exe)
@@ -348,6 +351,8 @@ Singleton {
                 break;
             }
             case "notify": bus.notify(m.data); break;
+            case "assistant-pending": if (Array.isArray(m.data)) bus.assistantPending = m.data; break;
+            case "crash": if (m.data) bus.crash = m.data; break;
             case "ui": bus.openRequested(m.data.open || "", m.data.page || ""); break;
             case "ask":
                 // An app asks: open the command bar with its question (no
@@ -549,10 +554,6 @@ Singleton {
         onTriggered: bus.call("desktop", {})
     }
 
-    Timer {
-        interval: 60000
-        running: bus.assistantAvailable
-        repeat: true
-        onTriggered: bus.refreshAssistant()
-    }
+    // No timer for the assistant's pending list: the daemon watches it
+    // and sends "assistant-pending" when it changes (assistantwatch.go).
 }

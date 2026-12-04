@@ -141,7 +141,7 @@ func (c *Core) AssistantPending(ctx context.Context) ([]assistant.Proposal, erro
 	if c.Assistant == nil || !c.Assistant.Available() {
 		return []assistant.Proposal{}, nil
 	}
-	ps, err := c.Assistant.Pending(ctx)
+	ps, err := c.rawPending(ctx)
 	if err != nil {
 		return nil, err
 	}

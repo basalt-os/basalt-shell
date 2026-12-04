@@ -91,6 +91,12 @@ steps, blur or pixelate what is private, then copy it, save it to
 display or the focused window, and Settings, Keyboard changes the keys
 ([docs/screenshots.md](docs/screenshots.md)).
 
+When a part of the desktop crashes, a notice says so (at the next login
+when the compositor went down with the session) and shows the exact text
+a report would carry; Report opens a prefilled public issue in the
+browser, nothing is sent otherwise
+([docs/crash-reports.md](docs/crash-reports.md)).
+
 Every key of the desktop is in one table:
 [docs/design.md](docs/design.md#desktop-shortcuts).
 

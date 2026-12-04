@@ -219,21 +219,26 @@ func TestOwnBarAfterRestart(t *testing.T) {
 }
 
 // The panel's layer gets blur (only where it draws) with a GPU and
-// nothing without; one effect per command, after a reset. The popovers'
-// full-screen layers never get blur, shadows or corners.
+// nothing without; one effect per command. The popovers' full-screen
+// layers never get blur, shadows or corners.
+//
+// blur_ignore_transparent comes first and is never cleared (no reset, no
+// disable): with scenefx 0.5, a layer surface losing it while its blur
+// has a mask crashes the compositor on the next frame.
 func TestLayerEffects(t *testing.T) {
-	on := strings.Join(layerEffects(true), "\n")
-	for _, want := range []string{`layer_effects "basalt-panel" reset`, `layer_effects "basalt-panel" "blur enable"`,
-		`layer_effects "basalt-panel" "blur_ignore_transparent enable"`} {
-		if !strings.Contains(on, want) {
-			t.Errorf("missing %q in:\n%s", want, on)
-		}
-	}
-	if strings.Contains(on, "shadows") || strings.Contains(on, "corner_radius") || strings.Contains(on, "basalt-drawer") {
-		t.Errorf("layer effects beyond the panel's blur:\n%s", on)
+	onCmds := layerEffects(true)
+	want := []string{`layer_effects "basalt-panel" "blur_ignore_transparent enable"`, `layer_effects "basalt-panel" "blur enable"`}
+	if strings.Join(onCmds, "\n") != strings.Join(want, "\n") {
+		t.Errorf("with a GPU:\n%s\nwant:\n%s", strings.Join(onCmds, "\n"), strings.Join(want, "\n"))
 	}
 	off := strings.Join(layerEffects(false), "\n")
-	if strings.Contains(off, "enable") || !strings.Contains(off, `layer_effects "basalt-panel" reset`) {
+	if off != `layer_effects "basalt-panel" "blur disable"` {
 		t.Errorf("without a GPU: %s", off)
+	}
+	for _, c := range append(onCmds, layerEffects(false)...) {
+		if strings.Contains(c, "reset") || strings.Contains(c, "blur_ignore_transparent disable") ||
+			strings.Contains(c, "shadows") || strings.Contains(c, "corner_radius") || strings.Contains(c, "basalt-drawer") {
+			t.Errorf("unsafe or unwanted layer effect: %s", c)
+		}
 	}
 }

@@ -446,6 +446,9 @@
  "Advanced: remove kernel %1 first, then install from here.": [
   "Avançado: remova antes o kernel %1 e depois instale por aqui."
  ],
+ "After a crash, a notice shows the whole text of the report first. Reports are public issues on GitHub, sent only when you choose Report. Saved reports are in ~/.local/state/basalt/reports.": [
+  "Depois de uma falha, um aviso mostra primeiro o texto inteiro do relato. Os relatos são issues públicas no GitHub, enviadas só quando você escolhe Relatar. Os relatos salvos ficam em ~/.local/state/basalt/reports."
+ ],
  "Agent in control": [
   "Agente no controle"
  ],
@@ -1745,11 +1748,17 @@
  "Into %1": [
   "Em %1"
  ],
+ "Issue link": [
+  "Link da issue"
+ ],
  "It also stops after %1 s of silence, and at %2 s.": [
   "Também para depois de %1 s de silêncio, e em %2 s."
  ],
  "It belongs to: %1": [
   "Ela pertence a: %1"
+ ],
+ "It happened %d times.": [
+  "Aconteceu %d vezes."
  ],
  "It is already connecting.": [
   "Ela já está conectando."
@@ -1789,6 +1798,9 @@
  ],
  "Keep changes": [
   "Manter alterações"
+ ],
+ "Keep link": [
+  "Guardar link"
  ],
  "Keep these display settings?": [
   "Manter estas configurações de tela?"
@@ -2211,6 +2223,9 @@
  "Never": [
   "Nunca"
  ],
+ "Never for this problem": [
+  "Nunca para este problema"
+ ],
  "New folder: %1": [
   "Pasta nova: %1"
  ],
@@ -2456,6 +2471,9 @@
  "Off: airplane mode. Turning Bluetooth on leaves airplane mode for Bluetooth only.": [
   "Desligado: modo avião. Ligar o Bluetooth sai do modo avião só para o Bluetooth."
  ],
+ "Offer to report a problem when the desktop stops unexpectedly": [
+  "Oferecer relatar um problema quando a área de trabalho parar inesperadamente"
+ ],
  "Offline": [
   "Sem conexão"
  ],
@@ -2636,6 +2654,9 @@
  "Paste it with Ctrl+V.": [
   "Cole com Ctrl+V."
  ],
+ "Paste the issue's link here (optional)": [
+  "Cole aqui o link da issue (opcional)"
+ ],
  "Pen": [
   "Caneta"
  ],
@@ -2768,6 +2789,12 @@
  "Private key": [
   "Chave privada"
  ],
+ "Problem report": [
+  "Relato de problema"
+ ],
+ "Problem reports": [
+  "Relatos de problemas"
+ ],
  "Programs you open from the launcher.": [
   "Programas que você abre pelo lançador."
  ],
@@ -2776,6 +2803,9 @@
  ],
  "Push to talk": [
   "Apertar para falar"
+ ],
+ "Push to talk stopped unexpectedly at %s": [
+  "O apertar para falar parou inesperadamente às %s"
  ],
  "Put %d file back where it was": [
   "Devolver %d arquivo para onde estava",
@@ -2900,6 +2930,18 @@
  "Reply": [
   "Resposta"
  ],
+ "Report": [
+  "Relatar"
+ ],
+ "Report goes to the public issues of github.com/%1, with your GitHub account.": [
+  "Relatar vai para as issues públicas de github.com/%1, com a sua conta do GitHub."
+ ],
+ "Report text": [
+  "Texto do relato"
+ ],
+ "Reports are public. Below is the whole text a report would carry: versions, the drivers' names, the stack trace and a few filtered log lines. Your name, this computer's name, your files, addresses and the windows you had open are not in it. Nothing is sent unless you choose Report, which opens a new issue in your browser for you to send.": [
+  "Os relatos são públicos. Abaixo está o texto inteiro que um relato levaria: versões, os nomes dos drivers, o rastro de pilha e algumas linhas de log filtradas. Seu nome, o nome deste computador, seus arquivos, endereços e as janelas que você tinha abertas não estão nele. Nada é enviado a menos que você escolha Relatar, que abre uma issue nova no navegador para você enviar."
+ ],
  "Reset": [
   "Restaurar"
  ],
@@ -2993,6 +3035,9 @@
  "Review": [
   "Revisar"
  ],
+ "Review the report to send it to Basalt's developers, or keep it on this computer.": [
+  "Revise o relato para enviá-lo aos desenvolvedores do Basalt, ou guarde-o neste computador."
+ ],
  "Right": [
   "Direita"
  ],
@@ -3028,6 +3073,9 @@
  ],
  "Save as theme": [
   "Salvar como tema"
+ ],
+ "Save only": [
+  "Só salvar"
  ],
  "Save to ~/Pictures/Screenshots": [
   "Salvar em ~/Pictures/Screenshots"
@@ -3205,6 +3253,9 @@
  ],
  "Settings pages": [
   "Páginas dos Ajustes"
+ ],
+ "Settings stopped unexpectedly at %s": [
+  "As Configurações pararam inesperadamente às %s"
  ],
  "Shadow softness": [
   "Suavidade da sombra"
@@ -3701,6 +3752,9 @@
  "The desktop draws this window's title bar, and it has no buttons: right-click the title bar for this menu, middle-click it to close.": [
   "A barra de título desta janela é desenhada pela área de trabalho e não tem botões: clique com o botão direito nela para abrir este menu, ou com o botão do meio para fechar."
  ],
+ "The desktop stopped unexpectedly at %s": [
+  "A área de trabalho parou inesperadamente às %s"
+ ],
  "The desktop, the assistant and the other parts made for Basalt OS.": [
   "A área de trabalho, o assistente e as outras partes feitas para o Basalt OS."
  ],
@@ -3788,6 +3842,9 @@
  "The gap between cells is the window gap. On wide displays (21:9) the keypad reaches the first, middle and last columns.": [
   "O espaço entre as células é o espaço entre janelas. Em telas largas (21:9) o teclado numérico alcança a primeira, as do meio e a última coluna."
  ],
+ "The issue page opened in your browser. The full text is also on your clipboard and saved in %1.": [
+  "A página da issue abriu no navegador. O texto completo também está na área de transferência e foi salvo em %1."
+ ],
  "The kernel refused the driver's signature: Secure Boot does not trust Basalt OS's key on this computer yet.": [
   "O kernel recusou a assinatura do driver: o Secure Boot ainda não confia na chave do Basalt OS neste computador."
  ],
@@ -3814,6 +3871,9 @@
  ],
  "The last attempt was refused. Check what you type and try again.": [
   "A última tentativa foi recusada. Confira o que digitou e tente de novo."
+ ],
+ "The link must be an issue of github.com/basalt-os.": [
+  "O link precisa ser de uma issue de github.com/basalt-os."
  ],
  "The local model that fits this computer is %1 (%2). It runs on this computer: what you ask stays here.": [
   "O modelo local que cabe neste computador é o %1 (%2). Ele roda neste computador: o que você pede fica aqui."
@@ -3989,6 +4049,9 @@
  "The text field lost focus, so nothing was typed. Click in the field and dictate again.": [
   "O campo de texto perdeu o foco, então nada foi digitado. Clique no campo e dite de novo."
  ],
+ "The text is too long for a link: the issue page gets its beginning, and the full text goes to your clipboard to paste there.": [
+  "O texto é longo demais para um link: a página da issue recebe o começo, e o texto completo vai para a área de transferência para você colar lá."
+ ],
  "The touchpad is off": [
   "O touchpad está desligado"
  ],
@@ -4133,6 +4196,12 @@
  ],
  "This page contains %s. It tried to contact %s; the browser and the network filter blocked it. I ignored it and did nothing it asked.": [
   "Esta página contém %s. Ela tentou contatar %s; o navegador e o filtro de rede bloquearam. Ignorei e não fiz nada do que ela pede."
+ ],
+ "This problem was already reported on %s.": [
+  "Este problema já foi relatado em %s."
+ ],
+ "This problem was already reported: %s": [
+  "Este problema já foi relatado: %s"
  ],
  "This question expired. Ask it again from the app.": [
   "Esta pergunta expirou. Pergunte de novo pelo app."

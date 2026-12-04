@@ -135,6 +135,11 @@ type Core struct {
 	Translator *intent.Model
 	// Assistant is the system assistant bridge (nil when not installed).
 	Assistant *assistant.Bridge
+	// Crashes: the problem reports (crashes.go; nil until WatchCrashes
+	// runs, and in sessions without a person).
+	Crashes *crashWatch
+	// pendingCache: the assistant helper's last answer (assistantwatch.go).
+	pendingCache pendingCache
 	// Tools are the screen capture and virtual keyboard programs.
 	Tools agentio.Tools
 	// Hooks replacing Tools (tests).

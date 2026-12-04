@@ -1,0 +1,20 @@
+# The dev image (scripts/dev/Containerfile) with SwayFX in place of
+# Fedora's sway, scenefx from RPMS/ (or Fedora's), their debug symbols and
+# gdb. Built by run.sh; RPMS/ is the build context's copy of the RPMs to
+# test.
+ARG BASE=localhost/basalt-shell-dev:44
+FROM ${BASE}
+USER root
+COPY rpms/ /tmp/rpms/
+ARG SCENEFX=local
+RUN dnf -y install --setopt=install_weak_deps=False gdb python3 foot dnf5-plugins wlroots >/dev/null && \
+    rpm -e --nodeps sway && \
+    { ! rpm -q sway-config-upstream >/dev/null || rpm -e --nodeps sway-config-upstream; } && \
+    if [ "$SCENEFX" = fedora ]; then \
+      dnf -y install scenefx >/dev/null && rpm -Uvh --nodeps --replacefiles /tmp/rpms/*.rpm; \
+    else \
+      dnf -y install /tmp/rpms/*.rpm >/dev/null; \
+    fi && \
+    dnf -y debuginfo-install scenefx wlroots >/dev/null 2>&1; \
+    rm -rf /tmp/rpms && dnf clean all && rpm -q swayfx scenefx wlroots
+USER basalt

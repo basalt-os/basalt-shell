@@ -16,6 +16,10 @@ StartLimitBurst=5
 [Service]
 Type=simple
 EnvironmentFile=%t/basalt-session/shell.env
+# Only while the session's compositor answers: after it crashed (its
+# socket file stays behind), a restart is skipped instead of failing
+# again and again until the start limit.
+ExecCondition=/usr/bin/basalt-shelld display-alive
 ExecStart=/usr/bin/basalt-shelld
 Restart=on-failure
 RestartSec=2
