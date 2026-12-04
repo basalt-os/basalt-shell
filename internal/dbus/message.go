@@ -1,6 +1,7 @@
 package dbus
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -34,9 +35,26 @@ const (
 	fieldUnixFDs     = 9
 )
 
-// maxMessage is the largest message read (the specification allows 128
-// MiB; the daemon's peers send a few kilobytes).
-const maxMessage = 32 << 20
+// maxMessage is the largest message decoded (the daemon's peers send a
+// few kilobytes); a larger one is read past and skipped. specMaxMessage is
+// the specification's limit: a length beyond it means the stream is not
+// D-Bus, and the connection is closed.
+const (
+	maxMessage     = 32 << 20
+	specMaxMessage = 128 << 20
+)
+
+// skipError is a message that was read whole but is not decoded: too
+// large, a type or a nesting the client refuses, malformed. The stream
+// stays framed, so the connection goes on (Conn.loop). msg holds what its
+// header said, nil when the header itself was not decoded.
+type skipError struct {
+	msg *Message
+	err error
+}
+
+func (e *skipError) Error() string { return "dbus: message skipped: " + e.err.Error() }
+func (e *skipError) Unwrap() error { return e.err }
 
 // Message is one D-Bus message.
 type Message struct {
@@ -114,51 +132,55 @@ func (m *Message) marshal() ([]byte, error) {
 	return append(h.buf, body.buf...), nil
 }
 
-// readMessage reads one message.
+// readMessage reads one message. An error that is not a *skipError means
+// the stream can no longer be read (a read error, a header that is not
+// D-Bus): the caller closes the connection. A *skipError means one message
+// was consumed and dropped.
 func readMessage(r io.Reader) (*Message, error) {
 	fixed := make([]byte, 16)
 	if _, err := io.ReadFull(r, fixed); err != nil {
 		return nil, err
 	}
-	if fixed[0] != 'l' && fixed[0] != 'B' {
+	var bo binary.ByteOrder
+	switch fixed[0] {
+	case 'l':
+		bo = binary.LittleEndian
+	case 'B':
+		bo = binary.BigEndian
+	default:
 		return nil, errors.New("dbus: bad byte order")
 	}
 	if fixed[3] != 1 {
 		return nil, errors.New("dbus: unknown protocol version")
 	}
-	big := fixed[0] == 'B'
-	u32 := func(b []byte) uint32 {
-		if big {
-			return uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
-		}
-		return le.Uint32(b)
-	}
-	bodyLen := u32(fixed[4:8])
-	fieldsLen := u32(fixed[12:16])
-	if bodyLen > maxMessage || fieldsLen > maxMessage {
-		return nil, errors.New("dbus: message too large")
+	bodyLen := bo.Uint32(fixed[4:8])
+	fieldsLen := bo.Uint32(fixed[12:16])
+	if bodyLen > specMaxMessage || fieldsLen > specMaxMessage {
+		return nil, errors.New("dbus: message length beyond the specification")
 	}
 	hdr := 16 + int(fieldsLen)
 	padded := (hdr + 7) &^ 7
 	total := padded + int(bodyLen)
+	if total > specMaxMessage {
+		return nil, errors.New("dbus: message length beyond the specification")
+	}
 	if total > maxMessage {
-		return nil, errors.New("dbus: message too large")
+		// Read past it: the next message starts right after.
+		if _, err := io.CopyN(io.Discard, r, int64(total-16)); err != nil {
+			return nil, err
+		}
+		return nil, &skipError{err: errors.New("message too large")}
 	}
 	buf := make([]byte, total)
 	copy(buf, fixed)
 	if _, err := io.ReadFull(r, buf[16:]); err != nil {
 		return nil, err
 	}
-	if big {
-		// Every peer the daemon talks to (dbus-broker, dbus-daemon, the
-		// services behind them) writes little endian on x86 and ARM.
-		return nil, errors.New("dbus: big endian messages are not supported")
-	}
-	m := &Message{Type: buf[1], Flags: buf[2], Serial: le.Uint32(buf[8:12])}
-	d := &decoder{buf: buf[:hdr], pos: 12}
+	m := &Message{Type: buf[1], Flags: buf[2], Serial: bo.Uint32(buf[8:12])}
+	d := &decoder{buf: buf[:hdr], pos: 12, bo: bo}
 	fv, err := d.decode("a(yv)", 0)
 	if err != nil {
-		return nil, err
+		return nil, &skipError{err: err}
 	}
 	for _, f := range fv.([]any) {
 		st := f.([]any)
@@ -184,19 +206,20 @@ func readMessage(r io.Reader) (*Message, error) {
 			m.Signature = string(s)
 		case fieldUnixFDs:
 			if n, _ := v.(uint32); n > 0 {
-				return nil, errors.New("dbus: file descriptors are not supported")
+				return nil, &skipError{msg: m, err: errors.New("file descriptors are not supported")}
 			}
 		}
 	}
 	types, err := splitTypes(m.Signature)
 	if err != nil {
-		return nil, err
+		return nil, &skipError{msg: m, err: err}
 	}
-	bd := &decoder{buf: buf[padded:]}
+	bd := &decoder{buf: buf[padded:], bo: bo}
 	for _, t := range types {
 		v, err := bd.decode(t, 0)
 		if err != nil {
-			return nil, err
+			m.Body = nil
+			return nil, &skipError{msg: m, err: err}
 		}
 		m.Body = append(m.Body, v)
 	}

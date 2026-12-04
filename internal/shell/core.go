@@ -736,7 +736,7 @@ func (c *Core) Propose(ctx context.Context, m Meta, calls []Call) (*Proposal, er
 	origin, actor, request := m.Origin, m.Actor, m.Request
 	pr, err := c.plan(ctx, calls, m)
 	if err != nil {
-		_, _ = c.Audit.Append("refuse", actor, "invalid request: "+err.Error(), map[string]any{"calls": calls, "request": request, "domain": m.Domain})
+		_, _ = c.Audit.Append(actProposal, "refuse", actor, "invalid request: "+err.Error(), map[string]any{"calls": calls, "request": request, "domain": m.Domain})
 		return nil, err
 	}
 	pr.ID, pr.Origin, pr.Actor, pr.Request = newID(), origin, actor, request
@@ -756,7 +756,7 @@ func (c *Core) Propose(ctx context.Context, m Meta, calls []Call) (*Proposal, er
 	}
 	pr.GateMode = c.gateMode(gatePath(calls))
 	c.mu.Unlock()
-	_, _ = c.Audit.Append("request", actor, pr.summary(), map[string]any{"proposal": pr.ID, "origin": origin, "calls": calls, "diff": pr.Diff, "request": request, "pid": m.PID, "domain": m.Domain, "previews": pr.Previews, "gate_mode": pr.GateMode})
+	_, _ = c.Audit.Append(actProposal, "request", actor, pr.summary(), map[string]any{"proposal": pr.ID, "origin": origin, "calls": calls, "diff": pr.Diff, "request": request, "pid": m.PID, "domain": m.Domain, "previews": pr.Previews, "gate_mode": pr.GateMode})
 	var gateErr error
 	if pr.GateMode == gateEnforce {
 		// The gate decides: a rule may allow or refuse it at once; else the
@@ -825,7 +825,7 @@ func (c *Core) finish(pr *Proposal, status, by, msg string) bool {
 		}
 	}
 	typ := map[string]string{StatusDeclined: "decline", StatusExpired: "expire", StatusStale: "refuse", StatusFailed: "fail", StatusApplied: "apply"}[status]
-	_, _ = c.Audit.Append(typ, by, pr.summary(), map[string]any{"proposal": pr.ID, "origin": pr.Origin, "actor": pr.Actor, "error": msg})
+	_, _ = c.Audit.Append(actProposal, typ, by, pr.summary(), map[string]any{"proposal": pr.ID, "origin": pr.Origin, "actor": pr.Actor, "error": msg})
 	c.Broadcast("proposal", pr.public())
 	return true
 }
@@ -899,7 +899,7 @@ func (c *Core) DecideEdited(ctx context.Context, id string, approve bool, by str
 	// clicked by an agent, not by the person. Refuse it (the proposal
 	// stays pending, the person can confirm again).
 	if c.recentInput() {
-		_, _ = c.Audit.Append("refuse", by, "confirmation right after synthetic input ignored", map[string]any{"proposal": pr.ID})
+		_, _ = c.Audit.Append(actProposal, "refuse", by, "confirmation right after synthetic input ignored", map[string]any{"proposal": pr.ID, "actor": pr.Actor})
 		return pr.public(), errors.New("a confirmation right after agent input is not accepted; confirm again")
 	}
 	return c.execute(ctx, pr, by)
@@ -925,7 +925,7 @@ func (c *Core) execute(ctx context.Context, pr *Proposal, by string) (Proposal, 
 	if len(pr.Previews) > 0 {
 		// What was done, as it was shown: the activity timeline and the
 		// ledger keep the exact preview of every acting step.
-		_, _ = c.Audit.Append("done", by, pr.summary(), map[string]any{"proposal": pr.ID, "previews": pr.Previews, "result": pr.Result})
+		_, _ = c.Audit.Append(actProposal, "done", by, pr.summary(), map[string]any{"proposal": pr.ID, "actor": pr.Actor, "previews": pr.Previews, "result": pr.Result})
 	}
 	return pr.public(), nil
 }
@@ -1004,7 +1004,7 @@ func (c *Core) applyEdits(ctx context.Context, pr *Proposal, edits map[string]an
 	}
 	np, err := c.plan(ctx, []Call{call}, m)
 	if err != nil {
-		_, _ = c.Audit.Append("refuse", by, "edit refused: "+err.Error(), map[string]any{"proposal": pr.ID})
+		_, _ = c.Audit.Append(actProposal, "refuse", by, "edit refused: "+err.Error(), map[string]any{"proposal": pr.ID, "actor": pr.Actor})
 		return err
 	}
 	c.mu.Lock()
@@ -1012,7 +1012,7 @@ func (c *Core) applyEdits(ctx context.Context, pr *Proposal, edits map[string]an
 	// the new plan's too (they undo what is on screen).
 	pr.Calls, pr.Steps, pr.Previews, pr.runs, pr.ends, pr.Edited = []Call{call}, np.Steps, np.Previews, np.runs, np.ends, true
 	c.mu.Unlock()
-	_, _ = c.Audit.Append("edit", by, pr.summary(), map[string]any{"proposal": pr.ID, "changed": changed, "previews": pr.Previews})
+	_, _ = c.Audit.Append(actProposal, "edit", by, pr.summary(), map[string]any{"proposal": pr.ID, "actor": pr.Actor, "changed": changed, "previews": pr.Previews})
 	return nil
 }
 
@@ -1076,11 +1076,11 @@ func (c *Core) Execute(ctx context.Context, actor string, calls []Call) (*Propos
 	data := map[string]any{"calls": calls, "diff": pr.Diff}
 	if err != nil {
 		data["error"] = err.Error()
-		_, _ = c.Audit.Append("fail", actor, pr.summary(), data)
+		_, _ = c.Audit.Append(actExecute, "fail", actor, pr.summary(), data)
 		return pr, err
 	}
 	// Theme slider moves would flood the log; keep them but compact.
-	_, _ = c.Audit.Append("apply", actor, pr.summary(), data)
+	_, _ = c.Audit.Append(actExecute, "apply", actor, pr.summary(), data)
 	return pr, nil
 }
 
@@ -1132,10 +1132,10 @@ func (c *Core) Choose(ctx context.Context, actor, title, body string, opts []Opt
 		if v == "" {
 			typ = "decline"
 		}
-		_, _ = c.Audit.Append(typ, "ui", title+": "+orNone(v), map[string]any{"choice": id, "asked_by": actor, "options": opts})
+		_, _ = c.Audit.Append(actChoice, typ, "ui", title+": "+orNone(v), map[string]any{"choice": id, "asked_by": actor, "options": opts})
 		return v, nil
 	case <-ctx.Done():
-		_, _ = c.Audit.Append("expire", actor, title+": no answer", map[string]any{"choice": id})
+		_, _ = c.Audit.Append(actChoice, "expire", actor, title+": no answer", map[string]any{"choice": id})
 		return "", ctx.Err()
 	}
 }

@@ -128,7 +128,7 @@ func (c *Core) AskOpen(m Meta, client, text string, system []string) (map[string
 	}
 	if len(system) > 0 {
 		if err := appSystemArgs(system); err != nil {
-			_, _ = c.Audit.Append("refuse", m.Actor, "app question refused: "+err.Error(), map[string]any{"system": system, "pid": m.PID, "domain": m.Domain})
+			_, _ = c.Audit.Append(actAppAsk, "refuse", m.Actor, "app question refused: "+err.Error(), map[string]any{"system": system, "pid": m.PID, "domain": m.Domain})
 			return nil, err
 		}
 	}
@@ -154,7 +154,7 @@ func (c *Core) AskOpen(m Meta, client, text string, system []string) (map[string
 	c.appAsks[a.ID] = a
 	c.mu.Unlock()
 	a.From = c.appName(client)
-	_, _ = c.Audit.Append("ask", m.Actor, "asks the command bar: "+q, map[string]any{"app_ask": a.ID, "system": system, "from": a.From, "pid": m.PID, "domain": m.Domain})
+	_, _ = c.Audit.Append(actAppAsk, "ask", m.Actor, "asks the command bar: "+q, map[string]any{"app_ask": a.ID, "system": system, "from": a.From, "pid": m.PID, "domain": m.Domain})
 	c.Broadcast("ask", map[string]any{"id": a.ID, "text": q, "from": a.From})
 	return map[string]any{"id": a.ID}, nil
 }
@@ -180,7 +180,7 @@ func (c *Core) AskApp(ctx context.Context, id string) AskResult {
 		return AskResult{Kind: "error", Error: i18n.G("This question expired. Ask it again from the app.")}
 	}
 	res := AskResult{Request: a.Text, Backend: "app"}
-	_, _ = c.Audit.Append("ask", "commandbar", a.Text, map[string]any{"app_ask": a.ID, "from": a.From, "actor": a.Actor, "system": a.System})
+	_, _ = c.Audit.Append(actAppAsk, "ask", "commandbar", a.Text, map[string]any{"app_ask": a.ID, "from": a.From, "actor": a.Actor, "system": a.System})
 	if c.Assistant == nil || !c.Assistant.Available() {
 		res.Kind, res.Error = "error", i18n.G("The system assistant (basalt) is not installed on this computer.")
 		return res
@@ -238,7 +238,7 @@ func (c *Core) appUpdatesCheck(ctx context.Context, res AskResult) AskResult {
 	if err != nil {
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append("ask", "commandbar", "check for updates", data)
+	_, _ = c.Audit.Append(actUpdateCheck, "ask", "commandbar", "check for updates", data)
 	if err != nil {
 		res.Kind, res.Error = "error", err.Error()
 		return res

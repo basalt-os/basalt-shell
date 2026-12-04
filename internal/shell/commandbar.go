@@ -82,7 +82,7 @@ func (c *Core) Ask(ctx context.Context, text string) AskResult {
 		}
 	}
 	res.Explain, res.Unknown, res.Backend, res.Clarify, res.Model = r.Explain, r.Unknown, r.Backend, r.Clarify, r.Model
-	_, _ = c.Audit.Append("ask", "commandbar", text, map[string]any{"backend": r.Backend, "calls": r.Calls, "system": r.System,
+	_, _ = c.Audit.Append(actCommandBar, "ask", "commandbar", text, map[string]any{"backend": r.Backend, "calls": r.Calls, "system": r.System,
 		"ask_system": r.AskSystem, "unknown": r.Unknown, "clarify": r.Clarify, "model": r.Model, "phrases": r.Phrases})
 
 	if r.AskSystem && len(r.Calls) == 0 {
@@ -174,7 +174,7 @@ func (c *Core) AssistantApply(ctx context.Context, id, code string) (string, err
 	if c.Assistant == nil {
 		return "", fmt.Errorf("the system assistant is not installed")
 	}
-	_, _ = c.Audit.Append("confirm", "ui", "apply assistant proposal "+id, map[string]any{"assistant_proposal": id, "code": code})
+	_, _ = c.Audit.Append(actAssistant, "confirm", "ui", "apply assistant proposal "+id, map[string]any{"assistant_proposal": id, "code": code})
 	out, err := c.Assistant.Apply(ctx, id, code)
 	typ := "apply"
 	data := map[string]any{"assistant_proposal": id, "output": tail(out, 4000)}
@@ -182,7 +182,7 @@ func (c *Core) AssistantApply(ctx context.Context, id, code string) (string, err
 		typ = "fail"
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append(typ, "assistant", "basalt apply "+id, data)
+	_, _ = c.Audit.Append(actAssistant, typ, "assistant", "basalt apply "+id, data)
 	return out, err
 }
 
@@ -197,7 +197,7 @@ func (c *Core) AssistantSubmit(ctx context.Context, id string) (assistant.Submit
 	if err != nil {
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append("propose", "ui", "queue assistant proposal "+id+" in the approval gate", data)
+	_, _ = c.Audit.Append(actAssistant, "propose", "ui", "queue assistant proposal "+id+" in the approval gate", data)
 	return s, err
 }
 
@@ -211,7 +211,7 @@ func (c *Core) AssistantIgnore(ctx context.Context, id string) (string, error) {
 	if err != nil {
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append("decline", "ui", "ignore assistant proposal "+id, data)
+	_, _ = c.Audit.Append(actAssistant, "decline", "ui", "ignore assistant proposal "+id, data)
 	return out, err
 }
 

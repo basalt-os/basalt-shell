@@ -1,6 +1,7 @@
 #!/bin/bash
 # Prepare the lab VM (run as root in it, once): the Basalt session's
-# packages from Fedora, NetworkManager's VPN plugins, gnome-keyring with
+# packages from Fedora, NetworkManager's VPN plugins (with the OpenVPN
+# plugin's authentication dialog, which the secret agent runs), gnome-keyring with
 # its PAM module (the login keyring opens with the password), greetd with
 # the Basalt login screen, and what the network tests need (hostapd,
 # dnsmasq, mac80211_hwsim, an OpenVPN server, WireGuard). The shell itself
@@ -12,7 +13,7 @@ dnf -y -q install \
   gnome-keyring gnome-keyring-pam libsecret grim wtype jq foot \
   qt6-qtwayland mesa-dri-drivers adwaita-icon-theme adwaita-cursor-theme google-noto-sans-fonts \
   upower pipewire wireplumber xkeyboard-config qt6ct qt5ct \
-  NetworkManager-wifi wpa_supplicant NetworkManager-openvpn openvpn wireguard-tools nm-connection-editor NetworkManager-tui \
+  NetworkManager-wifi wpa_supplicant NetworkManager-openvpn NetworkManager-openvpn-gnome openvpn wireguard-tools nm-connection-editor NetworkManager-tui \
   hostapd dnsmasq iw iproute openssl \
   selinux-policy-devel make bzip2 python3 kernel kernel-modules-internal
 # greetd starts the Basalt login screen (as basalt-desktop does).

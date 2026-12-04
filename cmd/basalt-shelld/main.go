@@ -127,7 +127,7 @@ func run(ctx context.Context) error {
 	}
 	log.Printf("compositor %s %s; hardware weak=%v %v; translator=%v; assistant=%v; ui check=%s %s; agent io=%v",
 		comp.Name(), comp.Version(ctx), rep.Weak, rep.Reasons, core.Translator != nil, core.Assistant != nil, ui.Mode, ui.Reason, core.AgentIO())
-	_, _ = lg.Append("start", "daemon", "basalt-shell "+version+" on "+comp.Name(),
+	core.RecordStart("basalt-shell "+version+" on "+comp.Name(),
 		map[string]any{"hardware": rep, "ui_check": ui, "agent_io": core.AgentIO()})
 	core.Refresh(ctx)
 	core.ApplyTheme(ctx)

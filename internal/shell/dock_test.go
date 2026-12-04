@@ -12,6 +12,7 @@ import (
 
 	"github.com/basalt-os/basalt-shell/internal/apps"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/compositor/fake"
 	"github.com/basalt-os/basalt-shell/internal/dock"
 )
 
@@ -200,6 +201,30 @@ func TestDockPinsAndSettings(t *testing.T) {
 	c.mu.Unlock()
 	if _, err := call("dock.unpin", true, `{"app":"foot"}`); err == nil {
 		t.Fatal("pins changed right after agent input")
+	}
+	// Nor does the dock start, raise or close anything: Super+Alt+N
+	// pressed by an agent in a control session reaches the daemon through
+	// the shell UI.
+	acts := func() int {
+		n := 0
+		for _, call := range c.Comp.(*fake.Adapter).Calls {
+			if !strings.HasPrefix(call, "style") {
+				n++
+			}
+		}
+		return n
+	}
+	before := acts()
+	for _, op := range []string{"dock.activate", "dock.launch", "dock.close"} {
+		if _, err := call(op, true, `{"app":"foot","index":1}`); err == nil || !strings.Contains(err.Error(), "agent input") {
+			t.Errorf("%s right after agent input: %v", op, err)
+		}
+	}
+	if acts() != before {
+		t.Fatalf("the dock acted right after agent input: %v", c.Comp.(*fake.Adapter).Calls)
+	}
+	if !strings.Contains(auditText(c), "dock.launch refused right after agent input") {
+		t.Fatal("the refusal is not in the activity log")
 	}
 }
 

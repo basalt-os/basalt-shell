@@ -171,13 +171,10 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 		s.releaseUI(ss)
 	}()
 	for {
-		line, err := r.ReadBytes('\n')
+		// A bound before the newline: the line is never held beyond it,
+		// and the connection closes when it is passed.
+		line, err := readRequest(r, ss.requestLimit())
 		if err != nil {
-			return
-		}
-		// 1 MiB a request; the shell UI may send more (a screenshot's
-		// drawings layer, a PNG in base64).
-		if len(line) > 1<<20 && (ss.role != RoleUI || len(line) > 48<<20) {
 			return
 		}
 		var req Request
@@ -199,7 +196,7 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 					err = errors.New("another shell UI is already connected")
 				}
 				if err != nil {
-					_, _ = s.Core.Audit.Append("refuse", ss.actor(), "ui role refused: "+err.Error(),
+					_, _ = s.Core.Audit.Append(actUIRoleRefused, "refuse", ss.actor(), "ui role refused: "+err.Error(),
 						map[string]any{"pid": p.PID, "exe": p.Exe, "context": p.Context, "ui_check": s.UI.Mode})
 					ss.send(Reply{ID: req.ID, Error: "the ui role is reserved for the shell UI (" + err.Error() + ")"})
 					continue
@@ -231,6 +228,44 @@ func (s *Server) serve(ctx context.Context, conn *net.UnixConn) {
 			}
 			ss.send(Reply{ID: req.ID, OK: true, Result: res})
 		}(req)
+	}
+}
+
+// Request size limits, the newline included: 1 MiB for anyone; the shell
+// UI may send more (a screenshot's drawings layer, a PNG in base64).
+const (
+	maxRequest   = 1 << 20
+	maxUIRequest = 48 << 20
+)
+
+func (ss *session) requestLimit() int {
+	if ss.role == RoleUI {
+		return maxUIRequest
+	}
+	return maxRequest
+}
+
+var errRequestTooLong = errors.New("request too long")
+
+// readRequest reads one line of at most max bytes (the newline included).
+// It reads in the reader's buffer-sized pieces, so a peer that sends more
+// without a newline costs at most max bytes before it is cut off.
+func readRequest(r *bufio.Reader, max int) ([]byte, error) {
+	var line []byte
+	for {
+		chunk, err := r.ReadSlice('\n')
+		if len(line)+len(chunk) > max {
+			return nil, errRequestTooLong
+		}
+		line = append(line, chunk...)
+		switch err {
+		case nil:
+			return line, nil
+		case bufio.ErrBufferFull:
+			continue
+		default:
+			return nil, err
+		}
 	}
 }
 
@@ -284,7 +319,7 @@ func decode(raw json.RawMessage, v any) error {
 func (ss *session) handleNetwork(ctx context.Context, req Request) (any, error) {
 	c := ss.s.Core
 	if err := ss.requireUI(); err != nil {
-		_, _ = c.Audit.Append("refuse", ss.actor(), "network change refused: not the shell UI", map[string]any{"pid": ss.pid, "op": req.Op})
+		_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "network change refused: not the shell UI", map[string]any{"pid": ss.pid, "op": req.Op})
 		return nil, err
 	}
 	if req.Op == "network.secrets.cancel" {
@@ -392,7 +427,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "state":
 		d := c.Refresh(ctx)
 		return map[string]any{
-			"desktop": d, "theme": c.Theme(), "pending": c.Pending(), "activity": c.Audit.Tail(60),
+			"desktop": d, "theme": c.Theme(), "pending": ss.proposalsFor(c.Pending()), "activity": ss.activityFor(c.Audit.Tail(60)),
 			"actions": Catalog(), "assistant": c.Assistant != nil && c.Assistant.Available(),
 			"translator": c.translator() != nil, "version": Version, "control": c.ControlState(),
 			"ui_check": ss.s.UI, "agent_io": c.AgentIO(), "keyboard": c.KeyboardIndicator(ctx),
@@ -435,9 +470,9 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			N int `json:"n"`
 		}
 		_ = decode(req.Args, &a)
-		return c.Audit.Tail(a.N), nil
+		return ss.activityFor(c.Audit.Tail(a.N)), nil
 	case "pending":
-		return c.Pending(), nil
+		return ss.proposalsFor(c.Pending()), nil
 	case "proposal":
 		var a struct {
 			ID string `json:"id"`
@@ -447,7 +482,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if !ok {
 			return nil, fmt.Errorf("no proposal %s", a.ID)
 		}
-		return p, nil
+		return ss.proposalFor(p), nil
 
 	case "propose":
 		// Any client: the actions wait for the person's confirmation in
@@ -496,7 +531,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil && !errors.Is(err, context.DeadlineExceeded) {
 			return nil, err
 		}
-		return p, nil
+		return ss.proposalFor(p), nil
 
 	case "execute":
 		if err := ss.requireUI(); err != nil {
@@ -515,7 +550,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return pr.public(), nil
 	case "decide":
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), "confirmation refused: not the shell UI", map[string]any{"pid": ss.pid, "context": ss.peer.Context})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "confirmation refused: not the shell UI", map[string]any{"pid": ss.pid, "context": ss.peer.Context})
 			return nil, err
 		}
 		var a struct {
@@ -596,7 +631,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		_, _ = c.Audit.Append("apply", "ui", "saved theme "+f.ID, nil)
+		_, _ = c.Audit.Append(actThemeSaved, "apply", "ui", "saved theme "+f.ID, nil)
 		c.Broadcast("theme", c.Theme())
 		return map[string]any{"id": f.ID}, nil
 	case "reload":
@@ -724,7 +759,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// never logged or stored, and the enrollment is applied like any
 		// other proposal (the approval gate always asks for it).
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), "drivers.mok refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "drivers.mok refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		if c.recentInput() {
@@ -738,7 +773,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append("propose", "ui", req.Op, data)
+		_, _ = c.Audit.Append(actSystemChange, "propose", "ui", req.Op, data)
 		if err != nil {
 			return nil, err
 		}
@@ -750,7 +785,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// approval gate). Only the person, in Settings: an agent never
 		// accepts the NVIDIA license or starts the install.
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		if c.recentInput() {
@@ -786,7 +821,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append("propose", "ui", req.Op, data)
+		_, _ = c.Audit.Append(actSystemChange, "propose", "ui", req.Op, data)
 		if err != nil {
 			return nil, err
 		}
@@ -809,7 +844,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append("apply", "ui", "restart into the staged offline update", data)
+		_, _ = c.Audit.Append(actUpdateRestart, "apply", "ui", "restart into the staged offline update", data)
 		return map[string]any{"ok": err == nil}, err
 	case "updates.progress":
 		// An update being applied: its step (no dnf query).
@@ -851,7 +886,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append("ask", "ui", "check for updates", data)
+		_, _ = c.Audit.Append(actUpdateCheck, "ask", "ui", "check for updates", data)
 		return raw, err
 	case "updates.propose", "updates.rollback", "channels.propose":
 		// Store the assistant's proposal (update.install, update.rollback,
@@ -889,7 +924,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			data["error"] = err.Error()
 		}
-		_, _ = c.Audit.Append("propose", "ui", req.Op, data)
+		_, _ = c.Audit.Append(actSystemChange, "propose", "ui", req.Op, data)
 		if err != nil {
 			return nil, err
 		}
@@ -924,7 +959,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// assistant.apply (or the approval gate). The shell never runs
 		// systemctl enable or disable.
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), "fallback refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "fallback refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		if c.recentInput() {
@@ -949,7 +984,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "keyboard.set":
 		// Only the person, in Settings, changes their keyboard.
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), "keyboard settings refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "keyboard settings refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		if c.recentInput() {
@@ -995,12 +1030,17 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	case "displays.state":
 		// Settings, Displays: the connected displays, their modes, scales
 		// and arrangement, and a change waiting to be kept (read only).
+		// Agents get the view the Output type gives clients: labels, not
+		// the monitors' make, model and serial number.
+		if ss.role != RoleUI {
+			return displaysForAgents(c.DisplaysInfo(ctx)), nil
+		}
 		return c.DisplaysInfo(ctx), nil
 	case "displays.apply":
 		// Only the person, in Settings, changes the displays. A risky
 		// change waits for displays.keep and goes back by itself.
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), "display settings refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "display settings refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		if c.recentInput() {
@@ -1015,7 +1055,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// The main display (number 1, the login card's): the person, in
 		// Settings, never an agent.
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), "main display refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "main display refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		if c.recentInput() {
@@ -1032,7 +1072,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// "Keep changes" on the page's sheet: the person, never an agent
 		// typing into the shell.
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), "display settings kept refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "display settings kept refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		if c.recentInput() {
@@ -1064,6 +1104,14 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		if err := decode(req.Args, &a); err != nil {
 			return nil, err
+		}
+		// Leaving the grid is always allowed; a key that moves or resizes
+		// the window is not right after agent input (an agent in a control
+		// session could press it).
+		if a.Key != "end" && a.Key != "escape" {
+			if err := c.refuseAfterInput("grid.key"); err != nil {
+				return nil, err
+			}
 		}
 		return c.GridKey(ctx, a.Key)
 	case "grid.state":
@@ -1135,7 +1183,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// through Quickshell IPC; the panel button is in it). Agents can
 		// never open the microphone.
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), "microphone refused: not the shell UI", map[string]any{"pid": ss.pid, "context": ss.peer.Context})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "microphone refused: not the shell UI", map[string]any{"pid": ss.pid, "context": ss.peer.Context})
 			return nil, err
 		}
 		// latch: no release will follow (niri's key bindings), so this
@@ -1168,7 +1216,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// Only the person, in the Settings window, changes them; values
 		// outside the administrator's policy are refused.
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), "voice settings refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "voice settings refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		var p voiceprefs.Prefs
@@ -1187,7 +1235,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// the shell UI, agrees to a download or removes a model; an agent
 		// can neither start one nor see the offers.
 		if err := ss.requireUI(); err != nil {
-			_, _ = c.Audit.Append("refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		return c.modelsOp(ctx, req.Op, req.Args)
@@ -1209,7 +1257,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		_ = decode(req.Args, &a)
 		n := c.Skills.Store.Revoke(a.ID)
-		_, _ = c.Audit.Append("apply", "ui", fmt.Sprintf("revoked %d grants", n), map[string]any{"id": a.ID})
+		_, _ = c.Audit.Append(actGrant, "apply", "ui", fmt.Sprintf("revoked %d grants", n), map[string]any{"id": a.ID})
 		return n, nil
 	case "audit.verify":
 		n, err := audit.Verify(c.Audit.Path())
@@ -1301,10 +1349,10 @@ func (c *Core) modelsOp(ctx context.Context, op string, raw json.RawMessage) (an
 		data := map[string]any{"kind": a.Kind, "what": a.Target}
 		if err != nil {
 			data["error"] = err.Error()
-			_, _ = c.Audit.Append("refuse", "ui", "model not removed: "+a.Kind+" "+a.Target, data)
+			_, _ = c.Audit.Append(actModels, "refuse", "ui", "model not removed: "+a.Kind+" "+a.Target, data)
 			return nil, err
 		}
-		_, _ = c.Audit.Append("apply", "ui", "model removed: "+a.Kind+" "+a.Target, data)
+		_, _ = c.Audit.Append(actModels, "apply", "ui", "model removed: "+a.Kind+" "+a.Target, data)
 		c.Ledger.Append("model.remove.consent", "allowed", "", data)
 		if a.Kind == "llm" && !models.HasLLMModel() {
 			c.reloadLocalModel()

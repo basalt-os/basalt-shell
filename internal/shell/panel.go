@@ -114,7 +114,7 @@ func (c *Core) SetPanelDisplay(ctx context.Context, name string) (map[string]any
 			where = o.Label
 		}
 	}
-	_, _ = c.Audit.Append("ui", "ui", i18n.G("Panel shown on %s", where), map[string]any{"display": s.Display, "monitor": s.Monitor})
+	_, _ = c.Audit.Append(actPanel, "ui", "ui", i18n.G("Panel shown on %s", where), map[string]any{"display": s.Display, "monitor": s.Monitor})
 	c.panelPublish(d)
 	return c.panelStateOf(d), nil
 }
@@ -126,7 +126,7 @@ func (c *Core) panelOp(ctx context.Context, op string, ui bool, actor string, ra
 		return c.PanelState(ctx), nil
 	case "panel.set":
 		if !ui {
-			_, _ = c.Audit.Append("refuse", actor, op+" refused: not the shell UI", nil)
+			_, _ = c.Audit.Append(actNotUI, "refuse", actor, op+" refused: not the shell UI", nil)
 			return nil, errors.New("only the shell UI may do this (agents propose, the person confirms)")
 		}
 		if c.recentInput() {

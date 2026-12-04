@@ -276,10 +276,26 @@ bus, NetworkManager's secret agent. What keeps agents out:
 - On the daemon's socket every network change, the full network state
   and the secret requests and answers are the shell UI's
   (`basalt_shell_ui_t`) only; agents get the coarse `network.status`.
-- The VPN plugins' authentication dialogs run as children of the daemon
-  (in its domain) with the connection's data and saved secrets on their
-  standard input; only a program in a system directory, root's and
-  writable by nobody else, is run.
+- The activity log keeps the person's network names (the Wi-Fi networks
+  joined, the connections changed, the VPN files imported, the
+  connection a password was asked for), but agents read it through a
+  view: those records reach an agent connection only in a coarse, name
+  free form ("a Wi-Fi network joined", whether it worked), with no
+  hashes. See "Who reads the activity log" below.
+- The VPN plugins' authentication dialogs and `nmcli connection import`
+  (which loads a VPN plugin's parser for the file the person picked) do
+  not run in the daemon's domain: the daemon starts them as transient
+  services of the person's systemd user manager (`systemd-run --user
+  --pipe --wait`), the way it starts applications, so they run in the
+  person's own domain (`unconfined_t`, or the login domain of a confined
+  user) and never in `basalt_shell_t`, which the approval gate trusts as a
+  relay and the ledger names as the shell. Their standard input and
+  output are still the daemon's pipes: a dialog gets the connection's data
+  and saved secrets on its standard input, never on a command line, and
+  the dialog runs with a small environment of its own (`env -i`). Only a
+  dialog in a system directory, root's and writable by nobody else, is
+  run. Without a user manager (containers, development sessions) both run
+  as children of the daemon, as before.
 
 The login screen's layout copy has a domain of its own, in the
 `basalt_greeter` module:
@@ -292,6 +308,38 @@ The login screen's layout copy has a domain of its own, in the
 Who may run the helper as root is polkit's decision
 (`org.openbasalt.shell.greeter-displays`: administrators of the active
 local session, no one else).
+
+## Who reads the activity log
+
+The activity log (`$XDG_STATE_HOME/basalt-shell/audit.jsonl`) is the
+person's. Every record names its kind (a proposal, a Wi-Fi join, a voice
+turn, a screenshot), and the daemon decides per kind what a connection
+reads of it (`internal/shell/activity.go`):
+
+- the shell UI (`basalt_shell_ui_t`) reads every record as written, and
+  only the shell UI receives records as events;
+- an agent connection (`activity`, `state`; the MCP tool
+  `activity_recent`) reads in full the records that name it: its own
+  requests and refusals, and what became of its proposals (the person's
+  decision, the gate's, the result). Every other record reaches it in its
+  coarse form: the kind's fixed text and only data that carries no names
+  (whether it worked, a kind of link, a count). So agents learn that the
+  person joined a Wi-Fi network, answered a VPN password request, took a
+  screenshot or typed in the command bar, never which network, which
+  connection, which file or which words. Records written before kinds
+  existed reach agents with no text and no data;
+- agents never get the records' hashes, which would let them confirm a
+  guessed name offline; `audit.verify` checks the chain in the daemon
+  for anyone;
+- in the same way `pending`, `proposal` and `wait` give an agent its own
+  proposals in full and only the id, origin and status of the others (the
+  command bar's and the voice's proposals carry the person's words).
+
+An agent is told apart by its actor, the client's label together with the
+SELinux domain the kernel reports: two agents in one domain that choose
+the same label read each other's records. A new kind of record needs a
+rule there; a unit test fails for a record written without one. From a
+terminal the person reads the whole log in the file itself.
 
 ## Limits
 
@@ -306,3 +354,15 @@ local session, no one else).
   identify them, they are not themselves confined.
 - An agent CLI that is not confined can bypass the MCP server and talk to
   the socket directly; it is still only an agent there.
+- The VPN import and the VPN plugins' dialogs leave the daemon's domain
+  but run with the person's own privileges: a memory safety bug in a
+  plugin's parser, reached through a hostile VPN file, runs code as the
+  person, without the shell's identity at the gate. A dedicated, narrower
+  domain for them is planned, not done: nmcli's import reads files the
+  person picks anywhere (and the certificates a configuration names next
+  to it), writes the certificates it copies into the home directory and
+  talks to NetworkManager on the system bus; the dialogs use the session
+  bus and the keyring, and some (OpenConnect's) open web pages to log in.
+  Confining that needs a type for nmcli and each plugin's dialog and
+  rules from NetworkManager's and the desktop's policy modules, tested
+  against every plugin Basalt ships.

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/dbus"
+	"github.com/basalt-os/basalt-shell/internal/userunit"
 )
 
 // fakeNM is NetworkManager as the tests see it: objects with properties
@@ -671,6 +672,19 @@ func TestAgentHandle(t *testing.T) {
 	if len(kr.items) != 0 {
 		t.Fatalf("deleted: %v", kr.items)
 	}
+
+	// Every method checks its arguments before reading them: a call with
+	// a wrong signature or too few values is refused, never a panic.
+	for _, member := range []string{"GetSecrets", "CancelGetSecrets", "SaveSecrets", "DeleteSecrets"} {
+		for _, c := range []struct {
+			sig  string
+			body []any
+		}{{"", nil}, {"s", []any{"x"}}, {"os", nil}, {"a{sa{sv}}osasu", []any{office}}} {
+			if _, _, err := call(":1.5", member, c.sig, c.body...); err == nil && !(member == "CancelGetSecrets" && c.sig == "os" && len(c.body) == 2) {
+				t.Errorf("%s with %q %v: accepted", member, c.sig, c.body)
+			}
+		}
+	}
 }
 
 func TestDialogUI(t *testing.T) {
@@ -698,5 +712,38 @@ func TestTrustedProgram(t *testing.T) {
 		if err := trustedProgram(p); err == nil {
 			t.Errorf("%s trusted", p)
 		}
+	}
+}
+
+// The keyring's Completed signal is taken from the Secret Service only
+// (dbus.Conn matches a well-known sender against its current owner).
+func TestPromptMatchPinsSender(t *testing.T) {
+	m := promptMatch("/org/freedesktop/secrets/prompt/p1")
+	if m.Sender != "org.freedesktop.secrets" || m.Path != "/org/freedesktop/secrets/prompt/p1" || m.Member != "Completed" {
+		t.Fatalf("match %+v", m)
+	}
+}
+
+// The VPN plugin's dialog runs as a unit of the user manager (outside the
+// daemon's domain) with exactly the small environment, and the secrets
+// stay on its standard input.
+func TestDialogCommandOutsideDaemon(t *testing.T) {
+	old := useUserUnit
+	t.Cleanup(func() { useUserUnit = old })
+	useUserUnit = func() bool { return true }
+	cmd := dialogCommand(context.Background(), []string{"/usr/libexec/nm-openvpn-auth-dialog", "-u", "u-1", "-n", "Office", "-s", "org.freedesktop.NetworkManager.openvpn", "--external-ui-mode"},
+		[]string{"PATH=/usr/bin:/bin", "HOME=/home/p"})
+	line := strings.Join(cmd.Args, " ")
+	if cmd.Args[0] != userunit.SystemdRun || !strings.Contains(line, "--pipe") || strings.Contains(line, "--scope") ||
+		!strings.Contains(line, "/usr/bin/env -i PATH=/usr/bin:/bin HOME=/home/p /usr/libexec/nm-openvpn-auth-dialog -u u-1") {
+		t.Fatalf("dialog command: %s", line)
+	}
+	if cmd.Env != nil {
+		t.Fatal("systemd-run must keep the daemon's environment to reach the user manager")
+	}
+	useUserUnit = func() bool { return false }
+	cmd = dialogCommand(context.Background(), []string{"/usr/libexec/d"}, []string{"PATH=/usr/bin"})
+	if cmd.Args[0] != "/usr/libexec/d" || len(cmd.Env) != 1 {
+		t.Fatalf("fallback: %v %v", cmd.Args, cmd.Env)
 	}
 }

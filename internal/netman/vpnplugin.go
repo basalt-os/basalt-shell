@@ -12,6 +12,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/userunit"
 )
 
 // VPN plugins name their authentication dialog in their .name file
@@ -246,6 +248,29 @@ func sortedNames(m map[string]string) []string {
 // dialog printed. Tests replace it.
 type DialogRunner func(ctx context.Context, argv []string, input []byte) ([]byte, error)
 
+// useUserUnit says whether dialogs run as units of the user manager
+// (tests replace it).
+var useUserUnit = userunit.Available
+
+// dialogCommand is the dialog with exactly env as its environment. The
+// dialog is a VPN plugin's program reading the connection's data, so it
+// runs as a transient service of the user manager, in the person's own
+// SELinux domain, not as a child of the daemon in basalt_shell_t (the
+// domain the approval gate trusts as a relay); its standard input, output
+// and error are still the daemon's pipes (systemd-run --pipe), so the
+// secrets go over standard input as before and never on a command line.
+// Without a user manager it runs as a child, as before.
+func dialogCommand(ctx context.Context, argv, env []string) *exec.Cmd {
+	if useUserUnit() {
+		full := userunit.Argv(userunit.Spec{Name: "vpn-auth-dialog", Description: "VPN authentication dialog for the Basalt shell",
+			Env: env, MaxSeconds: 90}, argv)
+		return exec.CommandContext(ctx, full[0], full[1:]...)
+	}
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Env = env
+	return cmd
+}
+
 // RunDialog runs the dialog with a small environment: the session bus
 // (the dialog reads the keyring), the language, no display (in external
 // UI mode it must not open a window of its own). Its standard error is
@@ -254,14 +279,13 @@ type DialogRunner func(ctx context.Context, argv []string, input []byte) ([]byte
 func RunDialog(ctx context.Context, argv []string, input []byte) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	env := []string{"PATH=/usr/bin:/bin"}
 	for _, k := range []string{"HOME", "LANG", "LC_ALL", "LC_MESSAGES", "LANGUAGE", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"} {
 		if v, ok := os.LookupEnv(k); ok {
 			env = append(env, k+"="+v)
 		}
 	}
-	cmd.Env = env
+	cmd := dialogCommand(ctx, argv, env)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err

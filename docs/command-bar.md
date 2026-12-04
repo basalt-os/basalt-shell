@@ -69,7 +69,9 @@ Model); its schema and the checks above are the same in every language.
 
 Every request is in the activity log with how it was understood: the
 backend (rules or model), the model's answer, the time it took, the
-phrases and calls, and what grounding dropped.
+phrases and calls, and what grounding dropped. Those records are the
+person's: agents read them only as "a request typed in the command bar",
+without the words.
 
 ## Questions from apps
 

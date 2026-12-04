@@ -122,9 +122,9 @@ func (c *Core) syncGreeterLayout(ctx context.Context, l display.Layout) {
 		if err != nil {
 			data["error"] = err.Error()
 			log.Printf("displays: the login screen's copy: %v", err)
-			_, _ = c.Audit.Append("fail", "ui", "display layout not copied for the login screen", data)
+			_, _ = c.Audit.Append(actDisplays, "fail", "ui", "display layout not copied for the login screen", data)
 			return
 		}
-		_, _ = c.Audit.Append("apply", "ui", "display layout copied for the login screen", data)
+		_, _ = c.Audit.Append(actDisplays, "apply", "ui", "display layout copied for the login screen", data)
 	}()
 }

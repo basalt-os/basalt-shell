@@ -228,7 +228,7 @@ func (c *Core) SetKeyboard(ctx context.Context, s keyboard.Settings) error {
 	}
 	s = s.Normalize()
 	if err := s.Validate(reg); err != nil {
-		_, _ = c.Audit.Append("refuse", "ui", "keyboard settings refused", map[string]any{"error": err.Error()})
+		_, _ = c.Audit.Append(actKeyboard, "refuse", "ui", "keyboard settings refused", map[string]any{"error": err.Error()})
 		return errors.New(i18n.G("These keyboard settings cannot be used: %s", err.Error()))
 	}
 	if err := keyboard.Save(c.kbdPath(), s); err != nil {
@@ -253,10 +253,10 @@ func (c *Core) SetKeyboard(ctx context.Context, s keyboard.Settings) error {
 	c.kbd.mu.Unlock()
 	if applyErr != nil {
 		data["error"] = applyErr.Error()
-		_, _ = c.Audit.Append("fail", "ui", "keyboard settings saved, not applied", data)
+		_, _ = c.Audit.Append(actKeyboard, "fail", "ui", "keyboard settings saved, not applied", data)
 		return errors.New(i18n.G("Saved, but the compositor did not take them: %s", applyErr.Error()))
 	}
-	_, _ = c.Audit.Append("apply", "ui", "keyboard settings", data)
+	_, _ = c.Audit.Append(actKeyboard, "apply", "ui", "keyboard settings", data)
 	c.Broadcast("keyboard", c.KeyboardIndicator(ctx))
 	return nil
 }
@@ -304,7 +304,7 @@ func (c *Core) KeyboardSystemProposal(ctx context.Context) (assistant.Proposal, 
 	if err != nil {
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append("propose", "ui", "keyboard.system", data)
+	_, _ = c.Audit.Append(actSystemChange, "propose", "ui", "keyboard.system", data)
 	return p, err
 }
 

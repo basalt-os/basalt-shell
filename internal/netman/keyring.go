@@ -96,13 +96,20 @@ func attrs(uuid, setting, key string) map[string]string {
 	return a
 }
 
+// promptMatch is the Completed signal of the Secret Service prompt p,
+// from the service only: another program of the session sending a
+// Completed signal on that path is not taken for the keyring's answer.
+func promptMatch(p dbus.ObjectPath) dbus.Match {
+	return dbus.Match{Sender: secretsDest, Path: p, Interface: secretPrompt, Member: "Completed"}
+}
+
 // prompt runs a Secret Service prompt (unlocking the keyring) and waits
 // for it.
 func (k *SecretService) prompt(ctx context.Context, c *dbus.Conn, p dbus.ObjectPath) error {
 	if p == "" || p == "/" {
 		return nil
 	}
-	ch, cancel, err := c.Subscribe(ctx, dbus.Match{Path: p, Interface: secretPrompt, Member: "Completed"})
+	ch, cancel, err := c.Subscribe(ctx, promptMatch(p))
 	if err != nil {
 		return err
 	}

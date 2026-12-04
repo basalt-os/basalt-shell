@@ -222,7 +222,7 @@ func (s *Server) tools() []tool {
 			Description: "Installed applications (desktop entries) that app_launch can start; optional query filters by name, id or keyword.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{"query": map[string]any{"type": "string", "description": "filter"}}, "additionalProperties": false}},
 		{Name: "activity_recent", Title: "Recent activity", read: "activity",
-			Description: "The shell's audit log: what agents asked, what the person confirmed or declined, what ran.",
+			Description: "The shell's activity log as agents see it: your own requests and what became of them in full; everything else (other agents, the person's own activity) in a coarse form without names, files, networks or words.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{"n": map[string]any{"type": "integer", "description": "how many records (default 20)"}}, "additionalProperties": false}},
 		{Name: "proposal_status", Title: "Proposal status", read: "proposal",
 			Description: "Status of a proposal returned by a write tool (pending, applied, declined, expired, failed, stale).",

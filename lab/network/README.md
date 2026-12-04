@@ -16,6 +16,7 @@ reaches a real VPN or network. Nothing here is installed by a package.
 | `lab-up.sh`, `lab-down.sh` | in the VM: an OpenVPN server (user name and password), a WireGuard peer, a WPA2 access point on the second mac80211_hwsim radio with DHCP, and the connections `basalt-net-vpn-saved` (password in the keyring), `basalt-net-vpn-ask` (asked every time), `basalt-net-vpn-wrong` (a wrong password in the keyring) and `basalt-net-wg` |
 | `run.sh greeter OUT` | the layout copy: a kept layout of two displays, the login, the copy written through pkexec and the helper, who may write it, the login screen applying it when the second monitor appears, the card's display focused, no SELinux denials |
 | `run.sh network OUT` | the popover driven with the keyboard (wtype) and checked with nmcli: each VPN up and down, the dialog, the failure's reason, WireGuard, joining the Wi-Fi network, no password in any log, what agents may read and do |
+| `run.sh security OUT` | after `network`: what agents read of the activity log (the MCP tool `activity_recent`), another local user's signals on the system bus (`bus-probe.py`, a raw socket), the SELinux domain of the VPN plugin's dialog and of `nmcli connection import`, an agent streaming bytes without a newline, the displays agents read |
 
 The VM's second virtio-gpu head stays disconnected without a display
 client that enables it, so the second monitor is sway's own headless
@@ -53,6 +54,33 @@ NetworkManager gives, and the popover shows, is that the server did not
 answer in time, not that the login was refused.
 
 Screenshots: `media/network/`.
+
+## The security run (2026-12-04)
+
+```
+PASS another user's big endian, deeply nested and 17 MiB signals: the daemon kept its system bus connection
+PASS after the probes the secret agent still asks for the VPN password
+PASS VPN up with the password typed after the probes
+PASS agents (MCP activity_recent, ctl activity) read the network records without names
+PASS the person's log keeps the names and its chain verifies
+PASS an agent streaming 64 MiB without a newline is cut off after 1123 KiB, RSS +2876 KiB
+PASS agents read the displays (labels, modes) without make, model or serial
+PASS no SELinux denials for the shell's domains during the run
+```
+
+Process domains seen while the VPN that asks every time came up, and
+while a VPN file was imported from Settings, Network through the portal's
+file chooser:
+
+```
+unconfined_u:unconfined_r:unconfined_t /usr/libexec/nm-openvpn-auth-dialog -u ... --external-ui-mode
+unconfined_u:unconfined_r:unconfined_t /usr/bin/nmcli connection import type openvpn file /home/basalt/secfix-import.ovpn
+unconfined_u:unconfined_r:basalt_shell_t /usr/bin/systemd-run --user ... --pipe ...  (the daemon's own child)
+```
+
+The import step drives GTK's file chooser with synthetic keys, which it
+does not always take: in the recorded run the file was picked by hand
+with the same keys, and the run printed FAIL for that step.
 
 Not covered here: real Wi-Fi hardware, L2TP, 802.1X, and the person's
 own VPN servers.

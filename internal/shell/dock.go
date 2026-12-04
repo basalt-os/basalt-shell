@@ -215,10 +215,10 @@ func (c *Core) dockSave(s dock.Settings, summary string, data map[string]any) er
 	}
 	c.dock.mu.Unlock()
 	if err != nil {
-		_, _ = c.Audit.Append("fail", "ui", summary+": not saved", map[string]any{"error": err.Error()})
+		_, _ = c.Audit.Append(actDock, "fail", "ui", summary+": not saved", map[string]any{"error": err.Error()})
 		return err
 	}
-	_, _ = c.Audit.Append("apply", "ui", summary, data)
+	_, _ = c.Audit.Append(actDock, "apply", "ui", summary, data)
 	c.dockRepublish()
 	return nil
 }
@@ -360,10 +360,10 @@ func (c *Core) DockLaunch(ctx context.Context, id, action string) error {
 	data := map[string]any{"app": a.ID, "action": action}
 	if err := c.Launch(ctx, a.ID, argv); err != nil {
 		data["error"] = err.Error()
-		_, _ = c.Audit.Append("fail", "ui", summary, data)
+		_, _ = c.Audit.Append(actDockLaunch, "fail", "ui", summary, data)
 		return err
 	}
-	_, _ = c.Audit.Append("apply", "ui", summary, data)
+	_, _ = c.Audit.Append(actDockLaunch, "apply", "ui", summary, data)
 	c.dockNoteLaunch(a.ID)
 	return nil
 }
@@ -393,7 +393,7 @@ func (c *Core) dockOp(ctx context.Context, op string, ui bool, actor string, raw
 		return c.DockState(ctx, ui), nil
 	}
 	if !ui {
-		_, _ = c.Audit.Append("refuse", actor, op+" refused: not the shell UI", nil)
+		_, _ = c.Audit.Append(actNotUI, "refuse", actor, op+" refused: not the shell UI", nil)
 		return nil, errors.New("only the shell UI may do this (agents propose, the person confirms)")
 	}
 	var a struct {
@@ -411,13 +411,14 @@ func (c *Core) dockOp(ctx context.Context, op string, ui bool, actor string, raw
 	if ref == "" && a.Index != nil {
 		ref = strconv.Itoa(*a.Index)
 	}
-	switch op {
-	case "dock.set", "dock.pin", "dock.unpin", "dock.move":
-		// The person's own choices: not right after an agent typed into
-		// the session (the keyboard and displays settings do the same).
-		if c.recentInput() {
-			return nil, errors.New("a change right after agent input is not accepted; choose again")
-		}
+	// The person's own choices and actions: not right after an agent typed
+	// into the session (the keyboard and displays settings do the same).
+	// That covers the launches too: the compositor's Super+Alt+N bindings
+	// reach the daemon through the shell UI, so an agent in a control
+	// session pressing them would otherwise start an app recorded as the
+	// person's.
+	if err := c.refuseAfterInput(op); err != nil {
+		return nil, err
 	}
 	switch op {
 	case "dock.set":

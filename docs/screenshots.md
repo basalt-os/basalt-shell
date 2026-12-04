@@ -112,7 +112,8 @@ of opening.
   while the tool is open, the tool is cancelled and its frames removed,
   so the overlay never competes with a dialog for the keyboard.
 - Every screenshot copied or saved goes to the activity log (size,
-  hidden areas, the file's path; never the picture).
+  hidden areas, the file's path; never the picture). Agents read that
+  record only as "a screenshot the person took", without the path.
 
 ## Choosing how to build it
 

@@ -2,6 +2,7 @@ package shell
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -426,4 +427,35 @@ func TestDisplaysGreeterCopy(t *testing.T) {
 func greeterCopyDone(c *Core) {
 	c.disp.greeterMu.Lock()
 	defer c.disp.greeterMu.Unlock()
+}
+
+// Agents read the displays as compositor.Output shows them to clients:
+// labels and connectors, never the monitors' make, model or serial number
+// (nor the keys built from them); the shell UI reads everything.
+func TestDisplaysStateForAgents(t *testing.T) {
+	c, _, _ := dispCore(t, laptopPanel(), monitor4K())
+	agent := netSession(c, RoleAgent)
+	got, err := netCall(agent, "displays.state", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, _ := json.Marshal(got)
+	for _, s := range []string{"ABC123", "NE160QDM", "BOE", "Dell Inc.", `"serial"`, `"make"`, `"model"`, `"key"`} {
+		if strings.Contains(string(js), s) {
+			t.Errorf("an agent reads %q: %s", s, js)
+		}
+	}
+	for _, s := range []string{`"label"`, `"DP-1"`, `"eDP-1"`, `"number"`, `"resolutions"`} {
+		if !strings.Contains(string(js), s) {
+			t.Errorf("the agents' view lacks %s: %s", s, js)
+		}
+	}
+	got, err = netCall(netSession(c, RoleUI), "displays.state", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, _ = json.Marshal(got)
+	if !strings.Contains(string(js), "ABC123") || !strings.Contains(string(js), `"key"`) {
+		t.Errorf("the shell UI does not read the identities: %s", js)
+	}
 }

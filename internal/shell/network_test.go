@@ -278,3 +278,29 @@ func TestValidSSID(t *testing.T) {
 		t.Fatalf("uri: %q", got)
 	}
 }
+
+// The file chooser's Response is taken from the portal only.
+func TestPortalResponseMatchPinsSender(t *testing.T) {
+	m := portalResponseMatch("/org/freedesktop/portal/desktop/request/1_42/basalt1")
+	if m.Sender != "org.freedesktop.portal.Desktop" || m.Member != "Response" || m.Interface != "org.freedesktop.portal.Request" {
+		t.Fatalf("match %+v", m)
+	}
+}
+
+// nmcli imports the person's VPN file as a unit of the user manager,
+// outside the daemon's domain.
+func TestImportCommandOutsideDaemon(t *testing.T) {
+	old := useUserUnit
+	t.Cleanup(func() { useUserUnit = old })
+	useUserUnit = func() bool { return true }
+	cmd := importCommand(context.Background(), "openvpn", "/home/p/Downloads/office.ovpn")
+	line := strings.Join(cmd.Args, " ")
+	if !strings.HasSuffix(cmd.Args[0], "systemd-run") || !strings.Contains(line, "--pipe") || strings.Contains(line, "--scope") ||
+		!strings.Contains(line, "--setenv LC_ALL=C -- nmcli connection import type openvpn file /home/p/Downloads/office.ovpn") {
+		t.Fatalf("import command: %s", line)
+	}
+	useUserUnit = func() bool { return false }
+	if cmd := importCommand(context.Background(), "wireguard", "/x.conf"); cmd.Args[0] != "nmcli" {
+		t.Fatalf("fallback: %v", cmd.Args)
+	}
+}

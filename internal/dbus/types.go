@@ -1,9 +1,17 @@
-// Package dbus is a small D-Bus client: the wire format (little endian),
-// the EXTERNAL authentication on a Unix socket, method calls, signals
-// and objects the program exports. It is what the daemon needs to talk
+// Package dbus is a small D-Bus client: the wire format (written little
+// endian, read in either byte order), the EXTERNAL authentication on a
+// Unix socket, method calls, signals and objects the program exports. It is what the daemon needs to talk
 // to NetworkManager on the system bus, to answer NetworkManager as a
 // secret agent, and to reach the Secret Service and the file chooser
 // portal on the session bus, without a third-party module.
+//
+// Robustness. On the system bus any local user may send a signal to the
+// daemon's connection, so a message is never a reason to drop it: a
+// message the client refuses (too large, nested too deeply, a signature
+// outside the specification, malformed) is read whole and skipped; a call
+// waiting for it gets an error, a method call gets an error reply. Only a
+// stream that is no longer D-Bus (a bad header, a length beyond the
+// specification, a read error) closes the connection.
 //
 // Values. Decoding gives plain Go values: byte (y), bool (b), int16 (n),
 // uint16 (q), int32 (i), uint32 (u, h), int64 (x), uint64 (t), float64
@@ -134,42 +142,92 @@ func ErrorName(err error) string {
 	return ""
 }
 
-// nextType splits the first complete type off a signature.
+// Signature limits of the specification: at most 255 bytes, and at most
+// 32 nested arrays and 32 nested structures (dictionary entries count as
+// structures).
+const (
+	maxSigLen       = 255
+	maxArrayNest    = 32
+	maxStructNest   = 32
+	errSigEmptyText = "dbus: empty signature"
+)
+
+// isBasic reports whether t is a basic type code (a dictionary key).
+func isBasic(t byte) bool {
+	switch t {
+	case 'y', 'b', 'n', 'q', 'i', 'u', 'x', 't', 'd', 's', 'o', 'g', 'h':
+		return true
+	}
+	return false
+}
+
+// nextType splits the first complete type off a signature. It accepts
+// only what the specification allows: dictionary entries as array
+// elements only, with a basic key and exactly one value; no empty
+// structures; the nesting limits.
 func nextType(sig string) (string, string, error) {
+	n, err := typeLen(sig, false, 0, 0)
+	if err != nil {
+		return "", "", err
+	}
+	return sig[:n], sig[n:], nil
+}
+
+// typeLen is the length of the complete type at the start of sig.
+func typeLen(sig string, arrayElem bool, arrays, structs int) (int, error) {
 	if sig == "" {
-		return "", "", errors.New("dbus: empty signature")
+		return 0, errors.New(errSigEmptyText)
 	}
-	switch sig[0] {
-	case 'y', 'b', 'n', 'q', 'i', 'u', 'x', 't', 'd', 's', 'o', 'g', 'v', 'h':
-		return sig[:1], sig[1:], nil
-	case 'a':
-		elem, rest, err := nextType(sig[1:])
+	bad := func() (int, error) { return 0, fmt.Errorf("dbus: bad signature %q", sig) }
+	switch c := sig[0]; {
+	case isBasic(c) || c == 'v':
+		return 1, nil
+	case c == 'a':
+		if arrays >= maxArrayNest {
+			return bad()
+		}
+		n, err := typeLen(sig[1:], true, arrays+1, structs)
 		if err != nil {
-			return "", "", err
+			return 0, err
 		}
-		return "a" + elem, rest, nil
-	case '(', '{':
-		closeCh := byte(')')
-		if sig[0] == '{' {
-			closeCh = '}'
+		return n + 1, nil
+	case c == '(':
+		if structs >= maxStructNest {
+			return bad()
 		}
-		depth := 0
-		for i := 0; i < len(sig); i++ {
-			switch sig[i] {
-			case '(', '{':
-				depth++
-			case ')', '}':
-				depth--
-				if depth == 0 {
-					if sig[i] != closeCh {
-						return "", "", fmt.Errorf("dbus: bad signature %q", sig)
-					}
-					return sig[:i+1], sig[i+1:], nil
-				}
+		i := 1
+		for {
+			if i >= len(sig) {
+				return bad()
 			}
+			if sig[i] == ')' {
+				break
+			}
+			n, err := typeLen(sig[i:], false, arrays, structs+1)
+			if err != nil {
+				return 0, err
+			}
+			i += n
 		}
+		if i == 1 {
+			// "()": a structure must have a member.
+			return bad()
+		}
+		return i + 1, nil
+	case c == '{':
+		if !arrayElem || structs >= maxStructNest || len(sig) < 4 || !isBasic(sig[1]) {
+			return bad()
+		}
+		n, err := typeLen(sig[2:], false, arrays, structs+1)
+		if err != nil {
+			return 0, err
+		}
+		if 2+n >= len(sig) || sig[2+n] != '}' {
+			return bad()
+		}
+		return 2 + n + 1, nil
 	}
-	return "", "", fmt.Errorf("dbus: bad signature %q", sig)
+	return bad()
 }
 
 // splitTypes splits a signature into its complete types.
@@ -188,7 +246,7 @@ func splitTypes(sig string) ([]string, error) {
 
 // validSig checks a signature (complete types, depth and length limits).
 func validSig(sig string) bool {
-	if len(sig) > 255 || strings.Count(sig, "(") > 32 || strings.Count(sig, "a") > 32 {
+	if len(sig) > maxSigLen {
 		return false
 	}
 	_, err := splitTypes(sig)

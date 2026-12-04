@@ -75,6 +75,10 @@ session runs on SwayFX where Basalt OS ships it (same i3 IPC).
 ## IPC protocol
 
 Newline-delimited JSON over a Unix socket (mode 0600, directory 0700).
+A request line is at most 1 MiB, newline included (48 MiB once the
+connection holds the shell UI role, for a screenshot's drawings): the
+daemon never reads further into a line and closes a connection that
+passes its limit.
 
 ```
 -> {"id": 1, "op": "hello", "args": {"role": "ui", "client": "quickshell"}}
@@ -86,7 +90,7 @@ Newline-delimited JSON over a Unix socket (mode 0600, directory 0700).
 
 | Op | Who | What |
 |---|---|---|
-| `state`, `desktop`, `theme`, `apps`, `actions`, `activity`, `pending`, `proposal` | any | read |
+| `state`, `desktop`, `theme`, `apps`, `actions`, `activity`, `pending`, `proposal` | any | read; an agent reads `activity` through its view (its own records in full, the rest coarse and name free, no hashes) and the proposals of others as id, origin and status only ([selinux.md](selinux.md), "Who reads the activity log") |
 | `propose` (optionally `wait`), `wait` | any | ask for typed actions; they run only after the person confirms |
 | `execute` | ui | run actions the person started in the UI (a click, a slider) |
 | `decide` | ui | confirm or decline a proposal |
@@ -270,9 +274,20 @@ it is installed, the daemon asks the gate which approval paths it decides
 `$XDG_STATE_HOME/basalt-shell/audit.jsonl`: one JSON record per line with
 sequence, time, type (`request`, `confirm`, `apply`, `decline`, `expire`,
 `refuse`, `fail`, `ask`, `start`), actor (`ui`, `commandbar`,
-`agent:mcp`, `agent:ctl`, `assistant`), text, data, the previous record's
-hash and its own SHA-256. `basalt-shell audit verify` checks the chain.
-The activity feed in the shell is this log.
+`agent:mcp`, `agent:ctl`, `assistant`), kind (what the record is about:
+`proposal`, `network.wifi.join`, `voice`; absent in records of older
+versions), text, data, the previous record's hash and its own SHA-256.
+`basalt-shell audit verify` checks the chain. The activity feed in the
+shell is this log.
+
+Agents read a view of it, decided per kind in `internal/shell/activity.go`:
+in full the records that name the reading agent (its requests, refusals
+and what became of its proposals), every other record in a coarse, name
+free form (a fixed text, data without names), never the hashes. The
+person's networks, files, words, displays and devices stay in the
+person's view. A unit test fails for a record written without a kind that
+has such a rule. Details: [selinux.md](selinux.md), "Who reads the
+activity log".
 
 ## Command bar
 
@@ -592,6 +607,10 @@ GNOME Settings, Displays. For each connected display:
 
 Choices are collected on the page and applied together with Apply
 (`displays.apply`, the shell UI only, refused right after agent input).
+Anyone may read `displays.state`, but agents get the view the desktop
+state's outputs give them: labels, connectors, numbers, modes and the
+arrangement, never the monitors' make, model and serial number (a stable
+hardware identifier) or the keys built from them.
 The daemon checks them against what the displays report (a mode a
 display does not offer, a scale outside 0.5 to 4 or not a multiple of
 1/120, an orientation it does not know, every display off, an
@@ -777,11 +796,23 @@ client of its own: the daemon has no third-party modules; internal/netman
 for NetworkManager): the state is read at start and again on every signal
 NetworkManager sends (debounced), the active connection's and VPN's state
 changes give the reason of a failure, and the person's changes are method
-calls NetworkManager checks with polkit. The "network" event carries the
-state to the shell UI; nothing in QML runs nmcli. Importing a file is the
-one place the daemon runs nmcli (`nmcli connection import`): the parsers
-of `.ovpn` files live in the VPN plugins' libraries, which only libnm
-clients load. Automatic connection is changed with `Update2` and the
+calls NetworkManager checks with polkit. On the system bus any local user
+may send the daemon a signal, so the client never drops its connection
+over one message: a message it does not decode (too large, nested too
+deeply, a signature outside the specification) is read whole and
+skipped, and only a stream that is no longer D-Bus closes it. On the
+session bus the answers the daemon waits for (the file chooser's
+Response, the keyring prompt's Completed) are taken only from the
+portal's and the Secret Service's own connections, not from another
+program of the session sending the same signal. The
+"network" event carries the state to the shell UI; nothing in QML runs
+nmcli. Importing a file is the one place the daemon runs nmcli
+(`nmcli connection import`): the parsers of `.ovpn` files live in the VPN
+plugins' libraries, which only libnm clients load. It runs as a transient
+service of the person's systemd user manager, like the VPN plugins'
+authentication dialogs, so the plugins' C code reading a file from
+outside never runs in the daemon's SELinux domain
+([selinux.md](selinux.md)). Automatic connection is changed with `Update2` and the
 settings NetworkManager gave, without secrets (NetworkManager keeps the
 secrets it holds when an update carries none) and without the deprecated
 forms of addresses, routes and DNS servers that would hide the current
@@ -809,8 +840,11 @@ re-registers when NetworkManager restarts. For a request it:
    prints a description of what to ask (labels, which values are secret,
    which must be asked), and shows nothing itself. The program must be in
    a system directory, owned by root and writable by nobody else; it runs
-   with a small environment and its standard error is dropped. Without a
-   usable dialog, the secrets the connection's flags name are asked;
+   with a small environment, as a transient service of the person's user
+   manager (outside the daemon's SELinux domain, its standard input and
+   output still the daemon's pipes), and its standard error is dropped.
+   Without a usable dialog, the secrets the connection's flags name are
+   asked;
 4. asks the person for what is still missing in the shell's own dialog
    (SecretDialog.qml): a modal surface of the shell UI, with the
    connection's name, the plugin's labels, "Remember the password in my
@@ -838,8 +872,10 @@ person's: there are no typed actions or MCP tools to connect, disconnect,
 join a network, import or forget a connection, read the full state, or
 see or answer a secret request, and the daemon refuses those operations
 from any connection but the shell UI's (and audits the refusal). The
-activity log, which agents may read, records connection names of the
-person's changes, as it recorded Wi-Fi network names before.
+activity log records the connection names of the person's changes, the
+Wi-Fi networks joined and the VPN files imported for the person's view;
+agents read those records only in their coarse form ("a Wi-Fi network
+joined", whether it worked), with no names and no hashes.
 
 ## Dock
 
@@ -910,8 +946,11 @@ until the person changes them) and launch counts for the launcher's
 the pins and the settings, never the launch counts); `dock.set`,
 `dock.pin`, `dock.unpin` and `dock.move` only from the shell UI and not
 right after agent input; `dock.activate`, `dock.launch` and `dock.close`
-only from the shell UI, run as the typed actions the panel uses and
-written to the activity log. Changing pins is not an agent action: a
+only from the shell UI and not right after agent input either (the
+compositor's Super+Alt+N bindings reach the daemon through the shell UI,
+so an agent in a control session could press them), run as the typed
+actions the panel uses and written to the activity log. A refusal right
+after agent input is written there too. Changing pins is not an agent action: a
 typed action or an MCP tool for it would be a new design (CONTRIBUTING).
 
 ## The panel's displays and display names
@@ -1301,8 +1340,10 @@ or a drag from one cell to another).
 
 The sequence (package `internal/wingrid`, daemon `internal/shell/grid.go`):
 the keys go to the shell UI (`ipc call shell grid KEY`) and on to the
-daemon (`grid.key`, shell UI only), which keeps the first digit, the
-window and the time. A digit within 1.2 s of the last one extends; after
+daemon (`grid.key`, shell UI only; a key that moves or resizes the
+window is refused right after agent input, Escape and the end of the
+sequence never are), which keeps the first digit, the window and the
+time. A digit within 1.2 s of the last one extends; after
 that, or after the sequence ended, a digit starts again. While it lasts a
 light grid over that display shows the chosen cells (`GridOverlay.qml`;
 no input, no keyboard; it fades with the motion tokens, at once when

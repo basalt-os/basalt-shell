@@ -99,7 +99,7 @@ func (c *Core) startControl(m Meta, minutes int, input, screen bool, reason stri
 			log.Printf("virtual input: %v (falling back to the compositor)", err)
 		}
 	}
-	_, _ = c.Audit.Append("control", m.Actor, fmt.Sprintf("control session started (%d min, input %v, screen %v)", minutes, input, screen),
+	_, _ = c.Audit.Append(actControl, "control", m.Actor, fmt.Sprintf("control session started (%d min, input %v, screen %v)", minutes, input, screen),
 		map[string]any{"control": ct.ID, "pid": m.PID, "domain": m.Domain, "reason": reason, "expires": ct.Expires})
 	c.broadcastControl()
 	go func() {
@@ -128,7 +128,7 @@ func (c *Core) endControl(ct *Control, typ, by, why string) bool {
 	if !c.VirtualInputAlways {
 		c.closeVirtual()
 	}
-	_, _ = c.Audit.Append(typ, by, why, map[string]any{"control": ct.ID, "actor": ct.Actor, "inputs": ct.Inputs, "captures": ct.Captures})
+	_, _ = c.Audit.Append(actControl, typ, by, why, map[string]any{"control": ct.ID, "actor": ct.Actor, "inputs": ct.Inputs, "captures": ct.Captures})
 	c.broadcastControl()
 	return true
 }
@@ -300,6 +300,18 @@ func (c *Core) recentInput() bool {
 	return !c.lastInput.IsZero() && time.Since(c.lastInput) < InputQuiet
 }
 
+// refuseAfterInput refuses one of the shell UI's own operations right
+// after agent input (InputQuiet): an agent in a control session can press
+// the keys the compositor forwards to the shell UI, and what they start
+// would be recorded as the person's. The refusal is audited.
+func (c *Core) refuseAfterInput(op string) error {
+	if !c.recentInput() {
+		return nil
+	}
+	_, _ = c.Audit.Append(actAfterInput, "refuse", "ui", op+" refused right after agent input", map[string]any{"op": op})
+	return errors.New("a change right after agent input is not accepted; choose again")
+}
+
 // controlFor returns the session of the agent process pid.
 func (c *Core) controlFor(pid int) *Control {
 	c.mu.Lock()
@@ -389,7 +401,7 @@ type CaptureResult struct {
 // confirms (waiting up to wait).
 func (c *Core) Capture(ctx context.Context, m Meta, args map[string]any, wait time.Duration) (CaptureResult, error) {
 	if c.Locked() {
-		_, _ = c.Audit.Append("refuse", m.Actor, "screenshot refused: the screen is locked", map[string]any{"pid": m.PID})
+		_, _ = c.Audit.Append(actCapture, "refuse", m.Actor, "screenshot refused: the screen is locked", map[string]any{"pid": m.PID})
 		return CaptureResult{}, errors.New("screenshot refused: the screen is locked; try again after the person unlocks it")
 	}
 	if ct := c.controlFor(m.PID); ct != nil && ct.Screen {
@@ -401,7 +413,7 @@ func (c *Core) Capture(ctx context.Context, m Meta, args map[string]any, wait ti
 		}
 		cp, err := c.screenshot(ctx, spec)
 		if err != nil {
-			_, _ = c.Audit.Append("fail", m.Actor, summary, map[string]any{"error": err.Error(), "control": ct.ID})
+			_, _ = c.Audit.Append(actCapture, "fail", m.Actor, summary, map[string]any{"error": err.Error(), "control": ct.ID})
 			return CaptureResult{}, err
 		}
 		c.mu.Lock()
@@ -409,7 +421,7 @@ func (c *Core) Capture(ctx context.Context, m Meta, args map[string]any, wait ti
 			ct.Captures++
 		}
 		c.mu.Unlock()
-		_, _ = c.Audit.Append("capture", m.Actor, summary+" (control session)", map[string]any{"control": ct.ID, "width": cp.Width, "height": cp.Height, "method": cp.Method})
+		_, _ = c.Audit.Append(actCapture, "capture", m.Actor, summary+" (control session)", map[string]any{"control": ct.ID, "width": cp.Width, "height": cp.Height, "method": cp.Method})
 		c.Broadcast("agent-activity", map[string]any{"kind": "capture", "actor": m.Actor, "target": cp.Target})
 		return CaptureResult{Capture: cp, PNG: cp.PNG, Status: StatusApplied}, nil
 	}
@@ -462,18 +474,18 @@ func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]a
 	ct := c.controlFor(m.PID)
 	if ct == nil {
 		err := errors.New("no control session for this agent: ask with agent_control_request first; the person must confirm it")
-		_, _ = c.Audit.Append("refuse", m.Actor, "input without a control session", map[string]any{"kind": in.Kind, "pid": m.PID})
+		_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input without a control session", map[string]any{"kind": in.Kind, "pid": m.PID})
 		return nil, err
 	}
 	if !ct.Input {
 		return nil, errors.New("the control session does not include input")
 	}
 	if why := c.modalOpen(); why != "" {
-		_, _ = c.Audit.Append("refuse", m.Actor, "input refused: "+why, map[string]any{"kind": in.Kind, "control": ct.ID})
+		_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: "+why, map[string]any{"kind": in.Kind, "control": ct.ID})
 		return nil, fmt.Errorf("input refused: %s; wait until the person answers it", why)
 	}
 	if why := c.inputTargetRefused(ctx, in); why != "" {
-		_, _ = c.Audit.Append("refuse", m.Actor, "input refused: "+why, map[string]any{"kind": in.Kind, "control": ct.ID})
+		_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: "+why, map[string]any{"kind": in.Kind, "control": ct.ID})
 		return nil, fmt.Errorf("input refused: %s; agents may not type or click in terminals or system tools, ask the person to do this step", why)
 	}
 	var summary string
@@ -514,7 +526,7 @@ func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]a
 		if c.shotKey(in.Keys) {
 			// The person's screenshot tool is theirs alone: an agent sees
 			// the screen only through screen.capture, confirmed.
-			_, _ = c.Audit.Append("refuse", m.Actor, "input refused: the screenshot keys", map[string]any{"keys": in.Keys, "control": ct.ID})
+			_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: the screenshot keys", map[string]any{"keys": in.Keys, "control": ct.ID})
 			return nil, errors.New("input refused: agents may not press the screenshot keys; ask for a screenshot with screen_capture")
 		}
 		summary = "Press " + in.Keys
@@ -596,10 +608,10 @@ func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]a
 	}
 	if err != nil {
 		data["error"] = err.Error()
-		_, _ = c.Audit.Append("fail", m.Actor, summary, data)
+		_, _ = c.Audit.Append(actInput, "fail", m.Actor, summary, data)
 		return nil, err
 	}
-	_, _ = c.Audit.Append("input", m.Actor, summary, data)
+	_, _ = c.Audit.Append(actInput, "input", m.Actor, summary, data)
 	c.Broadcast("agent-activity", map[string]any{"kind": "input", "actor": m.Actor, "summary": summary})
 	return map[string]any{"ok": true, "done": summary}, nil
 }

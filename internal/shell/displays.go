@@ -177,7 +177,7 @@ func (c *Core) displaysCheck(ctx context.Context) {
 				log.Printf("displays: undo: %v", err)
 			}
 		}
-		_, _ = c.Audit.Append("apply", "ui", "display settings undone: the monitors connected changed", map[string]any{"change": p.summary})
+		_, _ = c.Audit.Append(actDisplays, "apply", "ui", "display settings undone: the monitors connected changed", map[string]any{"change": p.summary})
 		if ds, err = c.displays(ctx); err != nil {
 			return
 		}
@@ -191,9 +191,9 @@ func (c *Core) displaysCheck(ctx context.Context) {
 		data := map[string]any{"source": plan.Source, "displays": dispSummary(after), "first": first}
 		if applyErr != nil {
 			data["error"] = applyErr.Error()
-			_, _ = c.Audit.Append("fail", "ui", "display settings not restored", data)
+			_, _ = c.Audit.Append(actDisplays, "fail", "ui", "display settings not restored", data)
 		} else {
-			_, _ = c.Audit.Append("apply", "ui", "display settings restored", data)
+			_, _ = c.Audit.Append(actDisplays, "apply", "ui", "display settings restored", data)
 		}
 	}
 	if plan.Source == "saved" {
@@ -308,6 +308,48 @@ func (c *Core) DisplaysInfo(ctx context.Context) map[string]any {
 	return info
 }
 
+// displaysForAgents is DisplaysInfo without the monitors' identities:
+// their make, model and serial number (a serial is a stable hardware
+// identifier) and the keys built from them, as compositor.Output hides
+// them from clients. The label, connector, number, modes and arrangement
+// stay. The problems of the saved file and an apply error, which quote
+// those keys, are left out.
+func displaysForAgents(info map[string]any) map[string]any {
+	out := make(map[string]any, len(info))
+	for k, v := range info {
+		switch k {
+		case "main", "main_choice", "problems", "apply_error":
+			continue
+		case "pending":
+			if p, ok := v.(map[string]any); ok {
+				v = map[string]any{"seconds": p["seconds"]}
+			}
+		case "displays":
+			if list, ok := v.([]any); ok {
+				reduced := make([]any, 0, len(list))
+				for _, d := range list {
+					m, ok := d.(map[string]any)
+					if !ok {
+						continue
+					}
+					r := make(map[string]any, len(m))
+					for dk, dv := range m {
+						switch dk {
+						case "make", "model", "serial", "key":
+							continue
+						}
+						r[dk] = dv
+					}
+					reduced = append(reduced, r)
+				}
+				v = reduced
+			}
+		}
+		out[k] = v
+	}
+	return out
+}
+
 // SetDisplays checks and applies a configuration from the page (the shell
 // UI only). A risky change waits to be kept (KeepDisplays) and goes back
 // by itself after the timeout; an arrangement alone is kept at once.
@@ -323,7 +365,7 @@ func (c *Core) SetDisplays(ctx context.Context, req display.Request) (map[string
 		return nil, errors.New(i18n.G("The displays could not be read: %s", err.Error()))
 	}
 	if err := req.Check(ds); err != nil {
-		_, _ = c.Audit.Append("refuse", "ui", "display settings refused", map[string]any{"error": err.Error()})
+		_, _ = c.Audit.Append(actDisplays, "refuse", "ui", "display settings refused", map[string]any{"error": err.Error()})
 		return nil, errors.New(i18n.G("These display settings cannot be used: %s", err.Error()))
 	}
 	c.disp.mu.Lock()
@@ -350,7 +392,7 @@ func (c *Core) SetDisplays(ctx context.Context, req display.Request) (map[string
 			c.disp.pending = nil
 		}
 		c.disp.mu.Unlock()
-		_, _ = c.Audit.Append("fail", "ui", "display settings not applied", map[string]any{"error": cause.Error()})
+		_, _ = c.Audit.Append(actDisplays, "fail", "ui", "display settings not applied", map[string]any{"error": cause.Error()})
 		c.Broadcast("displays", c.DisplaysInfo(ctx))
 		return errors.New(i18n.G("The compositor did not take these display settings, so nothing changed: %s", cause.Error()))
 	}
@@ -388,7 +430,7 @@ func (c *Core) SetDisplays(ctx context.Context, req display.Request) (map[string
 		if err := c.keepLayout(layout); err != nil {
 			return nil, err
 		}
-		_, _ = c.Audit.Append("apply", "ui", "display arrangement", map[string]any{"displays": summary})
+		_, _ = c.Audit.Append(actDisplays, "apply", "ui", "display arrangement", map[string]any{"displays": summary})
 		info := c.DisplaysInfo(ctx)
 		c.Broadcast("displays", info)
 		return info, nil
@@ -403,7 +445,7 @@ func (c *Core) SetDisplays(ctx context.Context, req display.Request) (map[string
 	c.disp.pending = &dispPending{gen: gen, before: before, layout: layout, deadline: time.Now().Add(keep), summary: summary,
 		timer: time.AfterFunc(keep, func() { c.revertDisplays(context.Background(), gen, "timeout") })}
 	c.disp.mu.Unlock()
-	_, _ = c.Audit.Append("apply", "ui", "display settings, waiting to be kept", map[string]any{"displays": summary, "seconds": int(keep / time.Second)})
+	_, _ = c.Audit.Append(actDisplays, "apply", "ui", "display settings, waiting to be kept", map[string]any{"displays": summary, "seconds": int(keep / time.Second)})
 	info := c.DisplaysInfo(ctx)
 	c.Broadcast("displays", info)
 	return info, nil
@@ -477,7 +519,7 @@ func (c *Core) KeepDisplays(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, _ = c.Audit.Append("apply", "ui", "display settings kept", map[string]any{"displays": p.summary})
+	_, _ = c.Audit.Append(actDisplays, "apply", "ui", "display settings kept", map[string]any{"displays": p.summary})
 	info := c.DisplaysInfo(ctx)
 	c.Broadcast("displays", info)
 	return info, nil
@@ -527,7 +569,7 @@ func (c *Core) revertDisplays(ctx context.Context, gen int, why string) {
 	if why == "timeout" {
 		text = "display settings reverted: not kept in time"
 	}
-	_, _ = c.Audit.Append("apply", "ui", text, data)
+	_, _ = c.Audit.Append(actDisplays, "apply", "ui", text, data)
 	c.Broadcast("displays", c.DisplaysInfo(ctx))
 }
 
@@ -574,7 +616,7 @@ func (c *Core) SetMainDisplay(ctx context.Context, key string) (map[string]any, 
 	if what == "" {
 		what = "automatic"
 	}
-	_, _ = c.Audit.Append("apply", "ui", "main display chosen", map[string]any{"main": what})
+	_, _ = c.Audit.Append(actDisplays, "apply", "ui", "main display chosen", map[string]any{"main": what})
 	c.Refresh(ctx)
 	info := c.DisplaysInfo(ctx)
 	c.Broadcast("displays", info)

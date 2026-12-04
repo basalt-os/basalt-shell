@@ -16,9 +16,11 @@ import (
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/apps"
+	"github.com/basalt-os/basalt-shell/internal/audit"
 	"github.com/basalt-os/basalt-shell/internal/dbus"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/netman"
+	"github.com/basalt-os/basalt-shell/internal/userunit"
 )
 
 // The network: the panel's network item and its popover, quick settings'
@@ -158,9 +160,9 @@ func connName(st netman.State, uuid string) map[string]any {
 	return map[string]any{"connection": uuid}
 }
 
-func (c *Core) netAudit(what string, data map[string]any, err error) {
+func (c *Core) netAudit(kind audit.Kind, what string, data map[string]any, err error) {
 	data["ok"] = err == nil
-	_, _ = c.Audit.Append("ui", "ui", what, data)
+	_, _ = c.Audit.Append(kind, "ui", "ui", what, data)
 }
 
 // NetworkConnect brings a saved connection up.
@@ -172,7 +174,7 @@ func (c *Core) NetworkConnect(ctx context.Context, uuid string) (NetworkView, er
 	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	active, err := netman.Activate(actx, bus, st, uuid)
-	c.netAudit("network.connect", connName(st, uuid), err)
+	c.netAudit(actNetConnection, "network.connect", connName(st, uuid), err)
 	if err != nil {
 		if errors.Is(err, netman.ErrNotFound) {
 			return NetworkView{}, errors.New(i18n.G("That connection is not there any more."))
@@ -192,7 +194,7 @@ func (c *Core) NetworkDisconnect(ctx context.Context, uuid string) (NetworkView,
 	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	err = netman.Deactivate(actx, bus, st, uuid)
-	c.netAudit("network.disconnect", connName(st, uuid), err)
+	c.netAudit(actNetConnection, "network.disconnect", connName(st, uuid), err)
 	if err != nil {
 		return NetworkView{}, errors.New(i18n.G("Could not disconnect: %s", err.Error()))
 	}
@@ -210,7 +212,7 @@ func (c *Core) NetworkForget(ctx context.Context, uuid string) (NetworkView, err
 	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	err = netman.Delete(actx, bus, st, uuid)
-	c.netAudit("network.forget", connName(st, uuid), err)
+	c.netAudit(actNetConnection, "network.forget", connName(st, uuid), err)
 	if err != nil {
 		return NetworkView{}, errors.New(i18n.G("Could not forget the connection: %s", err.Error()))
 	}
@@ -234,7 +236,7 @@ func (c *Core) NetworkAutoconnect(ctx context.Context, uuid string, on bool) (Ne
 	err = netman.SetAutoconnect(actx, bus, st, uuid, on)
 	data := connName(st, uuid)
 	data["on"] = on
-	c.netAudit("network.autoconnect", data, err)
+	c.netAudit(actNetConnection, "network.autoconnect", data, err)
 	if err != nil {
 		return NetworkView{}, errors.New(i18n.G("Could not change the connection: %s", err.Error()))
 	}
@@ -251,7 +253,7 @@ func (c *Core) WifiRadio(ctx context.Context, on bool) (NetworkView, error) {
 	actx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	err = netman.SetWifi(actx, bus, on)
-	c.netAudit("wifi.radio", map[string]any{"on": on}, err)
+	c.netAudit(actNetWifiRadio, "wifi.radio", map[string]any{"on": on}, err)
 	if err != nil && on {
 		return NetworkView{}, errors.New(i18n.G("Could not turn Wi-Fi on: %s", err.Error()))
 	}
@@ -290,7 +292,7 @@ func (c *Core) WifiConnect(ctx context.Context, ssid, password string) (NetworkV
 	actx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	uuid, active, isNew, err := netman.ConnectWifi(actx, bus, st, ssid, password)
-	c.netAudit("wifi.connect", map[string]any{"ssid": ssid, "new": isNew}, err)
+	c.netAudit(actNetWifiJoin, "wifi.connect", map[string]any{"ssid": ssid, "new": isNew}, err)
 	if err != nil {
 		return NetworkView{}, err
 	}
@@ -381,15 +383,15 @@ func (c *Core) AskSecrets(ctx context.Context, p netman.Prompt) (netman.Answer, 
 	for _, f := range p.Fields {
 		keys = append(keys, f.Key)
 	}
-	_, _ = c.Audit.Append("ask", "network", "network secrets asked", map[string]any{"connection": p.Connection, "kind": p.Kind, "fields": keys, "retry": p.Retry})
+	_, _ = c.Audit.Append(actNetSecrets, "ask", "network", "network secrets asked", map[string]any{"connection": p.Connection, "kind": p.Kind, "fields": keys, "retry": p.Retry})
 	c.Broadcast("network-secrets", p)
 	select {
 	case ans, ok := <-np.ch:
 		if !ok {
-			_, _ = c.Audit.Append("decline", "ui", "network secrets cancelled", map[string]any{"connection": p.Connection})
+			_, _ = c.Audit.Append(actNetSecrets, "decline", "ui", "network secrets cancelled", map[string]any{"connection": p.Connection})
 			return netman.Answer{}, netman.ErrCanceled
 		}
-		_, _ = c.Audit.Append("confirm", "ui", "network secrets given", map[string]any{"connection": p.Connection, "remember": ans.Remember})
+		_, _ = c.Audit.Append(actNetSecrets, "confirm", "ui", "network secrets given", map[string]any{"connection": p.Connection, "remember": ans.Remember})
 		return ans, nil
 	case <-ctx.Done():
 		return netman.Answer{}, netman.ErrCanceled
@@ -498,7 +500,7 @@ func (c *Core) SetAirplane(ctx context.Context, on bool) (NetworkView, error) {
 		_, err = f.Write(rfkillEvent(on))
 		f.Close()
 	}
-	c.netAudit("network.airplane", map[string]any{"on": on}, err)
+	c.netAudit(actNetAirplane, "network.airplane", map[string]any{"on": on}, err)
 	if err != nil {
 		return NetworkView{}, errors.New(i18n.G("Could not change airplane mode: %s", err.Error()))
 	}
@@ -582,12 +584,33 @@ func importKind(name string, head []byte) (string, error) {
 // certificates inline are a few tens of kilobytes).
 const maxImport = 1 << 20
 
+// useUserUnit says whether helpers run as units of the user manager
+// (tests replace it).
+var useUserUnit = userunit.Available
+
+// importCommand is nmcli importing the person's VPN file. nmcli loads the
+// VPN plugin's parser (C code reading a file from outside), so it runs as
+// a transient service of the user manager, in the person's own SELinux
+// domain, not as a child of the daemon in basalt_shell_t (the domain the
+// approval gate trusts as a relay). Without a user manager (containers,
+// development sessions) it runs as a child, as before.
+func importCommand(ctx context.Context, kind, path string) *exec.Cmd {
+	argv := []string{"nmcli", "connection", "import", "type", kind, "file", path}
+	if useUserUnit() {
+		full := userunit.Argv(userunit.Spec{Name: "vpn-import", Description: "VPN file import for the Basalt shell",
+			SetEnv: []string{"LC_ALL=C"}, MaxSeconds: 60}, argv)
+		return exec.CommandContext(ctx, full[0], full[1:]...)
+	}
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	return cmd
+}
+
 // nmcliImport runs nmcli's import (tests replace it). The parsers of VPN
 // files live in the plugins' libraries, which libnm clients load: nmcli
 // is that client here. The file's content never goes on a command line.
 var nmcliImport = func(ctx context.Context, kind, path string) (string, error) {
-	cmd := exec.CommandContext(ctx, "nmcli", "connection", "import", "type", kind, "file", path)
-	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	cmd := importCommand(ctx, kind, path)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		msg := strings.TrimSpace(string(out))
@@ -631,7 +654,7 @@ func (c *Core) ImportVPN(ctx context.Context, path string) (map[string]any, erro
 	out, err := nmcliImport(ictx, kind, path)
 	data := map[string]any{"file": filepath.Base(path), "type": kind}
 	if err != nil {
-		c.netAudit("network.import", data, err)
+		c.netAudit(actNetImport, "network.import", data, err)
 		return nil, errors.New(i18n.G("NetworkManager could not import the file: %s", err.Error()))
 	}
 	m := reAdded.FindStringSubmatch(out)
@@ -640,7 +663,7 @@ func (c *Core) ImportVPN(ctx context.Context, path string) (map[string]any, erro
 		res["name"], res["uuid"] = m[1], m[2]
 		data["connection"] = m[1]
 	}
-	c.netAudit("network.import", data, nil)
+	c.netAudit(actNetImport, "network.import", data, nil)
 	if c.net.mon != nil {
 		c.net.mon.Refresh()
 	}
@@ -659,6 +682,12 @@ func (c *Core) PickVPNFile(ctx context.Context) (string, error) {
 	return pickFile(ctx, bus, i18n.G("Import a VPN configuration"), i18n.G("VPN configurations"), []string{"*.ovpn", "*.conf"})
 }
 
+// portalResponseMatch is the Response of the portal request at path,
+// from the portal only.
+func portalResponseMatch(path dbus.ObjectPath) dbus.Match {
+	return dbus.Match{Sender: "org.freedesktop.portal.Desktop", Path: path, Interface: "org.freedesktop.portal.Request", Member: "Response"}
+}
+
 // pickFile opens org.freedesktop.portal.FileChooser.OpenFile and waits
 // for its Response.
 func pickFile(ctx context.Context, bus *dbus.Conn, title, filterName string, globs []string) (string, error) {
@@ -671,11 +700,20 @@ func pickFile(ctx context.Context, bus *dbus.Conn, title, filterName string, glo
 	// first, so the answer cannot be missed.
 	sender := strings.ReplaceAll(strings.TrimPrefix(bus.Name(), ":"), ".", "_")
 	reqPath := dbus.ObjectPath("/org/freedesktop/portal/desktop/request/" + sender + "/" + token)
-	ch, cancel, err := bus.Subscribe(ctx, dbus.Match{Path: reqPath, Interface: "org.freedesktop.portal.Request", Member: "Response"})
+	// The answer must come from the portal itself, not from another
+	// program of the session sending a Response on that path: the match
+	// names the portal, whose unique name Subscribe resolves. A call first
+	// starts the portal when it is not running yet, so that its name has an
+	// owner to resolve.
+	_, _ = bus.Call(ctx, dest, ppath, "org.freedesktop.DBus.Peer", "Ping", "")
+	ch, cancel, err := bus.Subscribe(ctx, portalResponseMatch(reqPath))
 	if err != nil {
 		return "", err
 	}
 	defer cancel()
+	if bus.Owner(dest) == "" {
+		return "", errors.New(i18n.G("The file chooser is not available: %s", "no portal"))
+	}
 	var patterns []any
 	for _, g := range globs {
 		patterns = append(patterns, []any{uint32(0), g})
