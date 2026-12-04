@@ -5,7 +5,7 @@
 # own sheet and polkit dialog answered the same way, screenshots with
 # grim. Run as the person (an administrator) inside the session's VM:
 #
-#   PASS_FILE=FILE lab/snapshots/vm-page.sh list|create|delete|cleanup|rollback|rollback-decline|undo|restart OUTDIR
+#   PASS_FILE=FILE lab/snapshots/vm-page.sh list|create|delete|cleanup|rollback|rollback-decline|undo|readonly|keep|restart OUTDIR
 #
 # FILE holds the person's password, for the administrator's password the
 # apply asks (never printed). Each phase checks and prints what it saw;
@@ -69,7 +69,9 @@ list)
   check "basalt snapshots changes $n --json --cached 2>/dev/null | jq -e '.snapshot == $n and .packages != null' >/dev/null" "the details of snapshot $n were measured by the assistant's unit" 120
   shot details
   press "snapshots-files-$n"
-  check "basalt snapshots changes $n --files --json --cached 2>/dev/null | jq -e '.files.total > 0' >/dev/null" "the changed files, on request" 240
+  # The file report is root's (paths of system files): the unit, from the
+  # journal (a finished one-shot unit is unloaded at once).
+  check "journalctl --since '-5min' -o cat --no-pager | grep -q 'Finished basalt-snapshots-report@files-$n.service'" "the changed files, on request (root's report)" 600
   sleep 2; shot files ;;
 create)
   open_page
@@ -130,6 +132,23 @@ rollback-decline)
   sleep 2; shot sheet-rollback-packages
   k Return
   check '[[ "$(view)" == *"pending=no"* ]]' "declined: no rollback waits" 60 ;;
+readonly)
+  # Started read-only from the boot menu: the page says where you are,
+  # offers only keeping this state.
+  open_page
+  check '[[ "$(view)" == *"readonly=$(tr " " "\n" </proc/cmdline | sed -n "s/^basalt.snapshot=//p")"* ]]' "the page says this start uses a snapshot from the boot menu" 60
+  echo "      the page: $(view)"
+  shot readonly ;;
+keep)
+  open_page
+  press snapshots-keep-booted
+  check '[[ $(ui focused) == confirm-decline ]]' "the shell's sheet asks the person" 60
+  shot sheet-keep
+  sleep 1; k Right; k Return
+  check '[[ $(ui focused) == polkit-password ]]' "polkit asks for an administrator's password, in the shell's dialog" 60
+  shot polkit-keep
+  wtype "$(cat "$PASS_FILE")"; sleep 0.3; k Return
+  sleep 15; shot kept ;;
 restart)
   open_page
   press snapshots-restart

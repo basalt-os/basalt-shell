@@ -29,24 +29,23 @@ grim:
 
 ## On a real system: `vm-page.sh`
 
-A VM with btrfs, snapper, the system assistant and this shell, the
-person's session running (autologin), SELinux enforcing. The run in the
-pull request used the Fedora 44 Cloud image with:
+A VM laid out like a daily Basalt machine, SELinux enforcing:
+`vm-layout.ks` installs Fedora 44 with UEFI, /boot/efi on vfat, /boot on
+its own ext4 partition (kernels stay outside the snapshots), root and data
+subvolumes on btrfs (/var/log, /var/cache, /var/tmp, /var/lib/containers,
+/srv), /home on a LUKS2 ext4 volume opened by a key file listed in the
+root's crypttab, and only the release repository (so a kernel update can be
+installed later, one at a time). Replace `@PASSWORD@` and
+`@SSH_PUBLIC_KEY@`, put it on a volume labelled OEMDRV next to the netinstall
+image, and boot the installer. Then:
 
 - the Basalt repositories (basalt, basalt-testing) and their key;
-- `/boot` moved into the root subvolume, and the image's own GRUB
-  configuration (in its separate `boot` subvolume) replaced by a stub
-  that loads the default subvolume's configuration
-  (`set btrfs_relative_path="yes"; configfile /boot/grub2/grub.cfg`).
-  Without that, the image's GRUB keeps booting `rootflags=subvol=root`
-  and a rollback never takes effect; Basalt OS itself has `/boot` on its
-  own ext4 partition and needs none of this;
-- `basalt-snapshots-setup`, the assistant and this shell from the
-  branches under test, `basalt-desktop`, wtype, grim, jq;
-- greetd's `initial_session` starting `basalt-session sway` for the
-  person (in `/etc/basalt/greetd.toml`);
-- `btrfs quota enable /` for the sizes (the run first checks the page
-  with quotas off).
+- `basalt-snapshots-setup` (it removes `rootflags=subvol` and makes the root
+  subvolume the default), the assistant and this shell from the branches
+  under test, `basalt-desktop`, wtype, grim, jq; snapper-cleanup.timer on,
+  Basalt's template (NUMBER_LIMIT 20, NUMBER_LIMIT_IMPORTANT 5), quotas off;
+- greetd's `initial_session` starting `basalt-session sway` for the person
+  (in `/etc/basalt/greetd.toml`).
 
 Then, as the person, inside the VM (an administrator; `PASS_FILE` holds
 their password, typed into the shell's polkit dialog):
@@ -60,7 +59,23 @@ PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh rollback OUT
 PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh restart OUT     # the VM restarts
 PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh undo OUT
 PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh restart OUT     # the VM restarts
+PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh rollback-decline OUT
 ```
+
+The snapshot start from the boot menu, on the real GRUB configuration: as
+root, take a snapshot, then `grub2-reboot "basalt-snapshots>basalt-snapshot-N"`
+and restart (the next start only). In that start, `vm-page.sh readonly OUT`
+(the page says where you are) and `vm-page.sh keep OUT` (the shell's sheet,
+polkit, basalt-snapshot-keep.service); a plain restart without keeping
+returns to the system as it was.
+
+Kernel checks (root, from a terminal of the VM): with a snapshot taken
+before a kernel update, `basalt snapshots propose rollback N` names the
+older kernel and the system starts with it; after `dnf remove` of that
+kernel the same request is refused, a rollback stored before the removal
+fails at its apply with nothing changed, and `basalt-rollback --yes N` is
+refused too. basalt-os `scripts/lab/snapshots-keep-test.sh` checks
+snapper's number cleanup past the limit.
 
 Check as root after each restart: `findmnt -no SOURCE /` (the snapshot
 the system runs from), `rpm -q` of the package the rollback removed or

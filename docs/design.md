@@ -117,6 +117,7 @@ passes its limit.
 | `snapshots.state` | any | Settings, Snapshots: the assistant's `basalt snapshots page --json --cached` for the person (and a measure of sizes and package summaries started in the background, event `snapshots` to Settings); for agents only whether snapshots work, how many, the oldest and newest dates and the total size; `{"coming_soon": true}` with an assistant older than the page |
 | `snapshots.changes` | ui, settings | what differs between a snapshot and the system now: its packages, or the changed files when asked (capped), written by the assistant's unit `basalt-snapshots-report@packages-N` or `@files-N` |
 | `snapshots.propose` | ui, settings | store the assistant's snapshot.rollback, snapshot.delete (one or several, a cleanup with the list its preview showed) or snapshot.create proposal for the confirmation step |
+| `snapshots.keep` | ui | started read-only from the boot menu's snapshot: keep it (the assistant's unit basalt-snapshot-keep.service, an administrator's password), after the person confirmed `settings.confirm` kind `snapshot-keep` on the shell's sheet |
 | `keyboard.state`, `keyboard.layouts`, `keyboard.indicator` | any (agents: how many layouts and which one is active, not the layouts) | Settings, Keyboard: the person's settings, the system's keyboard, the layouts in use; every layout and variant of the XKB registry for the picker; the panel's indicator (labels, the active one) |
 | `keyboard.set`, `keyboard.switch` | ui | save and apply the person's keyboard (checked against the XKB registry); switch to the next layout or to one |
 | `keyboard.system` | ui | store the assistant's keyboard.system proposal (the login screen, the console, new accounts) for the confirmation step |
@@ -704,17 +705,34 @@ administrator's password or by the approval gate where it decides.
   the changed files only when asked, the first 500.
 - Roll back: a card says in plain words what happens (the computer
   restarts into that state at the next start, /home and the other data
-  volumes are not touched, the current state is kept as a snapshot so it
-  can be undone, software installed since is gone after the restart) and
-  how to start a snapshot from the boot menu if the computer does not
-  start. A pair rolls back to its before snapshot. After the apply a
+  volumes are not touched, /etc goes back with passwords, users, Wi-Fi and
+  VPN connections, fstab, crypttab and the kernel command line, data written
+  by newer software may not suit the older one, the current state is kept as
+  a snapshot so it can be undone, software installed since is gone after the
+  restart) and how to start a snapshot from the boot menu if the computer
+  does not start. A pair rolls back to its before snapshot. The assistant
+  refuses a snapshot none of whose kernels is still on /boot (it would start
+  in emergency mode) and names the kernel it starts with; the shell's sheet
+  shows that kernel, a missing NVIDIA module, the relabel a different
+  SELinux policy needs, and the package difference measured just before. After the apply a
   banner says a rollback waits for the restart, with Restart now, which
   opens the power menu's restart confirmation (`settings.relay`
-  `power-restart`). Started read-only from the boot menu, the page offers
-  "Keep this state".
+  `power-restart`). Started read only from the boot menu
+  (`basalt.snapshot=N`), the page says so, offers nothing but "Keep this
+  state" and gives the terminal command (`sudo basalt-rollback`, then
+  restart). Keeping is not a proposal (the store is in the read-only root):
+  Settings asks the shell (`settings.confirm` kind `snapshot-keep`, texts
+  from the daemon, which checks the number against the kernel command
+  line), the person confirms on the shell's sheet, the shell UI runs
+  `snapshots.keep`, and polkit asks for an administrator's password for
+  basalt-snapshot-keep.service. Restarting without keeping returns to the
+  system as it was.
 - Delete: the entries the person selects (both snapshots of a pair),
   never the snapshot the system runs from, the one the next start uses,
-  the one started from the boot menu, or a transaction still running.
+  the one started from the boot menu, or a transaction still running. The
+  snapshot "Undo the last update" or the NVIDIA driver's rollback needs,
+  and an unfinished change, are selected only on their own; the sheet says
+  each snapshot's role in words and its local time.
 - Clean up: the assistant's plan, shown before anything happens, with
   what it frees at least. Kept: the running and default snapshots, the
   newest 5 changes, the first snapshot, snapshots marked important, the
@@ -725,15 +743,31 @@ administrator's password or by the approval gate where it decides.
   punctuation, 80 characters at most), sent to the assistant as
   hexadecimal text; the assistant checks it again and passes it to
   snapper as one argument (snapshot.create).
-- While a package transaction runs, changes wait. With no btrfs, no
-  snapper or an assistant older than the page, the page says so and
-  offers nothing.
+- While a package change runs (the rpm lock, dnf, dracut, akmods,
+  kernel-install), changes wait, and the assistant checks again when it
+  applies. A declined proposal is closed (the read helper's `dismiss`),
+  and each stored rollback or delete names its snapshots by number, date
+  and subvolume UUID and expires after 30 minutes. With no btrfs, no
+  snapper or an assistant older than the page, the page says so and offers
+  nothing; on a layout rollbacks cannot work on (the top-level subvolume,
+  `rootflags=subvol`, /boot inside the root's btrfs) it lists and deletes
+  but offers no rollback.
+- Keep labels are the page's cleanup rules; entries snapper's own number
+  cleanup can still remove say so. The undo's and the driver's snapshots,
+  the first one and those taken by hand are out of that cleanup (basalt-os
+  `docs/snapshots.md`).
 
-Agents read the coarse summary only (`snapshots.state`); the list, the
-details and every proposal are the person's, and refusals are written to
-the activity log. The shell adds no MCP tool for snapshots: the system
-assistant's own MCP server keeps its snapshot tools and its proposal
-mechanism as they are. The page is loaded only while it is shown.
+Agents connected to the shell read the coarse summary only
+(`snapshots.state`); the list, the details, keeping and every proposal are
+the person's, and refusals are written to the activity log. The shell adds
+no MCP tool for snapshots. This is not the whole picture: the system
+assistant's own MCP server (basalt-mcp, which an administrator's MCP client
+can start) returns the snapshot list with descriptions and the proposals'
+evidence, and any process of an administrator can read the page and
+package reports the assistant publishes for administrators. The file
+report (paths of changed system files) stays root's and names only paths
+under /usr, /etc, /opt and /boot. The page is loaded only while it is
+shown.
 
 ## Keyboard
 
