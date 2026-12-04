@@ -173,3 +173,33 @@ before, 532 MB after (B, after the other steps).
   per program (upstream, or the daemon naming windows by process) would
   let the dock tell Settings from a future screenshot or app center
   window.
+
+## Bluetooth, the touchpad tile and the dock's sizes (2026-12-04)
+
+What the always-on shell gained: the `Bt` singleton (Bluetooth's state,
+a few kilobytes of JSON), the panel's Bluetooth item, quick settings'
+Bluetooth and Touchpad tiles, and two `LazyLoader`s. The Bluetooth
+popover, the list under the tile and the pairing sheet are built only
+while they show; the Mouse and touchpad and Bluetooth pages live in the
+Settings program.
+
+Setup A (the dev container, one output, `lab/perf/measure.sh`; the
+branch with a fake BlueZ on a private bus, so the panel item and the
+tile show), two runs each, back to back:
+
+| Step | Before RSS | Before ANON | After RSS | After ANON |
+|---|---|---|---|---|
+| at rest, run 1 | 142.3 | 53.4 | 142.6 | 54.0 |
+| at rest, run 2 | 134.8 | 46.4 | 141.7, then 135.0 | 53.9, then 47.3 |
+| quick settings open | 151.3 to 158.9 | | 158.0 to 159.0 | |
+| network popover open | 145.9 to 159.0 | | 152.7 to 159.0 | |
+| Bluetooth popover open | | | 152.6 to 153.2 | |
+| Bluetooth popover closed | | | 135.0 to 142.5 | |
+
+At rest the shell UI moves by about 7 MiB between runs and steps, with
+the QML engine's garbage collector (the same build at rest: 141.7, and
+135.0 after a popover closed). Within that, the change costs under
+1 MiB at rest. The Bluetooth popover takes about 10 MiB while open, as
+the network popover does, and gives it back when it closes. PSS is not
+compared: in these runs other containers on the host shared the same
+library pages at some times and not at others.

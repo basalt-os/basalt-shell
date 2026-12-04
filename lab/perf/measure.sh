@@ -20,7 +20,7 @@ here=$(dirname "$(readlink -f "$0")")
 settle=${SETTLE:-3}
 ipc=${UI_IPC:-basalt-shell-ui ipc}
 steps=${STEPS:-rest launcher quicksettings notifications activity network commandbar windowmenu screenshot settings settings20 rest}
-pages="appearance tokens motion windows dock displays keyboard network ai voice updates drivers about"
+pages="appearance tokens motion windows dock displays keyboard pointer network bluetooth ai voice updates drivers about"
 
 ui() { $ipc call shell "$@" 2>/dev/null; }
 # The shell UI: a Quickshell process on this display that is not the
@@ -61,7 +61,7 @@ printf '%-30s %s\n' "step (outputs: $(outputs))" "$(python3 -I "$here/mem.py" --
 for s in $steps; do
   case $s in
     rest) wait_settle; row "at rest" ;;
-    launcher|quicksettings|notifications|activity|network|commandbar) surface "$s" ;;
+    launcher|quicksettings|notifications|activity|network|bluetooth|commandbar) surface "$s" ;;
     windowmenu)
       if command -v foot >/dev/null; then
         swaymsg exec foot >/dev/null 2>&1; sleep 2

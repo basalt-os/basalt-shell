@@ -61,7 +61,9 @@ FloatingWindow {
         { id: "dock", label: Tr.t("Dock"), icon: "dock" },
         { id: "displays", label: Tr.t("Displays"), icon: "screen" },
         { id: "keyboard", label: Tr.t("Keyboard"), icon: "keyboard" },
+        { id: "pointer", label: Tr.t("Mouse and touchpad"), icon: "mouse" },
         { id: "network", label: Tr.t("Network"), icon: "network" },
+        { id: "bluetooth", label: Tr.t("Bluetooth"), icon: "bluetooth" },
         { id: "ai", label: Tr.t("Assistant and AI"), icon: "spark" },
         { id: "voice", label: Tr.t("Voice and assistant"), icon: "mic" },
         { id: "updates", label: Tr.t("Updates and channels"), icon: "download" },
@@ -527,6 +529,20 @@ FloatingWindow {
                 // Keyboard: layouts, the switch key, Caps Lock, compose, repeat.
                 KeyboardSettings {
                     visible: Ui.settingsPage === "keyboard" && Ui.settings
+                    Layout.fillWidth: true
+                }
+
+                // Mouse and touchpad: the touchpad on or off, tap, scrolling,
+                // speed; the mouse's speed, acceleration, left handed.
+                PointerSettings {
+                    visible: Ui.settingsPage === "pointer" && Ui.settings
+                    Layout.fillWidth: true
+                }
+
+                // Bluetooth: on or off, visible to others, nearby devices,
+                // pairing, connecting, forgetting. Scans only while shown.
+                BluetoothSettings {
+                    visible: Ui.settingsPage === "bluetooth" && Ui.settings
                     Layout.fillWidth: true
                 }
 

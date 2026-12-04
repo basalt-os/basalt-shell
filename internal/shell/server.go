@@ -545,6 +545,60 @@ func (ss *session) handleNetwork(ctx context.Context, req Request) (any, error) 
 	return nil, errors.New("unknown network operation")
 }
 
+// handleBluetooth runs the person's Bluetooth: the shell UI and Settings
+// read the full state and make the changes (not right after agent input,
+// each one audited); only the shell UI sees and answers the pairing
+// agent's questions.
+func (ss *session) handleBluetooth(ctx context.Context, req Request) (any, error) {
+	c := ss.s.Core
+	check := ss.requirePerson
+	if req.Op == "bluetooth.answer" || req.Op == "bluetooth.questions" {
+		check = ss.requireUI
+	}
+	if err := check(); err != nil {
+		_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "Bluetooth refused: not the shell UI", map[string]any{"pid": ss.pid, "op": req.Op})
+		return nil, err
+	}
+	switch req.Op {
+	case "bluetooth.state":
+		return c.BluetoothState(), nil
+	case "bluetooth.questions":
+		return c.BluetoothQuestions(), nil
+	}
+	// Scanning changes nothing; everything else waits for input to stop.
+	if req.Op != "bluetooth.scan" {
+		if err := c.refuseAfterInput(req.Op); err != nil {
+			return nil, err
+		}
+	}
+	var a struct {
+		On     bool   `json:"on"`
+		Device string `json:"device"`
+		ID     string `json:"id"`
+		Accept bool   `json:"accept"`
+		Value  string `json:"value"`
+	}
+	if err := decode(req.Args, &a); err != nil {
+		return nil, err
+	}
+	switch req.Op {
+	case "bluetooth.power":
+		return c.BluetoothPower(ctx, a.On)
+	case "bluetooth.discoverable":
+		return c.BluetoothDiscoverable(ctx, a.On)
+	case "bluetooth.scan":
+		return c.BluetoothScan(ctx, a.On)
+	case "bluetooth.answer":
+		// The person's answer to a pairing question: from the shell UI's
+		// sheet, to the agent, nowhere else (a PIN is never logged).
+		if err := c.BluetoothAnswer(a.ID, a.Accept, a.Value); err != nil {
+			return nil, err
+		}
+		return map[string]any{"answered": true}, nil
+	}
+	return c.BluetoothDevice(ctx, strings.TrimPrefix(req.Op, "bluetooth."), a.Device)
+}
+
 func (ss *session) requireUI() error {
 	if ss.role != RoleUI {
 		return errors.New("only the shell UI may do this (agents propose, the person confirms)")
@@ -608,6 +662,8 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			"panel": ss.panelFor(c.PanelState(ctx)), "update": c.UpdateState(),
 			// Settings runs as its own program (settingsapp.go).
 			"settings_open": c.SettingsOpen(), "settings_page": c.SettingsPage(),
+			// The touchpad's coarse state (the quick settings tile).
+			"pointer": c.PointerStatus(ctx),
 		}, nil
 	case "desktop":
 		return c.Refresh(ctx), nil
@@ -1143,6 +1199,14 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		"network.wifi.connect", "network.wifi.radio", "network.wifi.scan", "network.airplane",
 		"network.import", "network.settings", "network.secrets.answer", "network.secrets.cancel":
 		return ss.handleNetwork(ctx, req)
+	case "bluetooth.status":
+		// The coarse Bluetooth status, for anyone: on or off, blocked, how
+		// many devices are connected by type. No names or addresses.
+		return c.BluetoothStatus(), nil
+	case "bluetooth.state", "bluetooth.questions", "bluetooth.power", "bluetooth.discoverable", "bluetooth.scan",
+		"bluetooth.pair", "bluetooth.connect", "bluetooth.disconnect", "bluetooth.forget", "bluetooth.trust",
+		"bluetooth.untrust", "bluetooth.cancel", "bluetooth.answer":
+		return ss.handleBluetooth(ctx, req)
 	case "fallback.state":
 		// Settings, About: GNOME as the fallback and which login screen
 		// starts.
@@ -1169,6 +1233,41 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return c.FallbackProposal(ctx, a.Target)
+	case "pointer.status":
+		// The coarse touchpad state, for anyone: whether there is a
+		// touchpad and whether it is on (no device names).
+		return c.PointerStatus(ctx), nil
+	case "pointer.state":
+		// Settings, Mouse and touchpad, and the quick settings tile: the
+		// person's settings and devices (names are the person's).
+		if err := ss.requirePerson(); err != nil {
+			return nil, err
+		}
+		return c.PointerState(ctx), nil
+	case "pointer.set", "pointer.touchpad":
+		// The person's changes: Settings (pointer.set), the tile, the
+		// touchpad keys and the shortcut (pointer.touchpad). Not right
+		// after agent input, which can press the touchpad key.
+		if err := ss.requirePerson(); err != nil {
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "mouse and touchpad change refused: not the shell UI", map[string]any{"pid": ss.pid, "op": req.Op})
+			return nil, err
+		}
+		if err := c.refuseAfterInput(req.Op); err != nil {
+			return nil, err
+		}
+		if req.Op == "pointer.touchpad" {
+			var a struct {
+				Op string `json:"op"`
+			}
+			if err := decode(req.Args, &a); err != nil {
+				return nil, err
+			}
+			return c.Touchpad(ctx, a.Op)
+		}
+		if len(req.Args) == 0 {
+			return nil, errors.New("pointer.set: no change")
+		}
+		return c.SetPointer(ctx, req.Args, "pointer.set")
 	case "keyboard.state":
 		// Settings, Keyboard: the person's settings, the system's, the
 		// layouts in use (read only).
@@ -1582,7 +1681,7 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			Key  string `json:"key"`
 		}
 		_ = decode(req.Args, &a)
-		if a.Kind != "recorded" || !oneOf(a.Key, "region", "display", "window", "grid", "dock") {
+		if a.Kind != "recorded" || !oneOf(a.Key, "region", "display", "window", "grid", "dock", "touchpad") {
 			return nil, errors.New("unknown relay")
 		}
 		c.sendSettings("settings-recorded", map[string]any{"key": a.Key})

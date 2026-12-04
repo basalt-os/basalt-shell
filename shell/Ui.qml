@@ -15,6 +15,7 @@ Singleton {
     property bool quickSettings: false
     // The panel's network popover (NetworkPopover.qml).
     property bool network: false
+    property bool bluetooth: false       // the panel's Bluetooth popover
     property bool drawer: false          // notifications and activity
     property string drawerTab: "notifications"
     // Settings is open: in the shell UI, the Settings program runs (the
@@ -164,7 +165,8 @@ Singleton {
     property bool chooserActive: false
     // A network password or code asked for NetworkManager (SecretDialog.qml).
     property bool secretActive: false
-    readonly property bool modal: polkitActive || confirmActive || chooserActive || secretActive
+    property bool btQuestionActive: false   // a Bluetooth pairing question (BluetoothPrompt.qml)
+    readonly property bool modal: polkitActive || confirmActive || chooserActive || secretActive || btQuestionActive
     // The lock screen holds the session (Lock.qml): the daemon refuses
     // push to talk and agent input while it does.
     property bool locked: false
@@ -189,12 +191,12 @@ Singleton {
     // something on their own (a model download offer) wait for it to close
     // before they take the keyboard.
     readonly property bool surfaceOpen: launcher || commandBar || quickSettings || drawer || powerMenu || windowMenu !== null || panelFocus
-                                        || dockFocus || dockMenu !== null || network
+                                        || dockFocus || dockMenu !== null || network || bluetooth
 
     function closeAll() {
         launcher = false; commandBar = false; quickSettings = false; drawer = false; windowMenu = null; powerMenu = false;
         panelFocus = false; dockFocus = false; dockMenu = null;
-        network = false;
+        network = false; bluetooth = false;
     }
 
     // The panel takes the keyboard (on the screen with the focused
@@ -256,7 +258,7 @@ Singleton {
     function isOpen(surface) {
         return ({ launcher: launcher, commandbar: commandBar, quicksettings: quickSettings,
                   activity: drawer && drawerTab === "activity", notifications: drawer && drawerTab === "notifications",
-                  settings: settings, power: powerMenu, network: network })[surface] === true;
+                  settings: settings, power: powerMenu, network: network, bluetooth: bluetooth })[surface] === true;
     }
     // A surface opened from a control of another one: Escape comes back to
     // that control (from: "panel", "quicksettings"; key: its e2e name).
@@ -344,6 +346,7 @@ Singleton {
         case "power-update": restartForUpdate(); break;
         case "power": powerMenu = true; break;
         case "network": network = true; break;
+        case "bluetooth": bluetooth = true; break;
         }
     }
     function toggle(surface) {
@@ -371,6 +374,14 @@ Singleton {
         function ask(text: string): void { if (ui.shotActive) return; ui.commandText = text; ui.focusVisible = true; ui.open("commandbar", ""); }
         function settingsPage(page: string): void { if (ui.shotActive) return; ui.focusVisible = true; ui.open("settings", page); }
         function dismissPopups(): void { Notifs.popups = []; }
+        // The touchpad keys and the "Turn the touchpad on or off" shortcut:
+        // toggle, on, off (the daemon keeps it and says how to come back
+        // when no mouse is left). While Settings records a shortcut, the
+        // key is told to it instead.
+        function touchpad(op: string): void {
+            if (ui.keyRecorder) { ui.keyRecorder("touchpad"); return; }
+            Bus.call("pointer.touchpad", { op: op }, (ok, res) => { if (ok && res) Bus.pointer = { touchpad: res.touchpads > 0, touchpad_on: res.touchpad_on }; });
+        }
         // The panel takes the keyboard (Ctrl+Alt+Tab, Super+B). Pressed
         // again while the panel has it, the dock takes it (as GNOME's
         // Ctrl+Alt+Tab goes from the top bar to the dash); once more, the
@@ -436,8 +447,14 @@ Singleton {
         // For the lab: Settings, Additional drivers ("VIEW REASON BUSY
         // install=shown|hidden").
         function driversView(): string { return ui.driversView; }
+        // For the lab: the Bluetooth question shown ("KIND CODE" or "").
+        function btQuestion(): string { const q = Bt.questions.length > 0 ? Bt.questions[0] : null; return q ? q.kind + " " + (q.code || "") : ""; }
+        // For the lab: Bluetooth as the shell shows it ("on|off connected=N paired=N").
+        function btState(): string { return (Bt.on ? "on" : "off") + " connected=" + Bt.connected.length + " paired=" + Bt.paired.length; }
+        // For the lab: the touchpad tile ("present on|off" or "absent").
+        function touchpadTile(): string { return Bus.pointer.touchpad ? "present " + (Bus.pointer.touchpad_on ? "on" : "off") : "absent"; }
         function surfaces(): string {
-            return ["launcher", "commandbar", "quicksettings", "activity", "notifications", "settings", "power", "network"]
+            return ["launcher", "commandbar", "quicksettings", "activity", "notifications", "settings", "power", "network", "bluetooth"]
                 .filter(s => ui.isOpen(s)).concat(ui.windowMenu ? ["windowmenu"] : []).concat(ui.panelFocus ? ["panel"] : [])
                 .concat(ui.dockFocus ? ["dock"] : []).concat(ui.dockMenu ? ["dockmenu"] : [])
                 .concat(ui.settings ? ["page:" + ui.settingsPage] : []).join(" ");

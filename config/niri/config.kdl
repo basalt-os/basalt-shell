@@ -25,6 +25,11 @@ input {
 // Lock, compose key, key repeat. Rewritten by basalt-shell; niri reloads it.
 include "basalt-keyboard.kdl"
 
+// The person's mouse and touchpad (Settings, Mouse and touchpad; quick
+// settings' touchpad tile). Rewritten by basalt-shell; niri reloads it.
+// If the touchpad stays off, delete basalt-pointer.kdl.
+include "basalt-pointer.kdl"
+
 // The person's key shortcuts (Settings, Keyboard, Shortcuts): Print,
 // Shift+Print and Alt+Print open the shell's screenshot tool by default.
 // Rewritten by basalt-shell; niri reloads it.
@@ -141,6 +146,11 @@ binds {
     XF86AudioMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
     XF86MonBrightnessUp allow-when-locked=true { spawn "basalt-brightness" "+5%"; }
     XF86MonBrightnessDown allow-when-locked=true { spawn "basalt-brightness" "5%-"; }
+    // The touchpad keys: the shell turns the touchpad on or off (niri has
+    // no input command to fall back on: delete basalt-pointer.kdl).
+    XF86TouchpadToggle { spawn "basalt-shell-ui" "ipc" "call" "shell" "touchpad" "toggle"; }
+    XF86TouchpadOn { spawn "basalt-shell-ui" "ipc" "call" "shell" "touchpad" "on"; }
+    XF86TouchpadOff { spawn "basalt-shell-ui" "ipc" "call" "shell" "touchpad" "off"; }
 
     // The window grid (Settings, Windows): Mod and a keypad digit put the
     // focused window on a cell of a 3x3 grid of its display (7 8 9 the

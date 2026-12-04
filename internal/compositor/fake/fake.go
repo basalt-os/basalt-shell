@@ -39,6 +39,13 @@ type Adapter struct {
 	Disps    []compositor.Display
 	DispFail error
 	Startup  []compositor.DisplayStartup
+	// Pointers are the touchpads and mice (nil: a touchpad alone, or
+	// BASALT_SHELL_FAKE_POINTERS); PointerCfg the last configuration set
+	// and PointerSets how many times one was.
+	Pointers    []compositor.InputDevice
+	PointerCfg  compositor.PointerConfig
+	PointerSets int
+	subs        []chan compositor.Event
 }
 
 // New returns a desktop with two workspaces and two windows.
@@ -206,9 +213,36 @@ func (a *Adapter) ApplyStyle(_ context.Context, s compositor.Style) error {
 	return nil
 }
 func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error) {
-	ch := make(chan compositor.Event)
-	go func() { <-ctx.Done(); close(ch) }()
+	ch := make(chan compositor.Event, 8)
+	a.mu.Lock()
+	a.subs = append(a.subs, ch)
+	a.mu.Unlock()
+	go func() {
+		<-ctx.Done()
+		a.mu.Lock()
+		for i, c := range a.subs {
+			if c == ch {
+				a.subs = append(a.subs[:i], a.subs[i+1:]...)
+				break
+			}
+		}
+		a.mu.Unlock()
+		close(ch)
+	}()
 	return ch, nil
+}
+
+// emit sends an event to the subscribers (dropped when one is behind, as
+// the real adapters do).
+func (a *Adapter) emit(kind string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, c := range a.subs {
+		select {
+		case c <- compositor.Event{Kind: kind}:
+		default:
+		}
+	}
 }
 
 // SetFrame records a frame change and sets the window's decoration

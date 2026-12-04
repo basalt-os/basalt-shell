@@ -86,6 +86,10 @@ const (
 	// Keyboard settings and key shortcuts.
 	actKeyboard  audit.Kind = "keyboard"
 	actShortcuts audit.Kind = "shortcuts"
+	// Mouse and touchpad settings, and the touchpad turned on or off (the
+	// tile, the touchpad keys, the shortcut).
+	actPointer         audit.Kind = "pointer"
+	actPointerTouchpad audit.Kind = "pointer.touchpad"
 	// A theme the person saved under a name.
 	actThemeSaved audit.Kind = "theme.saved"
 	// The network (network.go): connections, Wi-Fi, airplane mode, VPN
@@ -96,6 +100,12 @@ const (
 	actNetAirplane   audit.Kind = "network.airplane"
 	actNetImport     audit.Kind = "network.import"
 	actNetSecrets    audit.Kind = "network.secrets"
+	// Bluetooth (bluetooth.go): the adapter turned on or off or made
+	// visible, a device paired, connected, disconnected, forgotten or
+	// trusted, and the pairing agent's questions (never a code).
+	actBtAdapter audit.Kind = "bluetooth.adapter"
+	actBtDevice  audit.Kind = "bluetooth.device"
+	actBtPairing audit.Kind = "bluetooth.pairing"
 	// The person's screenshot tool.
 	actScreenshot audit.Kind = "screenshot"
 	// Grants of the assistant's skills and the gate rules behind them.
@@ -133,42 +143,49 @@ type activityRule struct {
 }
 
 var activityRules = map[audit.Kind]activityRule{
-	actProposal:      {Own: true, Coarse: "a proposal and what became of it", Keep: []string{"proposal", "origin", "gate_mode", "decision"}},
-	actExecute:       {Coarse: "actions the person ran from the shell"},
-	actChoice:        {Own: true, Coarse: "a choice asked of the person", Keep: []string{"choice"}},
-	actGateRequest:   {Coarse: "a request of the person through the approval gate", Keep: []string{"decision"}},
-	actUIRoleRefused: {Own: true, Coarse: "the shell UI role refused to a connection"},
-	actNotUI:         {Own: true, Coarse: "an operation reserved to the shell UI refused", Keep: []string{"op"}},
-	actAfterInput:    {Coarse: "a shell UI action refused right after agent input", Keep: []string{"op"}},
-	actControl:       {Own: true, Coarse: "an agent control session", Keep: []string{"control"}},
-	actCapture:       {Own: true, Coarse: "a screenshot for an agent", Keep: []string{"control"}},
-	actInput:         {Own: true, Coarse: "synthetic input from an agent", Keep: []string{"control", "kind"}},
-	actAppAsk:        {Own: true, Coarse: "an application's question for the command bar", Keep: []string{"app_ask"}},
-	actCommandBar:    {Coarse: "a request typed in the command bar", Keep: []string{"backend"}},
-	actUpdateCheck:   {Coarse: "a check for updates"},
-	actUpdateRestart: {Coarse: "a restart into the offline update"},
-	actAssistant:     {Coarse: "a system assistant proposal", Keep: []string{"assistant_proposal"}},
-	actSystemChange:  {Coarse: "a system change prepared for the person's confirmation"},
-	actDisplays:      {Coarse: "display settings"},
-	actPanel:         {Coarse: "the panel's display"},
-	actDock:          {Coarse: "dock settings"},
-	actDockLaunch:    {Coarse: "an application started from the dock"},
-	actKeyboard:      {Coarse: "keyboard settings"},
-	actShortcuts:     {Coarse: "key shortcuts"},
-	actThemeSaved:    {Coarse: "a theme saved"},
-	actNetConnection: {Coarse: "a network connection changed", Keep: []string{"kind", "on", "ok"}},
-	actNetWifiJoin:   {Coarse: "a Wi-Fi network joined", Keep: []string{"new", "ok"}},
-	actNetWifiRadio:  {Coarse: "Wi-Fi turned on or off", Keep: []string{"on", "ok"}},
-	actNetAirplane:   {Coarse: "airplane mode turned on or off", Keep: []string{"on", "ok"}},
-	actNetImport:     {Coarse: "a VPN configuration imported", Keep: []string{"type", "ok"}},
-	actNetSecrets:    {Coarse: "a network password request", Hidden: true},
-	actScreenshot:    {Coarse: "a screenshot the person took"},
-	actGrant:         {Coarse: "assistant skill grants changed"},
-	actModels:        {Coarse: "a model download or removal"},
-	actVoice:         {Coarse: "push to talk"},
-	actVoicePrefs:    {Coarse: "voice and assistant settings changed"},
-	actSkill:         {Coarse: "an assistant skill acted"},
-	actStart:         {Coarse: "the shell daemon started"},
+	actProposal:        {Own: true, Coarse: "a proposal and what became of it", Keep: []string{"proposal", "origin", "gate_mode", "decision"}},
+	actExecute:         {Coarse: "actions the person ran from the shell"},
+	actChoice:          {Own: true, Coarse: "a choice asked of the person", Keep: []string{"choice"}},
+	actGateRequest:     {Coarse: "a request of the person through the approval gate", Keep: []string{"decision"}},
+	actUIRoleRefused:   {Own: true, Coarse: "the shell UI role refused to a connection"},
+	actNotUI:           {Own: true, Coarse: "an operation reserved to the shell UI refused", Keep: []string{"op"}},
+	actAfterInput:      {Coarse: "a shell UI action refused right after agent input", Keep: []string{"op"}},
+	actControl:         {Own: true, Coarse: "an agent control session", Keep: []string{"control"}},
+	actCapture:         {Own: true, Coarse: "a screenshot for an agent", Keep: []string{"control"}},
+	actInput:           {Own: true, Coarse: "synthetic input from an agent", Keep: []string{"control", "kind"}},
+	actAppAsk:          {Own: true, Coarse: "an application's question for the command bar", Keep: []string{"app_ask"}},
+	actCommandBar:      {Coarse: "a request typed in the command bar", Keep: []string{"backend"}},
+	actUpdateCheck:     {Coarse: "a check for updates"},
+	actUpdateRestart:   {Coarse: "a restart into the offline update"},
+	actAssistant:       {Coarse: "a system assistant proposal", Keep: []string{"assistant_proposal"}},
+	actSystemChange:    {Coarse: "a system change prepared for the person's confirmation"},
+	actDisplays:        {Coarse: "display settings"},
+	actPanel:           {Coarse: "the panel's display"},
+	actDock:            {Coarse: "dock settings"},
+	actDockLaunch:      {Coarse: "an application started from the dock"},
+	actKeyboard:        {Coarse: "keyboard settings"},
+	actShortcuts:       {Coarse: "key shortcuts"},
+	actPointer:         {Coarse: "mouse and touchpad settings", Keep: []string{"touchpad_on", "ok"}},
+	actPointerTouchpad: {Coarse: "the touchpad turned on or off", Keep: []string{"touchpad_on", "ok"}},
+	actThemeSaved:      {Coarse: "a theme saved"},
+	actNetConnection:   {Coarse: "a network connection changed", Keep: []string{"kind", "on", "ok"}},
+	actNetWifiJoin:     {Coarse: "a Wi-Fi network joined", Keep: []string{"new", "ok"}},
+	actNetWifiRadio:    {Coarse: "Wi-Fi turned on or off", Keep: []string{"on", "ok"}},
+	actNetAirplane:     {Coarse: "airplane mode turned on or off", Keep: []string{"on", "ok"}},
+	actNetImport:       {Coarse: "a VPN configuration imported", Keep: []string{"type", "ok"}},
+	actNetSecrets:      {Coarse: "a network password request", Hidden: true},
+	actBtAdapter:       {Coarse: "Bluetooth turned on or off, or made visible", Keep: []string{"on", "ok"}},
+	actBtDevice:        {Coarse: "a Bluetooth device paired, connected, disconnected or forgotten", Keep: []string{"op", "ok"}},
+	// Hidden, as the network's password requests: the time of an answer
+	// says when the person compared or typed a code.
+	actBtPairing:  {Coarse: "a Bluetooth pairing question", Hidden: true},
+	actScreenshot: {Coarse: "a screenshot the person took"},
+	actGrant:      {Coarse: "assistant skill grants changed"},
+	actModels:     {Coarse: "a model download or removal"},
+	actVoice:      {Coarse: "push to talk"},
+	actVoicePrefs: {Coarse: "voice and assistant settings changed"},
+	actSkill:      {Coarse: "an assistant skill acted"},
+	actStart:      {Coarse: "the shell daemon started"},
 
 	// Settings, its own program (settingsapp.go).
 	actSettingsRoleRefused: {Own: true, Coarse: "the Settings role refused to a connection"},

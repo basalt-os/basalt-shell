@@ -149,6 +149,22 @@ optional_policy(`
 
 ########################################
 #
+# Bluetooth (docs/design.md, "Bluetooth"): the daemon follows bluetoothd
+# on the system bus, makes the person's changes there (power, scanning,
+# pairing, connecting) and exports BlueZ's pairing agent
+# (org.bluez.Agent1), which bluetoothd calls. The daemon is unconfined
+# today; this states the one peer it needs and keeps working once it is
+# confined. Only the daemon: the UI, Settings and the agent domains talk
+# to the daemon, never to bluetoothd. Without the bluetooth module
+# (no bluez policy) the block is left out.
+#
+
+optional_policy(`
+	bluetooth_dbus_chat(basalt_shell_t)
+')
+
+########################################
+#
 # Invariants: no agent domain may become, trace or talk to the shell UI
 # (the only domain the daemon lets confirm), or touch the daemon beyond
 # its request socket.

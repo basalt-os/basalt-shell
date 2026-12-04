@@ -70,6 +70,10 @@ Recommends:     swayidle
 Requires:       swaylock
 # Brightness keys and the quick settings slider (basalt-brightness).
 Requires:       brightnessctl
+# Bluetooth (the panel, quick settings, Settings, the pairing agent):
+# BlueZ on the system bus. Without it the shell says the service is not
+# there and the rest works.
+Recommends:     bluez
 # The screenshot tool copies to the clipboard (Enter, its default).
 Requires:       wl-clipboard
 Recommends:     cliphist

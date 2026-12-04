@@ -501,6 +501,10 @@ func (c *Core) SetAirplane(ctx context.Context, on bool) (NetworkView, error) {
 		f.Close()
 	}
 	c.netAudit(actNetAirplane, "network.airplane", map[string]any{"on": on}, err)
+	// Bluetooth's radio is one of them: its view follows (bluetooth.go).
+	if b := c.btInit(); b.mon != nil {
+		b.mon.Refresh()
+	}
 	if err != nil {
 		return NetworkView{}, errors.New(i18n.G("Could not change airplane mode: %s", err.Error()))
 	}

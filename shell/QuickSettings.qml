@@ -37,28 +37,37 @@ PanelWindow {
     // spoken answers tile saves through the same path as the Settings
     // page (Bus.saveVoiceSettings, voice.settings.set).
     property var voiceInfo: null
-    property string voiceError: ""
+    property string tileError: ""
     readonly property bool spoken: voiceInfo !== null && voiceInfo.prefs.spoken !== "no"
     function loadVoice() {
-        Bus.call("voice.settings", {}, (ok, res) => { if (ok) { win.voiceInfo = res; win.voiceError = ""; } });
+        Bus.call("voice.settings", {}, (ok, res) => { if (ok) { win.voiceInfo = res; win.tileError = ""; } });
     }
     function setSpoken(on) {
         if (!win.voiceInfo) return;
         Bus.saveVoiceSettings(win.voiceInfo.prefs, { spoken: on ? "yes" : "no" }, (ok, res) => {
-            if (ok) { win.voiceInfo = res; win.voiceError = ""; }
-            else win.voiceError = res;
+            if (ok) { win.voiceInfo = res; win.tileError = ""; }
+            else win.tileError = res;
         });
     }
     // The Wi-Fi list under the tiles (the network tile opens and closes it).
     property bool netOpen: false
     function toggleNet() {
         win.netOpen = !win.netOpen;
+        win.btOpen = false;
         if (win.netOpen) { wifi.reset(); wifi.load(false); }
+    }
+    // The paired Bluetooth devices under the tiles (the Bluetooth tile's
+    // arrow, Menu key or right click), built only while shown.
+    property bool btOpen: false
+    function toggleBt() {
+        win.btOpen = !win.btOpen;
+        win.netOpen = false;
+        if (win.btOpen) Bt.refresh();
     }
     Connections {
         target: Ui
         function onQuickSettingsChanged() {
-            if (!Ui.quickSettings) { win.netOpen = false; return; }
+            if (!Ui.quickSettings) { win.netOpen = false; win.btOpen = false; return; }
             win.readBrightness();
             win.loadVoice();
             Qt.callLater(win.focusFirst);
@@ -172,6 +181,37 @@ PanelWindow {
                     onClicked: win.toggleNet()
                 }
                 Tile {
+                    // Bluetooth: a click turns it on or off; the arrow (or
+                    // Menu, Shift+F10, a right click) shows the paired
+                    // devices under the tiles.
+                    visible: Bt.hasAdapter || (Bt.state !== null && Bt.state.radio === true)
+                    e2e: "quick-bluetooth"
+                    icon: Bt.on ? "bluetooth" : "bluetooth-off"
+                    label: Tr.t("Bluetooth")
+                    sub: Bt.problem !== "" ? Tr.t("Unavailable") : (!Bt.on ? Tr.t("Off") : (Bt.connectedName !== "" ? Bt.connectedName : Tr.t("On")))
+                    on: Bt.on
+                    more: true
+                    moreOpen: win.btOpen
+                    accessibleDescription: sub + ". " + Tr.t("Menu key: the paired devices")
+                    onClicked: Bt.setPower(!Bt.on, (ok, res) => { win.tileError = ok ? "" : String(res); })
+                    onMoreClicked: win.toggleBt()
+                }
+                Tile {
+                    // The touchpad, on laptops: on or off. Turned off with
+                    // no mouse, the daemon says how to come back (this tile
+                    // under Super+S, the touchpad key).
+                    visible: Bus.pointer.touchpad
+                    e2e: "quick-touchpad"
+                    icon: "touchpad"
+                    label: Tr.t("Touchpad")
+                    sub: Bus.pointer.touchpad_on ? Tr.t("On") : Tr.t("Off")
+                    on: Bus.pointer.touchpad_on
+                    onClicked: Bus.call("pointer.touchpad", { op: "toggle" }, (ok, res) => {
+                        if (ok && res) Bus.pointer = { touchpad: res.touchpads > 0, touchpad_on: res.touchpad_on };
+                        else if (!ok) win.tileError = String(res);
+                    })
+                }
+                Tile {
                     // Spoken answers: off means answers are only shown and
                     // nothing is synthesized; push to talk keeps working.
                     visible: win.voiceInfo !== null
@@ -198,10 +238,16 @@ PanelWindow {
                 visible: win.netOpen
                 Layout.fillWidth: true
             }
+            Loader {
+                active: win.btOpen
+                visible: active
+                Layout.fillWidth: true
+                sourceComponent: BluetoothPanel { compact: true }
+            }
 
             Txt {
-                visible: win.voiceError !== ""
-                text: win.voiceError
+                visible: win.tileError !== ""
+                text: win.tileError
                 color: Theme.danger
                 role: "small"
                 Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
@@ -300,6 +346,13 @@ PanelWindow {
         property string sub
         property bool on
         property bool toggle: true
+        // more: a second action, the arrow at the right (and the Menu key,
+        // Shift+F10, a right click): moreClicked; moreOpen turns the arrow.
+        property bool more: false
+        property bool moreOpen: false
+        signal moreClicked()
+        contextMenu: more
+        onMenuRequested: tile.moreClicked()
         // Two equal columns that always fit the card: the same preferred
         // width for every tile (the grid shares the width evenly). A label
         // longer than the tile ("Movimento reduzido", "Pergunte ao
@@ -332,11 +385,32 @@ PanelWindow {
             id: tileText
             anchors.left: tileIcon.right
             anchors.leftMargin: Theme.s2
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.s3
+            anchors.right: tile.more ? moreBtn.left : parent.right
+            anchors.rightMargin: tile.more ? Theme.s1 : Theme.s3
             anchors.verticalCenter: parent.verticalCenter
             Txt { text: tile.label; font.weight: Font.DemiBold; color: tile.on ? Theme.accentText : Theme.text; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2 }
             Txt { text: tile.sub; role: "small"; color: tile.on ? Theme.alpha(Theme.accentText, 0.8) : Theme.textMuted; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2 }
+        }
+        // The arrow: not a Tab stop of its own (the grid has one); the
+        // keyboard reaches it with the tile's Menu key.
+        Pressable {
+            id: moreBtn
+            visible: tile.more
+            focusable: false
+            width: visible ? Theme.fontSize * 2.2 : 0
+            anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right
+            radius: Theme.radiusMd
+            color: hovered ? Theme.alpha(tile.on ? Theme.accentText : Theme.text, 0.12) : "transparent"
+            e2e: tile.e2e + "-more"
+            accessibleName: Tr.t("More")
+            onClicked: tile.moreClicked()
+            Icon {
+                anchors.centerIn: parent
+                name: "chevron"
+                rotation: tile.moreOpen ? 180 : 0
+                size: Theme.fontSize * 1.1
+                color: tile.on ? Theme.accentText : Theme.text
+            }
         }
     }
 }

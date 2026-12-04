@@ -74,6 +74,9 @@ Singleton {
     // daemon's raw "unknown op" error.
     readonly property string restartMessage: Tr.t("Basalt shell was updated. Restart the shell to finish.")
     property var dock: ({ visibility: "off", position: "bottom", icon_size: 48, display: "", items: [], pins: [], frequent: [] })
+    // The touchpad (quick settings' tile): whether there is one and
+    // whether it is on (pointer.status, the "pointer" event).
+    property var pointer: ({ touchpad: false, touchpad_on: false })
 
     signal notify(var data)           // notification.show from an agent
     signal openRequested(string surface, string page)
@@ -354,6 +357,7 @@ Singleton {
             case "dock": if (m.data) bus.dock = m.data; break;
             case "grid": bus.grid = m.data || ({ active: false }); break;
             case "panel": if (m.data) bus.panel = m.data; break;
+            case "pointer": if (m.data) bus.pointer = { touchpad: m.data.touchpads > 0, touchpad_on: m.data.touchpad_on === true }; break;
             case "update": bus.update = m.data || null; break;
             // The shell UI: whether Settings runs, its confirmations, and
             // a shortcut it records (the key bindings tell it the key).
@@ -420,6 +424,7 @@ Singleton {
             bus.gate = s.gate || ({ present: false, enforce: [] });
             bus.keyboard = s.keyboard || ({ labels: [], current: 0, live: false, names: [] });
             if (s.dock) bus.dock = s.dock;
+            if (s.pointer) bus.pointer = s.pointer;
             bus.panel = s.panel || ({ display: "", outputs: [], choices: [], fallback: false });
             bus.update = s.update || null;
             if (!App.settings) {

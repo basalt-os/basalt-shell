@@ -137,7 +137,7 @@ func (c *Core) dockStateOf(d Desktop, full bool) map[string]any {
 	}
 	pins := s.EffectivePins(c.Apps())
 	out := map[string]any{
-		"position": s.Position, "icon_size": s.IconSize, "display": s.Display, "visibility": s.Visibility,
+		"position": s.Position, "icon_size": s.IconSize, "edge_gap": s.Gap(), "display": s.Display, "visibility": s.Visibility,
 		"pins": pins, "default_pins": s.Pins == nil, "items": items,
 		"can_minimize": d.Caps.Minimize, "problems": problems,
 	}
@@ -230,7 +230,7 @@ func (c *Core) SetDock(ch dock.Change) error {
 	if err != nil {
 		return err
 	}
-	return c.dockSave(n, "dock settings", map[string]any{"position": n.Position, "icon_size": n.IconSize,
+	return c.dockSave(n, "dock settings", map[string]any{"position": n.Position, "icon_size": n.IconSize, "edge_gap": n.Gap(),
 		"display": n.Display, "visibility": n.Visibility})
 }
 

@@ -284,6 +284,9 @@ case "$which" in
     # The person's keyboard (Settings, Keyboard), included by config.kdl.
     cp -n "$share/niri/basalt-keyboard.kdl" "$conf/niri/basalt-keyboard.kdl" 2>/dev/null ||
       [ -e "$conf/niri/basalt-keyboard.kdl" ] || printf '// Your keyboard (Settings, Keyboard).\n' >"$conf/niri/basalt-keyboard.kdl"
+    # The person's mouse and touchpad (Settings, Mouse and touchpad).
+    cp -n "$share/niri/basalt-pointer.kdl" "$conf/niri/basalt-pointer.kdl" 2>/dev/null ||
+      [ -e "$conf/niri/basalt-pointer.kdl" ] || printf '// Your mouse and touchpad (Settings, Mouse and touchpad).\n' >"$conf/niri/basalt-pointer.kdl"
     # The person's key shortcuts (Settings, Keyboard, Shortcuts).
     cp -n "$share/niri/basalt-shortcuts.kdl" "$conf/niri/basalt-shortcuts.kdl" 2>/dev/null ||
       [ -e "$conf/niri/basalt-shortcuts.kdl" ] || printf '// Your key shortcuts (Settings, Keyboard).\n' >"$conf/niri/basalt-shortcuts.kdl"

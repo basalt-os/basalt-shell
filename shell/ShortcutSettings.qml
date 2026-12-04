@@ -3,7 +3,8 @@ import QtQuick.Layouts
 import "shot.js" as S
 
 // Settings, Keyboard, Shortcuts: the keys that open the screenshot tool
-// (Print, Shift+Print and Alt+Print by default). A row's keys button
+// (Print, Shift+Print and Alt+Print by default) and the one that turns the
+// touchpad on or off (none by default: the touchpad key does it). A row's keys button
 // records the next key combination; Backspace turns the shortcut off,
 // Escape keeps it. The daemon checks the keys (shortcuts.set: not a key
 // the desktop already uses, not plain typing, not twice), keeps them in
@@ -21,7 +22,8 @@ ColumnLayout {
     readonly property var titles: ({
         "screenshot.region": Tr.t("Screenshot of an area, with drawing tools"),
         "screenshot.display": Tr.t("Screenshot of the whole display"),
-        "screenshot.window": Tr.t("Screenshot of the focused window")
+        "screenshot.window": Tr.t("Screenshot of the focused window"),
+        "touchpad.toggle": Tr.t("Turn the touchpad on or off")
     })
 
     function load() {
@@ -57,8 +59,9 @@ ColumnLayout {
             sc.statusError = true;
             if (what === "grid") { sc.status = Tr.t("Those keys place windows on the window grid. Choose others."); return; }
             if (what === "dock") { sc.status = Tr.t("Those keys open the dock's icons. Choose others."); return; }
-            const taken = "screenshot." + what;
+            const taken = what === "touchpad" ? "touchpad.toggle" : "screenshot." + what;
             if (taken === id) { sc.status = Tr.t("That is already this shortcut."); sc.statusError = false; }
+            else if (what === "touchpad") sc.status = Tr.t("Those keys already turn the touchpad on or off. Choose others.");
             else sc.status = Tr.t("Those keys already open the screenshot tool (%1). Choose others.").arg(sc.titles[taken] || taken);
         };
         catcher.forceActiveFocus(Qt.OtherFocusReason);
@@ -126,7 +129,7 @@ ColumnLayout {
                 variant: "ghost"
                 e2e: "shortcut-default-" + modelData.id
                 visible: modelData.keys !== modelData.default
-                accessibleName: Tr.t("Back to %1").arg(S.comboLabel(modelData.default))
+                accessibleName: modelData.default === "" ? Tr.t("Back to no shortcut") : Tr.t("Back to %1").arg(S.comboLabel(modelData.default))
                 onClicked: sc.save(modelData.id, modelData.default)
             }
         }

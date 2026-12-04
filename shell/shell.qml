@@ -33,6 +33,10 @@ ShellRoot {
     PolkitDialog {}
     NetworkPopover {}
     SecretDialog {}
+    // Bluetooth's popover and pairing questions are built only while they
+    // show: the always-on shell holds neither (docs/performance.md).
+    LazyLoader { active: Ui.bluetooth; BluetoothPopover {} }
+    LazyLoader { active: Bt.questions.length > 0; BluetoothPrompt {} }
     WindowMenu {}
     GridOverlay {}
     DockMenu {}
@@ -58,6 +62,6 @@ ShellRoot {
     // (basalt-shell-ui restart, the update notice).
     Component.onCompleted: {
         Quickshell.watchFiles = Quickshell.env("BASALT_SHELL_WATCH") === "1";
-        Bus.connected; Notifs.unread; Ui.launcher;
+        Bus.connected; Notifs.unread; Ui.launcher; Bt.on;
     }
 }

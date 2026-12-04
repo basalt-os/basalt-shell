@@ -909,10 +909,16 @@ func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error
 			case evInput:
 				// A keyboard's layouts or its active layout changed, or a
 				// keyboard came or went (the panel's indicator follows).
-				if !keyboardEvent(body) {
+				switch {
+				case keyboardEvent(body):
+					kind = "keyboard"
+				case pointerEvent(body):
+					// A touchpad or a mouse came or went: the daemon
+					// checks the touchpad's way back (pointer.go).
+					kind = "pointer"
+				default:
 					continue
 				}
-				kind = "keyboard"
 			default:
 				continue
 			}

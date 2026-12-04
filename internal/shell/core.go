@@ -190,6 +190,8 @@ type Core struct {
 	prefs prefsState
 	// kbd is the person's keyboard (keyboard.go).
 	kbd kbdState
+	// ptr is the mouse and touchpad (pointer.go).
+	ptr ptrState
 	// disp is Settings, Displays (displays.go). DisplaysKeep replaces
 	// DisplaysKeepTimeout and DisplayPhysicalSize the EDID (tests).
 	disp                dispState
@@ -207,6 +209,8 @@ type Core struct {
 	// net is the network: NetworkManager's state and the secret
 	// requests waiting for the person (network.go).
 	net netState
+	// bt is Bluetooth (bluetooth.go).
+	bt btState
 	// placed remembers windows the shell maximized or snapped: their
 	// geometry before (to restore) and the placement given.
 	placed map[string]placement
@@ -430,6 +434,11 @@ func (c *Core) Watch(ctx context.Context) {
 				if ev.Kind == "keyboard" {
 					// The panel's layout indicator (not the window list).
 					go c.keyboardChanged(ctx)
+					continue
+				}
+				if ev.Kind == "pointer" {
+					// A touchpad or a mouse came or went (pointer.go).
+					c.pointerChanged(ctx)
 					continue
 				}
 				if ev.Kind == "outputs" || ev.Kind == "workspaces" {

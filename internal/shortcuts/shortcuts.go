@@ -43,7 +43,14 @@ var Actions = []Action{
 		Command: []string{"basalt-shell-ui", "ipc", "call", "screenshot", "take", "display"}},
 	{ID: "screenshot.window", Title: "Screenshot of the focused window", Default: "Alt+Print",
 		Command: []string{"basalt-shell-ui", "ipc", "call", "screenshot", "take", "window"}},
+	// No default key: laptops have the touchpad key (XF86TouchpadToggle),
+	// bound in the shipped configs.
+	{ID: TouchpadToggle, Title: "Turn the touchpad on or off", Default: "",
+		Command: []string{"basalt-shell-ui", "ipc", "call", "shell", "touchpad", "toggle"}},
 }
+
+// TouchpadToggle is the id of the touchpad's shortcut.
+const TouchpadToggle = "touchpad.toggle"
 
 // ActionByID finds an action.
 func ActionByID(id string) (Action, bool) {

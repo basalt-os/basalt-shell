@@ -35,6 +35,10 @@
  "%1 Mb/s": [
   "%1 Mb/s"
  ],
+ "%1 device": [
+  "%1 dispositivo",
+  "%1 dispositivos"
+ ],
  "%1 h left": [
   "falta %1 h",
   "faltam %1 h"
@@ -115,6 +119,12 @@
  ],
  "%1 uses a company login (802.1X) or WEP: join it in the network settings.": [
   "%1 usa login de empresa (802.1X) ou WEP: conecte nas configurações de rede."
+ ],
+ "%1 wants to pair with this computer. Allow it only if you are pairing it yourself now.": [
+  "%1 quer parear com este computador. Permita só se você mesmo estiver pareando agora."
+ ],
+ "%1 wants to use %2 on this computer.": [
+  "%1 quer usar %2 neste computador."
  ],
  "%1 was added outside these settings (%2); it is shown, not changed here.": [
   "%1 foi adicionada fora destes ajustes (%2); ela aparece aqui, mas não é alterada aqui."
@@ -266,8 +276,14 @@
  "1 to 8": [
   "1 a 8"
  ],
+ "A Bluetooth device": [
+  "Um dispositivo Bluetooth"
+ ],
  "A COPR project": [
   "Um projeto do COPR"
+ ],
+ "A PIN is 1 to 16 letters or digits, without spaces.": [
+  "Um PIN tem de 1 a 16 letras ou dígitos, sem espaços."
  ],
  "A Wi-Fi password has 8 to 63 characters (or 64 hexadecimal digits), on one line.": [
   "Uma senha de Wi-Fi tem de 8 a 63 caracteres (ou 64 dígitos hexadecimais), em uma linha."
@@ -277,6 +293,9 @@
  ],
  "A connection it depends on failed.": [
   "Uma conexão da qual ela depende falhou."
+ ],
+ "A device asks to pair": [
+  "Um dispositivo pede para parear"
  ],
  "A kernel update waits for its NVIDIA module": [
   "Uma atualização do kernel aguarda o seu módulo NVIDIA"
@@ -323,8 +342,14 @@
  "A snapshot of the system is taken first. The driver is downloaded and installed, which takes a few minutes; then restart the computer to finish.": [
   "Primeiro é feito um snapshot do sistema. O driver é baixado e instalado, o que leva alguns minutos; depois reinicie o computador para terminar."
  ],
+ "A switch on the computer turns Bluetooth off. Turn it on there first.": [
+  "Uma chave do computador desliga o Bluetooth. Ligue por ela primeiro."
+ ],
  "About": [
   "Sobre"
+ ],
+ "Acceleration": [
+  "Aceleração"
  ],
  "Accent": [
   "Destaque"
@@ -346,6 +371,9 @@
  ],
  "Activity": [
   "Atividade"
+ ],
+ "Adaptive: faster moves go further": [
+  "Adaptativa: movimentos rápidos vão mais longe"
  ],
  "Add": [
   "Adicionar"
@@ -416,6 +444,9 @@
  "Allow": [
   "Permitir"
  ],
+ "Allow a Bluetooth service?": [
+  "Permitir um serviço Bluetooth?"
+ ],
  "Allow a remote model: off": [
   "Permitir um modelo remoto: desligado"
  ],
@@ -434,6 +465,9 @@
  "Allow the assistant to read pages of %s for %s, in a separate browser profile? It never submits forms.": [
   "Permitir que o assistente leia páginas de %s por %s, num perfil de navegador separado? Ele nunca envia formulários."
  ],
+ "Along the edge": [
+  "Pela borda"
+ ],
  "Alt+Shift": [
   "Alt+Shift"
  ],
@@ -442,6 +476,9 @@
  ],
  "Always visible": [
   "Sempre visível"
+ ],
+ "An administrator can start it: systemctl enable --now bluetooth.": [
+  "Um administrador pode iniciá-lo: systemctl enable --now bluetooth."
  ],
  "An administrator must approve model downloads on this computer.": [
   "Um administrador precisa aprovar downloads de modelos neste computador."
@@ -569,6 +606,9 @@
  "Ask a window to close (the app may ask to save first).": [
   "Pede que uma janela feche (o aplicativo pode pedir para salvar antes)."
  ],
+ "Ask before it connects": [
+  "Perguntar antes de conectar"
+ ],
  "Ask the system": [
   "Pergunte ao sistema"
  ],
@@ -611,6 +651,9 @@
  "Attached": [
   "Na borda"
  ],
+ "Audio": [
+  "Áudio"
+ ],
  "Audio stays on this computer and is not kept.": [
   "O áudio fica neste computador e não é guardado."
  ],
@@ -640,6 +683,9 @@
  ],
  "Back to %1": [
   "Voltar para %1"
+ ],
+ "Back to no shortcut": [
+  "Voltar a nenhum atalho"
  ],
  "Background": [
   "Fundo"
@@ -689,6 +735,27 @@
  "Blue": [
   "Azul"
  ],
+ "Bluetooth": [
+  "Bluetooth"
+ ],
+ "Bluetooth could not do that: %s": [
+  "O Bluetooth não conseguiu fazer isso: %s"
+ ],
+ "Bluetooth is blocked by airplane mode or a switch.": [
+  "O Bluetooth está bloqueado pelo modo avião ou por uma chave."
+ ],
+ "Bluetooth is off.": [
+  "O Bluetooth está desligado."
+ ],
+ "Bluetooth on": [
+  "Bluetooth ligado"
+ ],
+ "Bluetooth settings": [
+  "Configurações de Bluetooth"
+ ],
+ "Bluetooth, %1": [
+  "Bluetooth, %1"
+ ],
  "Blur": [
   "Desfocar"
  ],
@@ -712,6 +779,9 @@
  ],
  "Bottom": [
   "Embaixo"
+ ],
+ "Bottom right corner": [
+  "Canto inferior direito"
  ],
  "Brightness": [
   "Brilho"
@@ -766,6 +836,9 @@
  ],
  "Check for updates": [
   "Procurar atualizações"
+ ],
+ "Check that %1 shows this number, then pair. If the numbers differ, do not pair.": [
+  "Confira se %1 mostra este número e então pareie. Se os números forem diferentes, não pareie."
  ],
  "Check the internet connection, then check again.": [
   "Verifique a conexão com a internet e depois verifique de novo."
@@ -841,6 +914,9 @@
  "Close a window": [
   "Fechar uma janela"
  ],
+ "Close by": [
+  "Perto"
+ ],
  "Close the password dialog first: the screenshot tool does not open over it.": [
   "Feche primeiro a janela de senha: a captura de tela não abre por cima dela."
  ],
@@ -880,6 +956,9 @@
  "Compositor: none. New windows float by default; tiling is one click away.": [
   "Compositor: nenhum. Janelas novas flutuam por padrão; o lado a lado está a um clique."
  ],
+ "Computer": [
+  "Computador"
+ ],
  "Confirm": [
   "Confirmar"
  ],
@@ -918,6 +997,9 @@
  ],
  "Connected, %1": [
   "Conectado, %1"
+ ],
+ "Connected, battery %1%": [
+  "Conectado, bateria %1%"
  ],
  "Connecting": [
   "Conectando"
@@ -985,6 +1067,9 @@
  "Could not turn Wi-Fi on: %s": [
   "Não foi possível ligar o Wi-Fi: %s"
  ],
+ "Could not unblock Bluetooth: %s": [
+  "Não foi possível desbloquear o Bluetooth: %s"
+ ],
  "Ctrl": [
   "Ctrl"
  ],
@@ -1039,6 +1124,12 @@
  "Details: %1": [
   "Detalhes: %1"
  ],
+ "Device": [
+  "Dispositivo"
+ ],
+ "Devices": [
+  "Dispositivos"
+ ],
  "Dictating into %1. Press Super+V again to stop (%2 s)": [
   "Ditando em %1. Aperte Super+V de novo para parar (%2 s)"
  ],
@@ -1050,6 +1141,9 @@
  ],
  "Dim inactive windows": [
   "Escurecer janelas inativas"
+ ],
+ "Disable while typing": [
+  "Desativar enquanto digita"
  ],
  "Discard": [
   "Descartar"
@@ -1077,6 +1171,9 @@
  ],
  "Displays": [
   "Telas"
+ ],
+ "Distance from the screen edge": [
+  "Distância da borda da tela"
  ],
  "Do step 1 first: without the key, Secure Boot would refuse the driver.": [
   "Faça o passo 1 antes: sem a chave, o Secure Boot recusaria o driver."
@@ -1232,8 +1329,14 @@
  "Failed: %1": [
   "Falhou: %1"
  ],
+ "Far": [
+  "Longe"
+ ],
  "Fast (ms)": [
   "Rápido (ms)"
+ ],
+ "Faster": [
+  "Mais rápido"
  ],
  "February": [
   "fevereiro"
@@ -1249,6 +1352,9 @@
  ],
  "Fix security problems. Install these soon.": [
   "Corrigem problemas de segurança. Instale logo."
+ ],
+ "Flat: the same for every move": [
+  "Plana: igual para todo movimento"
  ],
  "Float": [
   "Flutuante"
@@ -1295,14 +1401,23 @@
  "For testers with supported hardware.": [
   "Para quem testa e tem hardware compatível."
  ],
+ "For two minutes, so a phone or another computer can find this one.": [
+  "Por dois minutos, para que um celular ou outro computador encontre este."
+ ],
  "Forget": [
   "Esquecer"
  ],
  "Forget %1 for everyone on this computer? Its settings and saved password are removed.": [
   "Esquecer %1 para todas as pessoas deste computador? As configurações e a senha guardada são apagadas."
  ],
+ "Forget %1? It has to be paired again to connect.": [
+  "Esquecer %1? Será preciso parear de novo para conectar."
+ ],
  "Forget %1? Its settings and saved password are removed.": [
   "Esquecer %1? As configurações e a senha guardada são apagadas."
+ ],
+ "Forget this device": [
+  "Esquecer este dispositivo"
  ],
  "Frequently used": [
   "Mais usados"
@@ -1330,6 +1445,9 @@
  ],
  "GPU: %1, CPUs: %2, memory: %3 MiB": [
   "GPU: %1, CPUs: %2, memória: %3 MiB"
+ ],
+ "Game controller": [
+  "Controle de jogo"
  ],
  "Gaps": [
   "Espaços entre janelas"
@@ -1527,6 +1645,9 @@
  "Imported.": [
   "Importada."
  ],
+ "In range": [
+  "Ao alcance"
+ ],
  "In use": [
   "Em uso"
  ],
@@ -1718,8 +1839,17 @@
  "Left": [
   "Esquerda"
  ],
+ "Left handed": [
+  "Para canhotos"
+ ],
+ "Left on: no mouse was connected when the session started.": [
+  "Mantido ligado: nenhum mouse estava conectado quando a sessão começou."
+ ],
  "Let an agent control the desktop": [
   "Deixar um agente controlar a área de trabalho"
+ ],
+ "Let it connect without asking": [
+  "Deixar conectar sem perguntar"
  ],
  "Let the assistant read and search the files in %s (and below; hidden files, keys and browser data stay closed) for %s": [
   "Deixar o assistente ler e pesquisar os arquivos em %s (e subpastas; arquivos ocultos, chaves e dados do navegador continuam fechados) por %s"
@@ -1802,6 +1932,9 @@
  "Looking at the hardware.": [
   "Olhando o hardware."
  ],
+ "Looking for devices in pairing mode.": [
+  "Procurando dispositivos em modo de pareamento."
+ ],
  "Looking for what is installed.": [
   "Vendo o que está instalado."
  ],
@@ -1844,6 +1977,9 @@
  "Menu key": [
   "Tecla Menu"
  ],
+ "Menu key: the paired devices": [
+  "Tecla Menu: os dispositivos pareados"
+ ],
  "Mic on": [
   "Microfone ligado"
  ],
@@ -1881,6 +2017,12 @@
  "Monospace font": [
   "Fonte monoespaçada"
  ],
+ "More": [
+  "Mais"
+ ],
+ "More for %1": [
+  "Mais opções de %1"
+ ],
  "More resolutions": [
   "Mais resoluções"
  ],
@@ -1898,6 +2040,15 @@
  ],
  "Motion: reduced": [
   "Movimento: reduzido"
+ ],
+ "Mouse": [
+  "Mouse"
+ ],
+ "Mouse and touchpad": [
+  "Mouse e touchpad"
+ ],
+ "Mouse speed": [
+  "Velocidade do mouse"
  ],
  "Move %1": [
   "Mover %1"
@@ -1958,6 +2109,9 @@
  "Muted text": [
   "Texto discreto"
  ],
+ "My devices": [
+  "Meus dispositivos"
+ ],
  "NVIDIA Driver License Agreement": [
   "NVIDIA Driver License Agreement"
  ],
@@ -1966,6 +2120,12 @@
  ],
  "Names and words the speech recognizer should know, separated by commas: people, products, places. Basalt's own names and your apps' names are already in. Keep the list short: a long one makes recognition worse.": [
   "Nomes e palavras que o reconhecimento de fala deve conhecer, separados por vírgulas: pessoas, produtos, lugares. Os nomes do próprio Basalt e dos seus apps já estão incluídos. Mantenha a lista curta: uma lista longa piora o reconhecimento."
+ ],
+ "Natural scrolling": [
+  "Rolagem natural"
+ ],
+ "Nearby devices": [
+  "Dispositivos próximos"
  ],
  "Needs Flatpak": [
   "Precisa do Flatpak"
@@ -2027,6 +2187,9 @@
  "No application matches \"%1\".": [
   "Nenhum aplicativo corresponde a \"%1\"."
  ],
+ "No devices found. Put the device in pairing mode and search again.": [
+  "Nenhum dispositivo encontrado. Coloque o dispositivo em modo de pareamento e procure de novo."
+ ],
  "No display change is waiting to be kept.": [
   "Nenhuma alteração de tela está esperando para ser mantida."
  ],
@@ -2063,11 +2226,26 @@
  "No more updates come from it. What is already installed stays.": [
   "Nenhuma atualização vem mais dele. O que já está instalado fica."
  ],
+ "No mouse is connected. Its settings show here when one is.": [
+  "Nenhum mouse conectado. As opções dele aparecem aqui quando houver um."
+ ],
+ "No mouse is connected. Turn the touchpad on with %s, the touchpad key, or in quick settings: Super+S, then the Touchpad tile.": [
+  "Nenhum mouse conectado. Ligue o touchpad com %s, com a tecla do touchpad ou nas configurações rápidas: Super+S e depois o bloco Touchpad."
+ ],
+ "No mouse is connected. Turn the touchpad on with the touchpad key, or in quick settings: Super+S, then the Touchpad tile.": [
+  "Nenhum mouse conectado. Ligue o touchpad com a tecla do touchpad ou nas configurações rápidas: Super+S e depois o bloco Touchpad."
+ ],
  "No network settings application is installed (nm-connection-editor, or NetworkManager-tui with foot).": [
   "Nenhum aplicativo de configurações de rede está instalado (nm-connection-editor, ou NetworkManager-tui com foot)."
  ],
  "No notifications": [
   "Nenhuma notificação"
+ ],
+ "No paired devices yet. Put a device in pairing mode, then choose it below.": [
+  "Nenhum dispositivo pareado ainda. Coloque um dispositivo em modo de pareamento e escolha-o abaixo."
+ ],
+ "No paired devices. Pair one in Settings, Bluetooth.": [
+  "Nenhum dispositivo pareado. Pareie um em Configurações, Bluetooth."
  ],
  "No password was given.": [
   "Nenhuma senha foi informada."
@@ -2092,6 +2270,9 @@
  ],
  "None": [
   "Nenhuma"
+ ],
+ "None (flush)": [
+  "Nenhuma (encostado)"
  ],
  "Normal (ms)": [
   "Normal (ms)"
@@ -2137,6 +2318,9 @@
  ],
  "Not now": [
   "Agora não"
+ ],
+ "Not paired": [
+  "Não pareado"
  ],
  "Not sent. The draft was discarded.": [
   "Não enviado. O rascunho foi descartado."
@@ -2209,6 +2393,12 @@
  "Off": [
   "Desligado"
  ],
+ "Off (airplane mode)": [
+  "Desligado (modo avião)"
+ ],
+ "Off: airplane mode. Turning Bluetooth on leaves airplane mode for Bluetooth only.": [
+  "Desligado: modo avião. Ligar o Bluetooth sai do modo avião só para o Bluetooth."
+ ],
  "Offline": [
   "Sem conexão"
  ],
@@ -2217,6 +2407,9 @@
  ],
  "On niri, Super+V always works as press to start and stop: niri has no key-release bindings. The panel's microphone button follows this setting.": [
   "No niri, Super+V sempre funciona como apertar para começar e parar: o niri não tem atalhos ao soltar a tecla. O botão do microfone no painel segue esta configuração."
+ ],
+ "On, nothing connected": [
+  "Ligado, nada conectado"
  ],
  "One above the other": [
   "Uma acima da outra"
@@ -2229,6 +2422,9 @@
  ],
  "Only https addresses are accepted: software and keys must not travel unprotected.": [
   "Só endereços https são aceitos: software e chaves não podem trafegar sem proteção."
+ ],
+ "Only needed when the other device starts the pairing.": [
+  "Só é preciso quando o outro dispositivo inicia o pareamento."
  ],
  "Open": [
   "Abrir"
@@ -2284,6 +2480,9 @@
  "Opens quick settings": [
   "Abre os ajustes rápidos"
  ],
+ "Opens the Bluetooth menu": [
+  "Abre o menu do Bluetooth"
+ ],
  "Opens the network menu": [
   "Abre o menu de rede"
  ],
@@ -2305,8 +2504,14 @@
  "Other connections": [
   "Outras conexões"
  ],
+ "Other devices see this computer as %1 while it is visible.": [
+  "Outros dispositivos veem este computador como %1 enquanto ele está visível."
+ ],
  "Other software sources": [
   "Outras fontes de software"
+ ],
+ "PIN": [
+  "PIN"
  ],
  "Package signatures are not checked.": [
   "As assinaturas dos pacotes não são conferidas."
@@ -2316,6 +2521,27 @@
  ],
  "Packages built by people on Fedora's COPR service. Basalt OS does not review them.": [
   "Pacotes feitos por pessoas no serviço COPR do Fedora. O Basalt OS não os revisa."
+ ],
+ "Pair": [
+  "Parear"
+ ],
+ "Pair with %1": [
+  "Parear com %1"
+ ],
+ "Paired devices": [
+  "Dispositivos pareados"
+ ],
+ "Pairing": [
+  "Pareando"
+ ],
+ "Pairing took too long. Try again and answer on both devices.": [
+  "O pareamento demorou demais. Tente de novo e responda nos dois dispositivos."
+ ],
+ "Pairing was cancelled.": [
+  "O pareamento foi cancelado."
+ ],
+ "Pairing was refused. Check the code on both devices and try again.": [
+  "O pareamento foi recusado. Confira o código nos dois dispositivos e tente de novo."
  ],
  "Panel": [
   "Painel"
@@ -2337,6 +2563,9 @@
  ],
  "Panel style": [
   "Estilo do painel"
+ ],
+ "Passkey": [
+  "Código"
  ],
  "Password": [
   "Senha"
@@ -2361,6 +2590,9 @@
  ],
  "Permissions": [
   "Permissões"
+ ],
+ "Phone": [
+  "Celular"
  ],
  "Pick a theme, then make it yours. Everything below also changes your apps (GTK, libadwaita, Qt) and window borders.": [
   "Escolha um tema e deixe do seu jeito. Tudo aqui embaixo também muda os seus apps (GTK, libadwaita, Qt) e as bordas das janelas."
@@ -2398,6 +2630,9 @@
  "Please say which one: %s": [
   "Diga qual: %s"
  ],
+ "Pointer": [
+  "Apontador"
+ ],
  "Portrait, turned left": [
   "Retrato, girada para a esquerda"
  ],
@@ -2433,6 +2668,12 @@
  ],
  "Press the new keys": [
   "Pressione as novas teclas"
+ ],
+ "Press to connect": [
+  "Pressione para conectar"
+ ],
+ "Press to disconnect": [
+  "Pressione para desconectar"
  ],
  "Press to start and stop": [
   "Apertar para começar e parar"
@@ -2537,6 +2778,10 @@
  ],
  "Refused": [
   "Recusado"
+ ],
+ "Refused in %1 second without an answer.": [
+  "Recusado em %1 segundo sem resposta.",
+  "Recusado em %1 segundos sem resposta."
  ],
  "Refused: %1": [
   "Recusado: %1"
@@ -2736,6 +2981,9 @@
  "Saved in %1.": [
   "Salvo em %1."
  ],
+ "Saved, but the compositor did not take every setting: %s": [
+  "Salvo, mas o compositor não aceitou todas as opções: %s"
+ ],
  "Saved, but the compositor did not take them: %s": [
   "Salvo, mas o compositor não aceitou: %s"
  ],
@@ -2793,6 +3041,9 @@
  "Scrim behind sheets": [
   "Véu atrás das folhas"
  ],
+ "Scrolling": [
+  "Rolagem"
+ ],
  "Search again": [
   "Procurar de novo"
  ],
@@ -2805,11 +3056,17 @@
  "Search layouts, like Portuguese or ABNT2": [
   "Procure layouts, como Português ou ABNT2"
  ],
+ "Searching": [
+  "Procurando"
+ ],
  "Searching failed: %s": [
   "A pesquisa falhou: %s"
  ],
  "Searching for networks": [
   "Procurando redes"
+ ],
+ "Secondary click": [
+  "Clique secundário"
  ],
  "Secure Boot is on, so the computer only loads drivers signed by keys it trusts. Basalt OS signs the NVIDIA driver with its own key, and the computer needs to learn that key once. You confirm it at the next start, on a blue screen, with a number this page gives you.": [
   "O Secure Boot está ligado, então o computador só carrega drivers assinados por chaves em que confia. O Basalt OS assina o driver NVIDIA com a própria chave, e o computador precisa conhecer essa chave uma vez. Você confirma na próxima inicialização, numa tela azul, com um número que esta página fornece."
@@ -2972,6 +3229,9 @@
  ],
  "Slow (ms)": [
   "Lento (ms)"
+ ],
+ "Slower": [
+  "Mais lento"
  ],
  "Small radius": [
   "Raio pequeno"
@@ -3174,6 +3434,9 @@
  "Taking a snapshot of the system": [
   "Fazendo um snapshot do sistema"
  ],
+ "Tap to click": [
+  "Tocar para clicar"
+ ],
  "Teal": [
   "Verde-azulado"
  ],
@@ -3201,6 +3464,12 @@
  "That connection or device is not there any more.": [
   "Essa conexão ou esse dispositivo não existe mais."
  ],
+ "That device does not support this.": [
+  "Esse dispositivo não suporta isso."
+ ],
+ "That device is not there any more.": [
+  "Esse dispositivo não está mais lá."
+ ],
  "That display is not connected.": [
   "Essa tela não está conectada."
  ],
@@ -3209,6 +3478,9 @@
  ],
  "That file is too large for a VPN configuration.": [
   "Esse arquivo é grande demais para uma configuração de VPN."
+ ],
+ "That is already going on.": [
+  "Isso já está em andamento."
  ],
  "That is already this shortcut.": [
   "Esse já é este atalho."
@@ -3231,6 +3503,9 @@
  "That password did not work. Try again.": [
   "Essa senha não funcionou. Tente de novo."
  ],
+ "That question is over.": [
+  "Essa pergunta já terminou."
+ ],
  "That request is over.": [
   "Esse pedido já terminou."
  ],
@@ -3245,6 +3520,12 @@
  ],
  "The %1 channel, where the driver comes from, is not published yet.": [
   "O canal %1, de onde vem o driver, ainda não foi publicado."
+ ],
+ "The Bluetooth adapter is off or blocked.": [
+  "O adaptador Bluetooth está desligado ou bloqueado."
+ ],
+ "The Bluetooth service is not running.": [
+  "O serviço de Bluetooth não está rodando."
  ],
  "The NVIDIA driver %1 is in use": [
   "O driver NVIDIA %1 está em uso"
@@ -3324,6 +3605,9 @@
  "The chosen display is not connected: the panel shows on every display until it is back.": [
   "A tela escolhida não está conectada: o painel aparece em todas as telas até ela voltar."
  ],
+ "The compositor did not take every setting: %1": [
+  "O compositor não aceitou todas as opções: %1"
+ ],
  "The compositor did not take them: %1": [
   "O compositor não aceitou: %1"
  ],
@@ -3348,11 +3632,20 @@
  "The connection's settings could not be applied.": [
   "Não foi possível aplicar as configurações da conexão."
  ],
+ "The content follows your fingers.": [
+  "O conteúdo acompanha os dedos."
+ ],
  "The desktop draws this window's title bar, and it has no buttons: right-click the title bar for this menu, middle-click it to close.": [
   "A barra de título desta janela é desenhada pela área de trabalho e não tem botões: clique com o botão direito nela para abrir este menu, ou com o botão do meio para fechar."
  ],
  "The desktop, the assistant and the other parts made for Basalt OS.": [
   "A área de trabalho, o assistente e as outras partes feitas para o Basalt OS."
+ ],
+ "The device did not answer in time. Is it on and close by?": [
+  "O dispositivo não respondeu a tempo. Ele está ligado e perto?"
+ ],
+ "The device did not answer. It may be off or out of range.": [
+  "O dispositivo não respondeu. Ele pode estar desligado ou fora de alcance."
  ],
  "The display settings could not be saved: %s": [
   "Não foi possível salvar as configurações de tela: %s"
@@ -3476,6 +3769,9 @@
  ],
  "The mail password file is missing or not private (0600).": [
   "O arquivo de senha do e-mail não existe ou não é privado (0600)."
+ ],
+ "The main button is the right one.": [
+  "O botão principal é o direito."
  ],
  "The message asks for replies to go to %s. This reply goes to the sender, %s.": [
   "A mensagem pede que as respostas vão para %s. Esta resposta vai para o remetente, %s."
@@ -3612,6 +3908,9 @@
  "The system assistant proposes a change (%1).": [
   "O assistente do sistema propõe uma mudança (%1)."
  ],
+ "The system did not allow that.": [
+  "O sistema não permitiu isso."
+ ],
  "The system goes back to the snapshot taken just before the driver was installed, at the next start. Your files in your home folder stay as they are.": [
   "O sistema volta ao snapshot feito logo antes da instalação do driver, na próxima inicialização. Seus arquivos na sua pasta pessoal ficam como estão."
  ],
@@ -3623,6 +3922,12 @@
  ],
  "The text field lost focus, so nothing was typed. Click in the field and dictate again.": [
   "O campo de texto perdeu o foco, então nada foi digitado. Clique no campo e dite de novo."
+ ],
+ "The touchpad is off": [
+  "O touchpad está desligado"
+ ],
+ "The touchpad is on": [
+  "O touchpad está ligado"
  ],
  "The updates are downloaded and ready. They install when the computer restarts.": [
   "As atualizações foram baixadas e estão prontas. Elas são instaladas quando o computador reiniciar."
@@ -3682,6 +3987,9 @@
  "These settings are yours only. They do not change the language of the desktop: you can speak to the assistant and get answers in another language.": [
   "Estas configurações são só suas. Elas não mudam o idioma da área de trabalho: você pode falar com o assistente e receber respostas em outro idioma."
  ],
+ "These settings cannot be used: %s": [
+  "Essas opções não podem ser usadas: %s"
+ ],
  "These shortcuts cannot be used: %s": [
   "Estes atalhos não podem ser usados: %s"
  ],
@@ -3721,14 +4029,26 @@
  "This changes the whole computer, so it needs an administrator's password. Nothing changes in the sessions running now.": [
   "Isso muda o computador inteiro, então pede a senha de um administrador. Nada muda nas sessões abertas agora."
  ],
+ "This closes by itself when pairing ends.": [
+  "Isto fecha sozinho quando o pareamento termina."
+ ],
  "This compositor (%1) cannot change displays from Settings.": [
   "Este compositor (%1) não permite mudar as telas pelas Configurações."
  ],
  "This compositor (%s) cannot change displays from Settings.": [
   "Este compositor (%s) não permite mudar as telas pelas Configurações."
  ],
+ "This compositor does not offer mouse and touchpad settings.": [
+  "Este compositor não oferece configurações de mouse e touchpad."
+ ],
+ "This computer has no Bluetooth adapter.": [
+  "Este computador não tem adaptador Bluetooth."
+ ],
  "This computer has no Wi-Fi adapter that works.": [
   "Este computador não tem um adaptador Wi-Fi funcionando."
+ ],
+ "This computer has nothing to connect to on that device (no audio or input service for it).": [
+  "Este computador não tem a que se conectar nesse dispositivo (nenhum serviço de áudio ou de entrada para ele)."
  ],
  "This computer's system assistant is older than this page, so the driver cannot be installed from here yet.": [
   "O assistente do sistema deste computador é mais antigo que esta página, então o driver ainda não pode ser instalado por aqui."
@@ -3768,6 +4088,9 @@
  ],
  "Those keys already open the screenshot tool (%1). Choose others.": [
   "Essas teclas já abrem a captura de tela (%1). Escolha outras."
+ ],
+ "Those keys already turn the touchpad on or off. Choose others.": [
+  "Essas teclas já ligam ou desligam o touchpad. Escolha outras."
  ],
  "Those keys open the dock's icons. Choose others.": [
   "Essas teclas abrem os ícones do dock. Escolha outras."
@@ -3826,6 +4149,12 @@
  "Top": [
   "Em cima"
  ],
+ "Touchpad": [
+  "Touchpad"
+ ],
+ "Touchpad speed": [
+  "Velocidade do touchpad"
+ ],
  "Trust and add": [
   "Confiar e adicionar"
  ],
@@ -3862,8 +4191,17 @@
  "Turn the person's spoken answers on or off (answers are always shown). Only from the person's own request.": [
   "Liga ou desliga as respostas faladas da pessoa (as respostas sempre aparecem na tela). Só a pedido da própria pessoa."
  ],
+ "Turn the touchpad off while a mouse is connected": [
+  "Desligar o touchpad enquanto um mouse estiver conectado"
+ ],
+ "Turn the touchpad on or off": [
+  "Ligar ou desligar o touchpad"
+ ],
  "Turned off by the computer's switch": [
   "Desligado pela chave do computador"
+ ],
+ "Turned off by the computer's switch.": [
+  "Desligado pela chave do computador."
  ],
  "Turned off.": [
   "Desligado."
@@ -3889,6 +4227,9 @@
  "Turns your speech into text, on this computer. Larger models understand better and take longer. English-only models do not understand other languages.": [
   "Transforma sua fala em texto, neste computador. Modelos maiores entendem melhor e demoram mais. Modelos só de inglês não entendem outros idiomas."
  ],
+ "Two fingers": [
+  "Dois dedos"
+ ],
  "Type a request (at most 500 characters).": [
   "Digite um pedido (no máximo 500 caracteres)."
  ],
@@ -3904,6 +4245,9 @@
  "Type scale ratio": [
   "Proporção da escala de texto"
  ],
+ "Type the PIN of %1. Older devices often use 0000 or 1234; the manual says which.": [
+  "Digite o PIN de %1. Dispositivos antigos costumam usar 0000 ou 1234; o manual diz qual."
+ ],
  "Type the dictated text (%d character) into %s": [
   "Digitar o texto ditado (%d caractere) em %s",
   "Digitar o texto ditado (%d caracteres) em %s"
@@ -3914,8 +4258,20 @@
  "Type the number you wrote down, without the space. Nothing shows while you type. Press Enter.": [
   "Digite o número que você anotou, sem o espaço. Nada aparece enquanto você digita. Aperte Enter."
  ],
+ "Type the six digits %1 shows.": [
+  "Digite os seis dígitos que %1 mostra."
+ ],
+ "Type the six digits the other device shows.": [
+  "Digite os seis dígitos que o outro dispositivo mostra."
+ ],
+ "Type this PIN on %1.": [
+  "Digite este PIN em %1."
+ ],
  "Type this into %1?": [
   "Digitar isto em %1?"
+ ],
+ "Type this number on %1, then press Enter there.": [
+  "Digite este número em %1 e pressione Enter nele."
  ],
  "Type what the person dictated into the text field that had focus when they spoke (as an input method, not as key presses). Only from the person's own voice.": [
   "Digita o que a pessoa ditou no campo de texto que estava em foco quando ela falou (como método de entrada, não como teclas). Só pela voz da própria pessoa."
@@ -3925,6 +4281,9 @@
  ],
  "Typography": [
   "Tipografia"
+ ],
+ "Unavailable": [
+  "Indisponível"
  ],
  "Undo (Ctrl+Z)": [
   "Desfazer (Ctrl+Z)"
@@ -4034,6 +4393,9 @@
  "Visibility": [
   "Visibilidade"
  ],
+ "Visible to other devices": [
+  "Visível para outros dispositivos"
+ ],
  "Voice": [
   "Voz"
  ],
@@ -4112,6 +4474,9 @@
  "When the computer starts again, the login screen of %s opens instead of Basalt's. Settings, About explains it.": [
   "Quando o computador iniciar de novo, abre a tela de login do %s no lugar da do Basalt. Configurações, Sobre explica."
  ],
+ "When you pair, the shell asks you to compare a number or type a code, on its own sheet. A device that asks to pair by itself is never accepted without you.": [
+  "Ao parear, o shell pede para você comparar um número ou digitar um código, numa janela própria. Um dispositivo que pede para parear sozinho nunca é aceito sem você."
+ ],
  "Where Basalt OS gets its software. Everything that is not final goes to a testing channel first.": [
   "De onde o Basalt OS recebe o software. Tudo o que não é final passa antes por um canal de teste."
  ],
@@ -4169,6 +4534,12 @@
  "Without a keypad: Super+Ctrl with 7 8 9, U I O, J K L (the keypad printed on many laptop keys); Super+Ctrl+M restores. The window menu has the grid too.": [
   "Sem teclado numérico: Super+Ctrl com 7 8 9, U I O, J K L (o teclado numérico impresso nas teclas de muitos notebooks); Super+Ctrl+M restaura. O menu da janela também tem a grade."
  ],
+ "Without a mouse, turn the touchpad back on with %1, the touchpad key, or quick settings (Super+S).": [
+  "Sem mouse, ligue o touchpad de novo com %1, com a tecla do touchpad ou nas configurações rápidas (Super+S)."
+ ],
+ "Without a mouse, turn the touchpad back on with the touchpad key or quick settings (Super+S). A key of your own: Keyboard, Shortcuts.": [
+  "Sem mouse, ligue o touchpad de novo com a tecla do touchpad ou nas configurações rápidas (Super+S). Uma tecla sua: Teclado, Atalhos."
+ ],
  "Words to expect": [
   "Palavras esperadas"
  ],
@@ -4204,6 +4575,9 @@
  ],
  "You edited it": [
   "Você editou"
+ ],
+ "You turned it off, but no mouse is connected. Turn it off again in quick settings (Super+S) or with the touchpad key.": [
+  "Você o desligou, mas nenhum mouse está conectado. Desligue de novo nas configurações rápidas (Super+S) ou com a tecla do touchpad."
  ],
  "You use the system's layouts again.": [
   "Você voltou a usar os layouts do sistema."
@@ -4250,6 +4624,9 @@
  "Your voice settings have a mistake (%s); the defaults are used.": [
   "Suas configurações de voz têm um erro (%s); os valores padrão estão em uso."
  ],
+ "a service": [
+  "um serviço"
+ ],
  "accent": [
   "destaque"
  ],
@@ -4274,11 +4651,20 @@
  "arrange: %s": [
   "organizar: %s"
  ],
+ "asks before connecting": [
+  "pergunta antes de conectar"
+ ],
  "attached": [
   "fixo"
  ],
+ "audio": [
+  "áudio"
+ ],
  "automatic language detection": [
   "detecção automática do idioma"
+ ],
+ "battery level": [
+  "nível da bateria"
  ],
  "blur off": [
   "desfoque desligado"
@@ -4289,11 +4675,17 @@
  "bottom": [
   "embaixo"
  ],
+ "calls (headset)": [
+  "chamadas (headset)"
+ ],
  "checking that everything works": [
   "conferindo se tudo funciona"
  ],
  "close %s": [
   "fechar %s"
+ ],
+ "contacts and messages": [
+  "contatos e mensagens"
  ],
  "dark mode": [
   "modo escuro"
@@ -4321,6 +4713,9 @@
  ],
  "every display": [
   "todas as telas"
+ ],
+ "file transfer": [
+  "transferência de arquivos"
  ],
  "float %s": [
   "flutuar %s"
@@ -4361,6 +4756,9 @@
  "invisible characters": [
   "caracteres invisíveis"
  ],
+ "keyboard, mouse or controller input": [
+  "entrada de teclado, mouse ou controle"
+ ],
  "last month": [
   "mês passado"
  ],
@@ -4400,6 +4798,9 @@
  "maximized: %s": [
   "maximizada: %s"
  ],
+ "media controls": [
+  "controles de mídia"
+ ],
  "minimized": [
   "minimizada"
  ],
@@ -4409,8 +4810,14 @@
  "multilingual": [
   "multilíngue"
  ],
+ "network sharing": [
+  "compartilhamento de rede"
+ ],
  "new: %1": [
   "novo: %1"
+ ],
+ "niri does not report what each device supports, so every setting is shown; one your device does not have changes nothing.": [
+  "O niri não informa o que cada dispositivo suporta, então todas as opções aparecem; uma que o seu dispositivo não tem não muda nada."
  ],
  "normal: %s": [
   "normal: %s"
