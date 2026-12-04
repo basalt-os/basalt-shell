@@ -708,12 +708,49 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			return raw, err
 		}
-		// Whether basalt-nonfree is published (repoprobe.go).
-		return annotateDrivers(ctx, raw), nil
-	case "drivers.propose", "drivers.rollback":
-		// Store the assistant's proposal; the shell UI then shows it on the
-		// confirmation sheet and applies it with assistant.apply.
+		// Whether basalt-nonfree is published (repoprobe.go), and what
+		// became of a module CA enrollment asked for here (drivers.go).
+		return c.annotateMOK(ctx, annotateDrivers(ctx, raw)), nil
+	case "drivers.progress":
+		// A driver change being applied: its step (read only).
+		if c.Assistant == nil || !c.Assistant.Available() {
+			return nil, errors.New(i18n.G("The system assistant (basalt) is not installed: Additional drivers needs it."))
+		}
+		return c.Assistant.DriversProgress(ctx)
+	case "drivers.mok":
+		// Enroll the Basalt kernel module CA: store the assistant's
+		// mok.enroll proposal with a new one-time password. Only the
+		// person, in Settings: the password goes to the shell UI alone, is
+		// never logged or stored, and the enrollment is applied like any
+		// other proposal (the approval gate always asks for it).
 		if err := ss.requireUI(); err != nil {
+			_, _ = c.Audit.Append("refuse", ss.actor(), "drivers.mok refused: not the shell UI", map[string]any{"pid": ss.pid})
+			return nil, err
+		}
+		if c.recentInput() {
+			return nil, errors.New("a request right after agent input is not accepted; ask again")
+		}
+		if c.Assistant == nil || !c.Assistant.Available() {
+			return nil, errors.New(i18n.G("The system assistant (basalt) is not installed: Additional drivers needs it."))
+		}
+		p, otp, err := c.Assistant.DriversMOK(ctx)
+		data := map[string]any{"assistant_proposal": p.ID}
+		if err != nil {
+			data["error"] = err.Error()
+		}
+		_, _ = c.Audit.Append("propose", "ui", req.Op, data)
+		if err != nil {
+			return nil, err
+		}
+		recordMOKAttempt(p.ID)
+		return map[string]any{"proposal": p, "one_time_password": otp}, nil
+	case "drivers.propose", "drivers.rollback", "drivers.remove":
+		// Store the assistant's proposal; the shell UI then shows it on the
+		// confirmation sheet and applies it with assistant.apply (or the
+		// approval gate). Only the person, in Settings: an agent never
+		// accepts the NVIDIA license or starts the install.
+		if err := ss.requireUI(); err != nil {
+			_, _ = c.Audit.Append("refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
 			return nil, err
 		}
 		if c.recentInput() {
@@ -724,16 +761,28 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		var a struct {
 			Variant string `json:"variant"`
+			// License: the SHA-256 of the NVIDIA Driver License Agreement
+			// the person read on the page and accepted.
+			License string `json:"license"`
 		}
 		_ = decode(req.Args, &a)
+		if req.Op == "drivers.propose" && !reLicenseSHA.MatchString(a.License) {
+			return nil, errors.New(i18n.G("Accept the NVIDIA Driver License Agreement first."))
+		}
 		var p assistant.Proposal
 		var err error
-		if req.Op == "drivers.rollback" {
+		switch req.Op {
+		case "drivers.rollback":
 			p, err = c.Assistant.DriversRollback(ctx)
-		} else {
-			p, err = c.Assistant.DriversPropose(ctx, a.Variant)
+		case "drivers.remove":
+			p, err = c.Assistant.DriversRemove(ctx)
+		default:
+			p, err = c.Assistant.DriversPropose(ctx, a.Variant, a.License)
 		}
 		data := map[string]any{"assistant_proposal": p.ID, "variant": a.Variant}
+		if req.Op == "drivers.propose" {
+			data["license_accepted"] = a.License
+		}
 		if err != nil {
 			data["error"] = err.Error()
 		}

@@ -187,9 +187,11 @@ func securityArgs(rest []string) error {
 }
 
 // driversArgs validates `basalt drivers` requests (Additional drivers):
-// the report, the license, and storing the install or rollback proposal.
-// Storing a proposal changes nothing: applying it still goes through
-// Apply (pkexec, the person authenticates, the confirmation code).
+// the report, the license, the step of a driver change being applied, and
+// storing the install (with the SHA-256 of the license the person
+// accepted), remove, rollback or module CA enrollment proposal. Storing a
+// proposal changes nothing: applying it still goes through Apply (pkexec,
+// the person authenticates, the confirmation code) or the approval gate.
 //
 // Every request that reads the report carries --cached: the report is the
 // one the assistant's root unit basalt-drivers-refresh.service wrote, so
@@ -203,18 +205,28 @@ func driversArgs(rest []string) error {
 		return nil
 	case len(rest) == 3 && rest[0] == "rollback" && rest[1] == "--json" && rest[2] == "--cached":
 		return nil
+	case len(rest) == 4 && rest[0] == "remove" && rest[1] == "nvidia" && rest[2] == "--json" && rest[3] == "--cached":
+		return nil
+	case len(rest) == 3 && rest[0] == "mok" && rest[1] == "--json" && rest[2] == "--cached":
+		return nil
+	case len(rest) == 2 && rest[0] == "progress" && rest[1] == "--json":
+		return nil
 	case len(rest) >= 4 && rest[0] == "install" && rest[1] == "nvidia" && rest[len(rest)-2] == "--json" && rest[len(rest)-1] == "--cached":
-		switch len(rest) {
-		case 4:
+		mid := rest[2 : len(rest)-2]
+		if len(mid) > 0 && (mid[0] == "display" || mid[0] == "compute") {
+			mid = mid[1:]
+		}
+		switch {
+		case len(mid) == 0:
 			return nil
-		case 5:
-			if rest[2] == "display" || rest[2] == "compute" {
-				return nil
-			}
+		case len(mid) == 2 && mid[0] == "--license" && reSHA256.MatchString(mid[1]):
+			return nil
 		}
 	}
 	return bad
 }
+
+var reSHA256 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // ErrDriversUnsupported: the installed assistant is older than `basalt
 // drivers` (before 0.10.0). The Additional drivers page then says that
@@ -251,13 +263,51 @@ func (b *Bridge) Drivers(ctx context.Context) (json.RawMessage, error) {
 // DriversPropose stores the driver.install proposal (as root, through the
 // read helper) and returns it with its report and confirmation code, for
 // the confirmation sheet. variant: "" (the recommendation), display or
-// compute.
-func (b *Bridge) DriversPropose(ctx context.Context, variant string) (Proposal, error) {
+// compute. license: the SHA-256 of the NVIDIA Driver License Agreement the
+// person read and accepted on the page; the assistant refuses any other
+// text and records it in the proposal.
+func (b *Bridge) DriversPropose(ctx context.Context, variant, license string) (Proposal, error) {
 	args := []string{"drivers", "install", "nvidia"}
 	if variant != "" {
 		args = append(args, variant)
 	}
+	if license != "" {
+		args = append(args, "--license", license)
+	}
 	return b.stored(ctx, append(args, "--json", "--cached"))
+}
+
+// DriversRemove stores the driver.remove proposal.
+func (b *Bridge) DriversRemove(ctx context.Context) (Proposal, error) {
+	return b.stored(ctx, []string{"drivers", "remove", "nvidia", "--json", "--cached"})
+}
+
+// DriversMOK stores the mok.enroll proposal (the Basalt kernel module CA)
+// and returns it with the one-time password the assistant made for it.
+// The password is in this answer only: the assistant keeps its hash, the
+// shell shows it to the person and keeps it nowhere.
+func (b *Bridge) DriversMOK(ctx context.Context) (Proposal, string, error) {
+	var otp string
+	p, err := b.storedWith(ctx, []string{"drivers", "mok", "--json", "--cached"}, func(raw []byte) {
+		var x struct {
+			OTP string `json:"one_time_password"`
+		}
+		if json.Unmarshal(raw, &x) == nil && reOTP.MatchString(x.OTP) {
+			otp = x.OTP
+		}
+	})
+	if err == nil && otp == "" {
+		return Proposal{}, "", errors.New("the system assistant did not give a one-time password")
+	}
+	return p, otp, err
+}
+
+var reOTP = regexp.MustCompile(`^[0-9]{6,16}$`)
+
+// DriversProgress is `basalt drivers progress --json`: the step of a
+// driver change being applied (the snapshot, each command, the checks).
+func (b *Bridge) DriversProgress(ctx context.Context) (json.RawMessage, error) {
+	return b.readJSON(ctx, 30*time.Second, []string{"drivers", "progress", "--json"})
 }
 
 // DriversRollback stores the proposal that returns the system to the
@@ -267,15 +317,28 @@ func (b *Bridge) DriversRollback(ctx context.Context) (Proposal, error) {
 }
 
 func (b *Bridge) stored(ctx context.Context, args []string) (Proposal, error) {
+	return b.storedWith(ctx, args, nil)
+}
+
+// storedWith is stored; also hands the raw answer to more (the one-time
+// password of a module CA enrollment).
+func (b *Bridge) storedWith(ctx context.Context, args []string, more func([]byte)) (Proposal, error) {
 	out, err := b.Read(ctx, args)
 	if err != nil {
 		return Proposal{}, fmt.Errorf("%s", strings.TrimSpace(strings.TrimPrefix(out, "basalt: ")))
+	}
+	if more != nil {
+		more([]byte(out))
 	}
 	var ref struct {
 		ID     string `json:"id"`
 		Stored bool   `json:"stored"`
 	}
 	if err := json.Unmarshal([]byte(out), &ref); err != nil || !reID.MatchString(ref.ID) {
+		if more != nil {
+			// The answer may hold a one-time password: never repeat it.
+			return Proposal{}, errors.New("unexpected answer from basalt")
+		}
 		return Proposal{}, fmt.Errorf("unexpected answer from basalt: %s", strings.TrimSpace(out))
 	}
 	if !ref.Stored {

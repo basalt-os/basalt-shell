@@ -311,6 +311,9 @@
  "A snapshot of the system is taken first, so you can undo the update from this page. Some updates need a restart to take effect.": [
   "Antes, é feito um snapshot do sistema, então você pode desfazer a atualização por esta página. Algumas atualizações só valem depois de reiniciar."
  ],
+ "A snapshot of the system is taken first. The driver is downloaded and installed, which takes a few minutes; then restart the computer to finish.": [
+  "Primeiro é feito um snapshot do sistema. O driver é baixado e instalado, o que leva alguns minutos; depois reinicie o computador para terminar."
+ ],
  "About": [
   "Sobre"
  ],
@@ -319,6 +322,12 @@
  ],
  "Accent color": [
   "Cor de destaque"
+ ],
+ "Accept the NVIDIA Driver License Agreement first.": [
+  "Aceite primeiro o Contrato de Licença do Driver NVIDIA."
+ ],
+ "Accept the license above to install.": [
+  "Aceite a licença acima para instalar."
  ],
  "Actions for %1": [
   "Ações de %1"
@@ -359,6 +368,9 @@
  "Adding a source needs an administrator's password.": [
   "Adicionar uma fonte pede a senha de um administrador."
  ],
+ "Adding the driver channels": [
+  "Adicionando os canais do driver"
+ ],
  "Additional drivers": [
   "Drivers adicionais"
  ],
@@ -373,6 +385,12 @@
  ],
  "Address of the repository (https)": [
   "Endereço do repositório (https)"
+ ],
+ "Advanced: kernel %1, also installed, already has a module. Start it from the boot menu, remove the newer kernel (%2), then install from here.": [
+  "Avançado: o kernel %1, também instalado, já tem módulo. Inicie por ele no menu de boot, remova o kernel mais novo (%2) e depois instale por aqui."
+ ],
+ "Advanced: remove kernel %1 first, then install from here.": [
+  "Avançado: remova antes o kernel %1 e depois instale por aqui."
  ],
  "Agent in control": [
   "Agente no controle"
@@ -554,6 +572,9 @@
  "Asking NetworkManager": [
   "Pedindo ao NetworkManager"
  ],
+ "Asking the firmware to enroll the key": [
+  "Pedindo ao firmware que registre a chave"
+ ],
  "Assistant": [
   "Assistente"
  ],
@@ -562,6 +583,12 @@
  ],
  "At most %1 layouts can be used at once. Remove one first.": [
   "No máximo %1 layouts podem ser usados ao mesmo tempo. Remova um antes."
+ ],
+ "At the next start": [
+  "Na próxima inicialização"
+ ],
+ "At the start, confirm the Secure Boot key on the blue screen first (step 1 above).": [
+  "Na inicialização, confirme primeiro a chave do Secure Boot na tela azul (passo 1 acima)."
  ],
  "Attached": [
   "Na borda"
@@ -713,8 +740,14 @@
  "Channels": [
   "Canais"
  ],
+ "Check again": [
+  "Verificar de novo"
+ ],
  "Check for updates": [
   "Procurar atualizações"
+ ],
+ "Check the internet connection, then check again.": [
+  "Verifique a conexão com a internet e depois verifique de novo."
  ],
  "Check this source": [
   "Conferir esta fonte"
@@ -732,8 +765,23 @@
  "Checking for updates": [
   "Procurando atualizações"
  ],
+ "Checking that everything is in place": [
+  "Verificando se está tudo no lugar"
+ ],
  "Checking that the download is intact": [
   "Conferindo se o download está íntegro"
+ ],
+ "Checking the NVIDIA driver": [
+  "Verificando o driver NVIDIA"
+ ],
+ "Checking the driver's channel": [
+  "Verificando o canal do driver"
+ ],
+ "Choose Enroll MOK, then Continue.": [
+  "Escolha Enroll MOK e depois Continue."
+ ],
+ "Choose Reboot. Basalt OS starts again, and this page tells you whether it worked.": [
+  "Escolha Reboot. O Basalt OS inicia de novo, e esta página diz se deu certo."
  ],
  "Choose a file on this computer.": [
   "Escolha um arquivo deste computador."
@@ -746,6 +794,9 @@
  ],
  "Choosing a file": [
   "Escolhendo um arquivo"
+ ],
+ "Choosing the snapshot for the next start": [
+  "Escolhendo o snapshot da próxima inicialização"
  ],
  "Clear": [
   "Limpar"
@@ -811,12 +862,6 @@
  "Confirm": [
   "Confirmar"
  ],
- "Confirm and apply": [
-  "Confirmar e aplicar"
- ],
- "Confirm: the system assistant's proposal": [
-  "Confirme: a proposta do assistente do sistema"
- ],
  "Confirmations: checked by program name only (%1)": [
   "Confirmações: verificadas só pelo nome do programa (%1)"
  ],
@@ -864,6 +909,9 @@
  ],
  "Contains %s. Treated as data; nothing in it was followed.": [
   "Contém %s. Tratado como dado; nada do que diz foi seguido."
+ ],
+ "Continue": [
+  "Continuar"
  ],
  "Cool slate and sea blue, tighter corners, panel at the bottom.": [
   "Ardósia fria e azul do mar, cantos mais retos, painel embaixo."
@@ -961,6 +1009,9 @@
  "Details": [
   "Detalhes"
  ],
+ "Details: %1": [
+  "Detalhes: %1"
+ ],
  "Dictating into %1. Press Super+V again to stop (%2 s)": [
   "Ditando em %1. Aperte Super+V de novo para parar (%2 s)"
  ],
@@ -997,6 +1048,9 @@
  "Displays": [
   "Telas"
  ],
+ "Do step 1 first: without the key, Secure Boot would refuse the driver.": [
+  "Faça o passo 1 antes: sem a chave, o Secure Boot recusaria o driver."
+ ],
  "Dock": [
   "Dock"
  ],
@@ -1012,9 +1066,6 @@
  "Done. GNOME's login screen starts from the next restart. To come back, use this page or run basalt fallback basalt.": [
   "Pronto. A tela de login do GNOME começa a partir do próximo reinício. Para voltar, use esta página ou rode basalt fallback basalt."
  ],
- "Done. Restart the computer to finish: the first start checks the driver.": [
-  "Pronto. Reinicie o computador para concluir: a primeira inicialização verifica o driver."
- ],
  "Done. Say \"undo\" to put the files back.": [
   "Feito. Diga \"desfazer\" para devolver os arquivos."
  ],
@@ -1026,6 +1077,9 @@
  ],
  "Done. The login screen and new accounts use these layouts from now on.": [
   "Pronto. A tela de login e as novas contas usam estes layouts a partir de agora."
+ ],
+ "Done: Secure Boot now trusts the kernel modules Basalt OS signs, the NVIDIA driver included.": [
+  "Pronto: o Secure Boot agora confia nos módulos do kernel que o Basalt OS assina, inclusive o driver NVIDIA."
  ],
  "Done: one of your rules allowed it.": [
   "Feito: uma das suas regras permitiu."
@@ -1051,6 +1105,9 @@
  "Download the model %s (%d MB) from %s. It is checked against its published checksum before use, by a system service that cannot read your files.": [
   "Baixar o modelo %s (%d MB) de %s. Ele é conferido com o checksum publicado antes do uso, por um serviço do sistema que não lê os seus arquivos."
  ],
+ "Downloading and installing the driver (a few minutes)": [
+  "Baixando e instalando o driver (alguns minutos)"
+ ],
  "Downloading the assistant's local model: %1 of %2 MB": [
   "Baixando o modelo local do assistente: %1 de %2 MB"
  ],
@@ -1069,6 +1126,9 @@
  "Driver installation is coming soon": [
   "A instalação de drivers chega em breve"
  ],
+ "Driver installation is not available on this computer yet: the driver channels are not published.": [
+  "A instalação de drivers ainda não está disponível neste computador: os canais de drivers não foram publicados."
+ ],
  "Drivers that are not free software but make your hardware work better. Nothing is installed until you read what changes and confirm.": [
   "Drivers que não são software livre, mas fazem o seu hardware funcionar melhor. Nada é instalado até você ler o que muda e confirmar."
  ],
@@ -1077,6 +1137,9 @@
  ],
  "Drop the user's overrides (all, or the listed token keys) so the theme's values apply again.": [
   "Descarta o que o usuário mudou (tudo, ou as chaves de token da lista) para que os valores do tema voltem a valer."
+ ],
+ "Each new kernel gets its signed NVIDIA module a little after Fedora publishes it. Check again in a day or two; the open driver keeps the screen working until then.": [
+  "Cada kernel novo recebe o módulo NVIDIA assinado pouco depois que o Fedora o publica. Verifique de novo em um ou dois dias; até lá o driver aberto mantém a tela funcionando."
  ],
  "Easing": [
   "Curva de animação"
@@ -1238,6 +1301,12 @@
  "GeForce and Titan software is not licensed for datacenter deployment (NVIDIA Driver License Agreement, section 2.8).": [
   "O software para GeForce e Titan não é licenciado para uso em datacenter (NVIDIA Driver License Agreement, seção 2.8)."
  ],
+ "Get a new number": [
+  "Pedir um número novo"
+ ],
+ "Get the number": [
+  "Pedir o número"
+ ],
  "Give the read-only skills a scope for a limited time: a folder (and below), a mailbox, or a web site. Read only: the skills search, read and summarize; they never change, send, submit or delete.": [
   "Dá às habilidades somente leitura um escopo por tempo limitado: uma pasta (e o que está dentro), uma caixa de correio ou um site. Somente leitura: as habilidades buscam, leem e resumem; nunca mudam, enviam, submetem nem apagam."
  ],
@@ -1295,9 +1364,6 @@
  "Hide the assistant's report": [
   "Ocultar o relatório do assistente"
  ],
- "Hide the license": [
-  "Esconder a licença"
- ],
  "Hide the list": [
   "Ocultar a lista"
  ],
@@ -1321,9 +1387,6 @@
  ],
  "How updates are verified": [
   "Como as atualizações são conferidas"
- ],
- "I accept the NVIDIA Driver License Agreement": [
-  "Aceito o NVIDIA Driver License Agreement"
  ],
  "I can reply to a message you name (for example: reply to Ana: Thursday works). Sending new messages and forwarding are not available.": [
   "Posso responder a uma mensagem que você indicar (por exemplo: responda à Ana: quinta-feira está bom). Enviar mensagens novas e encaminhar não estão disponíveis."
@@ -1369,6 +1432,9 @@
  "I found no recent message that matches. Say who sent it, for example: reply to Ana: thanks.": [
   "Não achei nenhuma mensagem recente que corresponda. Diga quem enviou, por exemplo: responda à Ana: obrigado."
  ],
+ "I have read and accept the NVIDIA Driver License Agreement": [
+  "Li e aceito o Contrato de Licença do Driver NVIDIA"
+ ],
  "I need your permission to read %s. Please confirm on the screen.": [
   "Preciso da sua permissão para ler %s. Confirme na tela."
  ],
@@ -1385,6 +1451,9 @@
  "I will rename %s to %s. Please confirm on the screen.": [
   "Vou renomear %s para %s. Confirme na tela."
  ],
+ "I wrote the number down": [
+  "Anotei o número"
+ ],
  "Icon size": [
   "Tamanho dos ícones"
  ],
@@ -1394,6 +1463,9 @@
  "If you do nothing, the previous settings come back in %1 second.": [
   "Se você não fizer nada, as configurações anteriores voltam em %1 segundo.",
   "Se você não fizer nada, as configurações anteriores voltam em %1 segundos."
+ ],
+ "If you miss the blue screen, nothing changes and the computer starts as usual. The blue screen uses an English keyboard; numbers are typed the same way.": [
+  "Se você perder a tela azul, nada muda e o computador inicia normalmente. A tela azul usa teclado em inglês; os números são digitados do mesmo jeito."
  ],
  "Ignore": [
   "Ignorar"
@@ -1431,6 +1503,9 @@
  "Insert": [
   "Inserir"
  ],
+ "Install": [
+  "Instalar"
+ ],
  "Install %1 security update": [
   "Instalar %1 atualização de segurança",
   "Instalar %1 atualizações de segurança"
@@ -1445,6 +1520,9 @@
  "Install the NVIDIA driver": [
   "Instalar o driver NVIDIA"
  ],
+ "Install the NVIDIA driver?": [
+  "Instalar o driver NVIDIA?"
+ ],
  "Install the security updates?": [
   "Instalar as atualizações de segurança?"
  ],
@@ -1456,6 +1534,9 @@
  ],
  "Installed: %1. NVIDIA's software comes unmodified; the open kernel modules are built and signed by Basalt OS for each kernel, so Secure Boot stays on.": [
   "Instalados: %1. O software da NVIDIA vem sem modificações; os módulos abertos do kernel são compilados e assinados pelo Basalt OS para cada kernel, então o Secure Boot continua ligado."
+ ],
+ "Installing the NVIDIA driver": [
+  "Instalando o driver NVIDIA"
  ],
  "Installing updates": [
   "Instalando atualizações"
@@ -1517,14 +1598,23 @@
  "Kept. These settings come back whenever these displays are connected.": [
   "Mantidas. Estas configurações voltam sempre que estas telas forem conectadas."
  ],
+ "Kernel %1 is installed and newer than the kernel the driver follows (%2), so the install cannot go ahead now.": [
+  "O kernel %1 está instalado e é mais novo que o kernel que o driver acompanha (%2), então a instalação não pode seguir agora."
+ ],
  "Kernel %1 waits for its signed NVIDIA module; the computer keeps starting the previous kernel until it is published.": [
   "O kernel %1 aguarda o seu módulo NVIDIA assinado; o computador continua iniciando o kernel anterior até ele ser publicado."
  ],
  "Kernel %s is installed, but its signed NVIDIA module is not published yet: the computer keeps starting the previous kernel.": [
   "O kernel %s está instalado, mas o seu módulo NVIDIA assinado ainda não foi publicado: o computador continua iniciando o kernel anterior."
  ],
+ "Kernel %s now has its signed NVIDIA module. Restart the computer to use the new kernel with the NVIDIA driver.": [
+  "O kernel %s agora tem o módulo NVIDIA assinado. Reinicie o computador para usar o kernel novo com o driver NVIDIA."
+ ],
  "Kernel updates wait until their signed NVIDIA module is published, so the computer never starts a kernel without it.": [
   "Atualizações do kernel aguardam até o módulo NVIDIA assinado delas ser publicado, então o computador nunca inicia um kernel sem ele."
+ ],
+ "Kernels with a module now: %1": [
+  "Kernels que já têm módulo: %1"
  ],
  "Key %1, %2": [
   "Chave %1, %2"
@@ -1865,6 +1955,9 @@
  "Next to each other": [
   "Lado a lado"
  ],
+ "No NVIDIA GPU that this driver supports answered. When the GPU is switched off in the firmware settings, or missing, the driver cannot start.": [
+  "Nenhuma GPU NVIDIA compatível com este driver respondeu. Quando a GPU está desligada nas configurações do firmware, ou ausente, o driver não consegue iniciar."
+ ],
  "No NVIDIA GPU: the drivers in use are the right ones.": [
   "Nenhuma GPU NVIDIA: os drivers em uso são os certos."
  ],
@@ -1952,9 +2045,6 @@
  "Not applied.": [
   "Não aplicado."
  ],
- "Not applied. The assistant's output is below.": [
-  "Não aplicado. A saída do assistente está abaixo."
- ],
  "Not available yet: a package this needs is not published.": [
   "Ainda não disponível: um pacote necessário não foi publicado."
  ],
@@ -2008,6 +2098,9 @@
  ],
  "Nothing runs unless you confirm. Your decision is recorded in the activity log.": [
   "Nada é executado sem a sua confirmação. Sua decisão fica registrada no registro de atividades."
+ ],
+ "Nothing was changed, or not everything worked. The assistant's report is below.": [
+  "Nada foi mudado, ou nem tudo funcionou. O relatório do assistente está abaixo."
  ],
  "Nothing was changed, or not everything worked. The assistant's report is under Details.": [
   "Nada foi alterado, ou nem tudo funcionou. O relatório do assistente está em Detalhes."
@@ -2064,6 +2157,9 @@
  ],
  "One above the other": [
   "Uma acima da outra"
+ ],
+ "One-time number: %1": [
+  "Número de uso único: %1"
  ],
  "Only NVIDIA's old %1 driver supports it; nouveau drives it": [
   "Só o antigo driver %1 da NVIDIA dá suporte; o nouveau cuida dela"
@@ -2263,6 +2359,15 @@
  "Power off the computer now?": [
   "Desligar o computador agora?"
  ],
+ "Prepare the Secure Boot key?": [
+  "Preparar a chave do Secure Boot?"
+ ],
+ "Prepare the key": [
+  "Preparar a chave"
+ ],
+ "Preparing the check at the next start": [
+  "Preparando a verificação na próxima inicialização"
+ ],
  "Press the new keys": [
   "Pressione as novas teclas"
  ],
@@ -2289,6 +2394,12 @@
  ],
  "Preview builds of the additional drivers, tested here before they reach everyone.": [
   "Versões de teste dos drivers adicionais, testadas aqui antes de chegarem a todo mundo."
+ ],
+ "Preview builds of the driver are available": [
+  "Há versões de teste do driver disponíveis"
+ ],
+ "Preview builds of the drivers are on. The page checked the driver again.": [
+  "As versões de teste dos drivers estão ligadas. A página verificou o driver de novo."
  ],
  "Private key": [
   "Chave privada"
@@ -2325,17 +2436,11 @@
  "Read more": [
   "Saiba mais"
  ],
- "Read the license": [
-  "Ler a licença"
- ],
  "Reading mail failed: %s": [
   "A leitura do e-mail falhou: %s"
  ],
  "Reading the page failed: %s": [
   "A leitura da página falhou: %s"
- ],
- "Reason: %1. The computer uses nouveau now, so the screen keeps working.": [
-  "Motivo: %1. O computador usa o nouveau agora, então a tela continua funcionando."
  ],
  "Reason: %s. More in Settings, Additional drivers.": [
   "Motivo: %s. Mais em Configurações, Drivers adicionais."
@@ -2391,11 +2496,23 @@
  "Remove source": [
   "Remover fonte"
  ],
+ "Remove the NVIDIA driver?": [
+  "Remover o driver NVIDIA?"
+ ],
+ "Remove the driver": [
+  "Remover o driver"
+ ],
  "Remove this software source?": [
   "Remover esta fonte de software?"
  ],
  "Removed %1.": [
   "%1 removido."
+ ],
+ "Removing the NVIDIA driver": [
+  "Removendo o driver NVIDIA"
+ ],
+ "Removing the driver": [
+  "Removendo o driver"
  ],
  "Rename %s to %s": [
   "Renomear %s para %s"
@@ -2463,6 +2580,15 @@
  "Restart the computer now?": [
   "Reiniciar o computador agora?"
  ],
+ "Restart the computer to finish. The first start checks the driver and goes back to the open driver by itself if it does not work.": [
+  "Reinicie o computador para terminar. A primeira inicialização verifica o driver e volta sozinha ao driver aberto se ele não funcionar."
+ ],
+ "Restart the computer to finish: it starts from the snapshot taken before the install.": [
+  "Reinicie o computador para terminar: ele inicia a partir do snapshot feito antes da instalação."
+ ],
+ "Restart the computer to finish: the open driver (nouveau) drives the GPU again from the next start.": [
+  "Reinicie o computador para terminar: o driver aberto (nouveau) volta a controlar a GPU a partir da próxima inicialização."
+ ],
  "Restart the shell": [
   "Reiniciar o shell"
  ],
@@ -2508,8 +2634,20 @@
  "Right Ctrl": [
   "Ctrl da direita"
  ],
+ "Right after the computer's logo, a blue screen appears: Shim UEFI key management. Press any key within 10 seconds.": [
+  "Logo depois do logotipo do computador aparece uma tela azul: Shim UEFI key management. Aperte qualquer tecla em até 10 segundos."
+ ],
+ "Roll back": [
+  "Voltar"
+ ],
  "Roll back to the snapshot": [
   "Voltar ao snapshot"
+ ],
+ "Roll back to the snapshot?": [
+  "Voltar ao snapshot?"
+ ],
+ "Rolling back to the snapshot": [
+  "Voltando ao snapshot"
  ],
  "Same as speech": [
   "O mesmo da fala"
@@ -2604,8 +2742,8 @@
  "Searching for networks": [
   "Procurando redes"
  ],
- "Secure Boot is on and the Basalt kernel module CA is not enrolled yet, so the kernel would refuse the NVIDIA module. Enroll it first: run sudo basalt-secureboot enroll-mok in a terminal and confirm at the next start (one time only).": [
-  "O Secure Boot está ligado e a CA de módulos do kernel do Basalt ainda não foi registrada, então o kernel recusaria o módulo NVIDIA. Registre-a primeiro: rode sudo basalt-secureboot enroll-mok num terminal e confirme na próxima inicialização (só uma vez)."
+ "Secure Boot is on, so the computer only loads drivers signed by keys it trusts. Basalt OS signs the NVIDIA driver with its own key, and the computer needs to learn that key once. You confirm it at the next start, on a blue screen, with a number this page gives you.": [
+  "O Secure Boot está ligado, então o computador só carrega drivers assinados por chaves em que confia. O Basalt OS assina o driver NVIDIA com a própria chave, e o computador precisa conhecer essa chave uma vez. Você confirma na próxima inicialização, numa tela azul, com um número que esta página fornece."
  ],
  "Security updates": [
   "Atualizações de segurança"
@@ -2775,6 +2913,9 @@
  "Snap to the right half: %s": [
   "Encaixar na metade direita: %s"
  ],
+ "Snapshot %1 holds the system as it was before the install.": [
+  "O snapshot %1 guarda o sistema como estava antes da instalação."
+ ],
  "Snapshot %1 holds the system as it was before the install. Rolling back returns to it at the next start; your files in your home folder stay as they are.": [
   "O snapshot %1 guarda o sistema como estava antes da instalação. Voltar a ele vale a partir da próxima inicialização; os seus arquivos na pasta pessoal ficam como estão."
  ],
@@ -2846,6 +2987,21 @@
  ],
  "Step %1 of %2: %3": [
   "Passo %1 de %2: %3"
+ ],
+ "Step 1: let Secure Boot trust Basalt's drivers": [
+  "Passo 1: deixar o Secure Boot confiar nos drivers do Basalt"
+ ],
+ "Step 1: the NVIDIA license": [
+  "Passo 1: a licença da NVIDIA"
+ ],
+ "Step 2: install": [
+  "Passo 2: instalar"
+ ],
+ "Step 2: the NVIDIA license": [
+  "Passo 2: a licença da NVIDIA"
+ ],
+ "Step 3: install": [
+  "Passo 3: instalar"
  ],
  "Stop (%1)": [
   "Parar (%1)"
@@ -2940,6 +3096,9 @@
  "System default": [
   "Padrão do sistema"
  ],
+ "Taking a snapshot of the system": [
+  "Fazendo um snapshot do sistema"
+ ],
  "Teal": [
   "Verde-azulado"
  ],
@@ -3000,20 +3159,38 @@
  "That value cannot be used.": [
   "Esse valor não pode ser usado."
  ],
- "The Basalt kernel module CA waits for its confirmation at the next start (blue MokManager screen); the NVIDIA module loads after it.": [
-  "A CA de módulos do kernel do Basalt aguarda a sua confirmação na próxima inicialização (tela azul do MokManager); o módulo NVIDIA carrega depois disso."
+ "The %1 channel did not answer, so the page cannot tell whether the driver is there.": [
+  "O canal %1 não respondeu, então a página não consegue saber se o driver está lá."
  ],
- "The NVIDIA driver %1 is in use.": [
-  "O driver NVIDIA %1 está em uso."
+ "The %1 channel does not have everything the driver needs (missing: %2).": [
+  "O canal %1 não tem tudo de que o driver precisa (falta: %2)."
  ],
- "The NVIDIA driver %1 is installed. Restart the computer: the first start checks it and goes back to nouveau if it fails.": [
-  "O driver NVIDIA %1 está instalado. Reinicie o computador: a primeira inicialização verifica o driver e volta ao nouveau se ele falhar."
+ "The %1 channel, where the driver comes from, is not published yet.": [
+  "O canal %1, de onde vem o driver, ainda não foi publicado."
+ ],
+ "The NVIDIA driver %1 is in use": [
+  "O driver NVIDIA %1 está em uso"
+ ],
+ "The NVIDIA driver and its kernel modules are removed, and the open driver (nouveau) drives the GPU again from the next start. A snapshot is taken first.": [
+  "O driver NVIDIA e os módulos do kernel dele são removidos, e o driver aberto (nouveau) volta a controlar a GPU a partir da próxima inicialização. Primeiro é feito um snapshot."
+ ],
+ "The NVIDIA driver cannot be installed right now": [
+  "O driver NVIDIA não pode ser instalado agora"
  ],
  "The NVIDIA driver did not start": [
   "O driver NVIDIA não iniciou"
  ],
+ "The NVIDIA driver is installed": [
+  "O driver NVIDIA está instalado"
+ ],
  "The NVIDIA driver is proprietary software. You may use it with NVIDIA GPUs; it may not be modified, and it comes with this license, in English. Read it before you accept.": [
   "O driver NVIDIA é software proprietário. Você pode usá-lo com GPUs NVIDIA; ele não pode ser modificado e vem com esta licença, em inglês. Leia antes de aceitar."
+ ],
+ "The NVIDIA driver is removed": [
+  "O driver NVIDIA foi removido"
+ ],
+ "The NVIDIA module for the new kernel arrived": [
+  "Chegou o módulo NVIDIA do kernel novo"
  ],
  "The VPN service could not start. Is its plugin installed?": [
   "O serviço da VPN não conseguiu iniciar. O plugin dela está instalado?"
@@ -3057,6 +3234,12 @@
  "The basalt-nonfree repository is turned on. Its packages are signed with the OpenBasalt release key, like the other Basalt repositories.": [
   "O repositório basalt-nonfree é ligado. Os pacotes dele são assinados com a chave de release do OpenBasalt, como os outros repositórios do Basalt."
  ],
+ "The basalt-nonfree-testing channel has the preview builds of the drivers, tested on real hardware before they reach everyone. Preview builds can break things, the display included. A snapshot is taken before each update, so you can go back.": [
+  "O canal basalt-nonfree-testing tem as versões de teste dos drivers, testadas em hardware real antes de chegarem a todos. Versões de teste podem quebrar coisas, inclusive a tela. Um snapshot é feito antes de cada atualização, então dá para voltar."
+ ],
+ "The basalt-nonfree-testing channel is turned on: this system follows the preview builds. Its packages are signed with the OpenBasalt release key, like the other Basalt repositories.": [
+  "O canal basalt-nonfree-testing é ligado: este sistema segue as versões de teste. Os pacotes dele são assinados com a chave de release do OpenBasalt, como os outros repositórios do Basalt."
+ ],
  "The check for updates could not reach every repository: %s": [
   "A verificação de atualizações não alcançou todos os repositórios: %s"
  ],
@@ -3077,6 +3260,12 @@
  ],
  "The computer restarts in %1 s.": [
   "O computador reinicia em %1 s."
+ ],
+ "The computer uses the open driver (nouveau) now, so the screen keeps working.": [
+  "O computador usa agora o driver aberto (nouveau), então a tela continua funcionando."
+ ],
+ "The computer's firmware is asked to trust Basalt OS's key for kernel modules. Nothing changes until you confirm it on the blue screen at the next start, with the number on this page.": [
+  "O firmware do computador recebe o pedido de confiar na chave do Basalt OS para módulos do kernel. Nada muda até você confirmar na tela azul na próxima inicialização, com o número desta página."
  ],
  "The connection's settings could not be applied.": [
   "Não foi possível aplicar as configurações da conexão."
@@ -3126,6 +3315,21 @@
  "The downloaded file arrived damaged or altered, so it was deleted. Nothing was installed.": [
   "O arquivo baixado chegou danificado ou alterado e foi apagado. Nada foi instalado."
  ],
+ "The driver is published in the basalt-nonfree-testing channel, where every new build is tested on real hardware before it reaches everyone. Preview builds can break things, the display included. A snapshot is taken before each update, so you can go back.": [
+  "O driver está publicado no canal basalt-nonfree-testing, onde cada versão nova é testada em hardware real antes de chegar a todos. Versões de teste podem quebrar coisas, inclusive a tela. Um snapshot é feito antes de cada atualização, então dá para voltar."
+ ],
+ "The driver loaded, but its check failed (the display or nvidia-smi).": [
+  "O driver carregou, mas a verificação falhou (a tela ou o nvidia-smi)."
+ ],
+ "The driver's check at the start failed.": [
+  "A verificação do driver na inicialização falhou."
+ ],
+ "The driver's kernel module and its other parts are of different versions.": [
+  "O módulo do kernel do driver e as outras partes dele são de versões diferentes."
+ ],
+ "The driver's state could not be read on this computer. Open this page again in a moment.": [
+  "Não foi possível ler o estado do driver neste computador. Abra esta página de novo daqui a pouco."
+ ],
  "The edited draft could not be sent for approval.": [
   "O rascunho editado não pôde ser enviado para aprovação."
  ],
@@ -3147,11 +3351,23 @@
  "The gap between cells is the window gap. On wide displays (21:9) the keypad reaches the first, middle and last columns.": [
   "O espaço entre as células é o espaço entre janelas. Em telas largas (21:9) o teclado numérico alcança a primeira, as do meio e a última coluna."
  ],
+ "The kernel refused the driver's signature: Secure Boot does not trust Basalt OS's key on this computer yet.": [
+  "O kernel recusou a assinatura do driver: o Secure Boot ainda não confia na chave do Basalt OS neste computador."
+ ],
+ "The kernel that started has no NVIDIA module.": [
+  "O kernel que iniciou não tem módulo NVIDIA."
+ ],
  "The key file %s cannot be read.": [
   "Não é possível ler o arquivo de chave %s."
  ],
  "The key file %s must be private (mode 0600).": [
   "O arquivo de chave %s precisa ser privado (modo 0600)."
+ ],
+ "The key waits for its confirmation at the next start. If you no longer have its number, get a new one: the old number stops working.": [
+  "A chave aguarda a confirmação na próxima inicialização. Se você não tem mais o número, peça um novo: o número antigo deixa de valer."
+ ],
+ "The key was not enrolled at the last start. The blue screen waits only 10 seconds for a key press; when it is missed, nothing changes. Get a new number and try again.": [
+  "A chave não foi registrada na última inicialização. A tela azul espera só 10 segundos por uma tecla; quando passa, nada muda. Peça um número novo e tente de novo."
  ],
  "The keyboard layouts of this system could not be read: %s": [
   "Não foi possível ler os layouts de teclado deste sistema: %s"
@@ -3237,6 +3453,9 @@
  "The request was not approved (%s).": [
   "O pedido não foi aprovado (%s)."
  ],
+ "The rollback is ready": [
+  "A volta ao snapshot está pronta"
+ ],
  "The screen could not be captured:": [
   "Não foi possível capturar a tela:"
  ],
@@ -3282,6 +3501,9 @@
  "The speech model for %s cannot be downloaded here.": [
   "O modelo de fala para %s não pode ser baixado aqui."
  ],
+ "The start with the NVIDIA driver did not finish: it froze, or the computer was switched off.": [
+  "A inicialização com o driver NVIDIA não terminou: travou, ou o computador foi desligado."
+ ],
  "The suggested text was not used (%s); the draft has your own words.": [
   "O texto sugerido não foi usado (%s); o rascunho tem as suas próprias palavras."
  ],
@@ -3305,6 +3527,9 @@
  ],
  "The system assistant proposes a change (%1).": [
   "O assistente do sistema propõe uma mudança (%1)."
+ ],
+ "The system goes back to the snapshot taken just before the driver was installed, at the next start. Your files in your home folder stay as they are.": [
+  "O sistema volta ao snapshot feito logo antes da instalação do driver, na próxima inicialização. Seus arquivos na sua pasta pessoal ficam como estão."
  ],
  "The system goes back to the snapshot taken just before the last update, at the next start. Your files in your home folder stay as they are.": [
   "O sistema volta ao snapshot feito logo antes da última atualização, no próximo início. Seus arquivos na pasta pessoal ficam como estão."
@@ -3342,6 +3567,9 @@
  "There is %d result; say 1.": [
   "Há %d resultado; diga 1.",
   "Há %d resultados; diga um número de 1 a %d."
+ ],
+ "There is no NVIDIA module yet for the kernel this computer runs (%1).": [
+  "Ainda não há módulo NVIDIA para o kernel que este computador usa (%1)."
  ],
  "There is no file result to open. Ask me to find a file first.": [
   "Não há resultado de arquivo para abrir. Peça primeiro para eu encontrar um arquivo."
@@ -3400,6 +3628,9 @@
  "This NVIDIA GPU is supported only by an old NVIDIA driver that no longer gets updates. nouveau drives it.": [
   "Esta GPU NVIDIA só tem suporte de um driver NVIDIA antigo que não recebe mais atualizações. O nouveau cuida dela."
  ],
+ "This change needs an administrator's password.": [
+  "Esta mudança pede a senha de um administrador."
+ ],
  "This changes the whole computer, so it needs an administrator's password.": [
   "Isto muda o computador inteiro, então precisa da senha de um administrador."
  ],
@@ -3418,6 +3649,9 @@
  "This download offer is no longer open.": [
   "Esta oferta de download não está mais aberta."
  ],
+ "This is a problem of Basalt OS's packages, not of this computer. Check again later.": [
+  "Isto é um problema nos pacotes do Basalt OS, não neste computador. Verifique de novo mais tarde."
+ ],
  "This page contains %s. I ignored it and did nothing it asked.": [
   "Esta página contém %s. Ignorei e não fiz nada do que ela pede."
  ],
@@ -3429,6 +3663,9 @@
  ],
  "This screenshot is no longer open.": [
   "Esta captura de tela não está mais aberta."
+ ],
+ "This start is the driver's trial. Its check runs a little after the login screen; the result appears here.": [
+  "Esta inicialização é o teste do driver. A verificação roda um pouco depois da tela de login; o resultado aparece aqui."
  ],
  "This start uses nouveau instead of the NVIDIA driver": [
   "Esta inicialização usa o nouveau no lugar do driver NVIDIA"
@@ -3466,6 +3703,9 @@
  "To %1 · %2 · %3 characters, no attachment": [
   "Para %1 · %2 · %3 caracteres, sem anexo"
  ],
+ "To Enroll the key(s)?, choose Yes.": [
+  "Em Enroll the key(s)?, escolha Yes."
+ ],
  "To dictate into a text field, click in the field first. Say \"assistant\" first to ask the assistant from a text field.": [
   "Para ditar num campo de texto, clique no campo primeiro. Diga \"assistente\" no começo para falar com o assistente a partir de um campo de texto."
  ],
@@ -3483,9 +3723,6 @@
  ],
  "To search your files I need your permission to read %s for 1 hour (read only).": [
   "Para pesquisar seus arquivos preciso da sua permissão para ler %s por 1 hora (somente leitura)."
- ],
- "To try the NVIDIA driver again instead, run sudo basalt-nvidia retry in a terminal and restart.": [
-  "Para tentar o driver NVIDIA de novo, rode sudo basalt-nvidia retry num terminal e reinicie."
  ],
  "Token changes (%1)": [
   "Mudanças de tokens (%1)"
@@ -3520,6 +3757,12 @@
  "Turn on preview builds": [
   "Ligar versões de teste"
  ],
+ "Turn on preview builds of the drivers": [
+  "Ligar as versões de teste dos drivers"
+ ],
+ "Turn on preview builds of the drivers?": [
+  "Ligar as versões de teste dos drivers?"
+ ],
  "Turn on preview builds?": [
   "Ligar versões de teste?"
  ],
@@ -3535,11 +3778,20 @@
  "Turned on by Additional drivers, together with the driver.": [
   "Ligado por Drivers adicionais, junto com o driver."
  ],
+ "Turning it on needs an administrator's password. You can turn it off again in Settings, Updates and channels.": [
+  "Ligar pede a senha de um administrador. Você pode desligar de novo em Configurações, Atualizações e canais."
+ ],
  "Turning speech into text, on this computer": [
   "Transformando a fala em texto, neste computador"
  ],
  "Turning the assistant's local model on": [
   "Ligando o modelo local do assistente"
+ ],
+ "Turning the channel on": [
+  "Ligando o canal"
+ ],
+ "Turning the driver channels off": [
+  "Desligando os canais do driver"
  ],
  "Turns your speech into text, on this computer. Larger models understand better and take longer. English-only models do not understand other languages.": [
   "Transforma sua fala em texto, neste computador. Modelos maiores entendem melhor e demoram mais. Modelos só de inglês não entendem outros idiomas."
@@ -3562,6 +3814,12 @@
  "Type the dictated text (%d character) into %s": [
   "Digitar o texto ditado (%d caractere) em %s",
   "Digitar o texto ditado (%d caracteres) em %s"
+ ],
+ "Type the number %1, without the space. Nothing shows while you type. Press Enter.": [
+  "Digite o número %1, sem o espaço. Nada aparece enquanto você digita. Aperte Enter."
+ ],
+ "Type the number you wrote down, without the space. Nothing shows while you type. Press Enter.": [
+  "Digite o número que você anotou, sem o espaço. Nada aparece enquanto você digita. Aperte Enter."
  ],
  "Type this into %1?": [
   "Digitar isto em %1?"
@@ -3653,6 +3911,9 @@
  "Use the Basalt login screen from the next restart?": [
   "Usar a tela de login do Basalt a partir do próximo reinício?"
  ],
+ "Use the preview builds of the driver, below.": [
+  "Use as versões de teste do driver, abaixo."
+ ],
  "Use the system's layouts": [
   "Usar os layouts do sistema"
  ],
@@ -3707,11 +3968,11 @@
  "Volume %1%": [
   "Volume %1%"
  ],
+ "Wait until it is published: this page offers the driver then, and the open driver keeps your hardware working meanwhile.": [
+  "Espere a publicação: esta página oferece o driver quando ele sair, e o driver aberto mantém seu hardware funcionando enquanto isso."
+ ],
  "Waiting for authentication": [
   "Esperando a autenticação"
- ],
- "Waiting for authentication. Installing can take a few minutes.": [
-  "Aguardando a autenticação. A instalação pode levar alguns minutos."
  ],
  "Waiting for the approval to download": [
   "Aguardando a aprovação para baixar"
@@ -3745,6 +4006,9 @@
  ],
  "What this compositor supports": [
   "O que este compositor suporta"
+ ],
+ "What you can do": [
+  "O que você pode fazer"
  ],
  "Where Basalt OS gets its software. Everything that is not final goes to a testing channel first.": [
   "De onde o Basalt OS recebe o software. Tudo o que não é final passa antes por um canal de teste."
@@ -3809,11 +4073,17 @@
  "Workspace %1": [
   "Área de trabalho %1"
  ],
+ "Write it down or take a picture of it: you type it after the restart, without the space. It is not saved anywhere and is gone once the computer restarts.": [
+  "Anote ou tire uma foto: você digita depois de reiniciar, sem o espaço. Ele não fica salvo em lugar nenhum e some quando o computador reinicia."
+ ],
  "Yellow": [
   "Amarelo"
  ],
  "You are not allowed to change this connection.": [
   "Você não tem permissão para mudar esta conexão."
+ ],
+ "You can install the driver now too: one restart confirms the key and starts the driver.": [
+  "Você também pode instalar o driver agora: uma só reinicialização confirma a chave e inicia o driver."
  ],
  "You can keep working. Do not turn the computer off.": [
   "Pode continuar trabalhando. Não desligue o computador."
@@ -3859,6 +4129,9 @@
  ],
  "Your layouts: %1": [
   "Seus layouts: %1"
+ ],
+ "Your one-time number": [
+  "Seu número de uso único"
  ],
  "Your pinned applications, then the ones running. Click an icon to open the app or go to its window, middle click for a new window, right click for its menu. Drag a pinned icon along the dock to move it. Super+Alt+1 to 9 press the first nine icons.": [
   "Seus aplicativos fixados e depois os abertos. Clique num ícone para abrir o aplicativo ou ir para a janela dele, clique com o botão do meio para uma nova janela, com o botão direito para o menu. Arraste um ícone fixado ao longo do dock para mudá-lo de lugar. Super+Alt+1 a 9 acionam os nove primeiros ícones."

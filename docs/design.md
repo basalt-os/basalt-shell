@@ -96,8 +96,10 @@ Newline-delimited JSON over a Unix socket (mode 0600, directory 0700).
 | `chosen` | ui | the person's answer to a `choose` |
 | `assistant.pending`, `assistant.show` | any | the system assistant's proposals |
 | `assistant.apply`, `assistant.ignore` | ui | the system assistant's own confirmation flow |
-| `drivers.state` | any | Additional drivers: the report basalt-drivers-refresh.service writes, read with `basalt drivers --json --cached` (GPUs, the driver that fits, its state, the NVIDIA license text), or `{"coming_soon": true}` with an assistant older than `basalt drivers` |
-| `drivers.propose`, `drivers.rollback` | ui | store the assistant's driver.install proposal, or the rollback to the snapshot taken before it, for the confirmation step |
+| `drivers.state` | any | Additional drivers: the report basalt-drivers-refresh.service writes, read with `basalt drivers --json --cached` (GPUs, the driver that fits, its state, the NVIDIA license text, the `page` block), plus `mok_attempt` (what became of a key enrollment asked for here), or `{"coming_soon": true}` with an assistant older than `basalt drivers` |
+| `drivers.progress` | any | the step of a driver change being applied (`basalt drivers progress --json`) |
+| `drivers.propose`, `drivers.remove`, `drivers.rollback` | ui | store the assistant's driver.install proposal (with `license`, the SHA-256 of the license text the person accepted; refused without it), driver.remove, or the rollback to the snapshot taken before the install, for the confirmation step |
+| `drivers.mok` | ui | store the assistant's mok.enroll proposal (the Basalt kernel module CA) and return its one-time password, which is never logged or stored |
 | `updates.state`, `channels.state` | any | Updates and channels: the assistant's `basalt updates --json` and `basalt channels --json`, or `{"coming_soon": true}` with an assistant older than them |
 | `updates.check` | ui | update.check: the assistant's unit basalt-updates-check.service refreshes the package lists and the report (nothing is installed) |
 | `updates.restart` | ui | the restart into a staged offline update, when the power menu's countdown ends: the assistant's unit basalt-offline-reboot.service |
@@ -324,45 +326,66 @@ the request to its result. No pkexec of `basalt apply` then.
 
 ### Additional drivers
 
-Settings, Additional drivers (pt-BR "Drivers adicionais") shows what
-`basalt drivers --json --cached` reports (the report the assistant's root
-unit basalt-drivers-refresh.service writes when the page opens; the shell
-never runs rpm or dnf, and internal/assistant/policy_test.go refuses them
-in the read helper): every display controller by PCI id and
-the kernel driver bound to it, whether NVIDIA's list of supported GPUs
-covers an NVIDIA GPU with the open kernel modules (Turing and newer), the
-recommended driver (the NVIDIA driver of Basalt OS's opt-in basalt-nonfree
-repository), what installing it changes (the repository, the packages,
-nouveau off, the snapshot, the check at the next start, the kernel update
-guard, the restart), the Secure Boot state, and on a laptop with two GPUs
-that the integrated GPU stays the display GPU while programs use the
-NVIDIA GPU through PRIME offload. The NVIDIA Driver License Agreement is
-shown on the page and must be accepted before the Install button works;
-GeForce and Titan GPUs also get the license's datacenter notice. Install
-stores the assistant's `driver.install` proposal (through the read helper,
-`drivers install nvidia --json`), shows its report with the exact commands
-and applies it like any other proposal (the assistant's unit
-`basalt-apply@ID_CODE.service`, an administrator's password). GPUs that
-need NVIDIA's 580 legacy driver (Maxwell, Pascal, Volta, for example a GTX 1070) get an explanation and a link: the
-assistant will guide that path later; nothing is packaged for them.
+Settings, Additional drivers (pt-BR "Drivers adicionais") installs the
+NVIDIA driver of Basalt OS's basalt-nonfree repositories for Turing and
+newer GPUs without a terminal, and drives the same flow as `basalt
+drivers` on the command line (basalt-os docs/nvidia.md). It decides
+nothing: everything comes from `basalt drivers --json --cached`, the
+report the assistant's root unit basalt-drivers-refresh.service writes
+when the page opens (the shell never runs rpm or dnf, and
+internal/assistant/policy_test.go refuses them in the read helper). Its
+`page` block gives one state and the facts to word it; the page words it
+in the person's language (shell/drivers.js maps it, shell/tests/drivers.test.js
+covers every state):
 
-Install shows only when the report says the basalt-nonfree repository's
-definition can be installed (`state.nonfree_available`) and the
-repository itself answers (`state.nonfree_published`: the daemon fetched
-its `repodata/repomd.xml`, see Channels below). While that
-repository is not published (the assistant then reports the action
-`unavailable`; an older report without the field counts the same), or
-with an assistant older than `basalt drivers` (it answers `unknown
-command "drivers"`, and `drivers.state` returns `{"coming_soon": true}`),
-the page says that driver installation is coming soon, with no button and
-no error.
+| State | What the page shows |
+|---|---|
+| `none`, `unsupported` | no NVIDIA GPU, or one this driver does not cover (580 legacy, older, unknown): a sentence, no button |
+| `unavailable` | why an install cannot work now (the reason of the assistant's read only check: the repository is not published or does not answer, packages are missing, no module for the running kernel, a newer kernel installed), what the person can do (wait for the module, check the network, the advanced kernel steps), "Check again"; never an Install button |
+| `unavailable`, `testing_offer` | the stable channel is not published and basalt-nonfree-testing has the driver: the consent to preview builds and "Turn on preview builds of the drivers" (`channels.propose`, repo.enable with consent preview-builds-1), after which the page checks again |
+| `ready` | the steps: 1 Secure Boot (only when the Basalt module CA is not enrolled), 2 the NVIDIA Driver License Agreement in full with an explicit accept, 3 what changes and Install |
+| a change running | its real steps from `drivers.progress` (the snapshot, the channel check, the channel, the packages, the trial, the checks) |
+| `restart` | installed, the next start is the trial: the snapshot taken, "Restart to finish", rollback |
+| `trial` | this start is the trial; the page reads the report again until the check after the login screen is done |
+| `active` | in use: Remove the driver, Roll back to the snapshot |
+| `fallback` | why the trial failed (no GPU answered, the signature refused, no module, a hang, the check failed) with basalt-nvidia's own reason, Roll back to the snapshot, Remove the driver |
 
-After a failed first start the driver falls back to nouveau (basalt-nvidia
-in Basalt OS). The daemon reads basalt-nvidia's state at the start of a
-session and shows a notification that opens the page, which explains why
-and offers the rollback to the snapshot taken before the install
-(`drivers rollback --json`, then the same confirmation). Every request is
-in the activity log.
+The license: Install sends the SHA-256 of the text the page showed
+(`drivers.propose` with `license`); the assistant refuses any other text
+and records it in the proposal, as the command line does.
+
+Secure Boot: when it is on and the Basalt module CA is not enrolled, step
+1 explains why the computer must learn Basalt's key once. "Get the
+number" stores the assistant's mok.enroll proposal: the assistant makes an
+8 digit one-time password (digits, because MokManager reads the keyboard
+with the US layout, and a password nobody chose is not someone's real
+password) and keeps only its SHA-512 crypt hash, which
+`basalt-secureboot enroll-mok --password-hash` hands to mokutil. The page
+shows the number once, in memory only, asks the person to write it down,
+then applies the proposal like any other (the approval gate always asks
+for mok.enroll). It then rehearses the blue MokManager screen of the next
+start step by step (press a key within 10 seconds, Enroll MOK, Continue,
+Yes, the number, Reboot) with Restart now and Get a new number (which
+replaces the waiting request). The daemon keeps which proposal was asked
+for at which start (never the number); after the restart the page says
+whether it worked: enrolled, still waiting, or not confirmed (try again).
+The install may go ahead while the key waits: one restart does both.
+
+Every change (the channel, the key, the install, remove, rollback) is the
+assistant's proposal, stored through the read helper and applied with
+assistant.apply: the assistant's unit `basalt-apply@ID_CODE.service` and an
+administrator's password in the shell's polkit dialog, or the approval
+gate where it decides. Agents may read `drivers.state` and
+`drivers.progress` (like the other reports) but the daemon takes
+`drivers.propose`, `drivers.mok`, `drivers.remove` and `drivers.rollback`
+from the shell UI only, and records refusals; the assistant's MCP server
+stores no driver change either (basalt-os).
+
+Notifications (the daemon reads basalt-nvidia's state at the start of a
+session, a few minutes later, then every 15 minutes): the driver fell
+back (critical, opens the page), this start used nouveau, a kernel update
+waits for its module, and the module arrived (restart to use the new
+kernel). Every request is in the activity log.
 
 ### Updates and channels
 

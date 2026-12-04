@@ -25,10 +25,12 @@ instructions ([docs/voice.md](docs/voice.md)).
 
 Settings, Additional drivers, finds the graphics hardware and, on Basalt
 OS, installs the NVIDIA driver for Turing and newer GPUs from the opt-in
-basalt-nonfree repository: it shows what changes and the NVIDIA license
-first, goes through the system assistant's confirmation, and after a
-failed first start explains why and offers the rollback
-([docs/design.md](docs/design.md#additional-drivers)).
+basalt-nonfree repositories without a terminal: it says plainly why an
+install cannot work yet, turns the testing channel on with its consent,
+guides the Secure Boot key enrollment, shows what changes and the NVIDIA
+license first, goes through the system assistant's confirmation, follows
+the install step by step, and after the restart shows the trial's result
+with remove and rollback ([docs/design.md](docs/design.md#additional-drivers)).
 
 Settings, Updates and channels checks for updates and installs them with
 a snapshot first, undoes the last update, and turns Basalt OS's channels
