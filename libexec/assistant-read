@@ -80,19 +80,26 @@ case "$cmd" in
     # accepted, remove, rollback, the module CA enrollment) changes nothing;
     # progress reads the step of a change being applied.
     case "$*" in
-      "--json --cached" | "license nvidia" | "rollback --json --cached" | "install nvidia --json --cached" | \
-        "install nvidia display --json --cached" | "install nvidia compute --json --cached" | \
+      "--json --cached" | "license nvidia" | "rollback --json --cached" | \
         "remove nvidia --json --cached" | "mok --json --cached" | "progress --json")
         exec basalt drivers "$@" ;;
     esac
+    # An install always carries the SHA-256 of the license the page showed
+    # (the person accepts it by approving the install), and the consent to
+    # preview builds of the driver when the page asked the person for it.
     sha='^[0-9a-f]{64}$'
-    if [ $# -eq 6 ] && [ "$1" = install ] && [ "$2" = nvidia ] && [ "$3" = --license ] && [[ $4 =~ $sha ]] && [ "$5" = --json ] && [ "$6" = --cached ]; then
-      exec basalt drivers "$@"
+    consent='^preview-builds-[0-9]{1,3}$'
+    var() { [ "$1" = display ] || [ "$1" = compute ]; }
+    ok=no
+    if [ "${1:-}" = install ] && [ "${2:-}" = nvidia ]; then
+      case $# in
+        6) [ "$3" = --license ] && [[ $4 =~ $sha ]] && [ "$5" = --json ] && [ "$6" = --cached ] && ok=yes ;;
+        7) var "$3" && [ "$4" = --license ] && [[ $5 =~ $sha ]] && [ "$6" = --json ] && [ "$7" = --cached ] && ok=yes ;;
+        8) [ "$3" = --license ] && [[ $4 =~ $sha ]] && [ "$5" = --consent ] && [[ $6 =~ $consent ]] && [ "$7" = --json ] && [ "$8" = --cached ] && ok=yes ;;
+        9) var "$3" && [ "$4" = --license ] && [[ $5 =~ $sha ]] && [ "$6" = --consent ] && [[ $7 =~ $consent ]] && [ "$8" = --json ] && [ "$9" = --cached ] && ok=yes ;;
+      esac
     fi
-    if [ $# -eq 7 ] && [ "$1" = install ] && [ "$2" = nvidia ] && { [ "$3" = display ] || [ "$3" = compute ]; } && [ "$4" = --license ] &&
-      [[ $5 =~ $sha ]] && [ "$6" = --json ] && [ "$7" = --cached ]; then
-      exec basalt drivers "$@"
-    fi
+    [ "$ok" = yes ] && exec basalt drivers "$@"
     echo "refused argument" >&2; exit 3 ;;
   updates)
     case "$*" in

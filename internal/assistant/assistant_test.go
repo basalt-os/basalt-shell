@@ -13,8 +13,9 @@ import (
 func TestReadArgsDrivers(t *testing.T) {
 	ok := [][]string{
 		{"drivers", "--json", "--cached"}, {"drivers", "license", "nvidia"},
-		{"drivers", "install", "nvidia", "--json", "--cached"}, {"drivers", "install", "nvidia", "compute", "--json", "--cached"},
 		{"drivers", "rollback", "--json", "--cached"},
+		{"drivers", "install", "nvidia", "--license", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad", "--consent", "preview-builds-1", "--json", "--cached"},
+		{"drivers", "install", "nvidia", "compute", "--license", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad", "--consent", "preview-builds-1", "--json", "--cached"},
 		{"drivers", "install", "nvidia", "--license", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad", "--json", "--cached"},
 		{"drivers", "install", "nvidia", "display", "--license", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad", "--json", "--cached"},
 		{"drivers", "remove", "nvidia", "--json", "--cached"}, {"drivers", "mok", "--json", "--cached"}, {"drivers", "progress", "--json"},
@@ -26,7 +27,12 @@ func TestReadArgsDrivers(t *testing.T) {
 		}
 	}
 	bad := [][]string{
-		{"drivers", "install", "nvidia"},                      // text output: not for the shell
+		{"drivers", "install", "nvidia"},                       // text output: not for the shell
+		{"drivers", "install", "nvidia", "--json", "--cached"}, // always with the license the page showed
+		{"drivers", "install", "nvidia", "compute", "--json", "--cached"},
+		{"drivers", "install", "nvidia", "--consent", "preview-builds-1", "--json", "--cached"},
+		{"drivers", "install", "nvidia", "--license", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad", "--consent", "yes", "--json", "--cached"},
+		{"drivers", "install", "nvidia", "--license", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad", "--consent", "preview-builds-1", "--consent", "preview-builds-1", "--json", "--cached"},
 		{"drivers", "install", "nvidia", "--apply", "--json"}, // never apply from here
 		{"drivers", "install", "amdgpu", "--json"},
 		{"drivers", "install", "nvidia", "all", "--json"},
@@ -57,9 +63,9 @@ func TestDriversBridge(t *testing.T) {
 echo "$*" >>` + log + `
 case "$*" in
   "drivers --json --cached") echo '{"recommendation":{"action":"install"}}' ;;
-  "drivers install nvidia --json --cached") echo '{"id":"p-a1b2c3","stored":true}' ;;
+  "drivers install nvidia --license c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad --consent preview-builds-1 --json --cached") echo '{"id":"p-a1b2c3","stored":true}' ;;
   "drivers install nvidia --license c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad --json --cached") echo '{"id":"p-a1b2c3","stored":true}' ;;
-  "drivers mok --json --cached") echo '{"id":"p-a1b2c3","stored":true,"one_time_password":"48219037"}' ;;
+  "drivers mok --json --cached") echo '{"id":"p-a1b2c3","stored":true,"one_time_password":"48219037","check":"5e1f0a9c3b"}' ;;
   "drivers progress --json") echo '{"running":true,"proposal":"p-a1b2c3","kind":"driver.install","step":3,"steps":7,"what":"x","key":"definition"}' ;;
   "drivers rollback --json --cached") echo '{"id":"p-d4e5f6","stored":false}' ;;
   "show p-a1b2c3 --json") echo '{"id":"p-a1b2c3","title":"install the NVIDIA driver","status":"pending"}' ;;
@@ -79,16 +85,22 @@ esac
 	if err != nil || !strings.Contains(string(raw), `"install"`) {
 		t.Fatalf("drivers: %v %s", err, raw)
 	}
-	p, err := b.DriversPropose(ctx, "", "")
-	if err != nil || p.ID != "p-a1b2c3" || p.Code != "0a1b2c3d" {
-		t.Fatalf("propose: %v %+v", err, p)
+	if _, err := b.DriversPropose(ctx, "", "", ""); err == nil {
+		t.Fatal("an install without the license accepted")
 	}
-	if p, err := b.DriversPropose(ctx, "", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad"); err != nil || p.ID != "p-a1b2c3" {
+	p, err := b.DriversPropose(ctx, "", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad", "")
+	if err != nil || p.ID != "p-a1b2c3" || p.Code != "0a1b2c3d" {
 		t.Fatalf("propose with the license: %v %+v", err, p)
 	}
-	mp, otp, err := b.DriversMOK(ctx)
-	if err != nil || mp.ID != "p-a1b2c3" || otp != "48219037" {
-		t.Fatalf("mok: %v %+v %q", err, mp, otp)
+	if p, err := b.DriversPropose(ctx, "", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad", "preview-builds-1"); err != nil || p.ID != "p-a1b2c3" {
+		t.Fatalf("propose with the consent to preview builds: %v %+v", err, p)
+	}
+	if _, err := b.DriversPropose(ctx, "", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad", "anything"); err == nil {
+		t.Fatal("an unknown consent accepted")
+	}
+	mp, otp, check, err := b.DriversMOK(ctx)
+	if err != nil || mp.ID != "p-a1b2c3" || otp != "48219037" || check != "5e1f0a9c3b" {
+		t.Fatalf("mok: %v %+v %q %q", err, mp, otp, check)
 	}
 	if pr, err := b.DriversProgress(ctx); err != nil || !strings.Contains(string(pr), `"key":"definition"`) {
 		t.Fatalf("progress: %v %s", err, pr)
@@ -96,7 +108,7 @@ esac
 	if _, err := b.DriversRollback(ctx); err == nil {
 		t.Error("a proposal that was not stored must be an error")
 	}
-	if _, err := b.DriversPropose(ctx, "everything", ""); err == nil {
+	if _, err := b.DriversPropose(ctx, "everything", "c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad", ""); err == nil {
 		t.Error("bad variant accepted")
 	}
 }

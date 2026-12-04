@@ -174,6 +174,12 @@ func (c *Core) AssistantApply(ctx context.Context, id, code string) (string, err
 	if c.Assistant == nil {
 		return "", fmt.Errorf("the system assistant is not installed")
 	}
+	// A key enrollment asked for on the Additional drivers page applies
+	// only with the check code the page showed (drivers.go).
+	if err := c.checkMOKByID(ctx, id); err != nil {
+		_, _ = c.Audit.Append(actAssistant, "refuse", "ui", "apply assistant proposal "+id+": "+err.Error(), map[string]any{"assistant_proposal": id})
+		return "", err
+	}
 	_, _ = c.Audit.Append(actAssistant, "confirm", "ui", "apply assistant proposal "+id, map[string]any{"assistant_proposal": id, "code": code})
 	out, err := c.Assistant.Apply(ctx, id, code)
 	typ := "apply"
@@ -191,6 +197,10 @@ func (c *Core) AssistantApply(ctx context.Context, id, code string) (string, err
 func (c *Core) AssistantSubmit(ctx context.Context, id string) (assistant.Submitted, error) {
 	if c.Assistant == nil {
 		return assistant.Submitted{}, fmt.Errorf("the system assistant is not installed")
+	}
+	if err := c.checkMOKByID(ctx, id); err != nil {
+		_, _ = c.Audit.Append(actAssistant, "refuse", "ui", "queue assistant proposal "+id+": "+err.Error(), map[string]any{"assistant_proposal": id})
+		return assistant.Submitted{}, err
 	}
 	s, err := c.Assistant.Submit(ctx, id)
 	data := map[string]any{"assistant_proposal": id, "gate_id": s.ID, "decision": s.Decision}

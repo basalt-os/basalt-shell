@@ -1092,8 +1092,8 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if c.Assistant == nil || !c.Assistant.Available() {
 			return nil, errors.New(i18n.G("The system assistant (basalt) is not installed: Additional drivers needs it."))
 		}
-		p, otp, err := c.Assistant.DriversMOK(ctx)
-		data := map[string]any{"assistant_proposal": p.ID}
+		p, otp, check, err := c.Assistant.DriversMOK(ctx)
+		data := map[string]any{"assistant_proposal": p.ID, "check": check}
 		if err != nil {
 			data["error"] = err.Error()
 		}
@@ -1101,8 +1101,10 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		recordMOKAttempt(p.ID)
-		return map[string]any{"proposal": p, "one_time_password": otp}, nil
+		// The check code stays with the proposal id: before the apply the
+		// stored proposal must still carry it (checkMOK).
+		recordMOKAttempt(p.ID, check)
+		return map[string]any{"proposal": p, "one_time_password": otp, "check": check}, nil
 	case "drivers.propose", "drivers.rollback", "drivers.remove":
 		// Store the assistant's proposal; the shell UI then shows it on the
 		// confirmation sheet and applies it with assistant.apply (or the
@@ -1123,10 +1125,18 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			// License: the SHA-256 of the NVIDIA Driver License Agreement
 			// the person read on the page and accepted.
 			License string `json:"license"`
+			// Consent: the person's consent to preview builds of the
+			// driver, asked on the page for this install when the report
+			// says the install comes from the preview channel
+			// (page.install_consent); empty otherwise.
+			Consent string `json:"consent"`
 		}
 		_ = decode(req.Args, &a)
 		if req.Op == "drivers.propose" && !reLicenseSHA.MatchString(a.License) {
 			return nil, errors.New(i18n.G("Accept the NVIDIA Driver License Agreement first."))
+		}
+		if req.Op == "drivers.propose" && a.Consent != "" && !assistant.ReConsent.MatchString(a.Consent) {
+			return nil, errors.New("not a consent of the system assistant")
 		}
 		var p assistant.Proposal
 		var err error
@@ -1136,11 +1146,16 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		case "drivers.remove":
 			p, err = c.Assistant.DriversRemove(ctx)
 		default:
-			p, err = c.Assistant.DriversPropose(ctx, a.Variant, a.License)
+			p, err = c.Assistant.DriversPropose(ctx, a.Variant, a.License, a.Consent)
 		}
 		data := map[string]any{"assistant_proposal": p.ID, "variant": a.Variant}
 		if req.Op == "drivers.propose" {
-			data["license_accepted"] = a.License
+			// The license the page showed; the person accepts it by
+			// approving the install on the shell's sheet.
+			data["license_shown"] = a.License
+			if a.Consent != "" {
+				data["preview_consent"] = a.Consent
+			}
 		}
 		if err != nil {
 			data["error"] = err.Error()

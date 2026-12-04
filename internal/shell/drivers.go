@@ -5,12 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/basalt-os/basalt-shell/internal/assistant"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/paths"
 )
@@ -174,10 +176,13 @@ var reLicenseSHA = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // at which start. The one-time password is never part of it. After a
 // restart the page says whether the enrollment worked.
 type mokAttempt struct {
-	Proposal string    `json:"proposal"`
-	Boot     string    `json:"boot"`            // the start it was asked in
-	Shown    string    `json:"shown,omitempty"` // the start its final result was first shown in
-	At       time.Time `json:"at"`
+	Proposal string `json:"proposal"`
+	// Check is the check code the page showed next to the number (basalt-os
+	// PR #33; empty with an older assistant).
+	Check string    `json:"check,omitempty"`
+	Boot  string    `json:"boot"`            // the start it was asked in
+	Shown string    `json:"shown,omitempty"` // the start its final result was first shown in
+	At    time.Time `json:"at"`
 }
 
 // mokAttemptFile is where it is kept (variable for tests).
@@ -188,8 +193,8 @@ func bootID() string {
 	return strings.TrimSpace(string(b))
 }
 
-func recordMOKAttempt(id string) {
-	b, _ := json.Marshal(mokAttempt{Proposal: id, Boot: bootID(), At: time.Now().UTC()})
+func recordMOKAttempt(id, check string) {
+	b, _ := json.Marshal(mokAttempt{Proposal: id, Check: check, Boot: bootID(), At: time.Now().UTC()})
 	_ = os.MkdirAll(filepath.Dir(mokAttemptFile()), 0o700)
 	_ = os.WriteFile(mokAttemptFile(), b, 0o600)
 }
@@ -261,6 +266,69 @@ func (c *Core) annotateMOK(ctx context.Context, raw json.RawMessage) json.RawMes
 	out, err := json.Marshal(rep)
 	if err != nil {
 		return raw
+	}
+	return out
+}
+
+// ErrMOKChanged: the stored enrollment is not the one whose number and
+// check code the page showed.
+var ErrMOKChanged = errors.New("the key enrollment waiting is not the one whose number was shown: get a new number and try again")
+
+// checkMOK refuses to apply a key enrollment asked for on the Additional
+// drivers page when the stored proposal's mok.enroll action no longer
+// carries the check code the page showed next to the number (a different
+// password hash under the same id). Proposals that are not enrollments,
+// and enrollments not asked for on this computer's page (the command
+// line), pass.
+func (c *Core) checkMOK(p assistant.Proposal) error {
+	codes, enroll := p.MOKChecks()
+	if !enroll {
+		return nil
+	}
+	b, err := os.ReadFile(mokAttemptFile())
+	if err != nil {
+		return nil
+	}
+	var a mokAttempt
+	if json.Unmarshal(b, &a) != nil || a.Proposal != p.ID {
+		return nil
+	}
+	for _, code := range codes {
+		if code != a.Check {
+			return ErrMOKChanged
+		}
+	}
+	return nil
+}
+
+// checkMOKByID is checkMOK for a proposal id (reads the stored proposal:
+// basalt show ID --json).
+func (c *Core) checkMOKByID(ctx context.Context, id string) error {
+	if c.Assistant == nil || !c.Assistant.Available() {
+		return nil
+	}
+	p, err := c.Assistant.Show(ctx, id)
+	if err != nil {
+		return err
+	}
+	return c.checkMOK(p)
+}
+
+// driverSheetLines are the shell sheet's own lines for the drivers page's
+// proposals. For an install: the person accepts the license by approving.
+// For a key enrollment: its check code, which must match the one the page
+// showed next to the number.
+func driverSheetLines(p assistant.Proposal) []string {
+	var out []string
+	if p.HasAction("driver.install") {
+		out = append(out, i18n.G("Approving accepts the NVIDIA Driver License Agreement that Settings showed in full. The system records your approval as the acceptance."))
+	}
+	if codes, enroll := p.MOKChecks(); enroll {
+		for _, code := range codes {
+			if code != "" {
+				out = append(out, i18n.G("Check code of this key enrollment: %s. It must match the code Settings showed next to the number.", code))
+			}
+		}
 	}
 	return out
 }
