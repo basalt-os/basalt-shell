@@ -290,8 +290,11 @@ echo "== Only one display"
 open_dock_page
 reach dock-display-all
 expect dock-display-all "Tab reaches Show on, on Every display"
-k Right Right
-expect dock-display-HEADLESS-2 "Right, Right: HEADLESS-2"
+# The displays come by number (1, the main display, first): HEADLESS-2
+# is one or two steps from Every display.
+pos=$(basalt-shell ctl desktop 2>/dev/null | jq -r '.outputs[] | select(.name == "HEADLESS-2") | .number')
+for _ in $(seq "$pos"); do k Right; done
+expect dock-display-HEADLESS-2 "Right to HEADLESS-2, display $pos"
 k Return; sleep 1
 check '[ "$(ui docks)" = "HEADLESS-2:shown" ]' "the dock only on HEADLESS-2"
 check '[ "$(ws_rect HEADLESS-1)" = "$gap $((panel + gap)) $((w1 - 2 * gap)) $((h1 - panel - 2 * gap))" ]' "HEADLESS-1 keeps no space for it"
