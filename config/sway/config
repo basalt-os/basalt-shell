@@ -273,6 +273,12 @@ bindsym XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
 # more than one), never below 1% (bin/basalt-brightness).
 bindsym XF86MonBrightnessUp exec basalt-brightness +5%
 bindsym XF86MonBrightnessDown exec basalt-brightness 5%-
+# The touchpad keys of laptops: the shell turns the touchpad on or off (and
+# keeps it in Settings, Mouse and touchpad). Without a running shell UI,
+# sway does it itself, so the key always brings the touchpad back.
+bindsym XF86TouchpadToggle exec $ui touchpad toggle || swaymsg input type:touchpad events toggle enabled disabled
+bindsym XF86TouchpadOn exec $ui touchpad on || swaymsg input type:touchpad events enabled
+bindsym XF86TouchpadOff exec $ui touchpad off || swaymsg input type:touchpad events disabled
 
 # Super+Shift+E: the shell's power menu (lock, log out, suspend,
 # restart, power off; log out, restart and power off ask first). Without

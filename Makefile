@@ -102,6 +102,7 @@ install:
 	install -Dm644 config/niri/basalt-theme.kdl $(DESTDIR)$(PREFIX)/share/basalt-shell/niri/basalt-theme.kdl
 	install -Dm644 config/niri/basalt-keyboard.kdl $(DESTDIR)$(PREFIX)/share/basalt-shell/niri/basalt-keyboard.kdl
 	install -Dm644 config/niri/basalt-shortcuts.kdl $(DESTDIR)$(PREFIX)/share/basalt-shell/niri/basalt-shortcuts.kdl
+	install -Dm644 config/niri/basalt-pointer.kdl $(DESTDIR)$(PREFIX)/share/basalt-shell/niri/basalt-pointer.kdl
 	install -Dm644 config/sway/shortcuts.conf $(DESTDIR)$(PREFIX)/share/basalt-shell/sway/shortcuts.conf
 	install -Dm644 config/portals/xdpw-config $(DESTDIR)$(PREFIX)/share/basalt-shell/portals/xdpw-config
 	install -Dm644 config/applications/org.basalt.Settings.desktop $(DESTDIR)$(PREFIX)/share/applications/org.basalt.Settings.desktop

@@ -162,7 +162,8 @@ type TitleStyle struct {
 }
 
 // Event is a change notification. Kind is "windows", "workspaces",
-// "outputs" or "keyboard" (the layouts or the active layout changed);
+// "outputs", "keyboard" (the layouts or the active layout changed) or
+// "pointer" (a touchpad or a mouse came, went or changed its settings);
 // consumers refetch what they need.
 type Event struct {
 	Kind string `json:"kind"`
@@ -434,4 +435,78 @@ func FindWorkspace(list []Workspace, ref string) (Workspace, bool) {
 		}
 	}
 	return Workspace{}, false
+}
+
+// InputDevice is a pointing device of the seat (a touchpad or a mouse),
+// as the compositor reports it. The libinput fields are nil (or empty)
+// when the device does not support the setting, so Settings shows only
+// what a device can do; their values are what it uses now.
+type InputDevice struct {
+	// ID is the compositor's identifier ("2362:597:UNIW0001:00_093A:0255_Touchpad").
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Kind is "touchpad" or "mouse" (any other relative pointer: a mouse,
+	// a trackball, a trackpoint, a touchpad's own buttons).
+	Kind string `json:"kind"`
+	// Vendor and Product are the USB or bus ids (0: unknown): a touchpad's
+	// own pointer interfaces share them and are not an external mouse.
+	Vendor  int `json:"-"`
+	Product int `json:"-"`
+	// SendEvents is "enabled", "disabled" or "disabled_on_external_mouse"
+	// ("" when not reported).
+	SendEvents    string   `json:"send_events,omitempty"`
+	Tap           *bool    `json:"tap,omitempty"`
+	NaturalScroll *bool    `json:"natural_scroll,omitempty"`
+	Speed         *float64 `json:"speed,omitempty"`
+	AccelProfile  string   `json:"accel_profile,omitempty"`
+	LeftHanded    *bool    `json:"left_handed,omitempty"`
+	DWT           *bool    `json:"dwt,omitempty"`
+	ScrollMethod  string   `json:"scroll_method,omitempty"`
+	ClickMethod   string   `json:"click_method,omitempty"`
+}
+
+// PointerInfo is the pointing devices of the seat. Detailed: the
+// compositor reports each device's settings and capabilities (sway);
+// without it (niri, whose IPC lists no input devices) the list comes from
+// the kernel and carries no settings.
+type PointerInfo struct {
+	Devices  []InputDevice `json:"devices"`
+	Detailed bool          `json:"detailed"`
+}
+
+// TouchpadConfig is what to set on every touchpad. Nil or empty fields
+// leave the device's own default.
+type TouchpadConfig struct {
+	// Events: "enabled", "disabled" or "disabled_on_external_mouse".
+	Events        string   `json:"events"`
+	Tap           *bool    `json:"tap,omitempty"`
+	NaturalScroll *bool    `json:"natural_scroll,omitempty"`
+	Speed         *float64 `json:"speed,omitempty"`
+	DWT           *bool    `json:"dwt,omitempty"`
+	ScrollMethod  string   `json:"scroll_method,omitempty"` // two_finger, edge
+	ClickMethod   string   `json:"click_method,omitempty"`  // button_areas, clickfinger
+}
+
+// MouseConfig is what to set on every other pointing device.
+type MouseConfig struct {
+	NaturalScroll *bool    `json:"natural_scroll,omitempty"`
+	Speed         *float64 `json:"speed,omitempty"`
+	AccelProfile  string   `json:"accel_profile,omitempty"` // flat, adaptive
+	LeftHanded    *bool    `json:"left_handed,omitempty"`
+}
+
+// PointerConfig is the person's mouse and touchpad settings for the
+// compositor, already checked (internal/pointer).
+type PointerConfig struct {
+	Touchpad TouchpadConfig `json:"touchpad"`
+	Mouse    MouseConfig    `json:"mouse"`
+}
+
+// PointerDevices is implemented by backends that list the seat's
+// pointing devices and set them at run time (sway: input commands over
+// IPC, which also hold for devices plugged in later; niri: a managed
+// include it reloads). Neither touches the person's own config.
+type PointerDevices interface {
+	PointerDevices(ctx context.Context) (PointerInfo, error)
+	SetPointer(ctx context.Context, cfg PointerConfig) error
 }
