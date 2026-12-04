@@ -108,6 +108,7 @@ func (a *Adapter) Workspaces(context.Context) ([]compositor.Workspace, error) {
 	}
 	return out, nil
 }
+
 // Outputs returns a copy, as the real adapters return a new list each
 // time: the daemon labels and numbers the list it gets in place.
 func (a *Adapter) Outputs(context.Context) ([]compositor.Output, error) {
