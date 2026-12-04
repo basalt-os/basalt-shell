@@ -115,3 +115,60 @@ func TestReadEnvFile(t *testing.T) {
 		t.Errorf("%+v", s)
 	}
 }
+
+// A person's own voices are found and listed after the system's, under
+// the same policy, only as voices, and not at all when the administrator
+// turns them off.
+func TestPersonalVoices(t *testing.T) {
+	sysDir, mine := t.TempDir(), t.TempDir()
+	write := func(dir, name string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(sysDir, "en_US-ljspeech-medium.onnx")
+	write(sysDir, "en_US-ljspeech-medium.onnx.json")
+	write(mine, "pt_BR-faber-medium.onnx")
+	write(mine, "pt_BR-faber-medium.onnx.json")
+	write(mine, "en_US-ljspeech-medium.onnx") // the same name as the system's: the system's wins
+	write(mine, "en_US-ljspeech-medium.onnx.json")
+	write(mine, "ggml-base.bin") // never a speech model from a person's directory
+	env := map[string]string{"BASALT_VOICE_TTS_MODEL": filepath.Join(sysDir, "en_US-ljspeech-medium.onnx")}
+	s := SystemFromEnv(func(k string) string { return env[k] })
+	s.PersonalDir = mine
+	if !s.PersonalVoices {
+		t.Fatal("personal voices are on by default")
+	}
+	if p, err := s.Find("pt_BR-faber-medium", "tts"); err != nil || p != filepath.Join(mine, "pt_BR-faber-medium.onnx") {
+		t.Errorf("Find personal = %q, %v", p, err)
+	}
+	if p, _ := s.Find("en_US-ljspeech-medium", "tts"); p != filepath.Join(sysDir, "en_US-ljspeech-medium.onnx") {
+		t.Errorf("the system's voice of the same name: %q", p)
+	}
+	if _, err := s.Find("ggml-base", "stt"); ErrorCode(err) != CodeNoModel {
+		t.Errorf("a speech model from a person's directory: %v", err)
+	}
+	m := s.List()
+	if len(m.Voices) != 2 || len(m.STT) != 0 || !m.PersonalVoices {
+		t.Fatalf("List = %+v", m)
+	}
+	for _, v := range m.Voices {
+		if v.Personal != (v.Name == "pt_BR-faber-medium") || (v.Name == "pt_BR-faber-medium" && v.Lang != "pt-BR") {
+			t.Errorf("voice %+v", v)
+		}
+	}
+	// The administrator's allowlist applies to a person's voice too.
+	s.AllowedModels = []string{"en_US-ljspeech-medium"}
+	if _, err := s.Find("pt_BR-faber-medium", "tts"); ErrorCode(err) != CodeNotAllowed {
+		t.Errorf("outside the allowlist: %v", err)
+	}
+	env["BASALT_VOICE_PERSONAL_VOICES"] = "no"
+	s = SystemFromEnv(func(k string) string { return env[k] })
+	s.PersonalDir = mine
+	if _, err := s.Find("pt_BR-faber-medium", "tts"); ErrorCode(err) != CodeNoModel {
+		t.Errorf("personal voices off: %v", err)
+	}
+	if len(s.List().Voices) != 1 {
+		t.Errorf("personal voices off: %+v", s.List().Voices)
+	}
+}

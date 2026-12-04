@@ -30,6 +30,14 @@
 //	                        person's session language (the shell sends it), else en
 //	BASALT_VOICE_ALLOWED_MODELS, BASALT_VOICE_MAX_MODEL_MB, BASALT_VOICE_MODEL_DIRS
 //	                        what a person may choose (see internal/voice.System)
+//	BASALT_VOICE_PERSONAL_VOICES  no: voices a person added for themselves
+//	                        ($XDG_DATA_HOME/basalt/voices) are not used
+//
+// Voices are looked up in the system's model directories, then in the
+// person's own voices directory (Settings, Voice, "Add a voice"). The
+// service only lists and finds them there; the synthesizer reads them,
+// in its own SELinux domain (basalt_voice_tts_t: voice files and the
+// phoneme data, no network, no other home access, no other program).
 //
 // Per person: the shell daemon sends the person's speech language and
 // speech model with each "stop", and their voice with each "speak" (from
@@ -73,6 +81,7 @@ import (
 
 	"github.com/basalt-os/basalt-shell/internal/harden"
 	"github.com/basalt-os/basalt-shell/internal/voice"
+	"github.com/basalt-os/basalt-shell/internal/voices"
 )
 
 var version = "0.1.0-spike"
@@ -126,6 +135,7 @@ func load() config {
 	c.runDir = filepath.Join(rd, "basalt-voice")
 	c.sys = voice.SystemFromEnv(os.Getenv)
 	c.sys.STTModel, c.sys.TTSModel = c.sttModel, c.ttsModel
+	c.sys.PersonalDir = voices.PersonalDir(os.Getenv, os.Getenv("HOME"))
 	return c
 }
 

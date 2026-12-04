@@ -30,6 +30,7 @@ build:
 	$(GO) build $(GOFLAGS) -o $(BUILD)/basalt-greetd-ipc ./cmd/basalt-greetd-ipc
 	$(GO) build $(GOFLAGS) -o $(BUILD)/basalt-greeter-displays ./cmd/basalt-greeter-displays
 	$(GO) build $(GOFLAGS) -ldflags "-X main.version=$(VERSION)" -o $(BUILD)/basalt-voiced ./cmd/basalt-voiced
+	$(GO) build $(GOFLAGS) -o $(BUILD)/basalt-voice-get ./cmd/basalt-voice-get
 	# The skills worker, four distinct builds (see install): each embeds its
 	# own program name, so no two files are identical.
 	for p in basalt-skill basalt-skill-index basalt-skill-send basalt-skill-files; do \
@@ -81,6 +82,8 @@ install:
 	install -Dm755 $(BUILD)/basalt-skill-index $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-skill-index
 	install -Dm755 $(BUILD)/basalt-skill-send $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-skill-send
 	install -Dm755 $(BUILD)/basalt-skill-files $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-skill-files
+	# The downloader of a catalog voice a person chose (its own domain).
+	install -Dm755 $(BUILD)/basalt-voice-get $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-voice-get
 	install -Dm644 config/systemd/basalt-voice.service $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-voice.service
 	install -Dm644 config/systemd/80-basalt-shell.preset $(DESTDIR)$(PREFIX)/lib/systemd/user-preset/80-basalt-shell.preset
 	install -Dm644 config/voice/voice.conf $(DESTDIR)$(SYSCONFDIR)/basalt/voice.conf
@@ -172,7 +175,8 @@ install-selinux:
 	restorecon -F $(PREFIX)/bin/basalt-shell $(PREFIX)/bin/basalt-shelld $(PREFIX)/libexec/basalt-shell/basalt-shell-ui-launch \
 		$(PREFIX)/libexec/basalt-shell/basalt-settings-launch \
 		$(PREFIX)/bin/basalt-voiced $(PREFIX)/libexec/basalt-shell/basalt-skill $(PREFIX)/libexec/basalt-shell/basalt-skill-index \
-		$(PREFIX)/libexec/basalt-shell/basalt-skill-send $(PREFIX)/libexec/basalt-shell/basalt-skill-files
+		$(PREFIX)/libexec/basalt-shell/basalt-skill-send $(PREFIX)/libexec/basalt-shell/basalt-skill-files \
+		$(PREFIX)/libexec/basalt-shell/basalt-voice-get
 
 rpm:
 	scripts/build-rpm.sh
