@@ -190,6 +190,8 @@ type Core struct {
 	// other dialogs (uiDialog); uiChanged is closed at each report.
 	uiSplit, uiDialog, uiSheet bool
 	uiChanged                  chan struct{}
+	// sheetClosed: when the UI last reported its sheet closed.
+	sheetClosed time.Time
 	// inputRuns counts input steps running now (recentInput); inputHold
 	// holds agent input back until then (InputHold), for inputHoldWhy.
 	inputRuns    int

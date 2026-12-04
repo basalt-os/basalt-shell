@@ -43,7 +43,17 @@ var dropped = []string{
 	"SPA_PLUGIN_DIR", "SPA_SUPPORT_LIB", "PIPEWIRE_MODULE_DIR", "GIO_MODULE_DIR",
 	"VK_ICD_FILENAMES", "VK_DRIVER_FILES", "VK_ADD_DRIVER_FILES", "VK_LAYER_PATH", "VK_ADD_LAYER_PATH",
 	"VK_INSTANCE_LAYERS", "VK_LOADER_LAYERS_ENABLE",
+	"QML_DISABLE_DISK_CACHE",
 }
+
+// NoDiskCache turns Qt's QML disk cache off for the UI's domains: compiled
+// QML kept in the home directory would be code that any program of the
+// person can write and these domains would run. Quickshell wrote no such
+// cache in the lab (only Qt's GPU pipeline cache), and the shell UI
+// started as fast without it (lab/agent/qmlcache.sh: 2.7 s both ways,
+// the unit's 1 s restart delay included); the variable keeps it so if a
+// later Quickshell or Qt starts writing one.
+const NoDiskCache = "QML_DISABLE_DISK_CACHE=1"
 
 // vendorName: the GL vendor libglvnd loads by name (libGLX_NAME.so.0 from
 // the system's library path); a PRIME setup sets it to nvidia. Only a

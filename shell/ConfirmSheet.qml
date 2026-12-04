@@ -112,7 +112,7 @@ PanelWindow {
                         id: sheetTitle
                         text: win.fromSettings ? Tr.t("Confirm the change you asked for in Settings")
                             : win.asksControl ? Tr.t("An assistant wants to control your desktop")
-                            : win.isPlan ? Tr.t("An assistant wants to do several things on your desktop")
+                            : win.isPlan ? Tr.t("An assistant asks for several changes")
                             : (win.asksScreen ? Tr.t("An assistant wants to see your screen")
                                : (win.fromApp ? Tr.t("An app wants to change your desktop") : Tr.t("An assistant wants to change your desktop")))
                         role: "title"

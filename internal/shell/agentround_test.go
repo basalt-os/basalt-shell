@@ -190,10 +190,19 @@ func TestFirstKeyWaitsForClosingSheet(t *testing.T) {
 		t.Fatal(err)
 	}
 	quiet(c)
+	// While the sheet holds the keyboard, no window has the focus.
+	fk.Lock()
+	for i := range fk.Wins {
+		fk.Wins[i].Focused = false
+	}
+	fk.Unlock()
 	go func() {
-		// The UI takes the sheet down a moment after the decision.
+		// The UI takes the sheet down a moment after the decision, and
+		// the compositor gives the window its focus back a moment later.
 		time.Sleep(150 * time.Millisecond)
 		c.SetUIState(UIState{Split: true})
+		time.Sleep(200 * time.Millisecond)
+		_ = fk.Focus(ctx, "2")
 	}()
 	if _, err := c.Input(ctx, m, InputRequest{Kind: "key", Keys: "ctrl+l"}); err != nil {
 		t.Fatalf("first key: %v", err)

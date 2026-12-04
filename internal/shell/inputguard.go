@@ -71,6 +71,10 @@ func inputBlockedApp(appID string) string {
 	return ""
 }
 
+// noFocus: no window has the keyboard focus (a layer surface of the
+// shell holds it, or nothing does).
+const noFocus = "no app window has the keyboard focus"
+
 // inputTargetRefused reports why the agent's next input step may not run
 // where it would land, or "" when it may: the focused window, and for
 // pointer steps with a position every window under that position on a
@@ -88,7 +92,7 @@ func (c *Core) inputTargetRefused(ctx context.Context, in InputRequest) string {
 		}
 	}
 	if focused == nil {
-		return "no app window has the keyboard focus"
+		return noFocus
 	}
 	if why := inputBlockedApp(focused.AppID); why != "" {
 		return "the focused window is " + why

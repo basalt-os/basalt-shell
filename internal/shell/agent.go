@@ -291,6 +291,9 @@ type UIState struct {
 // agent input back for InputHold, as it takes the keyboard.
 func (c *Core) SetUIState(st UIState) {
 	c.mu.Lock()
+	if c.uiSheet && !st.Sheet {
+		c.sheetClosed = time.Now()
+	}
 	opened := (st.Modal && !c.uiModal) || (st.Split && st.Dialog && !c.uiDialog)
 	c.uiModal = st.Modal
 	c.uiSplit = st.Split
@@ -472,9 +475,10 @@ func (c *Core) inputStart() func() {
 
 // inputBlocked says why the next input step of the session ct may not run
 // now, or "": the session ended, the person has something to answer, the
-// shell just put something on screen, or the target is refused. sheet
-// lets it wait for a closing confirmation sheet (the first step).
-func (c *Core) inputBlocked(ctx context.Context, m Meta, ct *Control, in InputRequest) (why string, target bool) {
+// shell just put something on screen, or the target is refused. It waits
+// a moment for a confirmation sheet that is closing, and for the focus
+// to come back to a window after it closed (the first step of a session).
+func (c *Core) inputBlocked(ctx context.Context, m Meta, ct *Control, in InputRequest) (string, bool) {
 	if c.controlFor(m) != ct {
 		return "the control session ended", false
 	}
@@ -484,7 +488,20 @@ func (c *Core) inputBlocked(ctx context.Context, m Meta, ct *Control, in InputRe
 	if why := c.inputHeld(); why != "" {
 		return why + "; try again in a moment", false
 	}
-	if why := c.inputTargetRefused(ctx, in); why != "" {
+	why := c.inputTargetRefused(ctx, in)
+	if why == noFocus {
+		// The compositor gives the keyboard back to the window a moment
+		// after the sheet that held it closed: wait for it, as long as
+		// the sheet closed less than sheetSettle ago.
+		c.mu.Lock()
+		until := c.sheetClosed.Add(sheetSettle)
+		c.mu.Unlock()
+		for why == noFocus && time.Now().Before(until) && ctx.Err() == nil {
+			time.Sleep(50 * time.Millisecond)
+			why = c.inputTargetRefused(ctx, in)
+		}
+	}
+	if why != "" {
 		return why, true
 	}
 	return "", false

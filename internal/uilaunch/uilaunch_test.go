@@ -95,7 +95,7 @@ func TestCleanLibraryPaths(t *testing.T) {
 	in := []string{"LIBGL_DRIVERS_PATH=/tmp/x", "LIBGL_DRIVERS_DIR=/tmp/x", "GBM_BACKENDS_PATH=/tmp/x",
 		"__EGL_VENDOR_LIBRARY_FILENAMES=/tmp/x.json", "__EGL_VENDOR_LIBRARY_DIRS=/tmp", "SPA_PLUGIN_DIR=/tmp/x",
 		"PIPEWIRE_MODULE_DIR=/tmp/x", "GIO_MODULE_DIR=/tmp/x", "VK_ICD_FILENAMES=/tmp/x.json", "VK_LAYER_PATH=/tmp",
-		"__GLX_VENDOR_LIBRARY_NAME=../../tmp/evil", "XDG_RUNTIME_DIR=/run/user/1000"}
+		"__GLX_VENDOR_LIBRARY_NAME=../../tmp/evil", "QML_DISABLE_DISK_CACHE=0", "XDG_RUNTIME_DIR=/run/user/1000"}
 	got := Clean(in)
 	if len(got) != 1 || got[0] != "XDG_RUNTIME_DIR=/run/user/1000" {
 		t.Fatalf("Clean kept %v", got)
