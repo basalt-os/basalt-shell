@@ -20,8 +20,10 @@ check() {
   fail=$((fail + 1)); echo "FAIL  $2"
   return 1
 }
+# The shell's IPC; the page itself is in Settings, a program of its own.
 ui() { WAYLAND_DISPLAY=wayland-1 basalt-shell-ui ipc call shell "$@" 2>/dev/null; }
-view() { ui driversView; }
+st() { WAYLAND_DISPLAY=wayland-1 basalt-settings ipc call settings "$@" 2>/dev/null; }
+view() { st driversView; }
 scenario() { cp "/tmp/drv/$1.json" /tmp/drv/current.json; }
 open_page() { ui close >/dev/null; ui settingsPage appearance >/dev/null; sleep 1; ui settingsPage drivers >/dev/null; }
 

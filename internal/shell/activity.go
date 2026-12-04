@@ -100,6 +100,11 @@ const (
 	actSkill audit.Kind = "skill"
 	// The daemon started (its version, the hardware report, the UI check).
 	actStart audit.Kind = "daemon.start"
+	// Settings, its own program (settingsapp.go): the settings role
+	// refused to a connection, and what Settings asked the person to
+	// confirm on the shell's sheet.
+	actSettingsRoleRefused audit.Kind = "settings.role.refused"
+	actSettingsConfirm     audit.Kind = "settings.confirm"
 )
 
 // activityRule is what agents see of one kind of record.
@@ -152,6 +157,10 @@ var activityRules = map[audit.Kind]activityRule{
 	actVoicePrefs:    {Coarse: "voice and assistant settings changed"},
 	actSkill:         {Coarse: "an assistant skill acted"},
 	actStart:         {Coarse: "the shell daemon started"},
+
+	// Settings, its own program (settingsapp.go).
+	actSettingsRoleRefused: {Own: true, Coarse: "the Settings role refused to a connection"},
+	actSettingsConfirm:     {Coarse: "a change asked for in Settings and the person's decision", Keep: []string{"kind"}},
 }
 
 // unknownKindText is what agents see of a record without a known kind.

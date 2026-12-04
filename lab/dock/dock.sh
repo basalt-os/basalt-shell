@@ -22,7 +22,17 @@ fail=0
 keeper=""
 
 swaysock() { find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'sway-ipc.*.sock' 2>/dev/null | head -1; }
-ui() { qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null; }
+# The shell's IPC; Settings is a program of its own, so what its pages
+# hold (the focused control, the drivers page's view) is asked there
+# first: a shell surface clicked last may still name its own control
+# while Settings has the keyboard.
+ui() {
+  local r=""
+  case $1 in focused | focusedRect | driversView) r=$(basalt-settings ipc call settings "$1" 2>/dev/null) ;; esac
+  [ -z "$r" ] && r=$(qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null)
+  [ -n "$r" ] && printf '%s\n' "$r"
+  return 0
+}
 start_keeper() {
   wtype -k XF86WakeUp -s 900000 -k XF86WakeUp &
   keeper=$!
@@ -97,7 +107,9 @@ wins() { tree | jq --arg a "$1" '[.. | objects | select(.app_id? == $a)] | lengt
 app_state() { basalt-shell ctl toplevels 2>/dev/null | jq -r --arg a "$1" '[.[] | select(.app_id == $a) | (.state // "normal")] | join(",")'; }
 ws_rect() { swaymsg -t get_workspaces -r | jq -r --arg o "${1:-HEADLESS-1}" '.[] | select(.output == $o and .visible) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"'; }
 out_rect() { swaymsg -t get_outputs -r | jq -r --arg o "$1" '.[] | select(.name == $o) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"'; }
-activity() { basalt-shell ctl activity '{"n":60}' 2>/dev/null; }
+# The person's activity log of the headless session, read as written:
+# agents (basalt-shell ctl) read a coarse view of other records.
+activity() { tail -n 60 "${BASALT_SHELL_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/basalt-shell-headless}/audit.jsonl" 2>/dev/null; }
 open_dock_page() {
   ui settingsPage dock >/dev/null; sleep 1.5
   check '[[ $(ui surfaces) == *"page:dock"* ]]' "Settings opens on Dock"

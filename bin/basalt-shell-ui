@@ -94,6 +94,9 @@ plain_pids() {
     grep -qs -e 'basalt-shell-ui\.service' -e 'basalt-shelld\.service' "/proc/$pid/cgroup" && continue
     tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qx "WAYLAND_DISPLAY=$disp" || continue
     tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qx "BASALT_HEADLESS=1" && [ "${BASALT_HEADLESS:-0}" != 1 ] && continue
+    # Settings is a Quickshell program of its own (basalt-settings): not
+    # the shell UI. It reconnects to the new daemon by itself.
+    tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qx "BASALT_APP=settings" && continue
     echo "$pid"
   done
 }
@@ -230,6 +233,8 @@ if [ "${1:-}" = ipc ]; then
   # before WAYLAND_DISPLAY was exported does not know its display).
   if [ -n "${WAYLAND_DISPLAY:-}" ]; then
     for pid in $(pgrep -u "$(id -u)" -x quickshell; pgrep -u "$(id -u)" -x qs); do
+      # Not Settings (basalt-settings ipc talks to it).
+      tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qx "BASALT_APP=settings" && continue
       if tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | grep -qx "WAYLAND_DISPLAY=$WAYLAND_DISPLAY"; then
         exec "$qs" ipc --pid "$pid" "$@"
       fi

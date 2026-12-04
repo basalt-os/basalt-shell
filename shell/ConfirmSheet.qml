@@ -41,6 +41,9 @@ PanelWindow {
         return pv && pv.reason ? "" + pv.reason : "";
     }
     readonly property bool fromApp: shown !== null && shown.from_kind === "app"
+    // Settings (its own program) cannot confirm: what it asks the system
+    // assistant or the approval gate is confirmed here (Bus._settingsRequest).
+    readonly property bool fromSettings: shown !== null && shown.origin === "settings"
     onHasKeyboardChanged: if (hasKeyboard) declineBtn.forceActiveFocus(Qt.TabFocusReason)
 
     property int remaining: 0
@@ -105,7 +108,8 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     Txt {
                         id: sheetTitle
-                        text: win.asksControl ? Tr.t("An assistant wants to control your desktop")
+                        text: win.fromSettings ? Tr.t("Confirm the change you asked for in Settings")
+                            : win.asksControl ? Tr.t("An assistant wants to control your desktop")
                             : (win.asksScreen ? Tr.t("An assistant wants to see your screen")
                                : (win.fromApp ? Tr.t("An app wants to change your desktop") : Tr.t("An assistant wants to change your desktop")))
                         role: "title"

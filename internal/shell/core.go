@@ -222,6 +222,8 @@ type Core struct {
 	// that was upgraded under the running session (update.go).
 	panel  panelState
 	update updateState
+	// sapp is the Settings program (settingsapp.go).
+	sapp *settingsApp
 }
 
 // placement is a window the shell maximized or snapped.
@@ -297,13 +299,15 @@ func (c *Core) hasSubscribers() bool {
 // Broadcast sends an event to every subscriber (dropped for slow ones).
 func (c *Core) Broadcast(name string, data any) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	for ch := range c.subs {
 		select {
 		case ch <- Event{Event: name, Data: data}:
 		default:
 		}
 	}
+	c.mu.Unlock()
+	// The Settings program gets what its pages show (settingsapp.go).
+	c.broadcastSettings(name, data)
 }
 
 // Apps returns the desktop entries (cached for 10 s).

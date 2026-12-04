@@ -17,6 +17,8 @@ Singleton {
     property bool network: false
     property bool drawer: false          // notifications and activity
     property string drawerTab: "notifications"
+    // Settings is open: in the shell UI, the Settings program runs (the
+    // daemon's settings-app event); in Settings itself, always.
     property bool settings: false
     // The power menu (lock, log out, suspend, restart, power off).
     property bool powerMenu: false
@@ -172,6 +174,10 @@ Singleton {
     // instead of running: recorder("region" | "display" | "window" |
     // "grid" | "dock").
     property var keyRecorder: null
+    // In Settings, the recorder lives in this program and the key bindings
+    // in the shell UI: the daemon passes the state and the keys between
+    // them (settings.relay, ui.relay).
+    onKeyRecorderChanged: if (App.settings) Bus.call("settings.relay", { kind: "recorder", on: keyRecorder !== null })
     // The screenshot tool holds the screen (Shot.qml sets it): its frozen
     // frame is on the overlay layer, and the compositor still runs key
     // bindings under it. Keys that would open a surface over it or move
@@ -207,6 +213,8 @@ Singleton {
     // The restart into the staged offline update: the power menu's 60
     // second countdown, focused on Cancel (which keeps it staged).
     function restartForUpdate() {
+        // In Settings: the shell UI's power menu does it.
+        if (App.settings) { Bus.call("settings.relay", { kind: "power-update" }); return; }
         originScreen = "";
         powerStart = "update";
         powerMenu = true;
@@ -327,14 +335,20 @@ Singleton {
         case "quicksettings": quickSettings = true; break;
         case "activity": drawerTab = "activity"; drawer = true; break;
         case "notifications": drawerTab = "notifications"; drawer = true; break;
-        case "settings": if (page) settingsPage = page; settings = true; break;
+        // Settings is its own program: the daemon starts it, or the
+        // running one goes to the page (settings.launch).
+        case "settings":
+            if (App.settings) { if (page) settingsPage = page; break; }
+            Bus.call("settings.launch", { page: page || "" }, (ok, res) => { if (!ok) console.warn("basalt-shell: Settings:", res); });
+            break;
+        case "power-update": restartForUpdate(); break;
         case "power": powerMenu = true; break;
         case "network": network = true; break;
         }
     }
     function toggle(surface) {
         if (isOpen(surface)) {
-            if (surface === "settings") settings = false; else closeAll();
+            if (surface === "settings") Bus.call("settings.close", {}); else closeAll();
         } else {
             open(surface, "");
         }
@@ -345,8 +359,11 @@ Singleton {
         function onOpenRequested(surface, page) { ui.open(surface, page); }
     }
 
+    // Settings answers its own IPC (settings.qml): only the shell UI
+    // answers the shell's.
     IpcHandler {
         target: "shell"
+        enabled: !App.settings
         // Key bindings: the surface they open shows the focus ring at once.
         function toggle(surface: string): void { if (ui.shotActive) return; ui.focusVisible = true; ui.focusKey = ""; ui.toggle(surface); }
         function open(surface: string): void { if (ui.shotActive) return; ui.focusVisible = true; ui.focusKey = ""; ui.open(surface, ""); }

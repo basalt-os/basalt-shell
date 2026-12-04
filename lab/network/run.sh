@@ -51,7 +51,8 @@ add_monitor() {
   sleep 2
 }
 key() { person "wtype $*"; }
-focused() { ui focused 2>/dev/null; }
+# Settings is a program of its own: its focused control is asked there.
+focused() { local f; f=$(person "basalt-settings ipc call settings focused" 2>/dev/null); [ -z "$f" ] && f=$(ui focused 2>/dev/null); echo "$f"; }
 # focus_to PREFIX TARGET: Tab to the group whose control starts with
 # PREFIX, then Down to TARGET.
 focus_to() {

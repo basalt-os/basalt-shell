@@ -24,7 +24,17 @@ fail=0
 keeper=""
 
 swaysock() { find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'sway-ipc.*.sock' 2>/dev/null | head -1; }
-ui() { qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null; }
+# The shell's IPC; Settings is a program of its own, so what its pages
+# hold (the focused control, the drivers page's view) is asked there
+# first: a shell surface clicked last may still name its own control
+# while Settings has the keyboard.
+ui() {
+  local r=""
+  case $1 in focused | focusedRect | driversView) r=$(basalt-settings ipc call settings "$1" 2>/dev/null) ;; esac
+  [ -z "$r" ] && r=$(qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null)
+  [ -n "$r" ] && printf '%s\n' "$r"
+  return 0
+}
 start_keeper() {
   wtype -k XF86WakeUp -s 900000 -k XF86WakeUp &
   keeper=$!
@@ -89,7 +99,9 @@ to_apply() {
   done
   [[ $(ui focused) == displays-reset ]] && k Right
 }
-activity() { basalt-shell ctl activity '{"n":40}' 2>/dev/null; }
+# The person's activity log of the headless session, read as written:
+# agents (basalt-shell ctl) read a coarse view of other records.
+activity() { tail -n 40 "${BASALT_SHELL_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/basalt-shell-headless}/audit.jsonl" 2>/dev/null; }
 open_page() {
   ui settingsPage displays >/dev/null; sleep 1.5
   check '[[ $(ui surfaces) == *"page:displays"* ]]' "Settings opens on Displays"
@@ -134,6 +146,31 @@ check 'activity | grep -q "display settings reverted: not kept in time"' "the ac
 check '[ ! -e "$conf" ]' "nothing saved"
 shot 04-timed-out
 close_settings
+
+echo "== 125%, Apply, Settings closed during the countdown: the daemon reverts"
+# Settings is a program of its own; the keep-or-revert timer is the
+# daemon's, so closing (or losing) Settings does not keep a change.
+open_page
+reach displays-scale-0-100
+k Right; k Return; sleep 0.5
+to_apply
+k Return; sleep 1.5
+check '[ "$(out HEADLESS-1 .scale)" = 1.25 ]' "Apply: scale 1.25"
+expect displays-revert "the sheet opens on Revert"
+t0=$(date +%s)
+# The window's close (its title bar, Super+Q): the sheet holds the
+# keyboard, so Ctrl+W does not reach the window here.
+for p in $(pgrep -u "$(id -u)" -x quickshell); do
+  { tr '\0' '\n' <"/proc/$p/environ"; } 2>/dev/null | grep -qx BASALT_APP=settings && swaymsg "[pid=$p] kill" >/dev/null
+done
+check '! basalt-settings ipc call settings page >/dev/null 2>&1' "Settings closed (its process ended) during the countdown"
+for _ in $(seq 1 60); do
+  [ "$(out HEADLESS-1 .scale)" = 1.0 ] && break
+  sleep 0.5
+done
+t1=$(date +%s)
+check '[ "$(out HEADLESS-1 .scale)" = 1.0 ] && [ $((t1 - t0)) -ge 15 ] && [ $((t1 - t0)) -le 25 ]' "the daemon reverted without Settings after $((t1 - t0)) s"
+check '[ ! -e "$conf" ]' "nothing saved"
 
 echo "== 150%, Apply, Keep"
 open_page

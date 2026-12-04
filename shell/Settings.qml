@@ -5,9 +5,11 @@ import Quickshell
 // The settings window: a normal (floating) window so it behaves like any
 // app. Every token is editable here; simple controls on the Appearance
 // page, the full token list on the Tokens page. Changes apply at once.
+// It is the window of the Settings program (settings.qml): closing it
+// ends the program.
 FloatingWindow {
     id: win
-    visible: Ui.settings
+    visible: true
     // One title: the window's (the sidebar shows the mark and the pages).
     title: Tr.t("Settings")
     // Fits a 1280x800 screen with the panel; never smaller than 720x480.
@@ -15,8 +17,11 @@ FloatingWindow {
     implicitHeight: 640
     minimumSize: Qt.size(720, 480)
     color: Theme.surface
+    // The compositor closed the window (its title bar's close button,
+    // Super+Q): Quickshell reports it as closed, not as hidden.
+    onClosed: Qt.quit()
     onVisibleChanged: {
-        if (!visible) { Ui.settings = false; return; }
+        if (!visible) { Qt.quit(); return; }
         Qt.callLater(win.focusSidebar);
     }
 
@@ -70,7 +75,7 @@ FloatingWindow {
         anchors.fill: parent
         spacing: 0
         Keys.onPressed: e => {
-            if ((e.modifiers & Qt.ControlModifier) && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) { Ui.settings = false; e.accepted = true; return; }
+            if ((e.modifiers & Qt.ControlModifier) && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) { e.accepted = true; Qt.quit(); return; }
             e.accepted = false;
         }
 
@@ -148,6 +153,15 @@ FloatingWindow {
                         return;
                     }
                     e.accepted = false;
+                }
+
+                // The daemon refused this program the settings role (a policy
+                // without the Settings domain, a second Settings): every
+                // change would be refused, so say it once, on top.
+                Txt {
+                    visible: Bus.ready && Bus.role !== "" && Bus.role !== "settings" && Bus.role !== "ui"
+                    text: Tr.t("Settings could not take its role in the shell's daemon: changes are refused. Restart the shell, or reinstall it.")
+                    color: Theme.danger; wrapMode: Text.Wrap; Layout.fillWidth: true; elide: Text.ElideNone
                 }
 
                 // Appearance.

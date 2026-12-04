@@ -13,7 +13,17 @@ qml=/tmp/stage/usr/share/basalt-shell/qml
 pass=0
 fail=0
 
-ui() { qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null; }
+# The shell's IPC; Settings is a program of its own, so what its pages
+# hold (the focused control, the drivers page's view) is asked there
+# first: a shell surface clicked last may still name its own control
+# while Settings has the keyboard.
+ui() {
+  local r=""
+  case $1 in focused | focusedRect | driversView) r=$(basalt-settings ipc call settings "$1" 2>/dev/null) ;; esac
+  [ -z "$r" ] && r=$(qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null)
+  [ -n "$r" ] && printf '%s\n' "$r"
+  return 0
+}
 # A keyboard that stays for the whole run: each wtype adds a virtual
 # keyboard of its own and removes it when it ends; with one that stays,
 # the seat's keymap and the focused surface do not change between keys.

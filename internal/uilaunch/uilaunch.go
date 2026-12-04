@@ -1,0 +1,164 @@
+// Package uilaunch holds what the launchers of the shell's Quickshell
+// programs share: basalt-shell-ui-launch (the shell UI, SELinux domain
+// basalt_shell_ui_t) and basalt-settings-launch (Settings,
+// basalt_settings_t). Each launcher is the only entry point of its
+// domain, so it pins what runs there: Quickshell from the system, the QML
+// installed next to the launcher, and an environment without variables
+// that would load other code (plugin and import paths, preloads).
+package uilaunch
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+)
+
+// dropped are variables that make Qt, QML or the loader read code from
+// elsewhere. The kernel already marks a domain transition AT_SECURE (the
+// loader ignores LD_PRELOAD and friends); Qt does not look at that flag.
+// BASALT_APP and BASALT_SETTINGS_PAGE are set by the launchers only (the
+// QML reads them to know which program it is and where to start).
+var dropped = []string{
+	"QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH",
+	"QT_QUICK_CONTROLS_STYLE_PATH", "QML_DISK_CACHE_PATH", "QT_QML_GENERATE_QMLLS_INI",
+	"BASALT_SHELL_QML", "BASALT_SHELL_WATCH", "GCONV_PATH", "GIO_EXTRA_MODULES", "GTK_PATH", "PYTHONPATH",
+	"BASALT_APP", "BASALT_SETTINGS_PAGE",
+}
+
+// Clean returns env without the variables that would load other code.
+func Clean(env []string) []string {
+	var out []string
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		drop := strings.HasPrefix(k, "LD_") || strings.HasPrefix(k, "QS_")
+		for _, d := range dropped {
+			if k == d {
+				drop = true
+			}
+		}
+		if !drop {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+// QMLDir finds the shell's QML: installed next to the running program
+// (PREFIX/libexec/basalt-shell -> PREFIX/share/basalt-shell/qml), or the
+// source tree of a development build (build/ -> shell/): dev reports it.
+func QMLDir() (dir string, dev bool, err error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", false, err
+	}
+	exe, _ = filepath.EvalSymlinks(exe)
+	for _, rel := range []string{"../../share/basalt-shell/qml", "../share/basalt-shell/qml", "../../shell", "../shell"} {
+		d := filepath.Clean(filepath.Join(filepath.Dir(exe), rel))
+		if st, err := os.Stat(filepath.Join(d, "shell.qml")); err == nil && st.Mode().IsRegular() {
+			return d, filepath.Base(d) == "shell", nil
+		}
+	}
+	return "", false, fmt.Errorf("shell QML not found next to %s", exe)
+}
+
+// WatchEnv is the variable the QML reads to keep Quickshell's file
+// watching (reload on change) on: only for a development tree or with
+// BASALT_SHELL_DEV=1. An installed shell never reloads its QML by itself:
+// dnf replaces it under a running session, and a new UI must not start
+// next to the old daemon (basalt-shell-ui restart starts both).
+func WatchEnv(dev bool) string {
+	if dev || os.Getenv("BASALT_SHELL_DEV") == "1" {
+		return "BASALT_SHELL_WATCH=1"
+	}
+	return "BASALT_SHELL_WATCH=0"
+}
+
+// Quickshell is the system's Quickshell.
+func Quickshell() (string, error) {
+	for _, p := range []string{"/usr/bin/quickshell", "/usr/bin/qs"} {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p, nil
+		}
+	}
+	// Development installs (a container, a prefix): from PATH.
+	if p, err := exec.LookPath("quickshell"); err == nil {
+		return p, nil
+	}
+	return exec.LookPath("qs")
+}
+
+// ErrBusy: another process holds this display's lock.
+type ErrBusy struct {
+	Display string
+	// PID is the holder's process, when it wrote it (0: unknown).
+	PID int
+}
+
+func (e ErrBusy) Error() string { return "already running on " + e.Display }
+
+// LockName is the lock file of one program on a Wayland display, in the
+// runtime directory: one per display, so a headless session (its own
+// sway, its own display) runs next to a desktop session of the same user.
+func LockName(runtimeDir, display, program string) (string, error) {
+	if runtimeDir == "" {
+		return "", errors.New("XDG_RUNTIME_DIR is not set")
+	}
+	if display == "" {
+		return "", errors.New("WAYLAND_DISPLAY is not set")
+	}
+	// WAYLAND_DISPLAY is a name in the runtime directory or an absolute
+	// path: keep it one file name.
+	name := strings.NewReplacer("/", "_", "\x00", "_").Replace(strings.TrimPrefix(filepath.Clean(display), runtimeDir+"/"))
+	return filepath.Join(runtimeDir, program+"."+name+".lock"), nil
+}
+
+// LockDisplay takes this display's lock for program and keeps the
+// descriptor open (without close-on-exec), so Quickshell, which replaces
+// the launcher, holds it for as long as it runs. With writePID the lock
+// file then holds this process's id (the same after exec): a second
+// launch finds the running program by it.
+func LockDisplay(program string, writePID bool) error {
+	disp := os.Getenv("WAYLAND_DISPLAY")
+	path, err := LockName(os.Getenv("XDG_RUNTIME_DIR"), disp, program)
+	if err != nil {
+		return err
+	}
+	fd, err := syscall.Open(path, syscall.O_RDWR|syscall.O_CREAT|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return fmt.Errorf("open %s: %w", path, err)
+	}
+	if err := syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		syscall.Close(fd)
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return ErrBusy{Display: disp, PID: readPID(path)}
+		}
+		return fmt.Errorf("lock %s: %w", path, err)
+	}
+	// syscall.Open does not set O_CLOEXEC; make sure anyway.
+	if _, _, e := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_SETFD, 0); e != 0 {
+		syscall.Close(fd)
+		return fmt.Errorf("keep %s open: %v", path, e)
+	}
+	if writePID {
+		_ = syscall.Ftruncate(fd, 0)
+		_, _ = syscall.Pwrite(fd, []byte(strconv.Itoa(os.Getpid())+"\n"), 0)
+	}
+	return nil
+}
+
+func readPID(path string) int {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
+}
