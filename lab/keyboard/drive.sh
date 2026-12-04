@@ -112,9 +112,9 @@ expect "settings-accent-c0392b" "Shift+Tab returns to the swatch focused last (r
 k Escape
 expect settings-nav-appearance "Escape in the page returns to the sidebar"
 # The sidebar: Appearance, Design tokens, Motion, Windows, Dock, Displays,
-# Keyboard, Network, Assistant and AI, Voice and assistant, Updates and
-# channels, Additional drivers, About.
-for _ in $(seq 9); do k Down; done
+# Keyboard, Mouse and touchpad, Network, Bluetooth, Assistant and AI,
+# Voice and assistant, Updates and channels, Additional drivers, About.
+for _ in $(seq 11); do k Down; done
 expect settings-nav-voice "Down to Voice and assistant"
 sleep 1
 k Tab
@@ -134,7 +134,7 @@ shot 07-settings-drivers
 # the page has no controls, only the reason).
 k Up
 expect settings-nav-updates "Up to Updates and channels"
-k Up Up Up Up
+k Up Up Up Up Up Up
 expect settings-nav-keyboard "Up to Keyboard"
 sleep 1
 k Tab
