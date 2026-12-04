@@ -162,8 +162,11 @@ func newFakeModels(t *testing.T, dir string) (*models.Manager, *fakeModels) {
 	models.LLMModelDir = filepath.Join(md, "llm")
 	_ = os.MkdirAll(models.LLMModelDir, 0o755)
 	f := &fakeModels{present: map[string]bool{}, prog: map[string]models.Progress{}}
+	// The manager's goroutines can outlive the test, while its cleanup
+	// puts the package variables back: they read the test's path from here.
+	policy := models.PolicyPath
 	m := &models.Manager{Exec: f.exec, Pkexec: "pkexec", Poll: 5 * time.Millisecond, RetryEvery: 10 * time.Millisecond, Stale: time.Second,
-		LoadPolicy: func() models.Policy { return models.LoadPolicy(models.PolicyPath) }, IsAdmin: func(string) bool { return false },
+		LoadPolicy: func() models.Policy { return models.LoadPolicy(policy) }, IsAdmin: func(string) bool { return false },
 		Online: func() bool { return true }, ServiceRunning: func(string) bool { return true },
 		ReadProgress: func(id string) (models.Progress, bool) {
 			f.mu.Lock()
