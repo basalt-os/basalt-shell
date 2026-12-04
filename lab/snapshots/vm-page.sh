@@ -44,8 +44,13 @@ confirm_and_authenticate() {
   check '[[ $(ui focused) == confirm-decline ]]' "the shell's sheet asks the person" 60 || return 1
   shot "sheet-$1"
   sleep 1
-  k Right
-  check '[[ $(ui focused) == confirm-allow ]]' "Right moves to Confirm" 10
+  # A long sheet: Confirm works once every step was seen. The list of
+  # steps takes the keyboard (Shift+Tab) and End scrolls to the last one.
+  local i
+  for i in $(seq 1 6); do [[ $(ui focused) == confirm-steps ]] && break; wtype -M shift -k Tab -m shift; sleep 0.4; done
+  [[ $(ui focused) == confirm-steps ]] && { k End; sleep 1; }
+  for i in $(seq 1 8); do [[ $(ui focused) == confirm-allow ]] && break; k Tab; done
+  check '[[ $(ui focused) == confirm-allow ]]' "the keyboard reaches Confirm" 10
   k Return
   check '[[ $(ui focused) == polkit-password ]]' "polkit asks for an administrator's password, in the shell's dialog" 60 || return 1
   shot "polkit-$1"
@@ -108,8 +113,9 @@ cleanup)
 rollback | undo)
   open_page
   if [ "$phase" = rollback ]; then
-    # The state before the newest software change.
-    n=$(entry_numbers '[.entries[] | select(.kind == "packages" and .post != null)][0].number')
+    # The state before the newest software change that is not the system
+    # under test itself (make one first: dnf install tree).
+    n=$(entry_numbers '[.entries[] | select(.kind == "packages" and .post != null and (.description | test("basalt") | not))][0].number')
   else
     # The state kept by the last rollback (the system as it was).
     n=$(entry_numbers '[.entries[] | select(.kind == "rollback" and .important == true)][0].number')
@@ -120,7 +126,7 @@ rollback | undo)
   press snapshots-rollback-confirm
   confirm_and_authenticate "$phase"
   check '[[ "$(view)" == *"pending=yes"* ]]' "the page says a rollback waits for the restart" 120
-  check 'sudo -S -p "" dnf -q -y install --setopt=install_weak_deps=0 tree <"$PASS_FILE" 2>&1 | grep -q "rollback waits for the restart"' "dnf refuses a package change while it waits" 3
+  check 'sudo -S -p "" dnf -q -y $(rpm -q tree >/dev/null && echo remove || echo install) tree <"$PASS_FILE" 2>&1 | grep -q "rollback waits for the restart"' "dnf refuses a package change while it waits" 3
   shot "$phase-pending" ;;
 rollback-decline)
   # The rollback's sheet lists the packages it changes; Decline (Return
