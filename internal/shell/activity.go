@@ -85,6 +85,9 @@ const (
 	// The dock's settings and launches from it.
 	actDock       audit.Kind = "dock"
 	actDockLaunch audit.Kind = "dock.launch"
+	// A notification the person opened, or a button of one (the app and
+	// the action's id, never the notification's text).
+	actNotification audit.Kind = "notification.action"
 	// Keyboard settings and key shortcuts.
 	actKeyboard  audit.Kind = "keyboard"
 	actShortcuts audit.Kind = "shortcuts"
@@ -172,6 +175,7 @@ var activityRules = map[audit.Kind]activityRule{
 	actPanel:           {Coarse: "the panel's display"},
 	actDock:            {Coarse: "dock settings"},
 	actDockLaunch:      {Coarse: "an application started from the dock"},
+	actNotification:    {Coarse: "a notification the person opened or answered", Keep: []string{"kind"}},
 	actKeyboard:        {Coarse: "keyboard settings"},
 	actShortcuts:       {Coarse: "key shortcuts"},
 	actPointer:         {Coarse: "mouse and touchpad settings", Keep: []string{"touchpad_on", "ok"}},

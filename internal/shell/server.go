@@ -1549,6 +1549,10 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			return ss.settingsFor(m), err
 		}
 		return res, err
+	case "notification.app", "notification.activate":
+		// Notifications of applications (notifications.go): the shell UI
+		// only; a click is refused right after agent input.
+		return ss.notificationOp(ctx, req)
 	case "grid.key":
 		// The window grid's keys (grid.go): only the shell UI sends them,
 		// from the person's key bindings.

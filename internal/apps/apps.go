@@ -41,6 +41,9 @@ type App struct {
 	// Actions are the entry's desktop actions ("New Private Window"), in
 	// the order of its Actions key, names in the session's language.
 	Actions []Action `json:"actions,omitempty"`
+	// NameC is the entry's untranslated Name ("Files" for Arquivos): a
+	// notification's sender names itself with it in every language.
+	NameC string `json:"-"`
 }
 
 // Action is one [Desktop Action] of an entry.
@@ -208,6 +211,7 @@ func parse(path string) (App, bool, error) {
 	if a.Name == "" {
 		a.Name = kv["Name"]
 	}
+	a.NameC = kv["Name"]
 	a.Categories = list(kv["Categories"])
 	a.Kinds = kindsOf(a.Categories)
 	a.WMClass = kv["StartupWMClass"]
