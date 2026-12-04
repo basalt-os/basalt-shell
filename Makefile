@@ -128,7 +128,7 @@ install-greeter:
 	install -m644 greeter/*.qml greeter/*.js $(DESTDIR)$(PREFIX)/share/basalt-greeter/qml/
 	install -m644 greeter/locale/*.json $(DESTDIR)$(PREFIX)/share/basalt-greeter/locale/
 	install -m644 greeter/sway.conf $(DESTDIR)$(PREFIX)/share/basalt-greeter/sway.conf
-	install -m755 greeter/bin/greeter-session greeter/bin/basalt-greeter greeter/bin/greeter-ui $(DESTDIR)$(LIBEXECDIR)/basalt-greeter/
+	install -m755 greeter/bin/greeter-session greeter/bin/basalt-greeter greeter/bin/greeter-ui greeter/bin/nvidia-nodes $(DESTDIR)$(LIBEXECDIR)/basalt-greeter/
 	install -Dm644 config/greeter/greeter.conf $(DESTDIR)$(SYSCONFDIR)/basalt/greeter.conf
 	install -Dm644 config/greeter/basalt-greeter.tmpfiles $(DESTDIR)$(PREFIX)/lib/tmpfiles.d/basalt-greeter.conf
 
