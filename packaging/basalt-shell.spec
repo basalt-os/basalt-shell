@@ -270,7 +270,7 @@ make build VERSION=%{version}
 make selinux
 
 %install
-make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} LIBEXECDIR=%{_libexecdir}
+make install VERSION=%{version} DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} LIBEXECDIR=%{_libexecdir}
 install -Dpm 0644 config/desktop/greetd.toml %{buildroot}%{_sysconfdir}/basalt/greetd.toml
 # The login screen's copy of display layouts (basalt-greeter-displays).
 install -dm 0755 %{buildroot}%{_sharedstatedir}/basalt-greeter
