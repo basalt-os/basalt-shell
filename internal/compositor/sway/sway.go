@@ -37,6 +37,10 @@ type Adapter struct {
 	version string
 	fx      *bool // SwayFX detected (nil: not probed yet)
 
+	// styleMu runs one ApplyStyle at a time: two theme changes close
+	// together must not interleave their commands.
+	styleMu sync.Mutex
+
 	// Windows known to draw their own decorations. sway reports border
 	// "csd" only while such a window floats; tiled, it shows the border
 	// it would return to, so the adapter remembers them (to never force
@@ -481,6 +485,8 @@ func (a *Adapter) Spawn(_ context.Context, argv []string) error {
 // never set here (a "border" command on such a window would switch it
 // to server-side decorations).
 func (a *Adapter) ApplyStyle(ctx context.Context, s compositor.Style) error {
+	a.styleMu.Lock()
+	defer a.styleMu.Unlock()
 	var cmds []string
 	t := s.Title
 	if t.FocusedBg == "" {
@@ -628,17 +634,28 @@ var LayerNamespaces = []string{"basalt-panel"}
 
 // layerEffects are the SwayFX commands for the shell's layers: blur
 // behind what they draw with a GPU, nothing without one. SwayFX takes one
-// effect per IPC command and keeps the earlier ones of the namespace;
-// "reset" clears them.
+// effect per IPC command, keeps the earlier ones of the namespace and
+// applies each change to the open layer surfaces at once.
+//
+// blur_ignore_transparent is turned on first and never turned off: no
+// "reset" (it clears it too) and no "blur_ignore_transparent disable".
+// scenefx 0.5 crashes the compositor on the next frame when a layer
+// surface loses blur_ignore_transparent while its blur has a mask
+// (wlr_scene_blur_set_transparency_mask_source with no source, fixed
+// upstream in scenefx 5c8fdc20, not in a release yet), and a frame drawn
+// between "reset" and the commands that turn it back on is enough. Blur
+// off is "blur disable" alone: the mask setting left behind does nothing
+// while the blur node is off.
 func layerEffects(blur bool) []string {
 	var cmds []string
 	for _, ns := range LayerNamespaces {
 		q := quote(ns)
-		cmds = append(cmds, "layer_effects "+q+" reset")
 		if blur {
 			cmds = append(cmds,
-				"layer_effects "+q+" \"blur enable\"",
-				"layer_effects "+q+" \"blur_ignore_transparent enable\"")
+				"layer_effects "+q+" \"blur_ignore_transparent enable\"",
+				"layer_effects "+q+" \"blur enable\"")
+		} else {
+			cmds = append(cmds, "layer_effects "+q+" \"blur disable\"")
 		}
 	}
 	return cmds
