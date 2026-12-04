@@ -133,6 +133,9 @@ func run(ctx context.Context) error {
 	core.ApplyTheme(ctx)
 	// The person's keyboard (Settings, Keyboard) over the system's.
 	core.ApplyKeyboard(ctx)
+	// The person's mouse and touchpad (Settings, Mouse and touchpad); a
+	// touchpad turned off stays on when no mouse is connected.
+	core.ApplyPointer(ctx)
 	// The person's key shortcuts (Settings, Keyboard, Shortcuts), and no
 	// frozen screen left from a daemon that stopped during a screenshot.
 	core.ApplyShortcuts(ctx)
@@ -154,6 +157,14 @@ func run(ctx context.Context) error {
 		// in a session with a person, also the secret agent that asks
 		// for VPN and Wi-Fi passwords in the shell.
 		go core.WatchNetwork(ctx, os.Getenv("BASALT_HEADLESS") != "1")
+	}
+	if os.Getenv("BASALT_SHELL_BLUETOOTH") != "0" {
+		// BlueZ's state for the panel and Settings, Bluetooth; in a
+		// session with a person, also the pairing agent that asks every
+		// pairing question in the shell.
+		// A headless session has no person to ask; the lab's headless
+		// session asks for the agent (BASALT_SHELL_BLUETOOTH_AGENT=1).
+		go core.WatchBluetooth(ctx, os.Getenv("BASALT_HEADLESS") != "1" || os.Getenv("BASALT_SHELL_BLUETOOTH_AGENT") == "1")
 	}
 	go core.WatchUpdate(ctx)
 	if os.Getenv("BASALT_HEADLESS") != "1" {

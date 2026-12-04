@@ -86,6 +86,10 @@ const (
 	// Keyboard settings and key shortcuts.
 	actKeyboard  audit.Kind = "keyboard"
 	actShortcuts audit.Kind = "shortcuts"
+	// Mouse and touchpad settings, and the touchpad turned on or off (the
+	// tile, the touchpad keys, the shortcut).
+	actPointer         audit.Kind = "pointer"
+	actPointerTouchpad audit.Kind = "pointer.touchpad"
 	// A theme the person saved under a name.
 	actThemeSaved audit.Kind = "theme.saved"
 	// The network (network.go): connections, Wi-Fi, airplane mode, VPN
@@ -96,6 +100,12 @@ const (
 	actNetAirplane   audit.Kind = "network.airplane"
 	actNetImport     audit.Kind = "network.import"
 	actNetSecrets    audit.Kind = "network.secrets"
+	// Bluetooth (bluetooth.go): the adapter turned on or off or made
+	// visible, a device paired, connected, disconnected, forgotten or
+	// trusted, and the pairing agent's questions (never a code).
+	actBtAdapter audit.Kind = "bluetooth.adapter"
+	actBtDevice  audit.Kind = "bluetooth.device"
+	actBtPairing audit.Kind = "bluetooth.pairing"
 	// The person's screenshot tool.
 	actScreenshot audit.Kind = "screenshot"
 	// Grants of the assistant's skills and the gate rules behind them.
@@ -155,6 +165,8 @@ var activityRules = map[audit.Kind]activityRule{
 	actDockLaunch:    {Coarse: "an application started from the dock"},
 	actKeyboard:      {Coarse: "keyboard settings"},
 	actShortcuts:     {Coarse: "key shortcuts"},
+	actPointer:       {Coarse: "mouse and touchpad settings", Keep: []string{"touchpad_on", "ok"}},
+	actPointerTouchpad: {Coarse: "the touchpad turned on or off", Keep: []string{"touchpad_on", "ok"}},
 	actThemeSaved:    {Coarse: "a theme saved"},
 	actNetConnection: {Coarse: "a network connection changed", Keep: []string{"kind", "on", "ok"}},
 	actNetWifiJoin:   {Coarse: "a Wi-Fi network joined", Keep: []string{"new", "ok"}},
@@ -162,6 +174,11 @@ var activityRules = map[audit.Kind]activityRule{
 	actNetAirplane:   {Coarse: "airplane mode turned on or off", Keep: []string{"on", "ok"}},
 	actNetImport:     {Coarse: "a VPN configuration imported", Keep: []string{"type", "ok"}},
 	actNetSecrets:    {Coarse: "a network password request", Hidden: true},
+	actBtAdapter:     {Coarse: "Bluetooth turned on or off, or made visible", Keep: []string{"on", "ok"}},
+	actBtDevice:      {Coarse: "a Bluetooth device paired, connected, disconnected or forgotten", Keep: []string{"op", "ok"}},
+	// Hidden, as the network's password requests: the time of an answer
+	// says when the person compared or typed a code.
+	actBtPairing: {Coarse: "a Bluetooth pairing question", Hidden: true},
 	actScreenshot:    {Coarse: "a screenshot the person took"},
 	actGrant:         {Coarse: "assistant skill grants changed"},
 	actModels:        {Coarse: "a model download or removal"},

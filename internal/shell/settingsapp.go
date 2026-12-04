@@ -46,7 +46,7 @@ const SettingsAppID = "org.basalt.Settings"
 var settingsEvents = map[string]bool{
 	"desktop": true, "theme": true, "displays": true, "keyboard": true, "dock": true, "panel": true,
 	"voice-settings": true, "models": true, "translator": true, "update": true, "network": true,
-	"grants": true,
+	"grants": true, "pointer": true, "bluetooth": true,
 }
 
 // settingsExecActions are the typed actions the Settings program may run
