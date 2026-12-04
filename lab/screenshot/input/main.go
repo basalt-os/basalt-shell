@@ -11,6 +11,9 @@
 //	drag X0 Y0 X1 Y1    press at X0,Y0, move to X1,Y1 in 12 steps, release
 //	click X Y           move, press, release
 //	key COMBO           press and release keys: shift+print, alt+print, space
+//	keydown KEY         press a key and keep it down (ctrl, shift: a drag
+//	                    with a modifier held)
+//	keyup KEY           release it
 //	sleep MS
 //
 // Usage: input LAYOUT_WIDTH LAYOUT_HEIGHT < commands
@@ -59,6 +62,8 @@ func main() {
 		}
 		pause()
 	}
+	// The modifiers held down by keydown, for the compositor's state.
+	var held uint32
 	sc := bufio.NewScanner(os.Stdin)
 	for sc.Scan() {
 		f := strings.Fields(sc.Text())
@@ -123,6 +128,26 @@ func main() {
 				}
 				pause()
 			}
+		case (f[0] == "keydown" || f[0] == "keyup") && len(f) == 2:
+			c, ok := keyCodes[strings.ToLower(f[1])]
+			if !ok {
+				log.Fatalf("unknown key %q", f[1])
+			}
+			down := f[0] == "keydown"
+			if err := d.Key(c, down); err != nil {
+				log.Fatal(err)
+			}
+			if m := modMasks[c]; m != 0 {
+				if down {
+					held |= m
+				} else {
+					held &^= m
+				}
+				if err := d.Modifiers(held, 0, 0, 0); err != nil {
+					log.Fatal(err)
+				}
+			}
+			pause()
 		case f[0] == "sleep" && len(n) == 1:
 			time.Sleep(time.Duration(n[0]) * time.Millisecond)
 		default:

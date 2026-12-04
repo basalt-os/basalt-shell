@@ -20,6 +20,7 @@ Surface {
         ["S A L R E", Tr.t("Select, arrow, line, rectangle, ellipse")],
         ["P H T N", Tr.t("Pen, highlighter, text, numbered step")],
         ["B X", Tr.t("Blur, pixelate (hides what is under it)")],
+        [Tr.t("N, then drag"), Tr.t("A step that points where you release (Ctrl: where you pressed)")],
         [Tr.t("Shift while drawing"), Tr.t("Straight angles, squares and circles")],
         [Tr.t("1 to 8"), Tr.t("Colors")],
         ["[ ]", Tr.t("Thinner, thicker (or the mouse wheel)")],

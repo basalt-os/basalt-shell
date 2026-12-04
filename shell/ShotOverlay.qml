@@ -263,7 +263,9 @@ PanelWindow {
                 case "text":
                     Shot.startText(p.x, p.y, win.name); action = ""; break;
                 case "marker":
-                    Shot.commit(Object.assign(base, { n: S.nextMarker(Shot.items), x1: p.x, y1: p.y })); action = ""; break;
+                    // A click drops the circle; a drag gives it a tail
+                    // that points where the button is released.
+                    Shot.draft = Object.assign(base, { n: S.nextMarker(Shot.items), x1: p.x, y1: p.y }); break;
                 default:
                     Shot.draft = Object.assign(base, { x1: p.x, y1: p.y, x2: p.x, y2: p.y });
                 }
@@ -285,14 +287,18 @@ PanelWindow {
                     const d = Shot.draft;
                     if (d.points) {
                         if (!S.addPoint(d.points, p.x, p.y)) return;
+                    } else if (d.kind === "marker") {
+                        // Ctrl: the point stays where the button went
+                        // down and the circle follows the pointer.
+                        S.aimMarker(d, start.x, start.y, p.x, p.y, (m.modifiers & Qt.ControlModifier) !== 0, shift);
                     } else {
                         let x2 = p.x, y2 = p.y;
                         if (shift) {
                             const dx = x2 - d.x1, dy = y2 - d.y1;
                             if (d.kind === "line" || d.kind === "arrow") {
                                 // Shift: in steps of 15 degrees.
-                                const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 12)) * (Math.PI / 12), len = Math.sqrt(dx * dx + dy * dy);
-                                x2 = d.x1 + Math.cos(a) * len; y2 = d.y1 + Math.sin(a) * len;
+                                const q = S.snap(d.x1, d.y1, x2, y2);
+                                x2 = q[0]; y2 = q[1];
                             } else {
                                 // Shift: a square or a circle.
                                 const s = Math.max(Math.abs(dx), Math.abs(dy));

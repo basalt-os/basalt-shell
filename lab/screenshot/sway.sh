@@ -154,6 +154,121 @@ check '[ -z "$(ls -A "$frames" 2>/dev/null)" ]' "the frozen frames are gone"
 check '[ "$(st .phase)" = idle ]' "the tool closed"
 cp "$f" /out/shot-05-result.png
 
+echo "== Numbered steps that point: press, drag, release"
+# A table on the 150% panel; step 1 points at one of its rows, as a
+# person marks a line in a screenshot. Then, across both displays, a
+# plain click (step 2) and a step drawn with Ctrl (the tip where the
+# button went down, the circle where it came up) from the panel at 150%
+# to the monitor at 100%. Checked in the saved image (and on the screens
+# for the last one) by the colour of points around each step: inside
+# the circle behind its number, past its back, the middle of the tail,
+# beside it, short of the tip and just past it.
+red="229 56 59 40"
+rad=14     # the step's radius at the default thickness (shot.js SIZES.marker[1])
+cat >/tmp/table.txt <<'TABLE'
+
+  File                            Change
+  ------------------------------  ------------------------------
+  deploy/staging/web.yaml         image tag follows main
+  deploy/production/web.yaml      image tag follows the releases
+  apps/staging/web/**             images with the new tags
+  apps/production/web/**          images with the new tags
+  docs/deploy.md                  how each environment updates
+TABLE
+foot --app-id=table -e sh -c 'cat /tmp/table.txt; sleep 900' >/dev/null 2>&1 &
+table=$!
+sleep 2
+swaymsg '[app_id="table"] resize set 640 240' >/dev/null
+swaymsg '[app_id="table"] move absolute position 160 620' >/dev/null
+sleep 1
+read -r tx ty tw th < <(swaymsg -t get_tree | jq -r '.. | select(.app_id? == "table") | .rect | "\(.x) \(.y) \(.width) \(.height)"')
+echo "      table at $tx,$ty ${tw}x${th}"
+# probe SCALE X0 Y0 CX CY TX TY [W2X]: the image points around a step
+# from its centre to its tip, in the order above; with W2X, points right
+# of it are on the 100% display that starts there (on-screen check).
+probe() {
+  python3 -c '
+import math, sys
+k, x0, y0, cx, cy, tx, ty, r = map(float, sys.argv[1:9])
+ux, uy = tx - cx, ty - cy
+d = math.hypot(ux, uy); ux, uy = ux / d, uy / d
+def img(x, y): return f"{(x - x0) * k:.1f},{(y - y0) * k:.1f}"
+def at(s, n=0): return img(cx + ux * s - uy * n, cy + uy * s + ux * n)
+tip = lambda s: f"{(tx - x0) * k + ux * s:.1f},{(ty - y0) * k + uy * s:.1f}"
+# Short of the tip: where the tail is still a few pixels wide (a long
+# tail is a hair near its point).
+print(at(-0.6 * r), at(-1.5 * r), at((r + d) / 2), at((r + d) / 2, 1.2 * r), tip(-max(8, 0.15 * d * k)), tip(5))
+' "$@" "$rad"
+}
+# box SCALE X0 Y0 CX CY: the inside of a step's circle, for its number.
+box() { python3 -c 'import sys; k, x0, y0, cx, cy, r = map(float, sys.argv[1:]); h = 0.55 * r * k; print(round((cx - x0) * k - h), round((cy - y0) * k - h), round(2 * h), round(2 * h))' "$@" "$rad"; }
+step() { st ".steps[$1] | [.n, .x1, .y1, .x2, .y2] | map(if . == null then null else round end) | @csv"; }
+
+P "key print"
+P "drag $((tx - 70)) $((ty - 60)) $((tx + tw + 60)) $((ty + th + 50))"
+check '[ "$(st .phase)" = edit ]' "a selection around the table, on the panel at 150%"
+x0=$(st .plan.x0) y0=$(st .plan.y0) ks=$(st .plan.scale)
+k n
+# Step 1: the circle left of the table, the tail down and right to the
+# row apps/production/web/**.
+row=121    # the row apps/production/web/**, from the window's top
+c1x=$((tx - 30)) c1y=$((ty + row - 40)) t1x=$((tx + 12)) t1y=$((ty + row))
+P "drag $c1x $c1y $t1x $t1y"
+check '[ "$(step 0)" = "1,$c1x,$c1y,$t1x,$t1y" ]' "press at $c1x,$c1y, release at $t1x,$t1y: step 1, its circle where the button went down, its tip where it came up ($(step 0))"
+grab -o HEADLESS-1 /out/shot-11-step-points-panel.png
+before=$(ls "$shots" 2>/dev/null | wc -l)
+k ctrl+s
+check '[ "$(ls "$shots" 2>/dev/null | wc -l)" = $((before + 1)) ]' "Ctrl+S saves it"
+f=$(ls -t "$shots"/*.png 2>/dev/null | head -1)
+cp "$f" /out/shot-12-step-points.png
+m=$(png match "$f" $red $(probe "$ks" "$x0" "$y0" $c1x $c1y $t1x $t1y))
+check '[ "$m" = "1 0 1 0 1 0" ]' "in the image: the circle at the press, the tail, the tip at the release in the step's colour, nothing past it ($m)"
+read -r bx by bw bh < <(box "$ks" "$x0" "$y0" $c1x $c1y)
+white=$(png count "$f" 255 255 255 60 "$bx" "$by" "$bw" "$bh")
+check '[ "$white" -gt 20 ]' "its number is drawn, white on the circle ($white white pixels)"
+
+P "key print"
+P "drag 1500 640 1960 1000"
+check '[ "$(st .phase)" = edit ] && [ "$(st .plan.ref)" = HEADLESS-1 ]' "a selection across both displays, at the panel's density"
+x0=$(st .plan.x0) y0=$(st .plan.y0) ks=$(st .plan.scale)
+k n
+P "click 1560 700"
+check '[ "$(step 0)" = "1,1560,700,," ]' "a click is still a plain step ($(step 0))"
+# Ctrl: press on the panel at the tip, release on the monitor at the circle.
+P "keydown ctrl" "drag 1640 900 1830 820" "keyup ctrl"
+check '[ "$(step 1)" = "2,1830,820,1640,900" ]' "with Ctrl, the tip at the press (150%) and the circle at the release (100%): $(step 1)"
+P "drag 1600 760 1608 763"
+check '[ "$(step 2)" = "3,1600,760,," ]' "a drag shorter than the tail's minimum is a plain step ($(step 2))"
+grim -o HEADLESS-1 /tmp/h1.png; grim -o HEADLESS-2 /tmp/h2.png
+cp /tmp/h1.png /out/shot-13-step-across-panel.png; cp /tmp/h2.png /out/shot-14-step-across-monitor.png
+read -r p1 p2 p3 p4 p5 p6 < <(probe 1.5 0 0 1830 820 1640 900)
+read -r q1 q2 q3 q4 q5 q6 < <(probe 1 "$w1" 0 1830 820 1640 900)
+m=$(echo "$(png match /tmp/h2.png $red "$q1" "$q2") $(png match /tmp/h1.png $red "$p5" "$p6")")
+check '[ "$m" = "1 0 1 0" ]' "on the screens: the circle on the 100% monitor, the tip on the 150% panel ($m)"
+before=$(ls "$shots" 2>/dev/null | wc -l)
+k ctrl+s
+check '[ "$(ls "$shots" 2>/dev/null | wc -l)" = $((before + 1)) ]' "Ctrl+S saves it"
+f=$(ls -t "$shots"/*.png 2>/dev/null | head -1)
+cp "$f" /out/shot-15-steps-across.png
+m=$(png match "$f" $red $(probe "$ks" "$x0" "$y0" 1830 820 1640 900))
+check '[ "$m" = "1 0 1 0 1 0" ]' "in the image: the step drawn with Ctrl, across the two scales ($m)"
+around() {
+  python3 -c '
+import math, sys
+k, x0, y0, cx, cy, s, r = map(float, sys.argv[1:])
+print(" ".join(f"{(cx + math.cos(a) * s * r - x0) * k:.1f},{(cy + math.sin(a) * s * r - y0) * k:.1f}" for a in [i * math.pi / 4 for i in range(8)]))
+' "$@" "$rad"
+}
+m=$(png match "$f" $red $(around "$ks" "$x0" "$y0" 1560 700 0.7))
+check '[ "$m" = "1 1 1 1 1 1 1 1" ]' "the plain step: its circle all around ($m)"
+m=$(png match "$f" $red $(around "$ks" "$x0" "$y0" 1560 700 1.4))
+check '[ "$m" = "0 0 0 0 0 0 0 0" ]' "and no tail anywhere around it ($m)"
+read -r bx by bw bh < <(box "$ks" "$x0" "$y0" 1560 700)
+white=$(png count "$f" 255 255 255 60 "$bx" "$by" "$bw" "$bh")
+check '[ "$white" -gt 20 ]' "its number is drawn ($white white pixels)"
+kill "$table" 2>/dev/null
+sleep 0.5
+
 echo "== Shift+Print: the whole display, native pixels"
 swaymsg focus output HEADLESS-1 >/dev/null
 P "key shift+print"

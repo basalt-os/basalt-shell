@@ -186,8 +186,84 @@ function nextMarker(items) {
     return n + 1;
 }
 
+// ---- Numbered steps that point
+
+// A step marker's radius, in logical pixels, for a thickness 0 to 4.
+function markerRadius(size) { return SIZES.marker[clamp(size || 0, 0, 4)]; }
+
+// How far the tip must be from the circle's centre, in radii, for the
+// marker to get a tail; closer, it stays the plain circle (a drag that
+// short is taken as a click).
+var POINTER_MIN = 1.4;
+
+// pointerPath is the outline of a step marker that points: the circle
+// (centre cx, cy, radius r) and a tail that leaves it tangentially on
+// both sides and narrows to a sharp tip at tx, ty, its sides slightly
+// hollow, like a comet. null when the tip is closer than POINTER_MIN
+// radii (or not a number): the plain circle.
+//
+// The tail meets the circle at p1 and p2, at the angle theta on each side
+// of the line from the centre to the tip. A straight side from the tip
+// would touch the circle at alpha = acos(r / d); the sides start a little
+// further forward (theta = 0.85 alpha), along the circle's tangent there,
+// and go to the tip as quadratic curves through c1 and c2, which lie on
+// those tangents: each side bends in a little and the tail is narrower
+// than a cone, at any length. Painted as: move to the tip, curve through
+// c1 to p1, the circle's arc from a1 to a2 (increasing angle: around the
+// back), curve through c2 to the tip.
+function pointerPath(cx, cy, r, tx, ty) {
+    var dx = tx - cx, dy = ty - cy, d = Math.sqrt(dx * dx + dy * dy);
+    if (!(r > 0) || !(d >= r * POINTER_MIN)) return null;
+    var phi = Math.atan2(dy, dx);
+    var theta = 0.85 * Math.acos(r / d);
+    // The tangent at p1 (or p2) crosses the axis at r / cos(theta) from
+    // the centre, before the tip; the control point is about a third of
+    // the way there (further gives a thinner, more hollow tail).
+    var reach = r / Math.cos(theta);
+    var ax = cx + Math.cos(phi) * reach, ay = cy + Math.sin(phi) * reach;
+    var side = function (sign) {
+        var a = phi + sign * theta;
+        var px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+        return { p: [px, py], c: [px + (ax - px) * 0.35, py + (ay - py) * 0.35], a: a };
+    };
+    var s1 = side(1), s2 = side(-1);
+    return { tip: [tx, ty], p1: s1.p, c1: s1.c, p2: s2.p, c2: s2.c, a1: s1.a, a2: s2.a + Math.PI * 2 };
+}
+
+// The direction from one point to another in steps of 15 degrees (Shift
+// while drawing a line, an arrow or a pointing step), the same length.
+function snap(x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy);
+    var a = Math.round(Math.atan2(dy, dx) / (Math.PI / 12)) * (Math.PI / 12);
+    return [x1 + Math.cos(a) * len, y1 + Math.sin(a) * len];
+}
+
+// aimMarker places a step marker while it is dragged: the circle stays
+// where the button went down (x0, y0) and the tip follows the pointer;
+// with reverse (Ctrl), the tip stays there and the circle follows the
+// pointer. snapped (Shift): the direction in steps of 15 degrees. A tip
+// too close for a tail leaves the plain circle where the button went
+// down. Changes it and returns it.
+function aimMarker(it, x0, y0, x, y, reverse, snapped) {
+    if (snapped) { var s = snap(x0, y0, x, y); x = s[0]; y = s[1]; }
+    var c = reverse ? [x, y] : [x0, y0], t = reverse ? [x0, y0] : [x, y];
+    if (!pointerPath(c[0], c[1], markerRadius(it.size), t[0], t[1])) {
+        it.x1 = x0; it.y1 = y0;
+        delete it.x2; delete it.y2;
+        return it;
+    }
+    it.x1 = c[0]; it.y1 = c[1]; it.x2 = t[0]; it.y2 = t[1];
+    return it;
+}
+
 // A drawing's bounding box (for the hidden areas and hit tests).
 function itemRect(it) {
+    if (it.kind === "marker") {
+        var mr = markerRadius(it.size), b = { x: it.x1 - mr, y: it.y1 - mr, width: 2 * mr, height: 2 * mr };
+        if (it.x2 === undefined) return b;
+        var bx0 = Math.min(b.x, it.x2), by0 = Math.min(b.y, it.y2);
+        return { x: bx0, y: by0, width: Math.max(b.x + b.width, it.x2) - bx0, height: Math.max(b.y + b.height, it.y2) - by0 };
+    }
     if (it.kind === "pen" || it.kind === "highlight") {
         var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (var i = 0; i < it.points.length; i++) {
@@ -348,10 +424,23 @@ function paintItem(ctx, it, family) {
         break;
     }
     case "marker": {
-        var rad = SIZES.marker[clamp(it.size || 0, 0, 4)];
+        var rad = markerRadius(it.size);
+        // The circle and its tail are one filled shape; the ring and the
+        // number go on top, the number never turned.
+        var tail = it.x2 !== undefined ? pointerPath(it.x1, it.y1, rad, it.x2, it.y2) : null;
+        ctx.beginPath();
+        if (tail) {
+            ctx.moveTo(tail.tip[0], tail.tip[1]);
+            ctx.quadraticCurveTo(tail.c1[0], tail.c1[1], tail.p1[0], tail.p1[1]);
+            ctx.arc(it.x1, it.y1, rad, tail.a1, tail.a2, false);
+            ctx.quadraticCurveTo(tail.c2[0], tail.c2[1], tail.tip[0], tail.tip[1]);
+            ctx.closePath();
+        } else {
+            ctx.arc(it.x1, it.y1, rad, 0, Math.PI * 2, false);
+        }
+        ctx.fill();
         ctx.beginPath();
         ctx.arc(it.x1, it.y1, rad, 0, Math.PI * 2, false);
-        ctx.fill();
         ctx.lineWidth = Math.max(1.5, rad / 8);
         ctx.strokeStyle = contrast(it.color);
         ctx.stroke();

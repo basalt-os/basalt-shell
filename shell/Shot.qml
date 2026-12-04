@@ -335,6 +335,7 @@ Singleton {
         function state(): string {
             return JSON.stringify({ phase: shot.phase, tool: shot.tool, sel: shot.sel, items: shot.items.length,
                                     kinds: shot.items.map(i => i.kind), editing: shot.editing !== null,
+                                    steps: shot.items.filter(i => i.kind === "marker").map(i => ({ n: i.n, x1: i.x1, y1: i.y1, x2: i.x2, y2: i.y2 })),
                                     plan: shot.plan, kbd: shot.kbdOutput, help: shot.help, overlays: shot.overlays });
         }
     }

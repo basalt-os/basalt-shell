@@ -18,6 +18,10 @@ Settings, Keyboard, Shortcuts.
   angles in steps of 15 degrees, squares and circles. Eight colors (1 to
   8), five thicknesses ([ and ], or the mouse wheel), undo and redo
   (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y). S goes back to moving the selection.
+- Numbered steps point: a click drops the numbered circle; press and
+  drag, and the circle stays where the button went down while a tail
+  grows from it to the pointer, its sharp tip where the button comes up
+  (see [Steps that point](#steps-that-point)).
 - Finish: Return (or Ctrl+C) copies to the clipboard, Ctrl+S saves to
   `~/Pictures/Screenshots`, Shift+Return does both, Escape cancels.
   Files are named like GNOME's and niri's, `Screenshot from 2026-12-03
@@ -83,6 +87,48 @@ also binds Alt+Sys_Req, the symbol XKB gives the Print key while Alt is
 held. Settings records a new combination: a key the compositor already
 binds to the tool reaches the tool, which hands it to the page instead
 of opening.
+
+## Steps that point
+
+A step marker can point at what it explains, like a map pin: the
+numbered circle with a tail that narrows to a sharp tip.
+
+- Gesture. With the steps tool (N), a click drops the plain circle, as
+  before. Press and drag: the circle stays where the button went down
+  and the tail follows the pointer; the tip is where the button comes
+  up. This is the arrow's gesture (it points where the button comes
+  up), and the number, the thing a reader follows from step to step,
+  goes where the person put it first. With Ctrl held while dragging it
+  is the other way round: the tip stays where the button went down and
+  the circle follows the pointer, for aiming at a small thing first and
+  then finding room for the number. Shift turns the direction in steps
+  of 15 degrees, like the line and the arrow. A tip closer than 1.4
+  radii to the centre gives no tail, so a short drag is a click.
+  Escape during the drag drops it. The toolbar's tooltip and the keys
+  list (F1) say this.
+- Shape (`shell/shot.js` pointerPath, with its tests). The tail leaves
+  the circle along its tangent on both sides and its sides bend in a
+  little on the way to the tip, like a comet: each side is a quadratic
+  curve that starts on the circle at 0.85 of the angle a straight
+  tangent line from the tip would touch it at, with its control point
+  on the circle's tangent there. So it is never wider than the circle,
+  stays sharp at any length, and is the same shape at any angle. It is
+  filled in the step's colour with the circle as one shape; the ring
+  and the number go on top, the number upright.
+- One drawing. A pointing step is a step marker with a tip
+  (`{kind: "marker", n, x1, y1, x2, y2}`): it counts in the same
+  sequence as the plain ones, and undo and redo take or give it back
+  whole. Like every drawing it keeps the color and thickness it was
+  drawn with; drawings are not selected or moved once placed in this
+  tool, a pointing step included.
+- Pixels. It is painted by the same code on the screen and in the
+  drawings layer of the image, so on a selection across a 150% and a
+  100% display it is drawn at the image's density, anti-aliased, the
+  same as on screen.
+
+![Step 1 points at a row of a table](../media/screenshot/06-step-points-at-row.webp)
+
+![Across a 150% and a 100% display: two plain steps and one drawn with Ctrl](../media/screenshot/07-steps-across-displays.webp)
 
 ## Security
 
