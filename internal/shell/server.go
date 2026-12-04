@@ -1171,6 +1171,10 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return p, nil
+	case "snapshots.state", "snapshots.changes", "snapshots.propose":
+		// Settings, Snapshots (snapshots.go): the page in full for the
+		// person, a coarse summary for agents; changes only from the person.
+		return c.snapshotsOp(ctx, ss, req.Op, req.Args)
 	case "updates.restart":
 		// The restart into the staged offline update, when the power
 		// menu's countdown ends (or Restart now): the assistant's unit
@@ -1830,6 +1834,10 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			c.settingsRecorder(a.On)
 		case "power-update":
 			c.Broadcast("ui", map[string]any{"open": "power-update"})
+		case "power-restart":
+			// Restart now (a rollback waits for it): the power menu's own
+			// restart confirmation, focused on Cancel.
+			c.Broadcast("ui", map[string]any{"open": "power-restart"})
 		default:
 			return nil, errors.New("unknown relay")
 		}
