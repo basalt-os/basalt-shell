@@ -40,3 +40,13 @@ function scrollBy(key, contentY, height, contentHeight, row) {
     }
     return Math.max(0, Math.min(max, y));
 }
+
+// hiddenRows: how many rows ({y, h}, in the list's coordinates) end below
+// the visible part's bottom (contentY + height): rows of any height.
+function hiddenRows(rows, bottom) {
+    let n = 0;
+    for (const r of rows || []) {
+        if (r.y + r.h > bottom + 1) n++;
+    }
+    return n;
+}

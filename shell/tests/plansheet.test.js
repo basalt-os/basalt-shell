@@ -41,3 +41,12 @@ test("keys scroll the list within its bounds", () => {
   // Pressing End reaches the end: the steps were seen.
   assert.equal(S.seenAll(false, S.scrollBy("end", 0, 300, 600, 30), 300, 600), true);
 });
+
+test("the rows below are counted from where they are, whatever their height", () => {
+  // Rows of one and two lines.
+  const rows = [{ y: 0, h: 30 }, { y: 34, h: 52 }, { y: 90, h: 30 }, { y: 124, h: 52 }, { y: 180, h: 30 }];
+  assert.equal(S.hiddenRows(rows, 100), 3);
+  assert.equal(S.hiddenRows(rows, 176), 1);
+  assert.equal(S.hiddenRows(rows, 210), 0);
+  assert.equal(S.hiddenRows([], 0), 0);
+});

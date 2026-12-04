@@ -10,7 +10,7 @@ GO ?= go
 GOFLAGS ?= -trimpath
 BUILD := build
 
-.PHONY: check-skill-files all build test test-greeter test-js ci vet install install-greeter uninstall clean rpm selinux install-selinux help
+.PHONY: check-skill-files all build test test-greeter test-js test-qml ci vet install install-greeter uninstall clean rpm selinux install-selinux help
 
 all: build
 
@@ -49,6 +49,10 @@ test-js: test-greeter
 
 test-greeter:
 	node --test greeter/tests/*.test.js
+
+# The shell's QML tests (shell/tests/qml) under Quickshell, offscreen.
+test-qml:
+	scripts/qml-test.sh
 
 # The four skill programs must stay four files (DIR: an installed
 # libexec/basalt-shell, a DESTDIR tree or the RPM build root).

@@ -27,8 +27,25 @@ Column {
     // something, and an agent's own words apart, quoted, on a line of their
     // own (step_info: the daemon refuses line breaks and invisible or
     // direction changing characters in them).
+    // How many steps are drawn (the sheet measures the list once they all
+    // are), and where each one is (its "more steps below" line).
+    readonly property int stepCount: stepsRep.count
+    function rows() {
+        const out = [];
+        for (let i = 0; i < stepsRep.count; i++) {
+            const it = stepsRep.itemAt(i);
+            if (it) out.push({ y: it.y, h: it.height });
+        }
+        return out;
+    }
+
+    // The rows are built again for each new request (generation: its
+    // epoch), even when its steps read like the last one's, so the sheet
+    // always measures this request's own layout.
+    property int generation: 0
     Repeater {
-        model: pv.proposal ? pv.proposal.steps : []
+        id: stepsRep
+        model: pv.proposal && pv.proposal.steps ? pv.proposal.steps.map(t => ({ text: t, gen: pv.generation })) : []
         delegate: Column {
             id: stepRow
             required property var modelData
@@ -38,7 +55,7 @@ Column {
             width: pv.width
             spacing: Theme.s1
             Accessible.role: Accessible.StaticText
-            Accessible.name: (pv.numbered ? (index + 1) + ". " : "") + modelData + (destructive ? ", " + Tr.t("closes a window") : "")
+            Accessible.name: (pv.numbered ? (index + 1) + ". " : "") + modelData.text + (destructive ? ", " + Tr.t("closes a window") : "")
                              + (info.quote ? ". " + Tr.t("In the assistant's words:") + " " + info.quote : "")
             Row {
                 spacing: Theme.s2
@@ -52,7 +69,7 @@ Column {
                     color: Theme.textMuted
                 }
                 Txt {
-                    text: stepRow.modelData
+                    text: stepRow.modelData.text
                     width: pv.width - stepIcon.width - stepNum.width - (tag.visible ? tag.width + Theme.s2 : 0) - Theme.s2 * 2
                     // A plan's step: at most two lines, the second one in the
                     // text's column (never under the numbers), so it cannot

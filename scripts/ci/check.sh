@@ -11,7 +11,8 @@
 #
 # Checks: go vet and go test (make test: the translation catalogs, the QML
 # label and model checks, the command bar's chips), the JavaScript tests
-# (Node's test runner), qmllint on the shell's and the greeter's QML (syntax
+# (Node's test runner), the QML tests (shell/tests/qml, under Quickshell
+# offscreen: scripts/qml-test.sh), qmllint on the shell's and the greeter's QML (syntax
 # and structure: Quickshell is not installed, so unresolved types are
 # warnings and do not fail), ShellCheck on the CI scripts, actionlint on the
 # workflows.
@@ -38,7 +39,7 @@ if [[ "${1:-}" == --container ]]; then
     -v "$go_tarball:/go.tar.gz:ro" \
     -e CI -e ACTIONLINT_VERSION="$ACTIONLINT_VERSION" -e ACTIONLINT_SHA256="$ACTIONLINT_SHA256" \
     "$FEDORA_IMAGE" bash -euc '
-      dnf -q -y install make gcc nodejs qt6-qtdeclarative-devel ShellCheck tar gzip git >/dev/null 2>&1 ||
+      dnf -q -y install make gcc nodejs qt6-qtdeclarative-devel quickshell google-noto-sans-fonts ShellCheck tar gzip git >/dev/null 2>&1 ||
         { echo "dnf install failed" >&2; exit 1; }
       tar -C /opt -xzf /go.tar.gz
       export PATH=/opt/go/bin:$PATH GOTOOLCHAIN=local
@@ -63,6 +64,9 @@ if ! command -v node >/dev/null 2>&1 && [[ -n "${CI:-}" ]]; then
   echo "node not found: the JavaScript tests would be skipped" >&2; fail=1
 fi
 make --no-print-directory test || fail=1
+
+step "QML tests (Quickshell, offscreen)"
+scripts/qml-test.sh || fail=1
 
 step "qmllint (shell, greeter)"
 qmllint=$(command -v qmllint qmllint-qt6 /usr/lib64/qt6/bin/qmllint 2>/dev/null | head -1 || true)
