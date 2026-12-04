@@ -365,27 +365,34 @@ Singleton {
     // refused (it was not listening yet: its user unit restarts it two
     // seconds after a crash), so the UI stayed without its daemon.
     property var sock: null
+    property int _sockGen: 0
     Component {
         id: sockComp
         Socket {
             id: s
+            // Which attempt this is: it may connect before createObject
+            // returns, so it is matched by number, not by bus.sock.
+            property int gen: 0
             path: bus.socketPath
             connected: true
             onConnectedChanged: {
-                if (s !== bus.sock) return;     // an old attempt going away
+                if (s.gen !== bus._sockGen) return;     // an old attempt going away
+                bus.sock = s;
                 bus.connected = connected;
                 if (connected) bus._onConnected();
                 else bus._failPending();
             }
             parser: SplitParser {
-                onRead: data => { if (s === bus.sock) bus._handle(data); }
+                onRead: data => { if (s.gen === bus._sockGen) bus._handle(data); }
             }
         }
     }
     function _reconnect() {
         const old = bus.sock;
-        bus.sock = sockComp.createObject(bus);
-        if (old) old.destroy();
+        bus._sockGen++;
+        const s = sockComp.createObject(bus, { gen: bus._sockGen });
+        if (s && s.gen === bus._sockGen) bus.sock = s;
+        if (old && old !== s) old.destroy();
     }
     Component.onCompleted: _reconnect()
 
