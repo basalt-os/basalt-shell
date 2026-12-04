@@ -261,13 +261,12 @@ var useUserUnit = userunit.Available
 // secrets go over standard input as before and never on a command line.
 // Without a user manager it runs as a child, as before.
 func dialogCommand(ctx context.Context, argv, env []string) *exec.Cmd {
-	if useUserUnit() {
-		full := userunit.Argv(userunit.Spec{Name: "vpn-auth-dialog", Description: "VPN authentication dialog for the Basalt shell",
-			Env: env, MaxSeconds: 90}, argv)
-		return exec.CommandContext(ctx, full[0], full[1:]...)
+	unit := useUserUnit()
+	cmd := userunit.Command(ctx, unit, userunit.Spec{Name: "vpn-auth-dialog", Description: "VPN authentication dialog for the Basalt shell",
+		Env: env, MaxSeconds: 90}, argv)
+	if !unit {
+		cmd.Env = env
 	}
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Env = env
 	return cmd
 }
 

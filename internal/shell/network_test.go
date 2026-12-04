@@ -295,12 +295,18 @@ func TestImportCommandOutsideDaemon(t *testing.T) {
 	useUserUnit = func() bool { return true }
 	cmd := importCommand(context.Background(), "openvpn", "/home/p/Downloads/office.ovpn")
 	line := strings.Join(cmd.Args, " ")
+	// nmcli by its absolute path (the user manager's PATH is not the
+	// daemon's), and the file name exactly as given (no $ expansion).
 	if !strings.HasSuffix(cmd.Args[0], "systemd-run") || !strings.Contains(line, "--pipe") || strings.Contains(line, "--scope") ||
-		!strings.Contains(line, "--setenv LC_ALL=C -- nmcli connection import type openvpn file /home/p/Downloads/office.ovpn") {
+		!strings.Contains(line, "--expand-environment=no") ||
+		!strings.Contains(line, "--setenv LC_ALL=C -- /usr/bin/nmcli connection import type openvpn file /home/p/Downloads/office.ovpn") {
 		t.Fatalf("import command: %s", line)
 	}
+	if cmd.Cancel == nil || cmd.WaitDelay == 0 {
+		t.Fatal("the import unit is not stopped when the daemon gives up on it")
+	}
 	useUserUnit = func() bool { return false }
-	if cmd := importCommand(context.Background(), "wireguard", "/x.conf"); cmd.Args[0] != "nmcli" {
+	if cmd := importCommand(context.Background(), "wireguard", "/x.conf"); cmd.Args[0] != "/usr/bin/nmcli" || cmd.WaitDelay == 0 {
 		t.Fatalf("fallback: %v", cmd.Args)
 	}
 }
