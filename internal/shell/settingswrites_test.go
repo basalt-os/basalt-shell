@@ -56,6 +56,8 @@ var settingsWriteOps = map[string]string{
 	"settings.confirm": "asks the person on the shell's sheet, whose decision is refused right after agent input",
 	"settings.relay":   "tells the shell UI the page, the shortcut recorder (key bindings then do nothing) or opens the restart countdown (the restart is refused right after agent input)",
 	"settings.focus":   "brings Settings' own window to the front",
+	"crash.report":     "refused", "crash.save": "refused", "crash.later": "refused", "crash.never": "refused",
+	"crash.link": "refused", "crash.settings": "refused",
 }
 
 // Every write op of the Settings role is refused right after agent
@@ -83,7 +85,7 @@ func TestSettingsWritesAfterAgentInput(t *testing.T) {
 		"ask.open": true, "assistant.pending": true, "assistant.show": true, "drivers.progress": true, "updates.progress": true,
 		"keyboard.layouts": true, "keyboard.indicator": true, "toplevels": true, "capture": true, "input": true, "control": true,
 		"control.stop": true, "voice.settings": true, "grants": true, "audit.verify": true, "gate": true, "models": true,
-		"models.list": true, "update.state": true, "grid.state": true}
+		"models.list": true, "update.state": true, "grid.state": true, "crash.list": true, "crash.preview": true}
 	for _, op := range dispatchedOps(t) {
 		if _, ok := settingsWriteOps[op]; ok || others[op] || strings.HasSuffix(op, ".state") || strings.HasSuffix(op, ".status") {
 			continue

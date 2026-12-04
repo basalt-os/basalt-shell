@@ -160,6 +160,9 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		"shortcuts.state": none, "shortcuts.set": none,
 		"settings.launch": {map[string]any{"page": "network"}}, "settings.close": none, "settings.focus": none,
 		"settings.confirm": none, "settings.confirmed": none, "settings.relay": none, "ui.relay": {map[string]any{"kind": "recorded", "key": "region"}},
+		// Problem reports are the person's: agents neither read nor send them.
+		"crash.list": none, "crash.preview": {map[string]any{"id": "0123456789ab"}}, "crash.report": {map[string]any{"id": "0123456789ab"}},
+		"crash.save": none, "crash.later": none, "crash.never": none, "crash.link": none, "crash.settings": {map[string]any{"enabled": false}},
 		// Last: it ends agent B's control session.
 		"control.stop": none,
 	}

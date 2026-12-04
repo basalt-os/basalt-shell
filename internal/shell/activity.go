@@ -127,6 +127,9 @@ const (
 	// confirm on the shell's sheet.
 	actSettingsRoleRefused audit.Kind = "settings.role.refused"
 	actSettingsConfirm     audit.Kind = "settings.confirm"
+	// Problem reports (crashes.go): the person reported, saved, put off
+	// or silenced a crash report, or turned the notice off.
+	actCrashReport audit.Kind = "crash.report"
 )
 
 // activityRule is what agents see of one kind of record.
@@ -193,6 +196,10 @@ var activityRules = map[audit.Kind]activityRule{
 	// Settings, its own program (settingsapp.go).
 	actSettingsRoleRefused: {Own: true, Coarse: "the Settings role refused to a connection"},
 	actSettingsConfirm:     {Coarse: "a change asked for in Settings and the person's decision", Keep: []string{"kind"}},
+
+	// Problem reports: hidden, as a report is the person's to read and
+	// send, and the time of an answer says when they looked at a crash.
+	actCrashReport: {Coarse: "a problem report", Hidden: true},
 }
 
 // unknownKindText is what agents see of a record without a known kind.

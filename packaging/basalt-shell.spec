@@ -367,7 +367,7 @@ fi
 
 %files
 %license LICENSE LICENSE-artwork NOTICE
-%doc README.md docs/design.md docs/voice.md
+%doc README.md docs/design.md docs/voice.md docs/crash-reports.md
 %{_bindir}/basalt-shell
 %{_bindir}/basalt-shelld
 %{_bindir}/basalt-voiced
@@ -387,6 +387,8 @@ fi
 %{_userunitdir}/basalt-headless.service
 %{_userunitdir}/basalt-shelld.service
 %{_userunitdir}/basalt-shell-ui.service
+%dir %{_userunitdir}/xdg-desktop-portal-wlr.service.d
+%{_userunitdir}/xdg-desktop-portal-wlr.service.d/basalt-shell.conf
 %{_userunitdir}/basalt-voice.service
 %{_userpresetdir}/80-basalt-shell.preset
 %dir %{_sysconfdir}/basalt

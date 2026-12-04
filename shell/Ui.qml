@@ -166,10 +166,14 @@ Singleton {
     // A network password or code asked for NetworkManager (SecretDialog.qml).
     property bool secretActive: false
     property bool btQuestionActive: false   // a Bluetooth pairing question (BluetoothPrompt.qml)
+    // A problem report on screen (CrashSheet.qml): crashId is the
+    // problem's signature, "" when no report is shown.
+    property string crashId: ""
+    property bool crashActive: false
     // The dialogs other than the confirmation sheet: the daemon refuses
     // agent input while one is up, and waits a moment for a sheet that is
     // closing after the person's decision.
-    readonly property bool dialogModal: polkitActive || chooserActive || secretActive || btQuestionActive
+    readonly property bool dialogModal: polkitActive || chooserActive || secretActive || btQuestionActive || crashActive
     readonly property bool modal: dialogModal || confirmActive
     // The lock screen holds the session (Lock.qml): the daemon refuses
     // push to talk and agent input while it does.
@@ -200,6 +204,13 @@ Singleton {
     readonly property bool keyboardSurface: surfaceOpen || shotActive
     readonly property bool surfaceOpen: launcher || commandBar || quickSettings || drawer || powerMenu || windowMenu !== null || panelFocus
                                         || dockFocus || dockMenu !== null || network || bluetooth
+
+    // Opens a problem report's sheet (the notice's Review button).
+    function openCrash(id) {
+        if (!/^[0-9a-f]{12}$/.test(String(id))) return;
+        closeAll();
+        crashId = String(id);
+    }
 
     function closeAll() {
         launcher = false; commandBar = false; quickSettings = false; drawer = false; windowMenu = null; powerMenu = false;

@@ -12,7 +12,7 @@ Singleton {
     id: n
     // The models (the notification center's list and the popups) hold
     // plain data only: {key, appName, appIcon, image, summary, body,
-    // urgency, time, agent, actions: [{id, text, page, run}]}. Never a
+    // urgency, time, agent, actions: [{id, text, page, run, crash}]}. Never a
     // QObject or a function:
     // Qt keeps a JavaScript array given to a ListView or Repeater as
     // variants with plain QObject pointers, and a notification the app
@@ -59,6 +59,7 @@ Singleton {
     function invoke(key, action) {
         if (!action) return;
         if (action.page) { Ui.open("settings", action.page); return; }
+        if (action.crash) { Ui.openCrash(action.crash); return; }
         if (action.run && action.run.length > 0) { Quickshell.execDetached(action.run.map(String)); return; }
         const o = n._live[key];
         if (!o) return;
@@ -104,6 +105,9 @@ Singleton {
             // A notification of the daemon may name a settings page to open
             // (Additional drivers after a fallback).
             const acts = d.page ? [{ id: "open", text: Tr.t("Open"), page: String(d.page) }] : [];
+            // A problem report: its sheet shows the text before anything
+            // is sent (CrashSheet.qml).
+            if (d.crash) acts.push({ id: "review", text: Tr.t("Review"), page: "", crash: String(d.crash) });
             n._push({ appName: d.app || "Basalt assistant", appIcon: "", image: "", summary: d.summary, body: d.body || "",
                       urgency: d.urgency || "normal", actions: acts, agent: true });
         }

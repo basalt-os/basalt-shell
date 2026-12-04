@@ -117,6 +117,8 @@ install:
 	install -Dm644 config/portals/niri-portals.conf $(DESTDIR)$(SYSCONFDIR)/xdg/xdg-desktop-portal/niri-portals.conf
 	install -Dm644 config/systemd/basalt-session.target $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-session.target
 	install -Dm644 config/systemd/basalt-headless.service $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-headless.service
+	sed 's|=/usr/|=$(PREFIX)/|' config/systemd/xdg-desktop-portal-wlr.service.d/basalt-shell.conf >$(BUILD)/xdpw-basalt-shell.conf
+	install -Dm644 $(BUILD)/xdpw-basalt-shell.conf $(DESTDIR)$(PREFIX)/lib/systemd/user/xdg-desktop-portal-wlr.service.d/basalt-shell.conf
 	# The daemon and the UI of a desktop session (basalt-shell-ui start,
 	# restart), with the programs of this prefix.
 	for u in basalt-shelld basalt-shell-ui; do \
@@ -150,6 +152,7 @@ uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/share/wayland-sessions/basalt-sway.desktop $(DESTDIR)$(PREFIX)/share/wayland-sessions/basalt-niri.desktop
 	rm -f $(DESTDIR)$(SYSCONFDIR)/xdg/xdg-desktop-portal/sway-portals.conf $(DESTDIR)$(SYSCONFDIR)/xdg/xdg-desktop-portal/niri-portals.conf
 	rm -f $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-session.target $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-headless.service
+	rm -f $(DESTDIR)$(PREFIX)/lib/systemd/user/xdg-desktop-portal-wlr.service.d/basalt-shell.conf
 	rm -f $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-voice.service $(DESTDIR)$(PREFIX)/lib/systemd/user-preset/80-basalt-shell.preset
 	rm -f $(DESTDIR)$(POLKITDIR)/actions/org.openbasalt.shell.policy $(DESTDIR)$(POLKITDIR)/rules.d/50-basalt-shell.rules
 	rm -f $(DESTDIR)$(SYSCONFDIR)/pam.d/basalt-lock

@@ -19,6 +19,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/assistant"
 	"github.com/basalt-os/basalt-shell/internal/audit"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/crashreport"
 	"github.com/basalt-os/basalt-shell/internal/display"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/keyboard"
@@ -637,6 +638,11 @@ func Catalog() []map[string]any {
 
 func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 	c := ss.s.Core
+	if changesPending(req.Op) {
+		// The assistant's proposals may change: the next read asks again.
+		c.forgetPending()
+		defer c.forgetPending()
+	}
 	switch req.Op {
 	case "ping":
 		return "pong", nil
@@ -1304,6 +1310,43 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		"bluetooth.pair", "bluetooth.connect", "bluetooth.disconnect", "bluetooth.forget", "bluetooth.trust",
 		"bluetooth.untrust", "bluetooth.cancel", "bluetooth.answer":
 		return ss.handleBluetooth(ctx, req)
+	case "crash.list", "crash.preview", "crash.report", "crash.save", "crash.later", "crash.never", "crash.link", "crash.settings":
+		// Problem reports (crashes.go): the person's alone. Agents neither
+		// read a report nor send one, and an answer right after agent
+		// input (a synthetic click on Report) is refused.
+		if err := ss.requirePerson(); err != nil {
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "problem reports refused: not the shell UI or Settings", map[string]any{"op": req.Op})
+			return nil, err
+		}
+		if req.Op != "crash.list" && req.Op != "crash.preview" && c.recentInput() {
+			return nil, errors.New("a request right after agent input is not accepted; ask again")
+		}
+		var a struct {
+			ID      string `json:"id"`
+			Link    string `json:"link"`
+			Enabled *bool  `json:"enabled"`
+		}
+		if err := decode(req.Args, &a); err != nil {
+			return nil, err
+		}
+		switch req.Op {
+		case "crash.list":
+			return c.CrashList(), nil
+		case "crash.preview":
+			return c.PreviewCrash(ctx, a.ID)
+		case "crash.report":
+			return c.ReportCrash(ctx, ss.actor(), a.ID)
+		case "crash.save":
+			return c.DecideCrash(ctx, ss.actor(), a.ID, crashreport.Saved)
+		case "crash.later":
+			return c.DecideCrash(ctx, ss.actor(), a.ID, crashreport.Later)
+		case "crash.never":
+			return c.DecideCrash(ctx, ss.actor(), a.ID, crashreport.Never)
+		case "crash.link":
+			return nil, c.CrashLink(ss.actor(), a.ID, a.Link)
+		default:
+			return c.CrashSettings(ss.actor(), a.Enabled)
+		}
 	case "fallback.state":
 		// Settings, About: GNOME as the fallback and which login screen
 		// starts.
