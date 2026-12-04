@@ -159,8 +159,10 @@ k Right Return; sleep 1
 check 'has "$conf" "caps_lock = ctrl"' "keyboard.conf: caps_lock = ctrl"
 check 'has "$swayconf" "grp:alt_shift_toggle,ctrl:nocaps"' "sway's start-up file: both options"
 shot 07-keys
-ind=$(basalt-shell ctl keyboard.indicator 2>/dev/null | tr -d ' \n')
-check '[[ $ind == *"\"labels\":[\"BR\",\"US\"]"* ]]' "the panel's indicator: BR, US ($ind)"
+# The indicator as the panel has it (an agent's connection, as
+# basalt-shell ctl is, gets only a coarse view without the labels).
+ind() { ui keyboardIndicator | tr -d ' \n'; }
+check '[[ $(ind) == *"\"labels\":[\"BR\",\"US\"]"* ]]' "the panel's indicator: BR, US ($(ind))"
 # The person's activity log as written (agents read a coarse view).
 log="${BASALT_SHELL_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/basalt-shell-headless}/audit.jsonl"
 check 'tail -n 30 "$log" | grep -q "keyboard settings"' "the changes are in the activity log"
@@ -220,10 +222,8 @@ start_keeper
 # keyboard here: the start-up file is there and the shipped config
 # includes it before the person's own additions.
 check 'has "$swayconf" "xkb_layout \"br,us\"" && grep -qx "include ~/.config/basalt-shell/keyboard/\*.conf" "$BASALT_SHELL_DATA/sway/config"' "the next session's sway reads the person's layouts (start-up file included)"
-ind=$(basalt-shell ctl keyboard.indicator 2>/dev/null | tr -d ' \n')
-check '[[ $ind == *"\"labels\":[\"BR\",\"US\"]"* ]]' "the indicator after the restart: BR, US"
-state=$(basalt-shell ctl keyboard.state 2>/dev/null | tr -d ' \n')
-check '[[ $state == *"\"own\":true"* && $state == *"\"switch\":\"alt+shift\""* && $state == *"\"caps_lock\":\"ctrl\""* ]]' "keyboard.state after the restart: own layouts, alt+shift, ctrl"
+check '[[ $(ind) == *"\"labels\":[\"BR\",\"US\"]"* ]]' "the indicator after the restart: BR, US ($(ind))"
+check 'has "$conf" "caps_lock = ctrl" && has "$swayconf" "grp:alt_shift_toggle,ctrl:nocaps"' "the person's keyboard after the restart: own layouts, alt+shift, ctrl (keyboard.conf and sway's start-up file)"
 shot 08-panel-indicator
 
 echo "== Use my layouts there too: the proposal, on Not now"

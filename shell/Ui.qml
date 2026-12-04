@@ -510,6 +510,9 @@ Singleton {
         // The window grid's Super+Ctrl keys (Settings, Windows), as its
         // switch there does: for the labs.
         function setGridLetterKeys(on: bool): void { Bus.setToken("window.gridLetterKeys", on); }
+        // For the lab: the panel's keyboard indicator as the shell UI has
+        // it from the daemon (an agent's connection gets a coarse view).
+        function keyboardIndicator(): string { return JSON.stringify(Bus.keyboard); }
         // For the lab: the notifications, newest first, "summary | body"
         // one per line (the body's lines joined with " / ").
         function notifications(): string {
