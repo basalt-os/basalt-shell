@@ -62,7 +62,11 @@ Shell UI, setup B:
 | Step | Before RSS | Before PSS | Before ANON | After RSS | After PSS | After ANON |
 |---|---|---|---|---|---|---|
 | at rest, one output | 352.2 | 296.2 | 201.9 | 319.2 | 263.3 | 168.9 |
-VMBEFORE
+| lock screen shown, then unlocked | 372.8 | 316.7 | 220.0 | 368.9 | 312.6 | 214.2 |
+| Settings open (shell UI) | 430.1 | 370.8 | 271.6 | 368.9 | 279.5 | 214.2 |
+| Settings closed | 428.2 | 369.3 | 270.1 | 356.2 | 300.3 | 202.2 |
+| Settings opened and closed 20 times | 429.4 | 370.5 | 271.3 | 356.9 | 300.9 | 202.9 |
+| at rest, two outputs (after the steps above) | 676.6 | 608.7 | 502.1 | 531.8 | 466.7 | 361.2 |
 | Settings program while open | | | | 248 to 262 | 168 to 183 | 121 to 135 |
 
 Each surface, setup B after the change (one output; open, then closed):
@@ -149,7 +153,8 @@ libraries, 12 MB shared memory and 9 MB fonts.
   `lab/perf/measure.sh` in a desktop session.
 
 At rest, one output: 183 MB before, 142 MB after (A); 352 MB before,
-319 MB after (B). Two outputs: 316 MB before, 193 MB after (A).
+319 MB after (B). Two outputs: 316 MB before, 193 MB after (A); 677 MB
+before, 532 MB after (B, after the other steps).
 
 ## Follow-ups
 

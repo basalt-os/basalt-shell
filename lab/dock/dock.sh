@@ -23,12 +23,13 @@ keeper=""
 
 swaysock() { find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'sway-ipc.*.sock' 2>/dev/null | head -1; }
 # The shell's IPC; Settings is a program of its own, so what its pages
-# hold (the focused control, the drivers page's view) is asked there when
-# the shell has nothing to say.
+# hold (the focused control, the drivers page's view) is asked there
+# first: a shell surface clicked last may still name its own control
+# while Settings has the keyboard.
 ui() {
-  local r
-  r=$(qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null)
-  case $1 in focused | focusedRect | driversView) [ -z "$r" ] && r=$(basalt-settings ipc call settings "$1" 2>/dev/null) ;; esac
+  local r=""
+  case $1 in focused | focusedRect | driversView) r=$(basalt-settings ipc call settings "$1" 2>/dev/null) ;; esac
+  [ -z "$r" ] && r=$(qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null)
   [ -n "$r" ] && printf '%s\n' "$r"
   return 0
 }
