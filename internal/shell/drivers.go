@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -19,6 +21,10 @@ import (
 var (
 	nvidiaStateFile = "/var/lib/basalt-nvidia/state"
 	nvidiaBootFile  = "/run/basalt-nvidia/boot"
+	// nvidiaTool is basalt-nvidia's command: its state file stays in
+	// /var/lib when the driver is removed, so without the command there
+	// is nothing to tell.
+	nvidiaTool = "/usr/bin/basalt-nvidia"
 	bootIDFile      = "/proc/sys/kernel/random/boot_id"
 )
 
@@ -46,6 +52,9 @@ func readKV(path string) map[string]string {
 
 // driverNotice reads basalt-nvidia's state; nil when there is nothing to say.
 func driverNotice() *DriverNotice {
+	if _, err := os.Stat(nvidiaTool); err != nil {
+		return nil
+	}
 	st := readKV(nvidiaStateFile)
 	boot := readKV(nvidiaBootFile)
 	switch {
@@ -62,33 +71,196 @@ func driverNotice() *DriverNotice {
 	return nil
 }
 
+// moduleArrived is the notice for a kernel that waited for its NVIDIA
+// module and no longer does: the module was published and installed, and
+// the kernel starts with the driver from the next start.
+func moduleArrived(kernel string) *DriverNotice {
+	return &DriverNotice{Urgency: "normal", Summary: i18n.G("The NVIDIA module for the new kernel arrived"),
+		Body: i18n.G("Kernel %s now has its signed NVIDIA module. Restart the computer to use the new kernel with the NVIDIA driver.", kernel)}
+}
+
+// heldFile remembers the kernel that waited for its module, so the person
+// hears when the module arrives (variable for tests).
+var heldFile = func() string { return filepath.Join(paths.StateDir(), "driver-held-kernel") }
+
+// driverNotices is what to tell the person now: the situation of
+// driverNotice, and a module that arrived for a kernel that waited (the
+// kernel basalt-nvidia held at the last look). It updates the remembered
+// kernel.
+func driverNotices() []*DriverNotice {
+	var out []*DriverNotice
+	held := ""
+	if _, err := os.Stat(nvidiaTool); err == nil {
+		held = readKV(nvidiaStateFile)["held_kernel"]
+	}
+	b, _ := os.ReadFile(heldFile())
+	before := strings.TrimSpace(string(b))
+	switch {
+	case held != "" && held != before:
+		_ = os.MkdirAll(filepath.Dir(heldFile()), 0o700)
+		_ = os.WriteFile(heldFile(), []byte(held+"\n"), 0o600)
+	case held == "" && before != "":
+		_ = os.Remove(heldFile())
+		if _, err := os.Stat(nvidiaTool); err == nil && readKV(nvidiaStateFile)["mode"] != "" {
+			out = append(out, moduleArrived(before))
+		}
+	}
+	if n := driverNotice(); n != nil {
+		out = append(out, n)
+	}
+	return out
+}
+
+// driverWatchEvery is how often the driver's state is read after the
+// first two looks (a kernel update may be held, or its module arrive,
+// while the session runs). Reading two small files is all it costs.
+var driverWatchEvery = 15 * time.Minute
+
 // WatchDrivers tells the person once per boot and situation, a little
 // after the session starts (the driver check runs after the login screen
-// and may finish later), and once more a few minutes later.
+// and may finish later), a few minutes later, and then whenever the
+// situation changes: a kernel update waits for its NVIDIA module, or the
+// module arrives.
 func (c *Core) WatchDrivers(ctx context.Context) {
 	if _, err := os.Stat(nvidiaStateFile); err != nil {
-		return
+		if _, err := os.Stat(nvidiaTool); err != nil {
+			return
+		}
 	}
-	for _, wait := range []time.Duration{20 * time.Second, 4 * time.Minute} {
+	waits := []time.Duration{20 * time.Second, 4 * time.Minute}
+	for i := 0; ; i++ {
+		wait := driverWatchEvery
+		if i < len(waits) {
+			wait = waits[i]
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
 		}
-		n := driverNotice()
-		if n == nil {
-			continue
+		for _, n := range driverNotices() {
+			c.notifyDriver(n)
 		}
-		b, _ := os.ReadFile(bootIDFile)
-		sum := sha256.Sum256([]byte(strings.TrimSpace(string(b)) + "\n" + n.Summary + "\n" + n.Body))
-		key := hex.EncodeToString(sum[:8])
-		mark := filepath.Join(paths.StateDir(), "driver-notice")
-		if old, _ := os.ReadFile(mark); strings.TrimSpace(string(old)) == key {
-			continue
-		}
-		_ = os.MkdirAll(filepath.Dir(mark), 0o700)
-		_ = os.WriteFile(mark, []byte(key+"\n"), 0o600)
-		c.Broadcast("notify", map[string]any{"summary": n.Summary, "body": n.Body, "urgency": n.Urgency,
-			"app": i18n.G("Additional drivers"), "page": "drivers"})
 	}
+}
+
+// notifyDriver sends one notice, once per boot and text.
+func (c *Core) notifyDriver(n *DriverNotice) {
+	b, _ := os.ReadFile(bootIDFile)
+	sum := sha256.Sum256([]byte(strings.TrimSpace(string(b)) + "\n" + n.Summary + "\n" + n.Body))
+	key := hex.EncodeToString(sum[:8])
+	mark := filepath.Join(paths.StateDir(), "driver-notice")
+	old, _ := os.ReadFile(mark)
+	for _, k := range strings.Fields(string(old)) {
+		if k == key {
+			return
+		}
+	}
+	// The last few keys: two notices of one boot do not repeat each other.
+	keys := append(strings.Fields(string(old)), key)
+	if len(keys) > 8 {
+		keys = keys[len(keys)-8:]
+	}
+	_ = os.MkdirAll(filepath.Dir(mark), 0o700)
+	_ = os.WriteFile(mark, []byte(strings.Join(keys, "\n")+"\n"), 0o600)
+	c.Broadcast("notify", map[string]any{"summary": n.Summary, "body": n.Body, "urgency": n.Urgency,
+		"app": i18n.G("Additional drivers"), "page": "drivers"})
+}
+
+// reLicenseSHA is the SHA-256 of the license text the page showed.
+var reLicenseSHA = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// The module CA enrollment asked for on this computer: which proposal,
+// at which start. The one-time password is never part of it. After a
+// restart the page says whether the enrollment worked.
+type mokAttempt struct {
+	Proposal string    `json:"proposal"`
+	Boot     string    `json:"boot"`            // the start it was asked in
+	Shown    string    `json:"shown,omitempty"` // the start its final result was first shown in
+	At       time.Time `json:"at"`
+}
+
+// mokAttemptFile is where it is kept (variable for tests).
+var mokAttemptFile = func() string { return filepath.Join(paths.StateDir(), "mok-attempt.json") }
+
+func bootID() string {
+	b, _ := os.ReadFile(bootIDFile)
+	return strings.TrimSpace(string(b))
+}
+
+func recordMOKAttempt(id string) {
+	b, _ := json.Marshal(mokAttempt{Proposal: id, Boot: bootID(), At: time.Now().UTC()})
+	_ = os.MkdirAll(filepath.Dir(mokAttemptFile()), 0o700)
+	_ = os.WriteFile(mokAttemptFile(), b, 0o600)
+}
+
+// mokResult is what became of an enrollment asked for here, from the
+// report's Secure Boot state: "waiting" (this start: it waits for the
+// restart), "enrolled" (it worked), "pending" (restarted, but the blue
+// screen did not get its confirmation: it waits for the next start), or
+// "not-enrolled" (restarted and nothing is waiting: the confirmation was
+// not given, or the request was dropped). applied: the person applied the
+// proposal (else nothing was queued: no result to tell).
+func mokResult(a mokAttempt, thisBoot string, applied, enrolled, pending bool) string {
+	switch {
+	case enrolled:
+		return "enrolled"
+	case a.Boot == thisBoot:
+		if pending || applied {
+			return "waiting"
+		}
+		return ""
+	case !applied:
+		return ""
+	case pending:
+		return "pending"
+	}
+	return "not-enrolled"
+}
+
+// annotateMOK adds mok_attempt to the drivers report: the result of an
+// enrollment asked for on this page. A final result after the restart is
+// shown during that whole start, then forgotten.
+func (c *Core) annotateMOK(ctx context.Context, raw json.RawMessage) json.RawMessage {
+	b, err := os.ReadFile(mokAttemptFile())
+	if err != nil {
+		return raw
+	}
+	var a mokAttempt
+	if json.Unmarshal(b, &a) != nil || a.Proposal == "" {
+		return raw
+	}
+	this := bootID()
+	if a.Shown != "" && a.Shown != this {
+		_ = os.Remove(mokAttemptFile())
+		return raw
+	}
+	var rep map[string]any
+	if json.Unmarshal(raw, &rep) != nil {
+		return raw
+	}
+	sb, _ := rep["secure_boot"].(map[string]any)
+	enrolled, _ := sb["ca_enrolled"].(bool)
+	pending, _ := sb["ca_pending"].(bool)
+	applied := false
+	if c.Assistant != nil && c.Assistant.Available() {
+		if p, err := c.Assistant.Show(ctx, a.Proposal); err == nil {
+			applied = p.Status == "applied"
+		}
+	}
+	res := mokResult(a, this, applied, enrolled, pending)
+	if res == "" {
+		return raw
+	}
+	rep["mok_attempt"] = map[string]any{"result": res, "proposal": a.Proposal, "restarted": a.Boot != this, "at": a.At}
+	if a.Boot != this && a.Shown == "" && (res == "enrolled" || res == "not-enrolled") {
+		a.Shown = this
+		nb, _ := json.Marshal(a)
+		_ = os.WriteFile(mokAttemptFile(), nb, 0o600)
+	}
+	out, err := json.Marshal(rep)
+	if err != nil {
+		return raw
+	}
+	return out
 }

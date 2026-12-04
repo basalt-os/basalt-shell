@@ -76,12 +76,24 @@ case "$cmd" in
       -H 'Content-Type: application/json' --data-binary @- http://localhost/v1/chat/completions ;;
   drivers)
     # Only the report root's unit wrote (--cached): no rpm or dnf runs here.
+    # Storing a proposal (install with the SHA-256 of the license the person
+    # accepted, remove, rollback, the module CA enrollment) changes nothing;
+    # progress reads the step of a change being applied.
     case "$*" in
       "--json --cached" | "license nvidia" | "rollback --json --cached" | "install nvidia --json --cached" | \
-        "install nvidia display --json --cached" | "install nvidia compute --json --cached")
+        "install nvidia display --json --cached" | "install nvidia compute --json --cached" | \
+        "remove nvidia --json --cached" | "mok --json --cached" | "progress --json")
         exec basalt drivers "$@" ;;
-      *) echo "refused argument" >&2; exit 3 ;;
-    esac ;;
+    esac
+    sha='^[0-9a-f]{64}$'
+    if [ $# -eq 6 ] && [ "$1" = install ] && [ "$2" = nvidia ] && [ "$3" = --license ] && [[ $4 =~ $sha ]] && [ "$5" = --json ] && [ "$6" = --cached ]; then
+      exec basalt drivers "$@"
+    fi
+    if [ $# -eq 7 ] && [ "$1" = install ] && [ "$2" = nvidia ] && { [ "$3" = display ] || [ "$3" = compute ]; } && [ "$4" = --license ] &&
+      [[ $5 =~ $sha ]] && [ "$6" = --json ] && [ "$7" = --cached ]; then
+      exec basalt drivers "$@"
+    fi
+    echo "refused argument" >&2; exit 3 ;;
   updates)
     case "$*" in
       "" | "--json" | "status --json" | "install --json" | "install --security --json" | "rollback --json")
