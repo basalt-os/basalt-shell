@@ -90,7 +90,7 @@ Singleton {
     }
 
     function call(op, args, cb) {
-        if (!sock.connected) {
+        if (!bus.sock || !bus.sock.connected) {
             if (cb) cb(false, "not connected to basalt-shell");
             return;
         }
@@ -105,8 +105,8 @@ Singleton {
             }
             if (cb) cb(ok, res);
         };
-        sock.write(JSON.stringify({ id: id, op: op, args: args || {} }) + "\n");
-        sock.flush();
+        bus.sock.write(JSON.stringify({ id: id, op: op, args: args || {} }) + "\n");
+        bus.sock.flush();
     }
 
     // The daemon went away (a restart, a crash its user unit brings back):
@@ -360,19 +360,34 @@ Singleton {
         });
     }
 
-    Socket {
-        id: sock
-        path: bus.socketPath
-        connected: true
-        onConnectedChanged: {
-            bus.connected = connected;
-            if (connected) bus._onConnected();
-            else bus._failPending();
-        }
-        parser: SplitParser {
-            onRead: data => bus._handle(data)
+    // The connection to the daemon. A new Socket object for every attempt:
+    // Quickshell's Socket did not try again after a connection the daemon
+    // refused (it was not listening yet: its user unit restarts it two
+    // seconds after a crash), so the UI stayed without its daemon.
+    property var sock: null
+    Component {
+        id: sockComp
+        Socket {
+            id: s
+            path: bus.socketPath
+            connected: true
+            onConnectedChanged: {
+                if (s !== bus.sock) return;     // an old attempt going away
+                bus.connected = connected;
+                if (connected) bus._onConnected();
+                else bus._failPending();
+            }
+            parser: SplitParser {
+                onRead: data => { if (s === bus.sock) bus._handle(data); }
+            }
         }
     }
+    function _reconnect() {
+        const old = bus.sock;
+        bus.sock = sockComp.createObject(bus);
+        if (old) old.destroy();
+    }
+    Component.onCompleted: _reconnect()
 
     // The daemon refuses agent input while the person has a dialog open,
     // and push to talk and agent input while the screen is locked.
@@ -384,18 +399,16 @@ Singleton {
 
     function stopControl() { call("control.stop", {}); }
 
-    Timer { id: helloRetry; interval: 3000; onTriggered: { sock.connected = false; sock.connected = true; } }
+    Timer { id: helloRetry; interval: 3000; onTriggered: bus._reconnect() }
 
     // Reconnect when the daemon restarts (basalt-shell-ui restart, or a
-    // crash its user unit brings back). The timer always runs and checks:
-    // a connection attempt the daemon refused (it was not listening yet)
-    // leaves the socket unconnected without a change of "connected", so a
-    // timer bound to that property stopped for good after the first try.
+    // crash its user unit brings back): a new attempt every 1.5 s while
+    // there is no connection.
     Timer {
         interval: 1500
         running: true
         repeat: true
-        onTriggered: if (!sock.connected) { sock.connected = false; sock.connected = true; }
+        onTriggered: if (!bus.sock || !bus.sock.connected) bus._reconnect()
     }
 
     // The gate may be installed, started or reconfigured while the shell runs.
