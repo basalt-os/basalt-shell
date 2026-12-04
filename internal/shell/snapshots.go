@@ -47,54 +47,6 @@ var snapRefreshEvery = 2 * time.Minute
 // summaries are still missing (each measure computes a few of them).
 const snapRefreshRounds = 4
 
-// AgentSnapshots is what agents read of the snapshots.
-type AgentSnapshots struct {
-	Available  bool       `json:"available"`
-	Count      int        `json:"count"`
-	Oldest     *time.Time `json:"oldest,omitempty"`
-	Newest     *time.Time `json:"newest,omitempty"`
-	TotalBytes *int64     `json:"total_bytes,omitempty"`
-	Coarse     bool       `json:"coarse"`
-}
-
-// snapshotsForAgents reduces the page to counts and dates.
-func snapshotsForAgents(raw json.RawMessage) AgentSnapshots {
-	var p struct {
-		Available bool `json:"available"`
-		Entries   []struct {
-			Numbers []int     `json:"numbers"`
-			Time    time.Time `json:"time"`
-		} `json:"entries"`
-		Space struct {
-			State string `json:"state"`
-			Total int64  `json:"total_bytes"`
-		} `json:"space"`
-	}
-	a := AgentSnapshots{Coarse: true}
-	if json.Unmarshal(raw, &p) != nil {
-		return a
-	}
-	a.Available = p.Available
-	for _, e := range p.Entries {
-		a.Count += len(e.Numbers)
-		t := e.Time
-		if t.IsZero() {
-			continue
-		}
-		if a.Oldest == nil || t.Before(*a.Oldest) {
-			a.Oldest = &t
-		}
-		if a.Newest == nil || t.After(*a.Newest) {
-			a.Newest = &t
-		}
-	}
-	if p.Space.State == "measured" || p.Space.State == "inconsistent" {
-		total := p.Space.Total
-		a.TotalBytes = &total
-	}
-	return a
-}
-
 // startSnapshotsRefresh measures the snapshots in the background (root's
 // unit) and sends the new page to Settings (event "snapshots"). force:
 // even when the last measure is recent.
@@ -201,6 +153,13 @@ func (c *Core) snapshotsOp(ctx context.Context, ss *session, op string, args jso
 		var r assistant.SnapshotRequest
 		if err := decode(args, &r); err != nil {
 			return nil, err
+		}
+		if r.Op == "rollback" {
+			// The assistant's proposal lists the packages the rollback
+			// changes when their report exists: measure it first (its unit,
+			// a few seconds), so the sheet says what changes. A failure only
+			// leaves that line out.
+			_, _ = c.Assistant.SnapshotChanges(ctx, r.Snapshot, false)
 		}
 		p, err := c.Assistant.SnapshotsPropose(ctx, r)
 		data := map[string]any{"assistant_proposal": p.ID, "op": r.Op, "snapshots": len(r.Snapshots)}

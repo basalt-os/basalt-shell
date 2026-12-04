@@ -1,0 +1,73 @@
+# Lab: Settings, Snapshots
+
+Two runs: the page in a headless session with a stand-in system
+assistant (no VM), and the page on a real Basalt system in a VM, where
+the snapshots, sizes, the rollback and its undo are real.
+
+## Without a VM: `page-run.sh`
+
+`lab/snapshots/page-run.sh [OUTDIR]` (podman and the dev image; no
+network) builds this checkout in the dev container, starts a headless
+session and runs `page.sh` there. A stand-in `basalt` answers the page
+report of each scenario and stores proposals; a stand-in `systemctl`
+plays the report and apply units. The page is driven by keyboard only
+(wtype), checked by what it shows (`basalt-settings ipc call settings
+snapshotsView`) and which control holds the keyboard, and captured with
+grim:
+
+- every state: the list, quotas off, a transaction running, a rollback
+  waiting for the restart, started from the boot menu, no btrfs, no
+  snapper, an assistant older than the page;
+- an agent reads counts, dates and the total size only, and cannot store
+  a delete;
+- details (the packages, then the files on request, through the
+  assistant's units), take a snapshot, delete a pair, clean up with the
+  preview's list, roll back, Restart now opening the power menu's
+  restart confirmation, a change declined on the shell's sheet.
+
+52 checks. Captures in OUTDIR.
+
+## On a real system: `vm-page.sh`
+
+A VM with btrfs, snapper, the system assistant and this shell, the
+person's session running (autologin), SELinux enforcing. The run in the
+pull request used the Fedora 44 Cloud image with:
+
+- the Basalt repositories (basalt, basalt-testing) and their key;
+- `/boot` moved into the root subvolume, and the image's own GRUB
+  configuration (in its separate `boot` subvolume) replaced by a stub
+  that loads the default subvolume's configuration
+  (`set btrfs_relative_path="yes"; configfile /boot/grub2/grub.cfg`).
+  Without that, the image's GRUB keeps booting `rootflags=subvol=root`
+  and a rollback never takes effect; Basalt OS itself has `/boot` on its
+  own ext4 partition and needs none of this;
+- `basalt-snapshots-setup`, the assistant and this shell from the
+  branches under test, `basalt-desktop`, wtype, grim, jq;
+- greetd's `initial_session` starting `basalt-session sway` for the
+  person (in `/etc/basalt/greetd.toml`);
+- `btrfs quota enable /` for the sizes (the run first checks the page
+  with quotas off).
+
+Then, as the person, inside the VM (an administrator; `PASS_FILE` holds
+their password, typed into the shell's polkit dialog):
+
+```
+PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh list OUT
+PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh create OUT
+PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh delete OUT
+PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh cleanup OUT
+PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh rollback OUT
+PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh restart OUT     # the VM restarts
+PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh undo OUT
+PASS_FILE=~/.lab-pass lab/snapshots/vm-page.sh restart OUT     # the VM restarts
+```
+
+Check as root after each restart: `findmnt -no SOURCE /` (the snapshot
+the system runs from), `rpm -q` of the package the rollback removed or
+brought back, and `journalctl -o cat _TRANSPORT=audit --since START |
+grep -c 'avc:  denied'` (the journal lives in /var, which a rollback
+does not touch).
+
+Each phase opens Settings fresh. The rollback phase rolls back over the
+newest software change; make a small one first (`dnf install tree`) so
+the desktop itself is not what the rollback removes.

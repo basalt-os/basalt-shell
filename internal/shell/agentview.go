@@ -327,3 +327,55 @@ func (ss *session) runningPlanFor() any {
 	}
 	return ss.proposalFor(*p)
 }
+
+// Snapshots (snapshots.go): whether they work here, how many, the oldest
+// and newest dates and the space they hold; never a description (a
+// snapshot taken by hand carries the person's words), a package or a file.
+
+// AgentSnapshots is what agents read of the snapshots.
+type AgentSnapshots struct {
+	Available  bool       `json:"available"`
+	Count      int        `json:"count"`
+	Oldest     *time.Time `json:"oldest,omitempty"`
+	Newest     *time.Time `json:"newest,omitempty"`
+	TotalBytes *int64     `json:"total_bytes,omitempty"`
+	Coarse     bool       `json:"coarse"`
+}
+
+// snapshotsForAgents reduces the page to counts and dates.
+func snapshotsForAgents(raw json.RawMessage) AgentSnapshots {
+	var p struct {
+		Available bool `json:"available"`
+		Entries   []struct {
+			Numbers []int     `json:"numbers"`
+			Time    time.Time `json:"time"`
+		} `json:"entries"`
+		Space struct {
+			State string `json:"state"`
+			Total int64  `json:"total_bytes"`
+		} `json:"space"`
+	}
+	a := AgentSnapshots{Coarse: true}
+	if json.Unmarshal(raw, &p) != nil {
+		return a
+	}
+	a.Available = p.Available
+	for _, e := range p.Entries {
+		a.Count += len(e.Numbers)
+		t := e.Time
+		if t.IsZero() {
+			continue
+		}
+		if a.Oldest == nil || t.Before(*a.Oldest) {
+			a.Oldest = &t
+		}
+		if a.Newest == nil || t.After(*a.Newest) {
+			a.Newest = &t
+		}
+	}
+	if p.Space.State == "measured" || p.Space.State == "inconsistent" {
+		total := p.Space.Total
+		a.TotalBytes = &total
+	}
+	return a
+}
