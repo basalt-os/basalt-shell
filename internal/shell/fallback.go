@@ -86,7 +86,7 @@ func (c *Core) FallbackProposal(ctx context.Context, target string) (assistant.P
 	if err != nil {
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append("propose", "ui", "desktop.fallback", data)
+	_, _ = c.Audit.Append(actSystemChange, "propose", "ui", "desktop.fallback", data)
 	return p, err
 }
 

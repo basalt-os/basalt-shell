@@ -161,7 +161,7 @@ func (c *Core) stopListening(gen uint64, reason string) {
 	c.voiceKeys(false)
 	release := time.Now()
 	if reason != "release" && reason != "key" {
-		_, _ = c.Audit.Append("voice", "daemon", "microphone closed by itself ("+reason+")", map[string]any{"reason": reason})
+		_, _ = c.Audit.Append(actVoice, "voice", "daemon", "microphone closed by itself ("+reason+")", map[string]any{"reason": reason})
 	}
 	c.setVoiceTurn(turn, VoiceState{State: "transcribing"})
 	go c.voiceTurnFor(release, turn)

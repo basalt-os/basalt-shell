@@ -237,7 +237,7 @@ func (c *Core) SetVoiceSettings(ctx context.Context, p voiceprefs.Prefs) error {
 	if err := voiceprefs.Save(c.prefsPath(), p); err != nil {
 		return err
 	}
-	_, _ = c.Audit.Append("apply", "ui", "voice and assistant settings changed", map[string]any{
+	_, _ = c.Audit.Append(actVoicePrefs, "apply", "ui", "voice and assistant settings changed", map[string]any{
 		"speech_language": p.SpeechLang, "speech_model": p.SpeechModel, "answer_language": p.AnswerLang,
 		"spoken": p.Spoken, "voices": p.Voices, "model": p.Model, "allow_remote": p.AllowRemote,
 		"push_to_talk": p.PushToTalk, "auto_stop_silence": p.AutoStopSilence})

@@ -276,6 +276,12 @@ bus, NetworkManager's secret agent. What keeps agents out:
 - On the daemon's socket every network change, the full network state
   and the secret requests and answers are the shell UI's
   (`basalt_shell_ui_t`) only; agents get the coarse `network.status`.
+- The activity log keeps the person's network names (the Wi-Fi networks
+  joined, the connections changed, the VPN files imported, the
+  connection a password was asked for), but agents read it through a
+  view: those records reach an agent connection only in a coarse, name
+  free form ("a Wi-Fi network joined", whether it worked), with no
+  hashes. See "Who reads the activity log" below.
 - The VPN plugins' authentication dialogs run as children of the daemon
   (in its domain) with the connection's data and saved secrets on their
   standard input; only a program in a system directory, root's and
@@ -292,6 +298,38 @@ The login screen's layout copy has a domain of its own, in the
 Who may run the helper as root is polkit's decision
 (`org.openbasalt.shell.greeter-displays`: administrators of the active
 local session, no one else).
+
+## Who reads the activity log
+
+The activity log (`$XDG_STATE_HOME/basalt-shell/audit.jsonl`) is the
+person's. Every record names its kind (a proposal, a Wi-Fi join, a voice
+turn, a screenshot), and the daemon decides per kind what a connection
+reads of it (`internal/shell/activity.go`):
+
+- the shell UI (`basalt_shell_ui_t`) reads every record as written, and
+  only the shell UI receives records as events;
+- an agent connection (`activity`, `state`; the MCP tool
+  `activity_recent`) reads in full the records that name it: its own
+  requests and refusals, and what became of its proposals (the person's
+  decision, the gate's, the result). Every other record reaches it in its
+  coarse form: the kind's fixed text and only data that carries no names
+  (whether it worked, a kind of link, a count). So agents learn that the
+  person joined a Wi-Fi network, answered a VPN password request, took a
+  screenshot or typed in the command bar, never which network, which
+  connection, which file or which words. Records written before kinds
+  existed reach agents with no text and no data;
+- agents never get the records' hashes, which would let them confirm a
+  guessed name offline; `audit.verify` checks the chain in the daemon
+  for anyone;
+- in the same way `pending`, `proposal` and `wait` give an agent its own
+  proposals in full and only the id, origin and status of the others (the
+  command bar's and the voice's proposals carry the person's words).
+
+An agent is told apart by its actor, the client's label together with the
+SELinux domain the kernel reports: two agents in one domain that choose
+the same label read each other's records. A new kind of record needs a
+rule there; a unit test fails for a record written without one. From a
+terminal the person reads the whole log in the file itself.
 
 ## Limits
 

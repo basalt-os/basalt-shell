@@ -111,7 +111,7 @@ func planGrant(ctx context.Context, p *planner, a map[string]any) (step, error) 
 			return nil, err
 		}
 		for _, g := range gs {
-			_, _ = p.c.Audit.Append("apply", "ui", "grant: "+g.Kind+" "+g.Label+" until "+g.Expires.Format(time.RFC3339),
+			_, _ = p.c.Audit.Append(actGrant, "apply", "ui", "grant: "+g.Kind+" "+g.Label+" until "+g.Expires.Format(time.RFC3339),
 				map[string]any{"grant": g})
 		}
 		if kind == skills.GrantMailbox {
@@ -329,14 +329,14 @@ func (c *Core) VoiceKeyDown(ctx context.Context, commandBar, latch bool) error {
 		return nil
 	}
 	if c.Locked() {
-		_, _ = c.Audit.Append("refuse", "ui", "microphone refused: the screen is locked", nil)
+		_, _ = c.Audit.Append(actVoice, "refuse", "ui", "microphone refused: the screen is locked", nil)
 		err := errors.New(i18n.G("The screen is locked. Unlock it to talk."))
 		c.setVoice(VoiceState{State: "error", Error: err.Error()})
 		return err
 	}
 	// Zero setup: the voice service starts when its socket is missing.
 	if err := c.ensureVoice(ctx); err != nil {
-		_, _ = c.Audit.Append("fail", "daemon", "voice service did not start: "+err.Error(), nil)
+		_, _ = c.Audit.Append(actVoice, "fail", "daemon", "voice service did not start: "+err.Error(), nil)
 		msg := i18n.G("The voice service could not start. Try again in a moment; if it keeps failing, log out and in again.")
 		c.setVoice(VoiceState{State: "error", Error: msg})
 		return errors.New(msg)
@@ -356,7 +356,7 @@ func (c *Core) VoiceKeyDown(ctx context.Context, commandBar, latch bool) error {
 	}
 	if _, err := voice.WhisperLanguage(eff.SpeechLang, model); err != nil {
 		msg := voiceError(err, model)
-		_, _ = c.Audit.Append("refuse", "ui", "microphone not opened: "+err.Error(), map[string]any{"speech_language": eff.SpeechLang, "speech_model": model})
+		_, _ = c.Audit.Append(actVoice, "refuse", "ui", "microphone not opened: "+err.Error(), map[string]any{"speech_language": eff.SpeechLang, "speech_model": model})
 		c.setVoice(VoiceState{State: "error", Error: msg})
 		return errors.New(msg)
 	}
@@ -408,7 +408,7 @@ func (c *Core) VoiceKeyDown(ctx context.Context, commandBar, latch bool) error {
 			_ = c.Skills.RefreshSenders(ctx)
 		}()
 	}
-	_, _ = c.Audit.Append("voice", "ui", "microphone opened (push to talk, "+rt.Mode+")", map[string]any{"mode": rt.Mode, "target": rt.Target, "push_to_talk": sess.Mode})
+	_, _ = c.Audit.Append(actVoice, "voice", "ui", "microphone opened (push to talk, "+rt.Mode+")", map[string]any{"mode": rt.Mode, "target": rt.Target, "push_to_talk": sess.Mode})
 	return nil
 }
 
@@ -447,7 +447,7 @@ func (c *Core) voiceTurnFor(release time.Time, turn uint64) {
 	// that understands their language).
 	rep, err := c.Voice.Do(ctx, voice.Request{Op: "stop", Prompt: c.speechPrompt(rt.Mode == "dictation"), Dictation: rt.Mode == "dictation",
 		Lang: eff.SpeechLang, Model: pressModel})
-	_, _ = c.Audit.Append("voice", "ui", "microphone closed", nil)
+	_, _ = c.Audit.Append(actVoice, "voice", "ui", "microphone closed", nil)
 	if err != nil || rep.Transcript == nil {
 		msg := i18n.G("Speech to text failed.")
 		if err != nil {
@@ -468,7 +468,7 @@ func (c *Core) voiceTurnFor(release time.Time, turn uint64) {
 		// Nothing understood (silence, noise, or a key let go at once): a
 		// friendly note on the card, not an error.
 		c.setVoiceTurn(turn, VoiceState{State: "idle", Note: i18n.G("I did not catch that. Try again."), Mode: rt.Mode, Timing: timing})
-		_, _ = c.Audit.Append("voice", "voice", "no speech", map[string]any{"timing": timing, "level": tr.Level})
+		_, _ = c.Audit.Append(actVoice, "voice", "voice", "no speech", map[string]any{"timing": timing, "level": tr.Level})
 		return
 	}
 	request := tr.Text
@@ -486,7 +486,7 @@ func (c *Core) voiceTurnFor(release time.Time, turn uint64) {
 			c.setVoiceTurn(turn, VoiceState{State: "error", Error: err.Error(), Mode: rt.Mode, Target: rt.Target, Timing: timing})
 			return
 		}
-		_, _ = c.Audit.Append("voice", "voice", "dictation shown for confirmation", map[string]any{"timing": timing, "stt_model": tr.Model,
+		_, _ = c.Audit.Append(actVoice, "voice", "voice", "dictation shown for confirmation", map[string]any{"timing": timing, "stt_model": tr.Model,
 			"target": rt.Target, "chars": len([]rune(tr.Text))})
 		c.setVoiceTurn(turn, VoiceState{State: "dictation", Text: tr.Text, Mode: rt.Mode, Target: rt.Target, Proposal: pr.ID, Timing: timing})
 		go func() {
@@ -558,7 +558,7 @@ func (c *Core) voiceTurnFor(release time.Time, turn uint64) {
 			timing["release_to_first_audio"] = time.Since(release).Milliseconds()
 		}
 	}
-	_, _ = c.Audit.Append("voice", "voice", tr.Text, map[string]any{"timing": timing, "stt_model": tr.Model, "stt_language": tr.Lang,
+	_, _ = c.Audit.Append(actVoice, "voice", "voice", tr.Text, map[string]any{"timing": timing, "stt_model": tr.Model, "stt_language": tr.Lang,
 		"answer_language": eff.AnswerLang, "kind": res.Kind, "spoken": speech, "level": tr.Level, "tts": sp})
 	c.setVoiceTurn(turn, VoiceState{State: "idle", Text: tr.Text, Timing: timing, Note: note})
 }
@@ -690,7 +690,7 @@ func (c *Core) VoiceCancel(ctx context.Context) {
 	if listening, s, gen := c.voiceListening(); listening {
 		if act, _ := pttDecide(pttCancel, true, s, time.Now(), pttSignal{}); act == pttDropWords {
 			if _, ok := c.takeListening(gen); ok {
-				_, _ = c.Audit.Append("voice", "ui", "microphone closed, words dropped (cancel)", nil)
+				_, _ = c.Audit.Append(actVoice, "voice", "ui", "microphone closed, words dropped (cancel)", nil)
 			}
 		}
 	}
@@ -708,7 +708,7 @@ func (c *Core) wireGrants() {
 		return
 	}
 	c.Skills.Store.OnExpire = func(g skills.Grant) {
-		_, _ = c.Audit.Append("expire", "grants", "grant ended: "+g.Kind+" "+g.Label, map[string]any{"grant": g})
+		_, _ = c.Audit.Append(actGrant, "expire", "grants", "grant ended: "+g.Kind+" "+g.Label, map[string]any{"grant": g})
 	}
 	c.Skills.Store.OnChange = func(gs []skills.Grant) { c.Broadcast("grants", gs) }
 	// A revoked grant's rule in the approval gate goes with it.
@@ -717,7 +717,7 @@ func (c *Core) wireGrants() {
 			c.gateRemoveRules(c.GrantRules(g.ID))
 		}
 	}
-	c.Skills.Audit = func(typ, text string, data map[string]any) { _, _ = c.Audit.Append(typ, "skill", text, data) }
+	c.Skills.Audit = func(typ, text string, data map[string]any) { _, _ = c.Audit.Append(actSkill, typ, "skill", text, data) }
 	go func() {
 		t := time.NewTicker(2 * time.Second)
 		defer t.Stop()

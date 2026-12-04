@@ -323,7 +323,7 @@ func (c *Core) gateSubmit(pr *Proposal) error {
 	c.mu.Lock()
 	pr.Gate = info
 	c.mu.Unlock()
-	_, _ = c.Audit.Append("gate", pr.Actor, pr.summary(), map[string]any{"proposal": pr.ID, "gate_id": rep.ID,
+	_, _ = c.Audit.Append(actProposal, "gate", pr.Actor, pr.summary(), map[string]any{"proposal": pr.ID, "gate_id": rep.ID,
 		"decision": rep.Decision, "by": rep.By, "class": rep.Class, "reason": rep.Reason})
 	return nil
 }
@@ -406,7 +406,7 @@ func (c *Core) gateWait(pr *Proposal, id string) {
 // claim proves that what runs is what was approved; the result goes back.
 func (c *Core) gateRun(pr *Proposal, id, by string) {
 	if strings.HasPrefix(by, "person:") && c.recentInput() {
-		_, _ = c.Audit.Append("refuse", gateBy(by), "confirmation right after synthetic input ignored", map[string]any{"proposal": pr.ID, "gate_id": id})
+		_, _ = c.Audit.Append(actProposal, "refuse", gateBy(by), "confirmation right after synthetic input ignored", map[string]any{"proposal": pr.ID, "actor": pr.Actor, "gate_id": id})
 		if err := c.gateSubmit(pr); err != nil {
 			c.finish(pr, StatusFailed, "gate", err.Error())
 			return
@@ -449,7 +449,7 @@ func (c *Core) gateRun(pr *Proposal, id, by string) {
 		exit, detail = 1, runErr.Error()
 	}
 	if _, err := cl.Result(id, ok, exit, clipStr(detail, 400)); err != nil {
-		_, _ = c.Audit.Append("fail", "gate", "result not reported to the approval gate: "+err.Error(), map[string]any{"proposal": pr.ID})
+		_, _ = c.Audit.Append(actProposal, "fail", "gate", "result not reported to the approval gate: "+err.Error(), map[string]any{"proposal": pr.ID, "actor": pr.Actor})
 	}
 }
 
@@ -557,10 +557,10 @@ func (c *Core) gateRemoveRules(ids []string) {
 			raw, _ := json.Marshal(map[string]any{"op": "remove", "scope": "user", "id": id})
 			rep, err := cl.Do(gateclient.Request{Op: "rules.apply", Rule: raw})
 			if err != nil || !rep.OK {
-				_, _ = c.Audit.Append("fail", "gate", "the grant's rule "+id+" was not removed: "+rep.Error, nil)
+				_, _ = c.Audit.Append(actGrant, "fail", "gate", "the grant's rule "+id+" was not removed: "+rep.Error, nil)
 				continue
 			}
-			_, _ = c.Audit.Append("apply", "gate", "the grant's rule "+id+" was removed", nil)
+			_, _ = c.Audit.Append(actGrant, "apply", "gate", "the grant's rule "+id+" was removed", nil)
 		}
 	}()
 }
@@ -608,7 +608,7 @@ func (c *Core) gateDecideThen(req gateclient.Proposal, what string, run func() e
 		return nil, fmt.Errorf("the approval gate: %w", err)
 	}
 	info := &GateInfo{ID: rep.ID, Decision: rep.Decision, By: rep.By, Class: rep.Class, Reason: rep.Reason}
-	_, _ = c.Audit.Append("gate", "ui", what, map[string]any{"gate_id": rep.ID, "decision": rep.Decision, "by": rep.By})
+	_, _ = c.Audit.Append(actGateRequest, "gate", "ui", what, map[string]any{"gate_id": rep.ID, "decision": rep.Decision, "by": rep.By})
 	claimRun := func(id, by string, w *decideWait) {
 		cl, err := c.gateDial()
 		if err != nil {
@@ -617,7 +617,7 @@ func (c *Core) gateDecideThen(req gateclient.Proposal, what string, run func() e
 		}
 		defer cl.Close()
 		if _, err := cl.ClaimCalls(id, req.Calls, req.Preview, "basalt-shell"); err != nil {
-			_, _ = c.Audit.Append("refuse", gateBy(by), what+": the approval gate refused the claim: "+err.Error(), map[string]any{"gate_id": id})
+			_, _ = c.Audit.Append(actGateRequest, "refuse", gateBy(by), what+": the approval gate refused the claim: "+err.Error(), map[string]any{"gate_id": id})
 			w.fail(fmt.Errorf("the approval gate refused the claim: %w", err))
 			return
 		}
@@ -681,7 +681,7 @@ func (c *Core) gateDecideThen(req gateclient.Proposal, what string, run func() e
 					claimRun(rep.ID, rw.By, w)
 					return
 				}
-				_, _ = c.Audit.Append("decline", gateBy(rw.By), what+": "+rw.Decision, map[string]any{"gate_id": rep.ID})
+				_, _ = c.Audit.Append(actGateRequest, "decline", gateBy(rw.By), what+": "+rw.Decision, map[string]any{"gate_id": rep.ID})
 				w.fail(errors.New(i18n.G("The request was not approved (%s).", rw.Decision)))
 				return
 			}

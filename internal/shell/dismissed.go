@@ -177,7 +177,7 @@ func (c *Core) dismissIn(ps []assistant.Proposal, id string) error {
 		if err := c.dismissed.add(id); err != nil {
 			return err
 		}
-		_, _ = c.Audit.Append("decline", "ui", "dismissed report "+id+" from the Activity list", map[string]any{"assistant_proposal": id, "title": p.Title})
+		_, _ = c.Audit.Append(actAssistant, "decline", "ui", "dismissed report "+id+" from the Activity list", map[string]any{"assistant_proposal": id, "title": p.Title})
 		return nil
 	}
 	// Already gone from the assistant's list: nothing to hide.

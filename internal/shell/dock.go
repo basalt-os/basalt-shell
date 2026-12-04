@@ -215,10 +215,10 @@ func (c *Core) dockSave(s dock.Settings, summary string, data map[string]any) er
 	}
 	c.dock.mu.Unlock()
 	if err != nil {
-		_, _ = c.Audit.Append("fail", "ui", summary+": not saved", map[string]any{"error": err.Error()})
+		_, _ = c.Audit.Append(actDock, "fail", "ui", summary+": not saved", map[string]any{"error": err.Error()})
 		return err
 	}
-	_, _ = c.Audit.Append("apply", "ui", summary, data)
+	_, _ = c.Audit.Append(actDock, "apply", "ui", summary, data)
 	c.dockRepublish()
 	return nil
 }
@@ -360,10 +360,10 @@ func (c *Core) DockLaunch(ctx context.Context, id, action string) error {
 	data := map[string]any{"app": a.ID, "action": action}
 	if err := c.Launch(ctx, a.ID, argv); err != nil {
 		data["error"] = err.Error()
-		_, _ = c.Audit.Append("fail", "ui", summary, data)
+		_, _ = c.Audit.Append(actDockLaunch, "fail", "ui", summary, data)
 		return err
 	}
-	_, _ = c.Audit.Append("apply", "ui", summary, data)
+	_, _ = c.Audit.Append(actDockLaunch, "apply", "ui", summary, data)
 	c.dockNoteLaunch(a.ID)
 	return nil
 }
@@ -393,7 +393,7 @@ func (c *Core) dockOp(ctx context.Context, op string, ui bool, actor string, raw
 		return c.DockState(ctx, ui), nil
 	}
 	if !ui {
-		_, _ = c.Audit.Append("refuse", actor, op+" refused: not the shell UI", nil)
+		_, _ = c.Audit.Append(actNotUI, "refuse", actor, op+" refused: not the shell UI", nil)
 		return nil, errors.New("only the shell UI may do this (agents propose, the person confirms)")
 	}
 	var a struct {

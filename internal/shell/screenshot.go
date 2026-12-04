@@ -129,7 +129,7 @@ func (c *Core) ShotBegin(ctx context.Context, mode string) (map[string]any, erro
 		return nil, fmt.Errorf("unknown screenshot mode %q", mode)
 	}
 	if why := c.shotRefused(); why != "" {
-		_, _ = c.Audit.Append("refuse", "ui", "screenshot refused: "+why, nil)
+		_, _ = c.Audit.Append(actScreenshot, "refuse", "ui", "screenshot refused: "+why, nil)
 		return nil, errors.New(why)
 	}
 	outs, err := c.Comp.Outputs(ctx)
@@ -304,14 +304,14 @@ func (c *Core) ShotDone(ctx context.Context, r ShotFinish) (map[string]any, erro
 	}
 	if len(errs) > 0 {
 		logData["error"] = strings.Join(errs, "; ")
-		_, _ = c.Audit.Append("fail", "ui", what, logData)
+		_, _ = c.Audit.Append(actScreenshot, "fail", "ui", what, logData)
 		if out["path"] == nil && out["copied"] == nil {
 			return nil, errors.New(strings.Join(errs, " "))
 		}
 		out["error"] = strings.Join(errs, " ")
 		return out, nil
 	}
-	_, _ = c.Audit.Append("apply", "ui", what, logData)
+	_, _ = c.Audit.Append(actScreenshot, "apply", "ui", what, logData)
 	return out, nil
 }
 
@@ -378,7 +378,7 @@ func (c *Core) ApplyShortcuts(ctx context.Context) {
 	s, _ := c.shortcutSettings()
 	if err := c.applyShortcuts(ctx, s); err != nil {
 		log := map[string]any{"error": err.Error()}
-		_, _ = c.Audit.Append("fail", "daemon", "key shortcuts not applied", log)
+		_, _ = c.Audit.Append(actShortcuts, "fail", "daemon", "key shortcuts not applied", log)
 	}
 }
 
@@ -387,7 +387,7 @@ func (c *Core) ApplyShortcuts(ctx context.Context) {
 func (c *Core) SetShortcuts(ctx context.Context, s shortcuts.Settings) error {
 	s = s.Normalize()
 	if err := s.Validate(); err != nil {
-		_, _ = c.Audit.Append("refuse", "ui", "key shortcuts refused", map[string]any{"error": err.Error()})
+		_, _ = c.Audit.Append(actShortcuts, "refuse", "ui", "key shortcuts refused", map[string]any{"error": err.Error()})
 		return errors.New(i18n.G("These shortcuts cannot be used: %s", err.Error()))
 	}
 	if err := shortcuts.Save(c.shortcutsPath(), s); err != nil {
@@ -402,10 +402,10 @@ func (c *Core) SetShortcuts(ctx context.Context, s shortcuts.Settings) error {
 	}
 	if err := c.applyShortcuts(ctx, s); err != nil {
 		data["error"] = err.Error()
-		_, _ = c.Audit.Append("fail", "ui", "key shortcuts saved, not applied", data)
+		_, _ = c.Audit.Append(actShortcuts, "fail", "ui", "key shortcuts saved, not applied", data)
 		return errors.New(i18n.G("Saved, but the compositor did not take them: %s", err.Error()))
 	}
-	_, _ = c.Audit.Append("apply", "ui", "key shortcuts", data)
+	_, _ = c.Audit.Append(actShortcuts, "apply", "ui", "key shortcuts", data)
 	return nil
 }
 
@@ -442,7 +442,7 @@ func (ss *session) shotOp(ctx context.Context, req Request) (any, error) {
 		return c.ShortcutsInfo(), nil
 	}
 	if err := ss.requireUI(); err != nil {
-		_, _ = c.Audit.Append("refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
+		_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
 		return nil, err
 	}
 	switch req.Op {

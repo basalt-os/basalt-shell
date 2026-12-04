@@ -86,7 +86,7 @@ Newline-delimited JSON over a Unix socket (mode 0600, directory 0700).
 
 | Op | Who | What |
 |---|---|---|
-| `state`, `desktop`, `theme`, `apps`, `actions`, `activity`, `pending`, `proposal` | any | read |
+| `state`, `desktop`, `theme`, `apps`, `actions`, `activity`, `pending`, `proposal` | any | read; an agent reads `activity` through its view (its own records in full, the rest coarse and name free, no hashes) and the proposals of others as id, origin and status only ([selinux.md](selinux.md), "Who reads the activity log") |
 | `propose` (optionally `wait`), `wait` | any | ask for typed actions; they run only after the person confirms |
 | `execute` | ui | run actions the person started in the UI (a click, a slider) |
 | `decide` | ui | confirm or decline a proposal |
@@ -270,9 +270,20 @@ it is installed, the daemon asks the gate which approval paths it decides
 `$XDG_STATE_HOME/basalt-shell/audit.jsonl`: one JSON record per line with
 sequence, time, type (`request`, `confirm`, `apply`, `decline`, `expire`,
 `refuse`, `fail`, `ask`, `start`), actor (`ui`, `commandbar`,
-`agent:mcp`, `agent:ctl`, `assistant`), text, data, the previous record's
-hash and its own SHA-256. `basalt-shell audit verify` checks the chain.
-The activity feed in the shell is this log.
+`agent:mcp`, `agent:ctl`, `assistant`), kind (what the record is about:
+`proposal`, `network.wifi.join`, `voice`; absent in records of older
+versions), text, data, the previous record's hash and its own SHA-256.
+`basalt-shell audit verify` checks the chain. The activity feed in the
+shell is this log.
+
+Agents read a view of it, decided per kind in `internal/shell/activity.go`:
+in full the records that name the reading agent (its requests, refusals
+and what became of its proposals), every other record in a coarse, name
+free form (a fixed text, data without names), never the hashes. The
+person's networks, files, words, displays and devices stay in the
+person's view. A unit test fails for a record written without a kind that
+has such a rule. Details: [selinux.md](selinux.md), "Who reads the
+activity log".
 
 ## Command bar
 
@@ -838,8 +849,10 @@ person's: there are no typed actions or MCP tools to connect, disconnect,
 join a network, import or forget a connection, read the full state, or
 see or answer a secret request, and the daemon refuses those operations
 from any connection but the shell UI's (and audits the refusal). The
-activity log, which agents may read, records connection names of the
-person's changes, as it recorded Wi-Fi network names before.
+activity log records the connection names of the person's changes, the
+Wi-Fi networks joined and the VPN files imported for the person's view;
+agents read those records only in their coarse form ("a Wi-Fi network
+joined", whether it worked), with no names and no hashes.
 
 ## Dock
 
