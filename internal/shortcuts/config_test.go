@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/basalt-os/basalt-shell/internal/compositor/sway"
 )
 
 // These tests read the shipped compositor configs where the dock, the
@@ -95,8 +97,25 @@ func TestConfigGridMode(t *testing.T) {
 			t.Errorf("%s enters the grid mode but is not bound there the same way (%q)", k, got)
 		}
 	}
-	if entering < 27 {
+	if entering < 20 {
 		t.Fatalf("only %d keys enter the grid mode", entering)
+	}
+	// The Super+Ctrl keys (a managed include, when turned on): each digit
+	// enters the mode and is bound inside it the same way, M restores.
+	for k, cmd := range gridLetterBindings(t) {
+		if strings.HasSuffix(k, "+M") {
+			if strings.Contains(cmd, "mode basalt-grid") {
+				t.Errorf("%s enters the grid mode: %s", k, cmd)
+			}
+			continue
+		}
+		if !strings.Contains(cmd, "mode basalt-grid, exec basalt-shell-ui ipc call shell grid ") {
+			t.Errorf("%s does not enter the grid mode: %s", k, cmd)
+		}
+		want := strings.TrimPrefix(cmd[strings.Index(cmd, "exec "):], "exec basalt-shell-ui ipc call shell ")
+		if got, ok := grid[k]; !ok || !strings.Contains(got, "$ui "+want) {
+			t.Errorf("%s enters the grid mode but is not bound there the same way (%q)", k, got)
+		}
 	}
 	for _, k := range []string{"Super_L", "Super_R", "Escape", "Super+Escape", "Super+KP_0", "Super+KP_Enter"} {
 		if cmd, ok := grid[k]; !ok || !strings.Contains(cmd, "mode default") {
@@ -140,7 +159,7 @@ func TestConfigIncludes(t *testing.T) {
 			order = append(order, strings.TrimPrefix(l, "include ~/.config/basalt-shell/"))
 		}
 	}
-	want := []string{"keyboard/*.conf", "displays/*.conf", "shortcuts/*.conf", "sway.d/*"}
+	want := []string{"keyboard/*.conf", "displays/*.conf", "grid/*.conf", "shortcuts/*.conf", "sway.d/*"}
 	if strings.Join(order, " ") != strings.Join(want, " ") {
 		t.Fatalf("sway includes %v, want %v", order, want)
 	}
@@ -155,11 +174,34 @@ func TestConfigIncludes(t *testing.T) {
 	}
 }
 
-// sway and niri give the dock's and the grid's keys the same actions.
+// gridLetterBindings maps key -> command for the window grid's Super+Ctrl
+// keys as sway's managed include has them when turned on.
+func gridLetterBindings(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	reBind := regexp.MustCompile(`^bindsym\s+(?:--\S+\s+)*(\S+)\s+(.*)$`)
+	for _, line := range strings.Split(sway.GridLettersConf(true), "\n") {
+		if m := reBind.FindStringSubmatch(line); m != nil {
+			out[canon(strings.ReplaceAll(m[1], "Mod4+", "Super+"))] = m[2]
+		}
+	}
+	if len(out) != 10 {
+		t.Fatalf("the Super+Ctrl include binds %d keys", len(out))
+	}
+	return out
+}
+
+// sway and niri give the dock's and the grid's keys the same actions
+// (sway's Super+Ctrl keys as when they are turned on).
 func TestConfigDockAndGridParity(t *testing.T) {
-	reSway := regexp.MustCompile(`\$ui (grid \S+|dockItem \d)`)
+	reSway := regexp.MustCompile(`(?:\$ui|basalt-shell-ui ipc call shell) (grid \S+|dockItem \d)`)
 	sway := map[string]string{}
 	for k, cmd := range swayBindings(t)[""] {
+		if m := reSway.FindStringSubmatch(cmd); m != nil {
+			sway[k] = m[1]
+		}
+	}
+	for k, cmd := range gridLetterBindings(t) {
 		if m := reSway.FindStringSubmatch(cmd); m != nil {
 			sway[k] = m[1]
 		}

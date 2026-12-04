@@ -235,6 +235,10 @@
   "%d hora",
   "%d horas"
  ],
+ "%d line of your sway settings has a problem": [
+  "%d linha das suas configurações do sway tem um problema",
+  "%d linhas das suas configurações do sway têm problemas"
+ ],
  "%d message contains text that tries to instruct the assistant, hidden text or deceptive links. I ignored it and did nothing it asked.": [
   "%d mensagem contém texto que tenta dar instruções ao assistente, texto oculto ou links enganosos. Ignorei e não fiz nada do que ela pede.",
   "%d mensagens contêm texto que tenta dar instruções ao assistente, texto oculto ou links enganosos. Ignorei e não fiz nada do que elas pedem."
@@ -323,6 +327,9 @@
  ],
  "%s, created %s, in %s": [
   "%s, criado em %s, em %s"
+ ],
+ "%s, line %d: %s": [
+  "%s, linha %d: %s"
  ],
  "(%1 more waiting)": [
   "(mais %1 esperando)",
@@ -5223,6 +5230,9 @@
  "Window grid (Super and the keypad)": [
   "Grade de janelas (Super e o teclado numérico)"
  ],
+ "Window grid without a keypad (Super+Ctrl and letters)": [
+  "Grade de janelas sem teclado numérico (Super+Ctrl e letras)"
+ ],
  "Window menu": [
   "Menu da janela"
  ],
@@ -5244,8 +5254,8 @@
  "Wired network": [
   "Rede cabeada"
  ],
- "Without a keypad: Super+Ctrl with 7 8 9, U I O, J K L (the keypad printed on many laptop keys); Super+Ctrl+M restores. The window menu has the grid too.": [
-  "Sem teclado numérico: Super+Ctrl com 7 8 9, U I O, J K L (o teclado numérico impresso nas teclas de muitos notebooks); Super+Ctrl+M restaura. O menu da janela também tem a grade."
+ "Without a keypad, once turned on above: Super+Ctrl with 7 8 9, U I O, J K L (the keypad printed on many laptop keys); Super+Ctrl+M restores. They are off by default because Ctrl with those letters is an everyday key in apps. The window menu has the grid too.": [
+  "Sem teclado numérico, depois de ligar acima: Super+Ctrl com 7 8 9, U I O, J K L (o teclado numérico impresso nas teclas de muitos notebooks); Super+Ctrl+M restaura. Vêm desligadas porque Ctrl com essas letras é tecla do dia a dia nos apps. O menu da janela também tem a grade."
  ],
  "Without a mouse, turn the touchpad back on with %1, the touchpad key, or quick settings (Super+S).": [
   "Sem mouse, ligue o touchpad de novo com %1, com a tecla do touchpad ou nas configurações rápidas (Super+S)."
@@ -5375,6 +5385,9 @@
  ],
  "and %d more": [
   "e mais %d"
+ ],
+ "and %d more (the session's log has them all)": [
+  "e mais %d (o log da sessão tem todos)"
  ],
  "arrange windows side by side": [
   "organize as janelas lado a lado"
@@ -5675,6 +5688,10 @@
  ],
  "stopped before the end: undo it to be sure": [
   "parou antes do fim: desfaça para garantir"
+ ],
+ "sway skipped that line; the rest of the session works. Fix the file, then log out and back in (or run swaymsg reload).": [
+  "o sway pulou essa linha; o resto da sessão funciona. Corrija o arquivo e saia e entre de novo na sessão (ou rode swaymsg reload).",
+  "o sway pulou essas linhas; o resto da sessão funciona. Corrija os arquivos e saia e entre de novo na sessão (ou rode swaymsg reload)."
  ],
  "system assistant: basalt %s": [
   "assistente do sistema: basalt %s"

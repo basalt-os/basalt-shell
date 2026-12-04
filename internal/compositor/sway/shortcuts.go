@@ -51,7 +51,9 @@ func SwayKeys(keys string) string {
 }
 
 // shortcutLine is one bindsym line, or an error for keys or a command
-// that could break out of it.
+// that could break out of it. --no-warn: a shortcut the person chose for
+// a key the shell's config also binds replaces that binding without sway's
+// "Overwriting binding" warning (its error bar at every login).
 func shortcutLine(b compositor.KeyBinding) (string, error) {
 	if !reBindKeys.MatchString(b.Keys) || len(b.Command) == 0 {
 		return "", fmt.Errorf("sway: refusing the binding %q", b.Keys)
@@ -61,7 +63,7 @@ func shortcutLine(b compositor.KeyBinding) (string, error) {
 			return "", fmt.Errorf("sway: refusing the command argument %q", a)
 		}
 	}
-	return "bindsym " + SwayKeys(b.Keys) + " exec " + strings.Join(b.Command, " "), nil
+	return "bindsym --no-warn " + SwayKeys(b.Keys) + " exec " + strings.Join(b.Command, " "), nil
 }
 
 // ShortcutsConf renders the include.
@@ -90,8 +92,16 @@ func boundKeys(path string) []string {
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		fs := strings.Fields(sc.Text())
-		if len(fs) >= 2 && fs[0] == "bindsym" && reBindKeys.MatchString(fs[1]) {
-			keys = append(keys, fs[1])
+		if len(fs) < 2 || fs[0] != "bindsym" {
+			continue
+		}
+		// The keys come after the flags (--no-warn).
+		i := 1
+		for i < len(fs) && strings.HasPrefix(fs[i], "--") {
+			i++
+		}
+		if i < len(fs) && reBindKeys.MatchString(fs[i]) {
+			keys = append(keys, fs[i])
 		}
 	}
 	return keys

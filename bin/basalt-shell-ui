@@ -9,6 +9,9 @@
 #   basalt-shell-ui restart              stop the running daemon and UI and start the
 #                                        installed ones, in this session, windows untouched
 #   basalt-shell-ui ipc call shell toggle launcher
+#   basalt-shell-ui config-errors SWAYNAG-ARGS...
+#                                        sway's swaynag_command (the shipped config):
+#                                        its report on its config, on stdin
 #
 # In a desktop session the daemon and the UI run as the user units
 # basalt-shelld.service and basalt-shell-ui.service, with the session's
@@ -128,6 +131,45 @@ start_plain() {
 }
 
 case "${1:-}" in
+  config-errors)
+    # sway runs this (swaynag_command, the first line of the shipped
+    # config) when its config has errors or warnings, with swaynag's
+    # arguments, and writes its report on stdin, the entries one after the
+    # other, until it has read the whole config. A binding in the person's
+    # own files (~/.config/basalt-shell/sway.d) or in the shell's managed
+    # includes (shortcuts, displays, keyboard) that replaces one of the
+    # shell's config is what they asked for: its "Overwriting binding"
+    # warning is dropped. The rest goes to the shell, which shows a
+    # notification naming the file and the line; only when no shell UI
+    # takes it within a minute does sway's own bar (swaynag) show it, so a
+    # real error never goes unseen.
+    shift
+    report=$(cat)
+    conf=$HOME/.config/basalt-shell
+    re='^Warning on line [0-9]+ \(([^)]*)\) .*Overwriting binding'
+    left=$(printf '%s\n' "$report" | sed -E 's/(Error|Warning) on line [0-9]+ \(/\n&/g' | while IFS= read -r e; do
+      [ -n "$e" ] || continue
+      if [[ $e =~ $re ]]; then
+        case ${BASH_REMATCH[1]%/*} in
+          "$conf/sway.d" | "$conf/shortcuts" | "$conf/displays" | "$conf/keyboard") continue ;;
+        esac
+      fi
+      printf '%s\n' "$e"
+    done)
+    [ -n "$left" ] || exit 0
+    log "sway's config has problems: $(printf '%s' "$left" | tr '\n' ' ')"
+    # The IPC call must not take sway's swaynag connection (the
+    # WAYLAND_SOCKET descriptor): swaynag may still need it below.
+    ws=${WAYLAND_SOCKET:-}
+    [[ $ws =~ ^[0-9]+$ ]] || ws=""
+    for _ in $(seq 1 60); do
+      r=$( (if [ -n "$ws" ]; then eval "exec $ws>&-"; fi; env -u WAYLAND_SOCKET "$me" ipc call shell configErrors "$left") 2>/dev/null) || r=""
+      [ "$r" = ok ] && exit 0
+      sleep 1
+    done
+    log "no shell UI took sway's config report: showing it with swaynag"
+    exec swaynag "$@" <<<"$left"
+    ;;
   start)
     # The session's start (sway's exec, niri's spawn-at-startup).
     if units_usable; then

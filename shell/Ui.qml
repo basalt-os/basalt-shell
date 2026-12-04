@@ -57,6 +57,8 @@ Singleton {
     property string snapshotsView: ""
     // The dock windows by screen (ipc dockIcons).
     property var dockWindows: ({})
+    // Each screen's panel, for the lab (ipc panelChips).
+    property var barWindows: ({})
 
     // The panel's displays (Settings, Appearance; panel.js): the screens
     // that show it, the focused screen, and where a surface that hangs
@@ -196,6 +198,9 @@ Singleton {
     // focus, the dock's icons, window states and the window menu, the
     // window grid and its hint) do nothing until it closes.
     property bool shotActive: false
+    // For the lab: the window grid's hint as GridOverlay maps it,
+    // "SCREEN" while its surface is mapped, "" when it is not.
+    property string gridOverlayOn: ""
     // A surface the person opened holds the keyboard: cards that ask
     // something on their own (a model download offer) wait for it to close
     // before they take the keyboard.
@@ -462,6 +467,16 @@ Singleton {
             }
             return out.join("\n");
         }
+        // For the lab: one line per workspace chip of every shown panel,
+        // "SCREEN NUMBER X Y", its center in the global layout.
+        function panelChips(): string {
+            const out = [];
+            for (const k of Object.keys(ui.barWindows).sort()) {
+                const b = ui.barWindows[k];
+                if (b && b.visible) for (const l of b.chipCenters()) out.push(k + " " + l);
+            }
+            return out.join("\n");
+        }
         // For the keyboard tests (lab/keyboard): the control with the
         // keyboard focus, and the surfaces that are open.
         function focused(): string { return ui.focusedControl; }
@@ -482,6 +497,26 @@ Singleton {
         function btState(): string { return (Bt.on ? "on" : "off") + " connected=" + Bt.connected.length + " paired=" + Bt.paired.length; }
         // For the lab: the touchpad tile ("present on|off" or "absent").
         function touchpadTile(): string { return Bus.pointer.touchpad ? "present " + (Bus.pointer.touchpad_on ? "on" : "off") : "absent"; }
+        // sway's report on its config (basalt-shell-ui config-errors, the
+        // swaynag_command of the shipped config): the daemon shows a
+        // notification naming each file and line. "ok" once it is passed
+        // on, "wait" while the UI is not connected to the daemon yet (the
+        // session's first seconds: the command tries again).
+        function configErrors(text: string): string {
+            if (!Bus.connected || Bus.role !== "ui") return "wait";
+            Bus.call("config.errors", { text: text });
+            return "ok";
+        }
+        // The window grid's Super+Ctrl keys (Settings, Windows), as its
+        // switch there does: for the labs.
+        function setGridLetterKeys(on: bool): void { Bus.setToken("window.gridLetterKeys", on); }
+        // For the lab: the notifications, newest first, "summary | body"
+        // one per line (the body's lines joined with " / ").
+        function notifications(): string {
+            return Notifs.list.map(x => String(x.summary) + " | " + String(x.body).replace(/\n/g, " / ")).join("\n");
+        }
+        // For the lab: the output whose grid hint surface is mapped, or "".
+        function gridOverlay(): string { return ui.gridOverlayOn; }
         function surfaces(): string {
             return ["launcher", "commandbar", "quicksettings", "activity", "notifications", "settings", "power", "network", "bluetooth"]
                 .filter(s => ui.isOpen(s)).concat(ui.windowMenu ? ["windowmenu"] : []).concat(ui.panelFocus ? ["panel"] : [])

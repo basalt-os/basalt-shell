@@ -102,10 +102,24 @@ type gridState struct {
 	shown GridState
 	timer *time.Timer
 	gen   uint64
+	// mode: the compositor reported its grid key mode (sway's mode
+	// events); dog is the watchdog armed while it lasts.
+	mode bool
+	dog  *time.Timer
+	// bugs counts the watchdog's interventions (tests, the log).
+	bugs int
 }
 
 // gridNow is the clock of the sequence (replaced in tests).
 var gridNow = time.Now
+
+// gridWatchdogGrace is how long past a sequence's end (its last key plus
+// the timeout) the compositor may still be in the grid's key mode before
+// the watchdog leaves it: the timeout's own end comes first; the watchdog
+// is for the paths that miss it (a key that never reached the daemon, a
+// refusal, a placement slower than the timeout, an event the UI did not
+// get). The sequence's timeout plus this stays under 2 s.
+var gridWatchdogGrace = 500 * time.Millisecond
 
 // GridKey handles one key of the window grid: "1" to "9" (a cell, or the
 // span from the sequence's first digit), "0" (restore), "enter"
@@ -113,6 +127,17 @@ var gridNow = time.Now
 // "end" (Super released: the sequence ends). It returns the state the
 // hint shows.
 func (c *Core) GridKey(ctx context.Context, key string) (GridState, error) {
+	st, err := c.gridKey(ctx, key)
+	if err != nil {
+		// Whatever went wrong, the keyboard is not left in the grid's
+		// mode and no hint stays up (the binding entered the mode before
+		// the key reached the daemon).
+		c.gridEnd()
+	}
+	return st, err
+}
+
+func (c *Core) gridKey(ctx context.Context, key string) (GridState, error) {
 	if key == "end" || key == "escape" {
 		c.gridEnd()
 		return GridState{}, nil
@@ -214,8 +239,13 @@ func (c *Core) gridShow(ctx context.Context, p *planner, w compositor.Window, g 
 	}
 	c.grid.mu.Lock()
 	if !c.grid.seq.Active(gridNow()) {
-		// Ended (Super released) while the window was being placed.
+		// Ended (Super released) while the window was being placed, or
+		// the placement took longer than the sequence's timeout: then
+		// nothing else ends it, and sway would stay in the grid's mode
+		// (Alt+Tab and the workspace keys unbound) until Super or Escape.
+		// gridEnd is cheap and leaves the mode only when sway is in it.
 		c.grid.mu.Unlock()
+		c.gridEnd()
 		return GridState{}, nil
 	}
 	c.grid.gen++
@@ -266,6 +296,52 @@ func (c *Core) gridEnd() {
 	if was {
 		c.Broadcast("grid", GridState{})
 	}
+}
+
+// gridModeChanged follows the compositor's binding mode (sway's mode
+// events): while it is the grid's key mode, a watchdog makes sure the
+// mode and the hint end with the sequence. sway enters the mode from the
+// key binding itself, before (and even without) the key reaching the
+// daemon, so the daemon's own timer alone cannot promise it.
+func (c *Core) gridModeChanged(mode string) {
+	c.grid.mu.Lock()
+	defer c.grid.mu.Unlock()
+	c.grid.mode = mode == compositor.GridKeysMode
+	if c.grid.dog != nil {
+		c.grid.dog.Stop()
+		c.grid.dog = nil
+	}
+	if c.grid.mode {
+		c.grid.dog = time.AfterFunc(wingrid.DefaultTimeout+gridWatchdogGrace, c.gridWatch)
+	}
+}
+
+// gridWatch is the watchdog: the compositor is still in the grid's key
+// mode. While a sequence goes on it waits for its end; past it, it leaves
+// the mode and hides the hint, and logs it: the sequence should have
+// ended it.
+func (c *Core) gridWatch() {
+	c.grid.mu.Lock()
+	if !c.grid.mode {
+		c.grid.mu.Unlock()
+		return
+	}
+	now := gridNow()
+	if c.grid.seq.Active(now) {
+		wait := c.grid.seq.Deadline().Sub(now) + gridWatchdogGrace
+		if c.grid.dog != nil {
+			c.grid.dog.Stop()
+		}
+		c.grid.dog = time.AfterFunc(max(wait, 50*time.Millisecond), c.gridWatch)
+		c.grid.mu.Unlock()
+		return
+	}
+	c.grid.bugs++
+	hint := c.grid.shown.Active
+	c.grid.mu.Unlock()
+	log.Printf("grid watchdog: the compositor stayed in the %s key mode (hint shown: %v) after the key sequence ended; leaving it. This is a bug: please report it with this log.",
+		compositor.GridKeysMode, hint)
+	c.gridEnd()
 }
 
 // EndStaleGridKeys leaves the grid's key mode at the daemon's start: a

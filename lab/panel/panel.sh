@@ -252,7 +252,7 @@ kbdkeeper=$!
 sleep 1
 shotphase() { S basalt-shell-ui ipc call screenshot state 2>/dev/null | jq -r .phase; }
 bindmode() { sw -t get_binding_state -r | jq -r .name; }
-check '[ -s /home/basalt/.config/basalt-shell/shortcuts/sway.conf ] && grep -q "^bindsym Print " /home/basalt/.config/basalt-shell/shortcuts/sway.conf' "the shortcuts include is in place"
+check '[ -s /home/basalt/.config/basalt-shell/shortcuts/sway.conf ] && grep -q "^bindsym --no-warn Print " /home/basalt/.config/basalt-shell/shortcuts/sway.conf' "the shortcuts include is in place"
 S wtype -k Print
 check '[ "$(shotphase)" = select ]' "Print opens the screenshot tool"
 sleep 1.5
@@ -348,6 +348,64 @@ ui close >/dev/null; sleep 0.8
 ui toggle launcher >/dev/null; sleep 1.5
 check "on HEADLESS-2 launcher" "Super+Space opens the launcher on the focused display, HEADLESS-2"
 ui close >/dev/null; sleep 0.8
+
+echo "== A new window opens on the workspace clicked on the other display's panel"
+# As on a laptop with a monitor: the windows on HEADLESS-1 (focused), an
+# empty workspace on HEADLESS-2. A click on that workspace's chip in
+# HEADLESS-2's panel, then an app started from the launcher, the dock and
+# a key binding: each window maps on that workspace.
+sw -q '[app_id=foot]' move container to output HEADLESS-1
+sw -q focus output HEADLESS-1
+sleep 1
+focused_ws() { sw -t get_workspaces -r | jq -r '.[] | select(.focused) | .num'; }
+ws_of() { sw -t get_tree -r | jq -r --argjson id "$1" '.. | objects | select(.type? == "workspace") | select([.. | objects | .id?] | index($id)) | .num' | head -1; }
+foot_ids() { sw -t get_tree -r | jq -r '[.. | objects | select(.app_id? == "foot") | .id] | sort | join(" ")'; }
+new_foot() { comm -13 <(tr ' ' '\n' <<<"$1" | sort) <(foot_ids | tr ' ' '\n' | sort) | head -1; }
+ws2=$(sw -t get_workspaces -r | jq -r '.[] | select(.output == "HEADLESS-2" and .visible) | .num')
+check '[ -n "$ws2" ] && [ "$(focused_ws)" != "$ws2" ]' "workspace $ws2 is on HEADLESS-2, empty; the focus on HEADLESS-1 (workspace $(focused_ws))"
+# click_chip: a click on workspace ws2's chip of HEADLESS-2's panel.
+click_chip() {
+  local xy
+  xy=$(ui panelChips | awk -v n="$ws2" '$1 == "HEADLESS-2" && $2 == n { print $3, $4; exit }')
+  [ -n "$xy" ] || { say "      (no chip $ws2 on HEADLESS-2: $(ui panelChips | tr '\n' ';'))"; return 1; }
+  # shellcheck disable=SC2046,SC2086 # "W H" and "X Y"
+  S /tmp/vclick $(layout) $xy left
+  sleep 1
+}
+# launched HOW: a new terminal from HOW maps on workspace ws2.
+launched() {
+  local before id
+  before=$(foot_ids)
+  case $1 in
+    launcher)
+      click_at HEADLESS-2 24 18
+      S wtype foot; sleep 1; S wtype -k Return ;;
+    dock)
+      local xy
+      xy=$(ui dockIcons | awk '$1 == "HEADLESS-2" && $2 ~ /foot/ { print $3, $4; exit }')
+      [ -n "$xy" ] || say "      (no foot icon in HEADLESS-2's dock: $(ui dockIcons | tr '\n' ';'))"
+      # shellcheck disable=SC2046,SC2086 # "W H" and "X Y"
+      [ -n "$xy" ] && S /tmp/vclick $(layout) $xy middle ;;
+    key)
+      # Super+Return (exec foot in the shipped config).
+      S wtype -M logo -k Return -m logo ;;
+  esac
+  check '[ -n "$(new_foot "$before")" ]' "$1: a new terminal" 40
+  id=$(new_foot "$before")
+  check '[ "$(ws_of "$id")" = "$ws2" ]' "$1: it maps on workspace $ws2, the one clicked on HEADLESS-2's panel (it is on $(ws_of "$id"))"
+  [ -n "$id" ] && sw -q "[con_id=$id] kill"
+  sleep 0.5
+  sw -q focus output HEADLESS-1
+  sleep 0.5
+}
+for how in launcher dock key; do
+  click_chip
+  check '[ "$(focused_ws)" = "$ws2" ]' "a click on workspace $ws2 in HEADLESS-2's panel focuses it ($(focused_ws))"
+  [ "$how" = launcher ] && shot 05b-workspace-clicked HEADLESS-2
+  launched "$how"
+done
+sw -q '[app_id=foot]' move container to output HEADLESS-2
+sw -q '[app_id=foot]' focus
 say "      names: displays page $(ctl displays.state | jq -c '[.displays[] | [.number, .label]]'), panel choices $(ctl panel.state | jq -c '[.choices[] | [.number, .label]]'), desktop outputs $(ctl desktop | jq -c '[.outputs[] | [.number, .label]]')"
 # The same names and the same numbers: the Displays page and the panel's
 # choice list by number, the desktop state carries each output's number.
@@ -396,6 +454,41 @@ ui settingsPage appearance >/dev/null; sleep 2
 settings_scroll 12
 shot_all 11-appearance-fallback-note
 ui close >/dev/null
+
+echo "== The person's sway.d: a duplicate binding is quiet, a real error is a notification"
+dconf=/home/basalt/.config/basalt-shell
+nag() { pgrep -u $uid -x swaynag >/dev/null; }
+notes() { ui notifications; }
+U mkdir -p "$dconf/sway.d"
+# A personal file written before the shell handled the touchpad key, and
+# one of the shell's own keys taken for something else.
+U sh -c "printf '%s\n' '# mine' 'bindsym XF86TouchpadToggle exec touch /tmp/lab-mine-touchpad' 'bindsym Mod4+n exec touch /tmp/lab-mine-n' >$dconf/sway.d/50-lab-dup.conf"
+sw -q reload
+sleep 4
+check '! nag' "a duplicate of the shell's bindings in sway.d: no error bar (swaynag not running)"
+check '[[ $(notes) != *"sway settings"* ]]' "and no notification"
+S wtype -k XF86TouchpadToggle
+S wtype -M logo -k n -m logo
+check '[ -e /tmp/lab-mine-touchpad ] && [ -e /tmp/lab-mine-n ]' "the person's bindings win (XF86TouchpadToggle and Super+N run theirs)"
+# A managed include from an older shell (no --no-warn) that rebinds one
+# of the shell's keys.
+cp "$dconf/shortcuts/sway.conf" /tmp/lab-shortcuts.bak
+U sh -c "printf '%s\n' 'bindsym Mod4+d exec true' >>$dconf/shortcuts/sway.conf"
+sw -q reload
+sleep 4
+check '! nag && [[ $(notes) != *"sway settings"* ]]' "a duplicate in the managed shortcuts include: no bar, no notification"
+cp /tmp/lab-shortcuts.bak "$dconf/shortcuts/sway.conf"
+# A line sway cannot read.
+U sh -c "printf '%s\n' '# broken' 'nonsense_command here' >$dconf/sway.d/60-lab-error.conf"
+sw -q reload
+check '[[ $(notes) == *"60-lab-error.conf, line 2: Unknown/invalid command"* ]]' "a real error: a notification names the file and the line ($(notes | head -1))" 60
+check '! nag' "and sway's error bar does not show"
+shot 12-config-error-notification
+U rm -f "$dconf/sway.d/50-lab-dup.conf" "$dconf/sway.d/60-lab-error.conf"
+sw -q reload
+sleep 3
+check '! nag' "the files removed: sway reloads clean"
+U journalctl --user -t basalt-shell-ui --no-pager 2>/dev/null | grep -i "config has problems" | tail -3 >/out/panel-config-errors.log
 
 echo
 echo "passed $pass, failed $fail"

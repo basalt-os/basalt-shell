@@ -132,6 +132,9 @@ shot 07-settings-drivers
 # The pages added after the keyboard round: Keyboard here; Updates and
 # channels in settings.sh (it needs the stand-in assistant: without one
 # the page has no controls, only the reason).
+# Snapshots sits between Additional drivers and Updates and channels.
+k Up
+expect settings-nav-snapshots "Up to Snapshots"
 k Up
 expect settings-nav-updates "Up to Updates and channels"
 k Up Up Up Up Up Up

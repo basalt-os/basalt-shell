@@ -428,3 +428,196 @@ func TestGridKeyAfterAgentInput(t *testing.T) {
 		t.Fatal("the key did not move the window")
 	}
 }
+
+// gridCalls follows the fake compositor's calls from a mark.
+type gridCalls struct {
+	fk   *fake.Adapter
+	from int
+}
+
+// mark starts counting from now.
+func (g *gridCalls) mark() { g.from = len(g.fk.CallLog()) }
+
+// since is the calls after the mark.
+func (g *gridCalls) since() []string {
+	all := g.fk.CallLog()
+	if g.from > len(all) {
+		return nil
+	}
+	return all[g.from:]
+}
+
+// has waits up to 3 s for a call after the mark.
+func (g *gridCalls) has(call string) bool {
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if strings.Contains(strings.Join(g.since(), ","), call) {
+			return true
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return false
+}
+
+// A placement slower than the sequence's timeout (a busy compositor)
+// still leaves the grid's key mode: before, the key returned with the
+// sequence timed out and nobody ended it, and sway stayed in the mode
+// (Alt+Tab and the workspace keys unbound) until Super or Escape.
+func TestGridSlowPlacementEndsMode(t *testing.T) {
+	c, fk, _ := newCore(t)
+	noDock(c)
+	ctx := context.Background()
+	c.Refresh(ctx)
+	c.grid.mu.Lock()
+	// Any placement is slower than this.
+	c.grid.seq.Timeout = time.Nanosecond
+	c.grid.mu.Unlock()
+	calls := &gridCalls{fk: fk}
+	calls.mark()
+	if _, err := c.GridKey(ctx, "1"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(lastMove(t, fk), "move 1 ") {
+		t.Fatalf("not placed: %v", fk.CallLog())
+	}
+	if !calls.has("gridkeys end") {
+		t.Fatalf("the key mode was not left: %v", fk.CallLog())
+	}
+	if c.GridShown().Active {
+		t.Fatal("hint still shown")
+	}
+}
+
+// A grid key the daemon refuses (right after agent input) or cannot use
+// (no focused window, an unknown key) leaves the key mode the binding
+// entered.
+func TestGridRefusedKeyEndsMode(t *testing.T) {
+	c, fk, _ := newCore(t)
+	noDock(c)
+	fakeGridClock(t)
+	ctx := context.Background()
+	c.Refresh(ctx)
+	ui := netSession(c, RoleUI)
+	c.mu.Lock()
+	c.lastInput = time.Now()
+	c.mu.Unlock()
+	calls := &gridCalls{fk: fk}
+	calls.mark()
+	if _, err := netCall(ui, "grid.key", map[string]any{"key": "1"}); err == nil {
+		t.Fatal("not refused")
+	}
+	if !calls.has("gridkeys end") {
+		t.Fatalf("refused key: the key mode was not left: %v", fk.CallLog())
+	}
+	c.mu.Lock()
+	c.lastInput = time.Time{}
+	c.mu.Unlock()
+	calls.mark()
+	if _, err := c.GridKey(ctx, "x"); err == nil {
+		t.Fatal("unknown key accepted")
+	}
+	if !calls.has("gridkeys end") {
+		t.Fatalf("unknown key: the key mode was not left: %v", fk.CallLog())
+	}
+}
+
+// The watchdog: sway reports its grid key mode and no sequence keeps it
+// (the key never reached the daemon, or the daemon missed its end): the
+// mode is left and the hint hidden within the timeout plus the grace,
+// under 2 s, and it counts as a bug. A sequence that goes on is not cut;
+// a mode left in time disarms it.
+func TestGridWatchdog(t *testing.T) {
+	c, fk, _ := newCore(t)
+	noDock(c)
+	ctx := context.Background()
+	c.Refresh(ctx)
+	if wingridTimeout := 1200 * time.Millisecond; wingridTimeout+gridWatchdogGrace >= 2*time.Second {
+		t.Fatalf("the watchdog fires %v after the last key, not under 2 s", wingridTimeout+gridWatchdogGrace)
+	}
+	old := gridWatchdogGrace
+	gridWatchdogGrace = 100 * time.Millisecond
+	t.Cleanup(func() { gridWatchdogGrace = old })
+
+	// No sequence at all: the mode alone.
+	calls := &gridCalls{fk: fk}
+	calls.mark()
+	start := time.Now()
+	c.gridModeChanged("basalt-grid")
+	if !calls.has("gridkeys end") {
+		t.Fatalf("the watchdog did not leave the mode: %v", fk.CallLog())
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("left after %v", d)
+	}
+	c.grid.mu.Lock()
+	bugs := c.grid.bugs
+	c.grid.mu.Unlock()
+	if bugs != 1 {
+		t.Fatalf("bugs %d", bugs)
+	}
+	c.gridModeChanged("default")
+
+	// The hint shown with its own timer gone (an end that never came).
+	c.grid.mu.Lock()
+	c.grid.shown = GridState{Active: true}
+	c.grid.mu.Unlock()
+	calls.mark()
+	c.gridModeChanged("basalt-grid")
+	if !calls.has("gridkeys end") || c.GridShown().Active {
+		t.Fatalf("hint %v, calls %v", c.GridShown().Active, fk.CallLog())
+	}
+	c.gridModeChanged("default")
+
+	// The mode left in time: nothing happens.
+	calls.mark()
+	c.gridModeChanged("basalt-grid")
+	c.gridModeChanged("default")
+	time.Sleep(1500 * time.Millisecond)
+	if strings.Contains(strings.Join(calls.since(), ","), "gridkeys end") {
+		t.Fatalf("the watchdog fired after the mode was left: %v", fk.CallLog())
+	}
+	c.grid.mu.Lock()
+	bugs = c.grid.bugs
+	c.grid.mu.Unlock()
+	if bugs != 2 {
+		t.Fatalf("bugs %d", bugs)
+	}
+}
+
+// The watchdog leaves a sequence that goes on alone: a second digit 1 s
+// after the first keeps the mode past the first digit's timeout, and the
+// sequence's own end leaves it, not the watchdog.
+func TestGridWatchdogWaitsForSequence(t *testing.T) {
+	c, fk, _ := newCore(t)
+	noDock(c)
+	ctx := context.Background()
+	c.Refresh(ctx)
+	old := gridWatchdogGrace
+	gridWatchdogGrace = 300 * time.Millisecond
+	t.Cleanup(func() { gridWatchdogGrace = old })
+	calls := &gridCalls{fk: fk}
+	calls.mark()
+	if _, err := c.GridKey(ctx, "7"); err != nil {
+		t.Fatal(err)
+	}
+	c.gridModeChanged("basalt-grid")
+	time.Sleep(time.Second)
+	if strings.Contains(strings.Join(calls.since(), ","), "gridkeys end") {
+		t.Fatalf("ended during the sequence: %v", calls.since())
+	}
+	if st, err := c.GridKey(ctx, "9"); err != nil || !st.Active || st.Cells.Cols != 3 {
+		t.Fatalf("second digit: %+v %v", st, err)
+	}
+	if !calls.has("gridkeys end") {
+		t.Fatalf("the sequence did not end: %v", calls.since())
+	}
+	// sway reports the mode it was asked to leave.
+	c.gridModeChanged("default")
+	time.Sleep(600 * time.Millisecond)
+	c.grid.mu.Lock()
+	bugs := c.grid.bugs
+	c.grid.mu.Unlock()
+	if bugs != 0 {
+		t.Fatalf("the watchdog intervened in a sequence that went on: %d", bugs)
+	}
+}

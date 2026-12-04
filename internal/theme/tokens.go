@@ -105,6 +105,10 @@ var Specs = []Spec{
 	// not looks, but kept with the window tokens so Settings, Windows and
 	// the typed actions reach it like the gaps it follows.
 	{Key: "window.grid", Kind: Bool, Group: "windows", Label: "Window grid (Super and the keypad)", Default: true},
+	// Without a keypad: Super+Ctrl with 7 8 9 / U I O / J K L, M. Off by
+	// default: those letters with Ctrl are everyday keys in apps, and a
+	// brushed Super placed the window instead (sway: a managed include).
+	{Key: "window.gridLetterKeys", Kind: Bool, Group: "windows", Label: "Window grid without a keypad (Super+Ctrl and letters)", Default: false},
 	{Key: "window.gridColumns", Kind: Number, Group: "windows", Label: "Grid columns", Min: 1, Max: 8, Step: 1, Default: 3.0},
 	{Key: "window.gridRows", Kind: Number, Group: "windows", Label: "Grid rows", Min: 1, Max: 4, Step: 1, Default: 3.0},
 	{Key: "window.gridWideColumns", Kind: Number, Group: "windows", Label: "Grid columns on wide displays (21:9)", Min: 1, Max: 8, Step: 1, Default: 3.0},

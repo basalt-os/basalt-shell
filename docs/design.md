@@ -1779,7 +1779,7 @@ held makes it cover the block from the first cell to that one.
 | Super+0 (keypad) | restore the size before the grid, snap or maximize |
 | Super+Enter (keypad) | maximize, again to restore |
 | Super+plus, Super+minus (keypad) | one column wider or narrower, keeping the screen edge the window is against |
-| Super+Ctrl+7, 8, 9 / U, I, O / J, K, L | the same cells without a keypad (the keypad printed on many laptop keys); Super+Ctrl+M restores |
+| Super+Ctrl+7, 8, 9 / U, I, O / J, K, L | the same cells without a keypad (the keypad printed on many laptop keys); Super+Ctrl+M restores. Off until turned on in Settings, Windows (sway) |
 
 Both keysyms of each keypad key are bound (KP_7 and KP_Home), so the keys
 work with Num Lock on and off. Placements are `window.set_state` with
@@ -1790,6 +1790,17 @@ display's own work area (correct on displays of different scales), the
 halves), the geometry from before the first placement kept for restore,
 and `state` "grid" reported until the window is moved. Agents and the
 command bar reach it through the same action and the same confirmation.
+
+The Super+Ctrl keys are off by default (`window.gridLetterKeys`): Ctrl
+with J, K, L, U, I and O is an everyday key in editors, terminals and
+chat apps, and a Super key brushed while typing one placed the window
+and put the keyboard in the grid's mode. A keyboard's keypad cannot be
+told from its key codes (laptop keyboards report keypad codes they have
+no keys for), so the person turns them on. On sway the daemon writes
+them to a managed include, `~/.config/basalt-shell/grid/sway.conf`,
+loaded before the person's own files, and binds or unbinds them at once
+(only when that changes what sway loaded). niri still binds them in its
+shipped config.
 
 Settings, Windows: the grid on or off (`window.grid`), its columns and
 rows (`window.gridColumns`, `window.gridRows`, 1 to 8 and 1 to 4), and
@@ -1823,6 +1834,24 @@ even when the shell is not running. Super released between two digits
 starts a new sequence, since the second digit comes with a new press of
 Super. niri has no binding modes or release bindings: the same keys, and
 the sequence ends by its timeout.
+
+The mode never outlives the sequence, whatever path a key took. sway
+enters it from the binding itself, before the key reaches the daemon (or
+when it never does: the shell UI busy, a refusal). So every path that
+ends a sequence early (a refusal right after agent input, an unknown key,
+no focused window, the grid off, a placement slower than the timeout)
+leaves the mode too, and a watchdog follows sway's `mode` events: when
+sway is still in `basalt-grid` 0.5 s after the sequence's own end (1.7 s
+after the last key), the daemon leaves the mode, hides the hint and logs
+it as a bug (`grid watchdog:` in the daemon's journal). The hint has its
+own guard in the UI: its surface is unmapped a moment after its fade
+starts, whether or not the animation ran, and a hint the daemon did not
+end 2 s after its last update is dropped and the sequence ended. It never
+takes the keyboard and its input region is empty. `lab/grid/stuck.sh`
+checks that 2 s after any key sequence (typed by accident with Super
+held, released early or late, key repeat, over the shell's own surfaces,
+right after a window maps) the mode is `default`, no hint is mapped, and
+clicks and Alt+Tab move the focus.
 
 ## Regular applications
 
@@ -1937,7 +1966,16 @@ manager (apps run in their own scopes and need DISPLAY, the Wayland and
 Qt variables and the Electron hint), stops portals left from an earlier
 session and starts basalt-session.target, the clipboard history and the
 idle lock. Local additions: `~/.config/basalt-shell/sway.d/*` (sway) and
-`~/.config/basalt-shell/niri/local.kdl` (niri). When NVIDIA's kernel module
+`~/.config/basalt-shell/niri/local.kdl` (niri). On sway they come last,
+so a binding there replaces the shell's for the same keys, and quietly:
+sway reports a duplicate binding as a config warning, with its red bar
+and an "Exit sway" button, so the config's `swaynag_command` is
+`basalt-shell-ui config-errors`, which drops the "Overwriting binding"
+warnings of the person's files and of the managed includes (shortcuts,
+displays, keyboard, grid; the shortcuts the daemon writes carry
+`--no-warn` as well) and hands anything else to the shell: a notification
+names each file and line. Only when no shell UI takes the report within
+a minute does sway's own bar show it. When NVIDIA's kernel module
 is loaded (the NVIDIA driver, even on a laptop where the integrated GPU
 drives the display), sway and SwayFX start with `--unsupported-gpu`,
 without which they refuse to start; niri needs no flag. The desktop profile of the Basalt

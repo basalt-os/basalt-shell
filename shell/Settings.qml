@@ -442,7 +442,7 @@ FloatingWindow {
                         model: [
                             Tr.t("Super and a keypad digit: the focused window on that cell of its display (7 8 9 the top row, 1 2 3 the bottom). Another digit while Super is held: the block from the first cell to that one (Super+7 then 9: the top row)."),
                             Tr.t("Super and the keypad's 0 restores the window, Enter maximizes it, plus and minus make it a column wider or narrower."),
-                            Tr.t("Without a keypad: Super+Ctrl with 7 8 9, U I O, J K L (the keypad printed on many laptop keys); Super+Ctrl+M restores. The window menu has the grid too."),
+                            Tr.t("Without a keypad, once turned on above: Super+Ctrl with 7 8 9, U I O, J K L (the keypad printed on many laptop keys); Super+Ctrl+M restores. They are off by default because Ctrl with those letters is an everyday key in apps. The window menu has the grid too."),
                             Tr.t("The gap between cells is the window gap. On wide displays (21:9) the keypad reaches the first, middle and last columns.")
                         ]
                         delegate: Txt { required property var modelData; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted; text: modelData }

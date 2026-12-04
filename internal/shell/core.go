@@ -494,6 +494,11 @@ func (c *Core) Watch(ctx context.Context) {
 					go c.keyboardChanged(ctx)
 					continue
 				}
+				if ev.Kind == "mode" {
+					// The window grid's watchdog (grid.go).
+					c.gridModeChanged(ev.Mode)
+					continue
+				}
 				if ev.Kind == "pointer" {
 					// A touchpad or a mouse came or went (pointer.go).
 					c.pointerChanged(ctx)
@@ -595,6 +600,13 @@ func (c *Core) ApplyTheme(ctx context.Context) {
 	style.Accent = t.Str("color.accent")
 	if err := c.Comp.ApplyStyle(ctx, style); err != nil && !errors.Is(err, compositor.ErrNoCompositor) {
 		log.Printf("compositor style: %v", err)
+	}
+	// The window grid's keys without a keypad (Super+Ctrl and letters):
+	// only when turned on (grid.go).
+	if gl, ok := c.Comp.(compositor.GridLetterKeys); ok {
+		if err := gl.SetGridLetterKeys(ctx, t.Bool("window.grid") && t.Bool("window.gridLetterKeys")); err != nil {
+			log.Printf("grid letter keys: %v", err)
+		}
 	}
 	if c.ApplyApps {
 		go func() {
