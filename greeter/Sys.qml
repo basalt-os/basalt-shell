@@ -173,8 +173,9 @@ Singleton {
         onTriggered: if (!lidProc.running && !edidProc.running && !outputsProc.running) { sys.lidPolling = true; lidProc.running = true; }
     }
     // Connectors a lab treats as built-in panels (its virtual outputs have
-    // no eDP name); empty on a real system.
-    readonly property var internalNames: (Quickshell.env("BASALT_GREETER_INTERNAL_OUTPUT") || "").split(",").filter(x => x !== "")
+    // no eDP name; the same variable as the shell's daemon); empty on a
+    // real system.
+    readonly property var internalNames: (Quickshell.env("BASALT_SHELL_INTERNAL_OUTPUT") || "").split(",").filter(x => x !== "")
     Process {
         id: outputsProc
         command: ["swaymsg", "-t", "get_outputs", "-r"]

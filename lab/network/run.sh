@@ -277,14 +277,13 @@ network_run() {
 
 # main: the main display (Settings, Displays) and the login card. The
 # VM's outputs have no eDP name, so the session's daemon and the greeter
-# treat HEADLESS-1 as the built-in panel (BASALT_SHELL_INTERNAL_OUTPUT,
-# BASALT_GREETER_INTERNAL_OUTPUT, lab only). sway lists it second, after
+# treat HEADLESS-1 as the built-in panel (BASALT_SHELL_INTERNAL_OUTPUT in
+# environment.d, lab only). sway lists it second, after
 # Virtual-1, and it is the smaller of the two, so only the built-in rule
 # can make it number 1.
 main_run() {
   echo "== the main display: the built-in panel, then the person's choice"
-  vm "mkdir -p /etc/systemd/system/greetd.service.d /etc/environment.d
-      printf '[Service]\nEnvironment=BASALT_GREETER_INTERNAL_OUTPUT=HEADLESS-1\n' >/etc/systemd/system/greetd.service.d/90-lab-internal.conf
+  vm "mkdir -p /etc/environment.d
       echo BASALT_SHELL_INTERNAL_OUTPUT=HEADLESS-1 >/etc/environment.d/90-lab-internal.conf
       rm -f /var/lib/basalt-greeter/displays.json /home/basalt/.config/basalt/displays.json
       systemctl daemon-reload; loginctl terminate-user basalt 2>/dev/null; systemctl restart greetd" >/dev/null 2>&1
@@ -350,7 +349,7 @@ main_run() {
   shot greeter Virtual-1 main-greeter-chosen
   local denials; denials=$(avc)
   if [ -z "$denials" ]; then pass "no SELinux denials for basalt_greeter or basalt_shell domains"; else fail "SELinux denials:"; echo "$denials"; fi
-  vm "rm -f /etc/systemd/system/greetd.service.d/90-lab-internal.conf /etc/environment.d/90-lab-internal.conf; systemctl daemon-reload" >/dev/null 2>&1
+  vm "rm -f /etc/environment.d/90-lab-internal.conf" >/dev/null 2>&1
 }
 
 case $mode in

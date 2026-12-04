@@ -206,8 +206,14 @@ check 'activity | grep -q "display arrangement"' "the activity log: display arra
 shot_all 08-column
 
 echo "== Turn the second display off, then Revert"
-reach displays-enable-1
-expect displays-enable-1 "Tab reaches Use HEADLESS-2"
+# The cards come by number (1 is the main display: neither output is a
+# built-in panel here, so the larger one), not in sway's order: find
+# HEADLESS-2's card, and check the numbering on the way.
+nums=$(basalt-shell ctl displays.state 2>/dev/null | jq -r '[.displays[] | "\(.number):\(.name)"] | join(" ")')
+check '[[ "$nums" == "1:"*" 2:"* ]] && [ "$(basalt-shell ctl displays.state 2>/dev/null | jq -r "[.displays[] | select(.main)] | length")" = 1 ]' "the displays by number, one main display ($nums)"
+idx=$(basalt-shell ctl displays.state 2>/dev/null | jq -r '[.displays[].name] | index("HEADLESS-2")')
+reach "displays-enable-$idx"
+expect "displays-enable-$idx" "Tab reaches Use HEADLESS-2"
 k Return; sleep 0.5
 to_apply
 k Return; sleep 1.5

@@ -285,30 +285,30 @@ test("layoutPlan turns displays off last and refuses values sway should not get"
 // The main display for the login card: the shell's rule, plus the lid.
 // The owner's laptop: sway lists the ultrawide on HDMI first, the
 // built-in panel second.
-const deskOutputs = JSON.stringify([
+const mainOutputs = JSON.stringify([
   { name: "HDMI-A-1", active: true, rect: { x: 1707, y: 0, width: 2560, height: 1080 } },
   { name: "eDP-1", active: true, rect: { x: 0, y: 0, width: 1707, height: 1067 } },
 ]);
-const deskEdids = { "HDMI-A-1": [800, 340], "eDP-1": [345, 215] };
+const mainEdids = { "HDMI-A-1": [800, 340], "eDP-1": [345, 215] };
 
 test("the login card goes to the built-in panel unless chosen", () => {
-  assert.equal(L.cardOutput("", deskOutputs, deskEdids, false, []), "eDP-1", "no kept layout: the panel");
-  assert.equal(L.cardOutput("HDMI-A-1", deskOutputs, deskEdids, false, []), "HDMI-A-1", "the person's choice in the copy");
-  assert.equal(L.cardOutput("DP-9", deskOutputs, deskEdids, false, []), "eDP-1", "a choice not connected");
+  assert.equal(L.cardOutput("", mainOutputs, mainEdids, false, []), "eDP-1", "no kept layout: the panel");
+  assert.equal(L.cardOutput("HDMI-A-1", mainOutputs, mainEdids, false, []), "HDMI-A-1", "the person's choice in the copy");
+  assert.equal(L.cardOutput("DP-9", mainOutputs, mainEdids, false, []), "eDP-1", "a choice not connected");
 });
 
 test("a closed lid or a panel off never gets the card", () => {
-  assert.equal(L.cardOutput("", deskOutputs, deskEdids, true, []), "HDMI-A-1", "lid closed: the monitor");
-  assert.equal(L.cardOutput("eDP-1", deskOutputs, deskEdids, true, []), "HDMI-A-1", "chosen panel, lid closed");
+  assert.equal(L.cardOutput("", mainOutputs, mainEdids, true, []), "HDMI-A-1", "lid closed: the monitor");
+  assert.equal(L.cardOutput("eDP-1", mainOutputs, mainEdids, true, []), "HDMI-A-1", "chosen panel, lid closed");
   const panelOff = JSON.stringify([
     { name: "HDMI-A-1", active: true, rect: { width: 2560, height: 1080 } },
     { name: "eDP-1", active: false },
   ]);
-  assert.equal(L.cardOutput("eDP-1", panelOff, deskEdids, false, []), "HDMI-A-1", "the panel turned off in the layout");
+  assert.equal(L.cardOutput("eDP-1", panelOff, mainEdids, false, []), "HDMI-A-1", "the panel turned off in the layout");
   // A laptop alone with its lid closed (an external keyboard): the panel
   // is all there is.
   const alone = JSON.stringify([{ name: "eDP-1", active: true, rect: { width: 1707, height: 1067 } }]);
-  assert.equal(L.cardOutput("", alone, deskEdids, true, []), "eDP-1");
+  assert.equal(L.cardOutput("", alone, mainEdids, true, []), "eDP-1");
   assert.equal(L.parseLid("state:      closed\n"), true);
   assert.equal(L.parseLid("state:      open\n"), false);
   assert.equal(L.parseLid(""), false, "no lid (a desktop)");
