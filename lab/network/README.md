@@ -88,7 +88,9 @@ own VPN servers.
 
 ## The recheck run (2026-12-04)
 
-After `network` (all 15 checks passed again) and `security`:
+On the branch merged with Settings as a program of its own, in a fresh
+VM: `network` (all 15 checks pass), then `recheck`, then
+`lab/settings/vm.sh` (30 checks pass, no AVC denials):
 
 ```
 PASS systemd-run gives the program $, ${...}, $$, %, spaces and a newline as they are
@@ -102,9 +104,9 @@ PASS the agent's Super+V is refused: input refused: agents may not press the voi
 PASS the microphone stays closed
 PASS the voice key right after agent input does not open the microphone
 PASS the activity log has the voice key refused right after agent input
-  connections kept per agent, daemon RSS growth: {"kept": [3, 5, 8, 8, 8], "rss_kib": 59056}
-PASS 500 agent connections with ~1 MiB each: the daemon kept 32 open, RSS +59056 KiB
-PASS the shell UI was served during the flood (a window state, logged; IPC 0.47s)
+  connections kept per agent, daemon RSS growth: {"kept": [0, 8, 8, 8, 8], "rss_kib": 69856}
+PASS 500 agent connections with ~1 MiB each: the daemon kept 32 open, RSS +69856 KiB
+PASS the shell UI was served during the flood (a window state, logged; IPC 0.38s)
 PASS after the flood a new agent connects again
 PASS agent A reads its own request through activity_recent
 PASS agent A does not read the other agent's request (same label, another MCP server)
@@ -116,9 +118,10 @@ PASS no SELinux denials for the shell's domains during the recheck
 ```
 
 The import from Settings, Network goes through GTK's file chooser,
-which did not take the synthetic keys in this run either (the security
-run's import step and the activity check that looks for its record
-failed for that reason; no name reached an agent). The recheck then
+which does not take the synthetic keys reliably (in an earlier run of
+this pass the security run's import step, and the activity check that
+looks for its record, failed for that reason; no name reached an agent).
+The recheck then
 runs the daemon's own import command line in the person's session, as
 `network.go` builds it. The RSS growth includes garbage the collector
 had not returned yet; the unit test (`TestAgentConnectionBounds`) reads
