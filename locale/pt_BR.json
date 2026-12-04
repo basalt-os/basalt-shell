@@ -5,6 +5,12 @@
  " px unit": [
   " px/unid."
  ],
+ "%1 (%2)": [
+  "%1 (%2)"
+ ],
+ "%1 (%2), %3, %4. License: %5": [
+  "%1 (%2), %3, %4. Licença: %5"
+ ],
  "%1 (%2), on this computer": [
   "%1 (%2), neste computador"
  ],
@@ -45,6 +51,9 @@
  ],
  "%1 free of %2 on the system disk": [
   "%1 livres de %2 no disco do sistema"
+ ],
+ "%1 from %2, checked against the catalog's size and checksum, saved in %3. Only you can use it; Basalt does not share it. A voice file is read by the speech synthesizer, which runs without network and without access to your other files.": [
+  "%1 de %2, conferido com o tamanho e o checksum do catálogo, salvo em %3. Só você usa; o Basalt não compartilha. Um arquivo de voz é lido pelo sintetizador de fala, que roda sem rede e sem acesso aos seus outros arquivos."
  ],
  "%1 h left": [
   "falta %1 h",
@@ -169,6 +178,9 @@
  "%1 was forgotten.": [
   "%1 foi esquecida."
  ],
+ "%1 was not installed (%2).": [
+  "%1 não foi instalada (%2)."
+ ],
  "%1 · total %2 s": [
   "%1 · total %2 s"
  ],
@@ -181,6 +193,9 @@
  "%1% battery": [
   "Bateria: %1%"
  ],
+ "%1, %2, %3": [
+  "%1, %2, %3"
+ ],
  "%1, VPN on": [
   "%1, VPN ligada"
  ],
@@ -192,6 +207,18 @@
  ],
  "%1: %2": [
   "%1: %2"
+ ],
+ "%1: %2 of %3 downloaded.": [
+  "%1: %2 de %3 baixados."
+ ],
+ "%1: %2, %3, %4 MB, %5": [
+  "%1: %2, %3, %4 MB, %5"
+ ],
+ "%1: checking the files.": [
+  "%1: conferindo os arquivos."
+ ],
+ "%1: waiting for the network; it goes on by itself when the computer is back online.": [
+  "%1: esperando a rede; continua sozinho quando o computador voltar a ficar online."
  ],
  "%2, %1 window open": [
   "%2, %1 janela aberta",
@@ -304,6 +331,9 @@
  "(%d more characters)": [
   "(mais %d caracteres)"
  ],
+ "(in use)": [
+  "(em uso)"
+ ],
  "(not allowed by your administrator)": [
   "(não permitido pelo administrador)"
  ],
@@ -348,6 +378,9 @@
  ],
  "A device asks to pair": [
   "Um dispositivo pede para parear"
+ ],
+ "A file did not match the catalog's size and checksum and was deleted. Nothing was installed.": [
+  "Um arquivo não bateu com o tamanho e o checksum do catálogo e foi apagado. Nada foi instalado."
  ],
  "A kernel update waits for its NVIDIA module": [
   "Uma atualização do kernel aguarda o seu módulo NVIDIA"
@@ -415,6 +448,18 @@
  "A switch on the computer turns Bluetooth off. Turn it on there first.": [
   "Uma chave do computador desliga o Bluetooth. Ligue por ela primeiro."
  ],
+ "A voice file you have": [
+  "Um arquivo de voz que você tem"
+ ],
+ "A voice of that name is already installed.": [
+  "Já existe uma voz instalada com esse nome."
+ ],
+ "A voice of your choice, for you only": [
+  "Uma voz da sua escolha, só para você"
+ ],
+ "A voice speaks the answers in its own language, on this computer. Voices installed for everyone come with a license that lets Basalt offer them; a voice you add is yours only, in your own folder.": [
+  "Uma voz fala as respostas no idioma dela, neste computador. As vozes instaladas para todos vêm com uma licença que permite ao Basalt oferecê-las; uma voz que você adiciona é só sua, na sua própria pasta."
+ ],
  "A whole older system (release %1)": [
   "Um sistema antigo inteiro (versão %1)"
  ],
@@ -460,8 +505,14 @@
  "Add a source": [
   "Adicionar uma fonte"
  ],
+ "Add a voice": [
+  "Adicionar uma voz"
+ ],
  "Add connections": [
   "Adicionar conexões"
+ ],
+ "Add this file": [
+  "Adicionar este arquivo"
  ],
  "Add this software source?": [
   "Adicionar esta fonte de software?"
@@ -606,6 +657,9 @@
  ],
  "Answers are shown, not spoken: no voice for %s is installed.": [
   "As respostas aparecem na tela, sem fala: nenhuma voz para %s está instalada."
+ ],
+ "Answers in %s can be spoken with it. Settings, Voice has a Test button.": [
+  "As respostas em %s podem ser faladas com ela. Em Configurações, Voz, há um botão Testar."
  ],
  "Appearance": [
   "Aparência"
@@ -971,6 +1025,12 @@
  "Checking the driver's channel": [
   "Verificando o canal do driver"
  ],
+ "Choose": [
+  "Escolher"
+ ],
+ "Choose %1": [
+  "Escolher %1"
+ ],
  "Choose Enroll MOK, then Continue.": [
   "Escolha Enroll MOK e depois Continue."
  ],
@@ -1215,6 +1275,9 @@
  "Databases, containers and other data volumes stay as they are now: data written by newer software may not work with the older software.": [
   "Bancos de dados, contêineres e outros volumes de dados ficam como estão agora: dados gravados por programas mais novos podem não funcionar com os programas mais antigos."
  ],
+ "Dataset: %1": [
+  "Dados de treino: %1"
+ ],
  "December": [
   "dezembro"
  ],
@@ -1373,6 +1436,9 @@
  "Download a signed knowledge pack for a topic the assistant needs (data only, checked before use). Asked by the assistant or the person, never by an agent.": [
   "Baixa um pacote de conhecimento assinado sobre um assunto de que o assistente precisa (só dados, verificados antes do uso). Pedido pelo assistente ou pela pessoa, nunca por um agente."
  ],
+ "Download for me": [
+  "Baixar para mim"
+ ],
  "Download the assistant's local model (%1 GB) from %2? It runs on this computer.": [
   "Baixar o modelo local do assistente (%1 GB) de %2? Ele roda neste computador."
  ],
@@ -1388,6 +1454,15 @@
  "Download the model %s (%d MB) from %s. It is checked against its published checksum before use, by a system service that cannot read your files.": [
   "Baixar o modelo %s (%d MB) de %s. Ele é conferido com o checksum publicado antes do uso, por um serviço do sistema que não lê os seus arquivos."
  ],
+ "Download the voice %1 for you?": [
+  "Baixar a voz %1 para você?"
+ ],
+ "Download the voice %s (%d MB) from %s for you only, into your own voices folder. It is checked against the catalog's size and checksum.": [
+  "Baixar a voz %s (%d MB) de %s só para você, na sua própria pasta de vozes. Ela é conferida com o tamanho e o checksum do catálogo."
+ ],
+ "Download the voice %s for you": [
+  "Baixar a voz %s para você"
+ ],
  "Downloading and installing the driver (a few minutes)": [
   "Baixando e instalando o driver (alguns minutos)"
  ],
@@ -1396,6 +1471,9 @@
  ],
  "Downloading the speech model: %1 of %2 MB": [
   "Baixando o modelo de fala: %1 de %2 MB"
+ ],
+ "Downloads are turned off for you on this computer. Your administrator decides which voices are installed.": [
+  "Os downloads estão desligados para você neste computador. O administrador decide quais vozes são instaladas."
  ],
  "Drag": [
   "Arrastar"
@@ -1542,6 +1620,9 @@
  "For computers with that hardware.": [
   "Para computadores com esse hardware."
  ],
+ "For everyone on this computer": [
+  "Para todos neste computador"
+ ],
  "For everyone.": [
   "Para todo mundo."
  ],
@@ -1550,6 +1631,9 @@
  ],
  "For example: before trying a new desktop": [
   "Por exemplo: antes de testar uma área de trabalho nova"
+ ],
+ "For example: ~/Downloads/pt_BR-voice-medium.onnx": [
+  "Por exemplo: ~/Downloads/pt_BR-voz-medium.onnx"
  ],
  "For people who use those tools.": [
   "Para quem usa essas ferramentas."
@@ -1595,6 +1679,9 @@
  ],
  "From a terminal it is: sudo basalt-rollback, then restart.": [
   "Pelo terminal: sudo basalt-rollback e depois reinicie."
+ ],
+ "From the public Piper voice catalog (revision %1). Before the download you see the voice's license as its publisher wrote it. The voice is saved in your own folder, only you use it, and Basalt does not share it.": [
+  "Do catálogo público de vozes do Piper (revisão %1). Antes do download você vê a licença da voz como quem publicou escreveu. A voz fica na sua própria pasta, só você usa, e o Basalt não compartilha."
  ],
  "Full": [
   "Completo"
@@ -1881,6 +1968,9 @@
  "Install updates": [
   "Instalar atualizações"
  ],
+ "Installed by your administrator": [
+  "Instalada pelo administrador"
+ ],
  "Installed: %1. NVIDIA's software comes unmodified; the open kernel modules are built and signed by Basalt OS for each kernel, so Secure Boot stays on.": [
   "Instalados: %1. O software da NVIDIA vem sem modificações; os módulos abertos do kernel são compilados e assinados pelo Basalt OS para cada kernel, então o Secure Boot continua ligado."
  ],
@@ -1922,6 +2012,15 @@
  ],
  "It stops at %1 s at the latest.": [
   "Para no máximo em %1 s."
+ ],
+ "It was fine-tuned from the hifi_tts_92 voice, whose data (Hi-Fi TTS) is CC BY 4.0: attribution required.": [
+  "Foi ajustada a partir da voz hifi_tts_92, cujos dados (Hi-Fi TTS) são CC BY 4.0: é preciso dar atribuição."
+ ],
+ "It was fine-tuned from the lessac voice, whose data may not be used commercially.": [
+  "Foi ajustada a partir da voz lessac, cujos dados não podem ser usados comercialmente."
+ ],
+ "It was fine-tuned from the ryan voice, whose data is CC BY-NC-SA: not for commercial use.": [
+  "Foi ajustada a partir da voz ryan, cujos dados são CC BY-NC-SA: não é para uso comercial."
  ],
  "It was switched with basalt fallback gnome (or on this page) so that GNOME can lock its screen. Basalt still starts from there: choose Basalt in that screen's session list. Nothing changes until the computer restarts.": [
   "Isso foi trocado com basalt fallback gnome (ou nesta página) para que o GNOME possa bloquear a tela. O Basalt ainda inicia por lá: escolha Basalt na lista de sessões daquela tela. Nada muda até o computador reiniciar."
@@ -2109,6 +2208,15 @@
  ],
  "Libraries, drivers and services that everything else runs on.": [
   "Bibliotecas, drivers e serviços sobre os quais todo o resto roda."
+ ],
+ "License as published: %1": [
+  "Licença como publicada: %1"
+ ],
+ "License as published: %s": [
+  "Licença como publicada: %s"
+ ],
+ "License: %1": [
+  "Licença: %1"
  ],
  "Lichen": [
   "Líquen"
@@ -2461,6 +2569,9 @@
  "No display controller was found.": [
   "Nenhuma placa de vídeo foi encontrada."
  ],
+ "No download of %s is running.": [
+  "Nenhum download de %s está em andamento."
+ ],
  "No driver in use": [
   "Nenhum driver em uso"
  ],
@@ -2475,6 +2586,9 @@
  ],
  "No layout was chosen for this computer, so the login screen uses English (US).": [
   "Nenhum layout foi escolhido para este computador, então a tela de login usa Inglês (EUA)."
+ ],
+ "No license is stated. Basalt does not know the terms of this voice.": [
+  "Nenhuma licença é informada. O Basalt não conhece os termos desta voz."
  ],
  "No mail account is set up for the assistant (skills.conf).": [
   "Nenhuma conta de e-mail está configurada para o assistente (skills.conf)."
@@ -2527,11 +2641,20 @@
  "No speech model is on this computer yet. Download one below, or hold Super+V: the voice card offers the one for your language.": [
   "Ainda não há modelo de fala neste computador. Baixe um abaixo, ou segure Super+V: o cartão de voz oferece o do seu idioma."
  ],
+ "No speech synthesizer is installed (package basalt-voice-piper).": [
+  "Nenhum sintetizador de fala está instalado (pacote basalt-voice-piper)."
+ ],
+ "No speech synthesizer is installed on this computer yet, so answers are shown, not spoken.": [
+  "Ainda não há sintetizador de fala neste computador, então as respostas aparecem na tela e não são faladas."
+ ],
+ "No voice %s in the catalog.": [
+  "Não há voz %s no catálogo."
+ ],
  "No voice for %1 is installed: answers in it are shown, not spoken.": [
   "Nenhuma voz para %1 está instalada: as respostas nesse idioma aparecem na tela, sem fala."
  ],
- "No voice is installed on this computer yet, so answers are shown, not spoken.": [
-  "Nenhuma voz está instalada neste computador ainda, então as respostas são mostradas, não faladas."
+ "No voice is installed yet.": [
+  "Nenhuma voz instalada ainda."
  ],
  "Nobody confirmed it": [
   "Ninguém confirmou"
@@ -3666,6 +3789,9 @@
  "Speaking": [
   "Falando"
  ],
+ "Speaking with %1.": [
+  "Falando com %1."
+ ],
  "Speech is turned into text on this computer; your voice never leaves it. The file is checked before it is used: a damaged or altered download is never installed.": [
   "A fala vira texto neste computador; a sua voz nunca sai dele. O arquivo é conferido antes de ser usado: um download danificado ou alterado nunca é instalado."
  ],
@@ -3834,6 +3960,12 @@
  "Terra": [
   "Terra"
  ],
+ "Test": [
+  "Testar"
+ ],
+ "Test %1": [
+  "Testar %1"
+ ],
  "Tested before release. Always on.": [
   "Testado antes do lançamento. Sempre ligado."
  ],
@@ -3996,6 +4128,9 @@
  "The basalt-nonfree-testing channel is turned on: this system follows the preview builds. Its packages are signed with the OpenBasalt release key, like the other Basalt repositories.": [
   "O canal basalt-nonfree-testing é ligado: este sistema segue as versões de teste. Os pacotes dele são assinados com a chave de release do OpenBasalt, como os outros repositórios do Basalt."
  ],
+ "The catalog has no such voice.": [
+  "O catálogo não tem essa voz."
+ ],
  "The check for updates could not reach every repository: %s": [
   "A verificação de atualizações não alcançou todos os repositórios: %s"
  ],
@@ -4044,6 +4179,12 @@
  "The current state is kept as a snapshot, so you can undo the rollback from this page.": [
   "O estado atual fica guardado como snapshot, então você pode desfazer a reversão nesta página."
  ],
+ "The data's license asks for attribution: name its source if you share what this voice says.": [
+  "A licença dos dados pede atribuição: cite a fonte se você compartilhar o que esta voz fala."
+ ],
+ "The data's license is share-alike: what is made from it keeps the same license.": [
+  "A licença dos dados é compartilhada pela mesma licença: o que é feito com eles mantém a mesma licença."
+ ],
  "The desktop draws this window's title bar, and it has no buttons: right-click the title bar for this menu, middle-click it to close.": [
   "A barra de título desta janela é desenhada pela área de trabalho e não tem botões: clique com o botão direito nela para abrir este menu, ou com o botão do meio para fechar."
  ],
@@ -4082,6 +4223,9 @@
  ],
  "The download failed. Try again later.": [
   "O download falhou. Tente de novo mais tarde."
+ ],
+ "The download failed: %s": [
+  "O download falhou: %s"
  ],
  "The download is starting": [
   "O download está começando"
@@ -4127,6 +4271,9 @@
  ],
  "The file could not be saved:": [
   "Não foi possível salvar o arquivo:"
+ ],
+ "The file is too large for a voice.": [
+  "O arquivo é grande demais para uma voz."
  ],
  "The first one is the default. Super+Shift+Space switches to the next one.": [
   "O primeiro é o padrão. Super+Shift+Espaço troca para o próximo."
@@ -4248,6 +4395,9 @@
  "The password was not accepted.": [
   "A senha não foi aceita."
  ],
+ "The path of a Piper voice (.onnx), with its settings file (.onnx.json) next to it. It is copied into your voices folder. Basalt does not know the license of a file you bring: use a voice you may use.": [
+  "O caminho de uma voz do Piper (.onnx), com o arquivo de configuração (.onnx.json) ao lado. Ela é copiada para a sua pasta de vozes. O Basalt não conhece a licença de um arquivo que você traz: use uma voz que você pode usar."
+ ],
  "The permission to read that folder has ended. Allow it again to open the file.": [
   "A permissão para ler essa pasta terminou. Permita de novo para abrir o arquivo."
  ],
@@ -4256,6 +4406,22 @@
  ],
  "The previous display settings are back.": [
   "As configurações de tela anteriores voltaram."
+ ],
+ "The public voice catalog has %1 voice for %2: %3.": [
+  "O catálogo público de vozes tem %1 voz para %2: %3.",
+  "O catálogo público de vozes tem %1 vozes para %2: %3."
+ ],
+ "The public voice catalog has no voice for %1 yet.": [
+  "O catálogo público de vozes ainda não tem voz para %1."
+ ],
+ "The publisher says: all rights reserved. The model card grants no license to use this voice.": [
+  "Quem publicou diz: todos os direitos reservados. A ficha do modelo não concede licença para usar esta voz."
+ ],
+ "The publisher says: for research use.": [
+  "Quem publicou diz: para uso em pesquisa."
+ ],
+ "The publisher says: not for commercial use.": [
+  "Quem publicou diz: não é para uso comercial."
  ],
  "The request was not approved (%s).": [
   "O pedido não foi aprovado (%s)."
@@ -4280,6 +4446,9 @@
  ],
  "The screenshot could not be finished": [
   "Não foi possível concluir a captura de tela"
+ ],
+ "The server could not be reached. What was downloaded is kept: Add the voice again to resume.": [
+  "Não foi possível alcançar o servidor. O que já foi baixado fica guardado: adicione a voz de novo para continuar."
  ],
  "The server did not answer in time.": [
   "O servidor não respondeu a tempo."
@@ -4395,14 +4564,41 @@
  "The voice %s does not speak that language.": [
   "A voz %s não fala esse idioma."
  ],
+ "The voice %s is already installed.": [
+  "A voz %s já está instalada."
+ ],
+ "The voice %s is installed for everyone; an administrator removes it.": [
+  "A voz %s está instalada para todos; quem remove é um administrador."
+ ],
  "The voice %s is not installed.": [
   "A voz %s não está instalada."
+ ],
+ "The voice %s is ready": [
+  "A voz %s está pronta"
+ ],
+ "The voice %s was not installed": [
+  "A voz %s não foi instalada"
+ ],
+ "The voice catalog is not installed (package basalt-voice).": [
+  "O catálogo de vozes não está instalado (pacote basalt-voice)."
+ ],
+ "The voice could not speak: %s": [
+  "A voz não conseguiu falar: %s"
  ],
  "The voice service could not start. Try again in a moment; if it keeps failing, log out and in again.": [
   "O serviço de voz não conseguiu iniciar. Tente de novo em um instante; se continuar falhando, saia da sessão e entre de novo."
  ],
  "The voice service is not running.": [
   "O serviço de voz não está rodando."
+ ],
+ "The voice was added for you.": [
+  "A voz foi adicionada para você."
+ ],
+ "The voice was not added: %s": [
+  "A voz não foi adicionada: %s"
+ ],
+ "The voice's settings file must be next to it, named like the voice with .json added (%s.json).": [
+  "O arquivo de configuração da voz precisa estar ao lado dela, com o nome da voz e .json no fim (%s.json)."
  ],
  "Theme": [
   "Tema"
@@ -4522,6 +4718,9 @@
  "This is a problem of Basalt OS's packages, not of this computer. Check again later.": [
   "Isto é um problema nos pacotes do Basalt OS, não neste computador. Verifique de novo mais tarde."
  ],
+ "This is not a Piper voice (a .onnx file with its .onnx.json).": [
+  "Isto não é uma voz do Piper (um arquivo .onnx com o seu .onnx.json)."
+ ],
  "This needs an administrator's password. Restart afterwards.": [
   "Isto precisa da senha de um administrador. Reinicie depois."
  ],
@@ -4635,6 +4834,15 @@
  ],
  "Touchpad speed": [
   "Velocidade do touchpad"
+ ],
+ "Trained on CC0 data (public domain dedication)": [
+  "Treinada com dados CC0 (dedicação ao domínio público)"
+ ],
+ "Trained on public-domain data": [
+  "Treinada com dados de domínio público"
+ ],
+ "Training: %1": [
+  "Treino: %1"
  ],
  "Trust and add": [
   "Confiar e adicionar"
@@ -4829,8 +5037,14 @@
  "Updates will also come from this channel. Its packages are signed with the OpenBasalt release key.": [
   "As atualizações também virão deste canal. Os pacotes dele são assinados com a chave de lançamento da OpenBasalt."
  ],
+ "Use": [
+  "Usar"
+ ],
  "Use %1": [
   "Usar %1"
+ ],
+ "Use %1 for %2": [
+  "Usar %1 para %2"
  ],
  "Use GNOME's login screen": [
   "Usar a tela de login do GNOME"
@@ -4892,8 +5106,14 @@
  "Voice and assistant": [
   "Voz e assistente"
  ],
+ "Voice downloads are not available.": [
+  "Downloads de vozes não estão disponíveis."
+ ],
  "Voice error": [
   "Erro de voz"
+ ],
+ "Voice file": [
+  "Arquivo de voz"
  ],
  "Voice is ready": [
   "A voz está pronta"
@@ -4909,6 +5129,9 @@
  ],
  "Voice needs to download the speech model for %1 (%2 MB) from %3. Download now?": [
   "A voz precisa baixar o modelo de fala para %1 (%2 MB) de %3. Baixar agora?"
+ ],
+ "Voices": [
+  "Vozes"
  ],
  "Volume": [
   "Volume"
@@ -5087,6 +5310,9 @@
  "Your administrator does not allow the voice %s.": [
   "O administrador não permite a voz %s."
  ],
+ "Your administrator does not allow voices of your own on this computer.": [
+  "O administrador não permite vozes próprias neste computador."
+ ],
  "Your choices are not applied yet.": [
   "Suas escolhas ainda não foram aplicadas."
  ],
@@ -5117,6 +5343,9 @@
  "Your voice settings have a mistake (%s); the defaults are used.": [
   "Suas configurações de voz têm um erro (%s); os valores padrão estão em uso."
  ],
+ "Your voices folder is not writable.": [
+  "Não é possível gravar na sua pasta de vozes."
+ ],
  "a service": [
   "um serviço"
  ],
@@ -5128,6 +5357,12 @@
  ],
  "accent %s %s": [
   "destaque %s %s"
+ ],
+ "added by you from a file": [
+  "adicionada por você de um arquivo"
+ ],
+ "added by you from the catalog": [
+  "adicionada por você do catálogo"
  ],
  "alert": [
   "alerta"
@@ -5240,6 +5475,9 @@
  "hidden text": [
   "texto oculto"
  ],
+ "high quality": [
+  "qualidade alta"
+ ],
  "holding %1": [
   "ocupando %1"
  ],
@@ -5248,6 +5486,9 @@
  ],
  "installed": [
   "instaladas"
+ ],
+ "installed for everyone": [
+  "instalada para todos"
  ],
  "installs at the next start": [
   "instala no próximo início"
@@ -5291,6 +5532,9 @@
  "look-alike letters": [
   "letras parecidas de outros alfabetos"
  ],
+ "low quality": [
+  "qualidade baixa"
+ ],
  "mailbox": [
   "caixa de correio"
  ],
@@ -5302,6 +5546,9 @@
  ],
  "media controls": [
   "controles de mídia"
+ ],
+ "medium quality": [
+  "qualidade média"
  ],
  "minimized": [
   "minimizada"
@@ -5329,6 +5576,9 @@
  ],
  "not sent until you press Send": [
   "só é enviado quando você toca em Enviar"
+ ],
+ "not stated": [
+  "não informada"
  ],
  "nouveau, the open driver in use now, is turned off from the next start.": [
   "O nouveau, o driver aberto em uso agora, é desligado a partir da próxima inicialização."
@@ -5477,6 +5727,12 @@
  "top": [
   "em cima"
  ],
+ "trained on CC0 data": [
+  "treinada com dados CC0"
+ ],
+ "trained on public-domain data": [
+  "treinada com dados de domínio público"
+ ],
  "understood by the fixed phrases": [
   "entendido pelas frases fixas"
  ],
@@ -5485,6 +5741,9 @@
  ],
  "undone": [
   "desfeita"
+ ],
+ "very low quality": [
+  "qualidade muito baixa"
  ],
  "window shadows off": [
   "sombras das janelas desligadas"

@@ -185,7 +185,7 @@ thread, no denial).
 
 ## Voice and skill domains (0.4)
 
-Five more domains hold the voice service and the skills' workers. They
+Seven more domains hold the voice service, its synthesizer and downloader, and the skills' workers. They
 form the attribute `basalt_skill_family` and are started by the shell
 daemon (the voice service by the user unit):
 
@@ -196,6 +196,18 @@ daemon (the voice service by the user unit):
 | `basalt_skill_t` | basalt-skill | read the index; web, IMAP and DNS ports in a per-job network session | home files, credentials, SMTP |
 | `basalt_skill_send_t` | basalt-skill-send | SMTP and DNS in a session that allows only the account's server | the index, the mailbox, web ports, home files |
 | `basalt_skill_files_t` | basalt-skill-files | list, create and rename in plain home content | open, read, write or delete a file; network |
+| `basalt_voice_tts_t` | Piper (`/usr/libexec/basalt-voice/piper/piper`, run by the voice service) | read voice files (the system's and the person's `basalt_user_voice_t`) and the phoneme data, write the WAV files in the voice service's runtime directory | any socket (network, PipeWire, the session), writing a voice, running a program, other home files |
+| `basalt_voice_get_t` | basalt-voice-get (run by the daemon after the person confirmed a catalog voice) | HTTPS and DNS, the CA certificates, the catalog snapshot in `/usr`, the files of `~/.local/share/basalt/voices` | other home files, the settings, running a program |
+
+The person's own voices (`~/.local/share/basalt/voices`, type
+`basalt_user_voice_t`, given to the directory when the daemon creates it)
+are written only by the daemon (a voice file the person adds) and the
+downloader, and read by the synthesizer; the voice service only lists
+them. A voice is a model file that onnxruntime parses, and one a person
+added is data Basalt did not check beyond its size and checksum, so the
+program that parses it has the narrowest domain of the family: a parser
+bug reached through a hostile file finds no network, no microphone, no
+socket and no other file of the home directory.
 
 The person's voice and assistant settings (`~/.config/basalt`, type
 `basalt_user_conf_t`, given to the directory when the daemon creates it)
@@ -205,8 +217,8 @@ keep every agent domain and every domain of the family from writing
 them.
 
 None of them may run a general program. The few tools they need get
-types of their own, `basalt_voice_tool_exec_t` (whisper-cli, Piper,
-pw-cat), `basalt_pdf_tool_exec_t` (pdftotext, pdfinfo) and
+types of their own, `basalt_voice_tool_exec_t` (whisper-cli, pw-cat;
+Piper is the entry of its own domain, `basalt_voice_tts_exec_t`), `basalt_pdf_tool_exec_t` (pdftotext, pdfinfo) and
 `basalt_browser_exec_t` (Chromium), which every other domain may still run
 as before. `neverallow` rules keep `bin_t`, `shell_exec_t`, the setuid
 helpers' types (sudo, su, passwd, chfn, mount, fusermount and others;

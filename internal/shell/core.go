@@ -33,6 +33,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/skills"
 	"github.com/basalt-os/basalt-shell/internal/theme"
 	"github.com/basalt-os/basalt-shell/internal/voice"
+	"github.com/basalt-os/basalt-shell/internal/voices"
 	"github.com/basalt-os/basalt-shell/internal/wingrid"
 	"github.com/basalt-os/basalt-shell/internal/wlime"
 	"github.com/basalt-os/basalt-shell/internal/wlvirt"
@@ -169,6 +170,9 @@ type Core struct {
 	// available); StartVoice starts the voice service (tests replace it).
 	Models     *models.Manager
 	StartVoice func(context.Context) error
+	// VoiceDownloads runs the person's catalog voice downloads (voices.go;
+	// nil: not available).
+	VoiceDownloads *voices.Downloads
 	// PTTTick is how often a "press to start and stop" utterance checks
 	// the hold limit and the silence (0: every 200 ms; tests shorten it).
 	PTTTick time.Duration
@@ -232,6 +236,8 @@ type Core struct {
 	voiceLangNoticed map[string]bool // answer languages told "shown, not spoken" this session
 	// prefs are the person's voice and assistant settings (voiceprefs.go).
 	prefs prefsState
+	// voicesSt caches the Piper voice catalog snapshot (voices.go).
+	voicesSt voicesState
 	// kbd is the person's keyboard (keyboard.go).
 	kbd kbdState
 	// ptr is the mouse and touchpad (pointer.go).

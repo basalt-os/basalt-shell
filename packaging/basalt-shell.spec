@@ -57,6 +57,9 @@ Requires:       poppler-utils
 Requires:       pipewire-utils
 Recommends:     chromium
 Recommends:     basalt-voice
+# Spoken answers: the Piper text-to-speech program (GPL-3.0-or-later, a
+# separate program the voice service runs).
+Recommends:     basalt-voice-piper
 Recommends:     xdg-desktop-portal-wlr
 Recommends:     xdg-desktop-portal-gnome
 Recommends:     adw-gtk3-theme

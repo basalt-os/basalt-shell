@@ -1732,6 +1732,33 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 			}
 		}
 		return res, err
+	case "voices", "voices.list", "voices.catalog", "voices.add", "voices.import", "voices.remove", "voices.test", "voices.cancel":
+		// The person's voices: only the person, in the shell UI or
+		// Settings, lists the catalog, adds, imports, removes, tests a
+		// voice or starts a download; an agent reads only whether answers
+		// are spoken (voice.status).
+		if err := ss.requirePerson(); err != nil {
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), req.Op+" refused: not the shell UI", map[string]any{"pid": ss.pid})
+			return nil, err
+		}
+		// Adding (a consent to download), importing and removing change
+		// the person's voices: not right after agent input.
+		if req.Op == "voices.add" || req.Op == "voices.import" || req.Op == "voices.remove" {
+			if err := c.refuseAfterInput(req.Op); err != nil {
+				return nil, err
+			}
+		}
+		res, err := c.voicesOp(ctx, req.Op, req.Args, ss.actor())
+		if err == nil && ss.role == RoleSettings && req.Op == "voices.add" {
+			// Where the approval gate asks, Settings cannot approve: it
+			// asks the shell (settings.confirm), for this request only.
+			if m, ok := res.(map[string]any); ok {
+				if gi, ok := m["gate"].(*GateInfo); ok && gi != nil && gi.Decision == "asked" {
+					c.noteSettingsGate(gi.ID, i18n.G("Download the voice %s for you", fmt.Sprint(m["key"])))
+				}
+			}
+		}
+		return res, err
 	case "grants":
 		// Agents: the kinds and how long they last, not what they name.
 		return ss.grantsFor(), nil
