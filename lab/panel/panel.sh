@@ -458,15 +458,19 @@ ui close >/dev/null
 echo "== The person's sway.d: a duplicate binding is quiet, a real error is a notification"
 dconf=/home/basalt/.config/basalt-shell
 nag() { pgrep -u $uid -x swaynag >/dev/null; }
-notes() { ui notifications; }
+# The shell's own notifications (ipc notifications never shows their
+# text: what they say is checked in the daemon's journal).
+notes() { ui notifications | grep -c 'name="Basalt"'; }
+dlog() { U journalctl --user -u basalt-shelld.service --no-pager -o cat 2>/dev/null; }
 U mkdir -p "$dconf/sway.d"
+n0=$(notes)
 # A personal file written before the shell handled the touchpad key, and
 # one of the shell's own keys taken for something else.
 U sh -c "printf '%s\n' '# mine' 'bindsym XF86TouchpadToggle exec touch /tmp/lab-mine-touchpad' 'bindsym Mod4+n exec touch /tmp/lab-mine-n' >$dconf/sway.d/50-lab-dup.conf"
 sw -q reload
 sleep 4
 check '! nag' "a duplicate of the shell's bindings in sway.d: no error bar (swaynag not running)"
-check '[[ $(notes) != *"sway settings"* ]]' "and no notification"
+check '[ "$(notes)" = "$n0" ] && ! dlog | grep -q "sway config:"' "and no notification"
 S wtype -k XF86TouchpadToggle
 S wtype -M logo -k n -m logo
 check '[ -e /tmp/lab-mine-touchpad ] && [ -e /tmp/lab-mine-n ]' "the person's bindings win (XF86TouchpadToggle and Super+N run theirs)"
@@ -476,12 +480,12 @@ cp "$dconf/shortcuts/sway.conf" /tmp/lab-shortcuts.bak
 U sh -c "printf '%s\n' 'bindsym Mod4+d exec true' >>$dconf/shortcuts/sway.conf"
 sw -q reload
 sleep 4
-check '! nag && [[ $(notes) != *"sway settings"* ]]' "a duplicate in the managed shortcuts include: no bar, no notification"
+check '! nag && [ "$(notes)" = "$n0" ] && ! dlog | grep -q "sway config:"' "a duplicate in the managed shortcuts include: no bar, no notification"
 cp /tmp/lab-shortcuts.bak "$dconf/shortcuts/sway.conf"
 # A line sway cannot read.
 U sh -c "printf '%s\n' '# broken' 'nonsense_command here' >$dconf/sway.d/60-lab-error.conf"
 sw -q reload
-check '[[ $(notes) == *"60-lab-error.conf, line 2: Unknown/invalid command"* ]]' "a real error: a notification names the file and the line ($(notes | head -1))" 60
+check '[ "$(notes)" -gt "$n0" ] && dlog | grep -q "sway config: error on line 2 of .*/sway.d/60-lab-error.conf: Unknown/invalid command"' "a real error: a notification, for line 2 of the file ($(dlog | grep "sway config:" | tail -1))" 60
 check '! nag' "and sway's error bar does not show"
 shot 12-config-error-notification
 U rm -f "$dconf/sway.d/50-lab-dup.conf" "$dconf/sway.d/60-lab-error.conf"

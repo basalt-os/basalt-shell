@@ -1873,7 +1873,7 @@ clicks and Alt+Tab move the focus.
 | Polkit agent | the shell's own (Quickshell polkit service), themed |
 | Secrets | gnome-keyring (Secret Service and the Secret portal), unlocked at login by pam_gnome_keyring in greetd's PAM stack (gnome-keyring-pam) |
 | Tray | StatusNotifierItem host in the panel |
-| Notifications | org.freedesktop.Notifications served by the shell |
+| Notifications | org.freedesktop.Notifications served by the shell; sandboxed apps (Flatpak) through the notification portal, whose GTK backend hands them to the shell (below, Notifications) |
 | Clipboard | wl-clipboard, cliphist history |
 | Idle and lock | swayidle runs basalt-lock after 15 minutes, before sleep and on logind's lock request; the shell's own lock screen (ext-session-lock-v1, PAM), swaylock in the theme's colors only as the fallback (below, Lock screen) |
 | Autostart | basalt-session.target wants xdg-desktop-autostart.target |
@@ -2158,6 +2158,51 @@ quarter of a second in the lab VM, from `loginctl lock-session` to the
 clock and the field. If the shell UI dies, sway shows red and niri dark
 red until the restarted shell UI takes the lock over (the time the UI
 takes to start, a second or two on real hardware).
+
+### Notifications
+
+The shell UI is the notification server (Quickshell's, in
+`shell/Notifs.qml`). It advertises what it implements: plain text bodies,
+actions, images and persistence (the notification center keeps them);
+no markup, links, action icons or inline replies. A Flatpak app (Slack,
+any Electron app, anything that uses libnotify inside a sandbox) sends
+through the notification portal; on sway and niri the portal's GTK
+backend serves `org.freedesktop.impl.portal.Notification` (named in
+`sway-portals.conf` and `niri-portals.conf`) and calls the shell's server
+with an empty app name, the app id as the `desktop-entry` hint and the
+default action as an action `default` with an empty label.
+
+- The sender: the daemon resolves the installed application
+  (`notification.app`, internal/shell/notifications.go) from the
+  `desktop-entry` hint (the portal's app id), the sender's systemd unit
+  when it gives its pid (`sender-pid`), its app name (also the entry's
+  untranslated name), then its icon name, with the dock's matcher. The
+  notification shows the entry's name in the session's language and its
+  icon; the notification's own image (an avatar) stays the big picture
+  with the app's icon next to its name. Nothing resolved: the sender's own
+  name, a name made from its desktop id, or no name; never a generic
+  "App".
+- Buttons: the app's actions with a label. The default action is never a
+  button, an action without a label is never one.
+- A click on a notification, or Return on it in the notification center,
+  opens it: the app's window is brought forward (its workspace and output
+  shown, restored if minimized, the dock's rule for the window used last
+  but never a minimize), the app gets its default action, and the
+  notification closes. The notification server cannot give the app an
+  activation token (Quickshell sends no `ActivationToken`) and sway gives
+  the focus to a window that asks for it only when configured to (its
+  default marks it urgent), so the shell moves the focus itself. Without a
+  default action a click only brings the app's window forward; when the
+  app has no window either, the notification does not look clickable and
+  a click does nothing. The chevron shows a long body in full; it never
+  opens the notification. The close button, or Delete, dismisses it.
+- Agents: every click and button goes to the daemon first
+  (`notification.activate`, the shell UI only). Right after agent input
+  it is refused and audited, as the shell UI's other operations are, so an
+  agent in a control session cannot open a notification or press its
+  buttons as the person; the app is told only after the daemon's yes.
+  Each click is written to the activity log with the app and the action,
+  never the notification's text.
 
 ## Desktop shortcuts
 

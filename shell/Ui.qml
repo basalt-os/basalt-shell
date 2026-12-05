@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "panel.js" as P
+import "notifs.js" as NJ
 
 // Which shell surfaces are open. Keybindings reach it through
 // `qs ipc call shell <function>` (see the compositor configs).
@@ -59,6 +60,8 @@ Singleton {
     property var dockWindows: ({})
     // Each screen's panel, for the lab (ipc panelChips).
     property var barWindows: ({})
+    // The notification popups' window (ipc popupRects).
+    property var popupWindow: null
 
     // The panel's displays (Settings, Appearance; panel.js): the screens
     // that show it, the focused screen, and where a surface that hangs
@@ -477,6 +480,23 @@ Singleton {
             }
             return out.join("\n");
         }
+        // For the lab (lab/notifications): one line per notification of
+        // the notification center, newest first: "KEY app=ID name=NAME
+        // icon=yes|no buttons=N empty=N default=yes|no live=yes|no
+        // clickable=yes|no popup=yes|no". What the shell resolved and shows,
+        // never the notification's text.
+        function notifications(): string {
+            const yn = b => b ? "yes" : "no";
+            const pops = Notifs.popups.map(p => p.key);
+            return Notifs.list.map(e => [e.key, "app=" + (e.appId || "-"), "name=" + JSON.stringify(e.appName || ""),
+                "icon=" + yn(!!e.appIcon), "buttons=" + (e.actions || []).length,
+                "empty=" + (e.actions || []).filter(a => String(a.text || "").trim() === "").length,
+                "default=" + yn(e.hasDefault), "live=" + yn(e.live), "clickable=" + yn(NJ.canActivate(e, Bus.dock.items)),
+                "popup=" + yn(pops.indexOf(e.key) >= 0)].join(" ")).join("\n");
+        }
+        // For the lab: one line per notification popup, "KEY SCREEN X Y W H"
+        // in the global layout (logical pixels).
+        function popupRects(): string { return ui.popupWindow ? ui.popupWindow.rects() : ""; }
         // For the keyboard tests (lab/keyboard): the control with the
         // keyboard focus, and the surfaces that are open.
         function focused(): string { return ui.focusedControl; }
@@ -513,11 +533,6 @@ Singleton {
         // For the lab: the panel's keyboard indicator as the shell UI has
         // it from the daemon (an agent's connection gets a coarse view).
         function keyboardIndicator(): string { return JSON.stringify(Bus.keyboard); }
-        // For the lab: the notifications, newest first, "summary | body"
-        // one per line (the body's lines joined with " / ").
-        function notifications(): string {
-            return Notifs.list.map(x => String(x.summary) + " | " + String(x.body).replace(/\n/g, " / ")).join("\n");
-        }
         // For the lab: the output whose grid hint surface is mapped, or "".
         function gridOverlay(): string { return ui.gridOverlayOn; }
         function surfaces(): string {

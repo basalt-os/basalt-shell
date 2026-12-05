@@ -350,6 +350,29 @@ func TestPlan(t *testing.T) {
 	}
 }
 
+// A click on a notification brings its app forward: never a minimize, a
+// move to the next window or a launch.
+func TestBring(t *testing.T) {
+	w := func(id string, focused, min bool) Win { return Win{ID: id, Focused: focused, Minimized: min} }
+	for _, c := range []struct {
+		name   string
+		it     Item
+		recent map[string]int64
+		want   Step
+	}{
+		{"not running: nothing (no launch)", Item{Entry: true}, nil, Step{Op: "none"}},
+		{"one window, focused: stays focused (no minimize)", Item{Windows: []Win{w("1", true, false)}}, nil, Step{Op: "focus", Window: "1"}},
+		{"several, one focused: that one (no cycling)", Item{Windows: []Win{w("1", false, false), w("2", true, false)}}, map[string]int64{"1": 9}, Step{Op: "focus", Window: "2"}},
+		{"one window, minimized: restore", Item{Windows: []Win{w("1", false, true)}}, nil, Step{Op: "restore", Window: "1"}},
+		{"several, none focused: the last used", Item{Windows: []Win{w("1", false, false), w("2", false, true), w("3", false, false)}},
+			map[string]int64{"1": 4, "2": 9, "3": 2}, Step{Op: "restore", Window: "2"}},
+	} {
+		if got := Bring(c.it, c.recent); got != c.want {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestSmallIconsAndEdgeGap(t *testing.T) {
 	num := func(v int) *int { return &v }
 	s := Defaults()

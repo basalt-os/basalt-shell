@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Lab Chat
+Name[pt_BR]=Bate-papo do lab
+Comment=The chat app of the notifications lab
+Icon=org.example.LabChat
+Exec=/usr/local/bin/labchat
+StartupWMClass=org.example.LabChat
+Categories=Network;Chat;
