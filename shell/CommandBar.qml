@@ -461,7 +461,7 @@ PanelWindow {
                             contentHeight: sysText.implicitHeight
                             clip: true
                             // A long report scrolls from the keyboard.
-                            activeFocusOnTab: contentHeight > height
+                            activeFocusOnTab: contentHeight > height || activeFocus
                             Accessible.role: Accessible.StaticText
                             Accessible.name: sysText.text
                             Keys.onPressed: e => Nav.scrollKey(sysFlick, e)
@@ -493,11 +493,42 @@ PanelWindow {
                     }
                 }
 
+                // An everyday answer about this computer (the time, the
+                // battery): a plain answer, from the system assistant.
+                Column {
+                    visible: win.result !== null && win.result.kind === "answer"
+                    width: parent.width
+                    spacing: Theme.s2
+                    Row {
+                        spacing: Theme.s2
+                        Icon { name: "spark"; size: Theme.fontLarge * 1.3; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                        Txt {
+                            objectName: "everyday-answer"
+                            width: content.width - Theme.fontLarge * 1.3 - Theme.s2
+                            wrapMode: Text.Wrap; elide: Text.ElideNone
+                            role: "large"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: win.result && win.result.kind === "answer" ? (win.result.text || "") : ""
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
+                        }
+                    }
+                    Txt {
+                        width: parent.width
+                        role: "small"; color: Theme.textMuted
+                        wrapMode: Text.Wrap; elide: Text.ElideNone
+                        text: Tr.t("Answered on this computer.")
+                    }
+                }
+
+                // Not understood, or not something this desktop does: a
+                // note, not an error. Errors stay in the error color.
                 Txt {
+                    objectName: "ask-note"
                     visible: win.result !== null && (win.result.kind === "error" || win.result.kind === "unknown")
                     width: parent.width
                     wrapMode: Text.Wrap
-                    color: Theme.danger
+                    color: win.result && win.result.kind === "unknown" ? Theme.text : Theme.danger
                     text: win.result ? (win.result.error || "") : ""
                 }
 

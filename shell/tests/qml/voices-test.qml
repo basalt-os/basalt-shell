@@ -51,12 +51,13 @@ ShellRoot {
                       allowed: true, removable: false, in_use: true, license: { terms: "Trained on public-domain data", notes: [], restricted: false } },
                     { name: "pt_BR-faber-medium", lang: "pt-BR", lang_name: "Português (Brasil)", quality: "medium", size_mb: 64, source: "catalog",
                       allowed: true, removable: true, in_use: false,
-                      license: { terms: "CC0", restricted: false, notes: ["It was fine-tuned from the hifi_tts_92 voice, whose data (Hi-Fi TTS) is CC BY 4.0: attribution required."] } }
+                      license: { terms: "CC0", published: true, restricted: false, notes: ["It was fine-tuned from the hifi_tts_92 voice, whose data (Hi-Fi TTS) is CC BY 4.0: attribution required."] } }
                 ] };
         }],
         [300, () => {
             check(hasText("en_US-ljspeech-medium") && hasText("installed for everyone"), "a voice for everyone is listed with its source");
-            check(hasText("added by you from the catalog") && hasText("License: CC0"), "a voice the person added: source and license");
+            check(hasText("added by you from the catalog") && hasText("License, as its publisher wrote it: CC0"), "a voice the person added: source and the license as its publisher wrote it");
+            check(hasText("License: Trained on public-domain data"), "a voice for everyone: Basalt's own words for its license");
             const rmSys = button("voice-remove-en_US-ljspeech-medium"), rmMine = button("voice-remove-pt_BR-faber-medium");
             check(rmSys !== null && !rmSys.visible, "no Remove on a voice for everyone");
             check(rmMine !== null && rmMine.visible && rmMine.focusable, "Remove on the person's voice, reachable with Tab");

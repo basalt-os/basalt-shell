@@ -8,8 +8,8 @@
  "%1 (%2)": [
   "%1 (%2)"
  ],
- "%1 (%2), %3, %4. License: %5": [
-  "%1 (%2), %3, %4. Licença: %5"
+ "%1 (%2), %3, %4. License as published: %5": [
+  "%1 (%2), %3, %4. Licença como publicada (no idioma original): %5"
  ],
  "%1 (%2), on this computer": [
   "%1 (%2), neste computador"
@@ -662,6 +662,9 @@
  "Answer the open dialog first, then take the screenshot.": [
   "Responda primeiro a janela aberta e depois faça a captura."
  ],
+ "Answered on this computer.": [
+  "Respondido neste computador."
+ ],
  "Answers are shown, not spoken: no voice for %s is installed.": [
   "As respostas aparecem na tela, sem fala: nenhuma voz para %s está instalada."
  ],
@@ -754,6 +757,15 @@
  ],
  "Ask before it connects": [
   "Perguntar antes de conectar"
+ ],
+ "Ask the assistant": [
+  "Perguntar ao assistente"
+ ],
+ "Ask the assistant instead": [
+  "Perguntar ao assistente em vez disso"
+ ],
+ "Ask the assistant instead (Super+Shift+A)": [
+  "Perguntar ao assistente (Super+Shift+A)"
  ],
  "Ask the system": [
   "Pergunte ao sistema"
@@ -1353,6 +1365,9 @@
  "Devices": [
   "Dispositivos"
  ],
+ "Dictate into it": [
+  "Ditar nele"
+ ],
  "Dictating into %1. Press Super+V again to stop (%2 s)": [
   "Ditando em %1. Aperte Super+V de novo para parar (%2 s)"
  ],
@@ -1822,6 +1837,15 @@
  "I can reply to a message you name (for example: reply to Ana: Thursday works). Sending new messages and forwarding are not available.": [
   "Posso responder a uma mensagem que você indicar (por exemplo: responda à Ana: quinta-feira está bom). Enviar mensagens novas e encaminhar não estão disponíveis."
  ],
+ "I can't help with that one here.": [
+  "Com isso eu não consigo ajudar por aqui."
+ ],
+ "I can't help with that one here. I can change this desktop and answer a few questions about this computer, for example: \"what time is it\", \"dark mode\", \"open text editor\", \"why nginx\".": [
+  "Com isso eu não consigo ajudar por aqui. Eu mexo nesta área de trabalho e respondo algumas perguntas sobre este computador, por exemplo: \"que horas são\", \"modo escuro\", \"abra o editor de texto\", \"por que o nginx\"."
+ ],
+ "I can't help with that one here. I can change this desktop and look into this computer, for example: \"dark mode\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".": [
+  "Com isso eu não consigo ajudar por aqui. Eu mexo nesta área de trabalho e olho este computador, por exemplo: \"modo escuro\", \"abra o editor de texto\", \"organize as janelas lado a lado\", \"por que o nginx\"."
+ ],
  "I cannot undo the last move: %s": [
   "Não consigo desfazer a última mudança: %s"
  ],
@@ -1837,8 +1861,11 @@
  "I did not summarize: the page tells the assistant what to say, and the summary repeated it.": [
   "Não resumi: a página diz ao assistente o que falar, e o resumo repetiu isso."
  ],
- "I did not understand that. Try: \"make it darker with rounder corners\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".": [
-  "Não entendi. Experimente: \"deixe mais escuro com cantos arredondados\", \"abra o editor de texto\", \"organize as janelas lado a lado\", \"por que o nginx\"."
+ "I did not understand that.": [
+  "Não entendi."
+ ],
+ "I did not understand that. You can try: \"make it darker with rounder corners\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".": [
+  "Não entendi. Você pode tentar: \"deixe mais escuro com cantos arredondados\", \"abra o editor de texto\", \"organize as janelas lado a lado\", \"por que o nginx\"."
  ],
  "I drafted a reply to %s. Please check it on the screen and press Send.": [
   "Escrevi um rascunho de resposta para %s. Confira na tela e pressione Enviar."
@@ -2220,10 +2247,13 @@
   "Bibliotecas, drivers e serviços sobre os quais todo o resto roda."
  ],
  "License as published: %1": [
-  "Licença como publicada: %1"
+  "Licença como publicada (no idioma original): %1"
  ],
  "License as published: %s": [
-  "Licença como publicada: %s"
+  "Licença como publicada (no idioma original): %s"
+ ],
+ "License, as its publisher wrote it: %1": [
+  "Licença, como o autor escreveu (no idioma original): %1"
  ],
  "License: %1": [
   "Licença: %1"
@@ -2572,6 +2602,9 @@
  ],
  "No devices found. Put the device in pairing mode and search again.": [
   "Nenhum dispositivo encontrado. Coloque o dispositivo em modo de pareamento e procure de novo."
+ ],
+ "No dictation is waiting.": [
+  "Nenhum ditado está esperando."
  ],
  "No display change is waiting to be kept.": [
   "Nenhuma alteração de tela está esperando para ser mantida."
@@ -3907,6 +3940,9 @@
  "Super+Shift+Space only": [
   "Só Super+Shift+Espaço"
  ],
+ "Super+V can type what you say into the focused field, after you choose Insert, or send it to the assistant. With dictation, the card also offers Ask the assistant instead (Super+Shift+A), and starting with \"assistant\" always asks the assistant.": [
+  "Super+V pode digitar o que você fala no campo em foco, depois que você escolhe Inserir, ou mandar para o assistente. No ditado, o cartão também oferece Perguntar ao assistente (Super+Shift+A), e começar com \"assistente\" sempre pergunta ao assistente."
+ ],
  "Supported by the NVIDIA driver %1 (open kernel modules)": [
   "Suportada pelo driver NVIDIA %1 (módulos abertos do kernel)"
  ],
@@ -4032,9 +4068,6 @@
  ],
  "That is not a network name.": [
   "Isso não é um nome de rede."
- ],
- "That is not something the desktop does. Try: \"dark mode\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".": [
-  "Isso não é algo que a área de trabalho faz. Experimente: \"modo escuro\", \"abra o editor de texto\", \"organize as janelas lado a lado\", \"por que o nginx\"."
  ],
  "That message has no sender to answer.": [
   "Essa mensagem não tem remetente para responder."
@@ -4740,6 +4773,9 @@
  "This is a problem of Basalt OS's packages, not of this computer. Check again later.": [
   "Isto é um problema nos pacotes do Basalt OS, não neste computador. Verifique de novo mais tarde."
  ],
+ "This is dictation into %1, because a text field there has the focus. It was not sent to the assistant.": [
+  "Isto é um ditado em %1, porque um campo de texto dele está em foco. Não foi enviado ao assistente."
+ ],
  "This is not a Piper voice (a .onnx file with its .onnx.json).": [
   "Isto não é uma voz do Piper (um arquivo .onnx com o seu .onnx.json)."
  ],
@@ -5203,6 +5239,9 @@
  "What you can do": [
   "O que você pode fazer"
  ],
+ "When a text field is focused": [
+  "Quando um campo de texto está em foco"
+ ],
  "When the computer starts again, GNOME's login screen (GDM) opens instead of Basalt's. Settings, About explains it and switches back.": [
   "Quando o computador iniciar de novo, abre a tela de login do GNOME (GDM) no lugar da do Basalt. Configurações, Sobre explica e permite voltar."
  ],
@@ -5359,6 +5398,9 @@
  "Your pinned applications, then the ones running. Click an icon to open the app or go to its window, middle click for a new window, right click for its menu. Drag a pinned icon along the dock to move it. Super+Alt+1 to 9 press the first nine icons.": [
   "Seus aplicativos fixados e depois os abertos. Clique num ícone para abrir o aplicativo ou ir para a janela dele, clique com o botão do meio para uma nova janela, com o botão direito para o menu. Arraste um ícone fixado ao longo do dock para mudá-lo de lugar. Super+Alt+1 a 9 acionam os nove primeiros ícones."
  ],
+ "Your setting sends what you say to the assistant, even with a text field focused (Settings, Voice).": [
+  "Sua configuração manda o que você fala para o assistente, mesmo com um campo de texto em foco (Configurações, Voz)."
+ ],
  "Your speech language setting is not a language. Choose one in Settings, Voice and assistant.": [
   "O idioma de fala configurado não é um idioma válido. Escolha um em Configurações, Voz e assistente."
  ],
@@ -5406,6 +5448,9 @@
  ],
  "and %d more (the session's log has them all)": [
   "e mais %d (o log da sessão tem todos)"
+ ],
+ "answered on this computer by the system assistant": [
+  "respondido neste computador pelo assistente do sistema"
  ],
  "arrange windows side by side": [
   "organize as janelas lado a lado"

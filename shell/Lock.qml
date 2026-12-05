@@ -92,6 +92,13 @@ Scope {
     readonly property string realName: L.realName(passwdFile.text(), userName)
     readonly property string displayName: realName !== "" ? realName : userName
     FileView { id: passwdFile; path: "/etc/passwd"; blockLoading: true; printErrors: false }
+    // The picture (AccountsService's, else ~/.face): an Image is given a
+    // file only when it exists, so a person without a picture does not
+    // put "Cannot open" in the log at every lock. Checked again at each lock.
+    FileView { id: acctIcon; path: userName !== "" ? "/var/lib/AccountsService/icons/" + userName : ""; blockLoading: true; printErrors: false }
+    FileView { id: faceFile; path: (Quickshell.env("HOME") || "") !== "" ? Quickshell.env("HOME") + "/.face" : ""; blockLoading: true; printErrors: false }
+    readonly property string acctPicture: acctIcon.path !== "" && acctIcon.loaded ? "file://" + acctIcon.path : ""
+    readonly property string facePicture: faceFile.path !== "" && faceFile.loaded ? "file://" + faceFile.path : ""
     readonly property string osName: {
         const m = /^NAME="?([^"\n]*)"?/m.exec(osRelease.text() || "");
         return m ? m[1] : "Basalt OS";
@@ -141,6 +148,9 @@ Scope {
             typed = "";
             resetConversation();
             failures = 0;
+            // A picture set (or removed) since the last lock.
+            if (acctIcon.path !== "") acctIcon.reload();
+            if (faceFile.path !== "") faceFile.reload();
             clearError();
             info = "";
             persist.locked = true;

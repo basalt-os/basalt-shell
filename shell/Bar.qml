@@ -23,8 +23,10 @@ PanelWindow {
     required property var modelData
     screen: modelData
     // Every display, or the one chosen in Settings, Appearance (Ui
-    // panelScreens: never none while a screen is connected).
-    visible: Ui.hasPanel(screen.name)
+    // panelScreens: never none while a screen is connected). By the
+    // Variants' screen (modelData), not the window's own screen property,
+    // which showing the window updates (a binding loop at every start).
+    visible: Ui.hasPanel(modelData.name)
 
     readonly property bool top: Theme.panelPosition !== "bottom"
     anchors.top: top

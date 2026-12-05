@@ -490,6 +490,7 @@ seconds), as a confirmation is:
 | Print, Shift+Print, Alt+Print, Alt+Sys_Req and the person's own screenshot shortcuts | the screenshot tool | refused as input; `shot.begin` and `shot.finish` refused after agent input |
 | Super+V (sway: press and release, niri: toggle) | opens the microphone | refused as input; `voice.press` refused after agent input |
 | Super+Shift+Return, Super+Shift+BackSpace | types or drops the dictation | refused as input; the dictation's `decide` refused after agent input |
+| Super+Shift+A | sends the waiting dictation to the assistant instead | refused as input; `voice.ask` refused after agent input and to any connection but the shell UI |
 | Super+A | the command bar (its words are the person's) | refused as input; `ask` refused after agent input |
 | Super+Shift+E | the power menu (log out, restart, power off) | refused as input; `execute` (the menu's actions) refused after agent input |
 | Super+L | the lock screen | refused as input; while the screen is locked all agent input is refused, so the lock screen's password field never gets an agent's keys |

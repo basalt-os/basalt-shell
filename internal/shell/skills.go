@@ -488,16 +488,32 @@ func (c *Core) voiceTurnFor(release time.Time, turn uint64) {
 		}
 		_, _ = c.Audit.Append(actVoice, "voice", "voice", "dictation shown for confirmation", map[string]any{"timing": timing, "stt_model": tr.Model,
 			"target": rt.Target, "chars": len([]rune(tr.Text))})
+		c.mu.Lock()
+		c.voiceDict = &waitingDictation{Proposal: pr.ID, Turn: turn, Release: release, Transcript: *tr, Route: rt, Timing: timing}
+		c.mu.Unlock()
 		c.setVoiceTurn(turn, VoiceState{State: "dictation", Text: tr.Text, Mode: rt.Mode, Target: rt.Target, Proposal: pr.ID, Timing: timing})
 		go func() {
 			// The card goes back to idle when the dictation is decided.
 			_, _ = c.Wait(context.Background(), pr.ID)
+			c.mu.Lock()
+			if c.voiceDict != nil && c.voiceDict.Proposal == pr.ID {
+				c.voiceDict = nil
+			}
+			c.mu.Unlock()
 			if st := c.VoiceStatus(); st.Proposal == pr.ID {
 				c.setVoiceTurn(turn, VoiceState{State: "idle", Text: tr.Text, Mode: rt.Mode, Target: rt.Target})
 			}
 		}()
 		return
 	}
+	c.voiceAsk(ctx, turn, release, request, tr, rt, timing)
+}
+
+// voiceAsk answers a request heard by push to talk like the command bar
+// and speaks the short answer: the end of a turn whose words go to the
+// assistant, and the dictation card's "Ask the assistant instead" (the
+// same words, not heard again).
+func (c *Core) voiceAsk(ctx context.Context, turn uint64, release time.Time, request string, tr *voice.Transcript, rt voiceRoute, timing map[string]int64) {
 	c.setVoiceTurn(turn, VoiceState{State: "thinking", Text: request, Mode: rt.Mode, Target: rt.Target, Note: rt.Note, Timing: timing})
 	t := time.Now()
 	res := c.Ask(ctx, request)
@@ -510,7 +526,7 @@ func (c *Core) voiceTurnFor(release time.Time, turn uint64) {
 	// changed them). With spoken answers off nothing is synthesized: no
 	// voice is looked up, no "speak" reaches the voice service, and the
 	// card says nothing about speaking.
-	eff = c.refreshPrefs()
+	eff := c.refreshPrefs()
 	// The answer is spoken in the answer language with a voice for it
 	// (the person's, else an installed one), never by a voice of another
 	// language. Without one the answer is shown only. The card says so
@@ -650,6 +666,8 @@ func (c *Core) speechPromptNames(dictation bool) string {
 // spokenAnswer is the short text read aloud for a result.
 func spokenAnswer(r AskResult) string {
 	switch {
+	case r.Speech != "":
+		return r.Speech
 	case r.Skill != nil && r.Skill.Speech != "":
 		return r.Skill.Speech
 	case r.Kind == "proposal" && r.Proposal != nil:

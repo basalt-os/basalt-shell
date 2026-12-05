@@ -1703,6 +1703,18 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		}
 		c.VoiceCancel(ctx)
 		return nil, nil
+	case "voice.ask":
+		// The dictation card's "Ask the assistant instead": the person's
+		// own words become a request, so only the shell UI, and not right
+		// after agent input.
+		if err := ss.requireUI(); err != nil {
+			_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "dictation to the assistant refused: not the shell UI", map[string]any{"pid": ss.pid})
+			return nil, err
+		}
+		if err := c.refuseAfterInput("voice.ask"); err != nil {
+			return nil, errors.New(i18n.G("An agent just used the keyboard; press the key again."))
+		}
+		return nil, c.VoiceAskInstead(ctx)
 	case "voice.settings":
 		// The person's voice and assistant settings, for the Settings
 		// window only.

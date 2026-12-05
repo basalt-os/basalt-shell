@@ -129,3 +129,34 @@ func N(singular, plural string, n int, args ...any) string {
 }
 
 func init() { Load("") }
+
+// The desktop's language (the session's): the language of the shell UI
+// and of Settings. The daemon's own language (Load, G) is the person's
+// answer language, which may differ ("an English desktop that answers in
+// Portuguese"). Text the daemon makes for a page of Settings goes through
+// UI, so the page reads in one language whatever the answer language is.
+var (
+	uiMu   sync.Mutex
+	uiName string // the locale name the catalog below is for
+	uiCat  map[string][]string
+)
+
+// UI translates a whole sentence in the desktop's (session's) language
+// and fills its placeholders, like G.
+func UI(msgid string, args ...any) string {
+	name := LocaleName(SessionTag())
+	uiMu.Lock()
+	if uiName != name {
+		uiCat, uiName = Catalog(name), name
+	}
+	s, ok := uiCat[msgid]
+	uiMu.Unlock()
+	f := msgid
+	if ok && len(s) > 0 && s[0] != "" {
+		f = s[0]
+	}
+	if len(args) == 0 {
+		return f
+	}
+	return fmt.Sprintf(f, args...)
+}

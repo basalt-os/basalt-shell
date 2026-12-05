@@ -69,6 +69,9 @@ const (
 	actAppAsk audit.Kind = "app.ask"
 	// The person's words in the command bar.
 	actCommandBar audit.Kind = "commandbar.ask"
+	// An everyday question the system assistant answered (the time, the
+	// battery): the kind of question, never the answer (everyday.go).
+	actEveryday audit.Kind = "commandbar.answer"
 	// The update check the person started.
 	actUpdateCheck audit.Kind = "updates.check"
 	// The restart into a staged offline update.
@@ -167,6 +170,7 @@ var activityRules = map[audit.Kind]activityRule{
 	actInput:           {Own: true, Coarse: "synthetic input from an agent", Keep: []string{"control", "kind"}},
 	actAppAsk:          {Own: true, Coarse: "an application's question for the command bar", Keep: []string{"app_ask"}},
 	actCommandBar:      {Coarse: "a request typed in the command bar", Keep: []string{"backend"}},
+	actEveryday:        {Coarse: "an everyday question answered on this computer"}, // not even which question
 	actUpdateCheck:     {Coarse: "a check for updates"},
 	actUpdateRestart:   {Coarse: "a restart into the offline update"},
 	actAssistant:       {Coarse: "a system assistant proposal", Keep: []string{"assistant_proposal"}},

@@ -118,9 +118,11 @@ mode "basalt-voice" {
     bindsym $mod+Shift+Escape exec basalt-shell ctl control.stop
 }
 # Dictation into a focused text field waits on the voice card: Super+Shift+Return
-# types it, Super+Shift+BackSpace drops it (or the card's buttons).
+# types it, Super+Shift+BackSpace drops it, Super+Shift+A sends the same words
+# to the assistant instead (or the card's buttons).
 bindsym $mod+Shift+Return exec $ui voice insert
 bindsym $mod+Shift+BackSpace exec $ui voice discard
+bindsym $mod+Shift+a exec $ui voice ask
 
 # Apps and windows.
 bindsym $mod+Return exec foot

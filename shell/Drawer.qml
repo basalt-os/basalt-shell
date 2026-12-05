@@ -201,7 +201,7 @@ PanelWindow {
                     clip: true
                     spacing: Theme.s1
                     // Read with the keyboard: a stop of its own that scrolls.
-                    activeFocusOnTab: count > 0
+                    activeFocusOnTab: count > 0 || activeFocus
                     Accessible.role: Accessible.List
                     Accessible.name: Tr.t("Activity")
                     Keys.onPressed: e => Nav.scrollKey(feed, e)
