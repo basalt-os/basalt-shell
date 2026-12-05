@@ -230,6 +230,17 @@ PanelWindow {
                     text: Tr.t("Cancel"); variant: "outline"; e2e: "voice-cancel"
                     onClicked: Bus.voiceCancel()
                 }
+                // What this is: dictation into the field, not a question
+                // (a text field had the focus when the key went down).
+                Txt {
+                    visible: hud.waiting
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    role: "small"
+                    color: Theme.text
+                    objectName: "voice-dictation-why"
+                    text: Tr.t("This is dictation into %1, because a text field there has the focus. It was not sent to the assistant.").arg(hud.v.target || "")
+                }
                 Txt {
                     visible: hud.waiting
                     width: parent.width
@@ -238,11 +249,17 @@ PanelWindow {
                     color: Theme.textMuted
                     text: Tr.t("Shown underlined in the field. Nothing is typed until you choose Insert (Super+Shift+Return).")
                 }
-                Row {
+                Flow {
                     visible: hud.waiting
+                    width: parent.width
                     spacing: Theme.s2
                     Btn { text: Tr.t("Insert"); icon: "check"; variant: "primary"; e2e: "voice-insert"; onClicked: Bus.dictationDecide(true) }
                     Btn { text: Tr.t("Discard"); variant: "outline"; e2e: "voice-discard"; onClicked: Bus.dictationDecide(false) }
+                    Btn {
+                        text: Tr.t("Ask the assistant instead (Super+Shift+A)"); icon: "spark"; variant: "outline"; e2e: "voice-ask-instead"
+                        accessibleName: Tr.t("Ask the assistant instead")
+                        onClicked: Bus.dictationAskInstead()
+                    }
                 }
             }
         }

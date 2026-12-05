@@ -41,9 +41,16 @@ downloaded before the person chooses Download.
   the Wayland input method), holding Super+V dictates into it: the card
   says "Dictating into Mousepad", the words appear underlined in the
   field, and they are typed only after Insert (or Super+Shift+Return);
-  Discard (Super+Shift+BackSpace) drops them. Starting with "assistant"
-  sends the words to the assistant instead. Password and PIN fields get
-  no dictation.
+  Discard (Super+Shift+BackSpace) drops them. The card says in one line
+  that this is dictation into that app and not a question, and offers
+  Ask the assistant instead (Super+Shift+A): the same words go to the
+  assistant without speaking again, and nothing is typed. Starting with
+  "assistant" sends the words to the assistant as well, and Settings,
+  Voice, "When a text field is focused" can send them there always (the
+  default is dictation). Password and PIN fields get no dictation.
+- Everyday questions ("Que horas são?", "how much battery is left?") are
+  answered by the system assistant on this computer (docs/command-bar.md,
+  step 0), on the screen and, with spoken answers on, aloud.
 - "Reply to Priya: the slides will be ready on Friday" shows the reply:
   from and to (the sender of Priya's message, not editable), the subject
   and the text, both editable. Nothing is sent until Send.
@@ -114,6 +121,13 @@ would need a second inference runtime in the confined voice service.
 Speech and answers have their own language, set per person in Settings,
 Voice and assistant (Super+Comma), independent of the desktop's language:
 an English desktop can be spoken to, and answer, in Brazilian Portuguese.
+The Settings page itself is in the desktop's language: what the daemon
+writes for it (a voice's license in Basalt's words, the notes on what a
+license restricts, why a change was refused) goes through the catalog
+of the session's language (`i18n.UI`), not the answer language the
+daemon speaks in. A publisher's own text (a catalog voice's license, as
+its model card states it) exists in one language: it is shown as
+published and said to be the publisher's.
 
 - Speech language: the session's language until the person or the
   administrator chooses one; Automatic (a multilingual model detects
@@ -181,6 +195,7 @@ language = pt-BR          # auto, or a language tag; empty: the system's default
 model = ggml-base-q5_1    # an installed speech model; empty: the system's default
 push_to_talk = hold       # hold, or toggle (press to start and stop)
 auto_stop_silence = 2s    # toggle only: stop after this much quiet once you spoke; 0: never
+focused_field = dictate   # with a text field focused: dictate (into it) or assistant
 words = Ana Lima, Criciúma  # words to expect (Settings, Voice, Words to expect); at most 20
 
 [answers]
@@ -559,6 +574,15 @@ goes down, and the card shows it while the person speaks:
 
 - a text field has focus: dictation into it (as an input method, never
   synthetic key presses), previewed in the field and typed after Insert;
+  the card names the app the way the dock does (its desktop entry's
+  name, found by the window's id, the entry's StartupWMClass or the
+  process's unit; then the app part of the window's title; the raw id
+  only when nothing else names it), says that this is dictation and not
+  a question, and offers Ask the assistant instead (Super+Shift+A, the
+  `voice.ask` call of the shell UI): the waiting dictation is dropped and
+  the same words become a request. With `focused_field = assistant`
+  (Settings, Voice) the words go to the assistant even with a field
+  focused, and the card says why;
 - no text field, the command bar is open, or the words start with
   "assistant": a request to the assistant;
 - a password or PIN field: no dictation; the words go to the assistant.

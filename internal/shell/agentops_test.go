@@ -156,7 +156,7 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		"input":       {map[string]any{"kind": "key", "keys": "Return"}},
 		"control":     none,
 		"ui.state":    none,
-		"voice.press": none, "voice.release": none, "voice.cancel": none,
+		"voice.press": none, "voice.release": none, "voice.cancel": none, "voice.ask": none,
 		"voice.settings": none, "voice.settings.set": none, "voice.status": none,
 		"models": none, "models.list": none, "models.download": none, "models.dismiss": none,
 		"models.retry": none, "models.cancel": none, "models.remove": none,

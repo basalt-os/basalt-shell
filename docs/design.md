@@ -2187,6 +2187,7 @@ these (`internal/shortcuts` keeps the list in step with the configs).
 | Super+Shift+Space | next keyboard layout | |
 | Super+V | push to talk: hold and speak | niri: press to start and stop |
 | Super+Shift+Return, Super+Shift+BackSpace | type or drop the dictation waiting on the voice card | |
+| Super+Shift+A | send the dictation waiting on the voice card to the assistant instead | |
 | Super+Shift+Escape | stop an agent's control session | |
 | Super+Return | terminal (foot) | |
 | Super+E | files (Nautilus) | |

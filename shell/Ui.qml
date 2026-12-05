@@ -540,9 +540,12 @@ Singleton {
             else if (op === "release") Bus.voiceRelease();
             else if (op === "cancel") Bus.voiceCancel();
             else if (op === "toggle") Bus.voicePress(true);
-            // Dictation waiting on the card: Super+Return types it, Super+BackSpace drops it.
+            // Dictation waiting on the card: Super+Shift+Return types it,
+            // Super+Shift+BackSpace drops it, Super+Shift+A sends the same
+            // words to the assistant instead.
             else if (op === "insert") Bus.dictationDecide(true);
             else if (op === "discard") Bus.dictationDecide(false);
+            else if (op === "ask") Bus.dictationAskInstead();
         }
     }
 }

@@ -122,31 +122,35 @@ func licenseNotes(l voices.License) []string {
 	for _, r := range l.Restrictions {
 		switch r {
 		case voices.RestrictNonCommercial:
-			out = append(out, i18n.G("The publisher says: not for commercial use."))
+			out = append(out, i18n.UI("The publisher says: not for commercial use."))
 		case voices.RestrictAllRights:
-			out = append(out, i18n.G("The publisher says: all rights reserved. The model card grants no license to use this voice."))
+			out = append(out, i18n.UI("The publisher says: all rights reserved. The model card grants no license to use this voice."))
 		case voices.RestrictAttribution:
-			out = append(out, i18n.G("The data's license asks for attribution: name its source if you share what this voice says."))
+			out = append(out, i18n.UI("The data's license asks for attribution: name its source if you share what this voice says."))
 		case voices.RestrictShareAlike:
-			out = append(out, i18n.G("The data's license is share-alike: what is made from it keeps the same license."))
+			out = append(out, i18n.UI("The data's license is share-alike: what is made from it keeps the same license."))
 		case voices.RestrictResearch:
-			out = append(out, i18n.G("The publisher says: for research use."))
+			out = append(out, i18n.UI("The publisher says: for research use."))
 		case voices.RestrictBaseLessac:
-			out = append(out, i18n.G("It was fine-tuned from the lessac voice, whose data may not be used commercially."))
+			out = append(out, i18n.UI("It was fine-tuned from the lessac voice, whose data may not be used commercially."))
 		case voices.RestrictBaseRyan:
-			out = append(out, i18n.G("It was fine-tuned from the ryan voice, whose data is CC BY-NC-SA: not for commercial use."))
+			out = append(out, i18n.UI("It was fine-tuned from the ryan voice, whose data is CC BY-NC-SA: not for commercial use."))
 		case voices.RestrictBaseHifiTTS:
-			out = append(out, i18n.G("It was fine-tuned from the hifi_tts_92 voice, whose data (Hi-Fi TTS) is CC BY 4.0: attribution required."))
+			out = append(out, i18n.UI("It was fine-tuned from the hifi_tts_92 voice, whose data (Hi-Fi TTS) is CC BY 4.0: attribution required."))
 		case voices.RestrictUnknown:
-			out = append(out, i18n.G("No license is stated. Basalt does not know the terms of this voice."))
+			out = append(out, i18n.UI("No license is stated. Basalt does not know the terms of this voice."))
 		}
 	}
 	return out
 }
 
-func licenseView(l voices.License) map[string]any {
+// licenseView is a license for the Voices section. published: the terms
+// are the publisher's own words (a catalog voice's model card), shown as
+// written and marked as such; otherwise they are Basalt's sentence, in
+// the desktop's language.
+func licenseView(l voices.License, published bool) map[string]any {
 	return map[string]any{"terms": l.Terms, "dataset": l.Dataset, "training": l.Training, "restrictions": l.Restrictions,
-		"notes": licenseNotes(l), "restricted": l.Restricted(), "card": l.Card}
+		"notes": licenseNotes(l), "restricted": l.Restricted(), "card": l.Card, "published": published && l.Terms != ""}
 }
 
 // manifestLicenses reads the license labels of basalt-voice's manifest.
@@ -169,11 +173,11 @@ func manifestLicenses() map[string]string {
 func systemLicense(label string) voices.License {
 	switch label {
 	case "public-domain-data":
-		return voices.License{Terms: i18n.G("Trained on public-domain data")}
+		return voices.License{Terms: i18n.UI("Trained on public-domain data")}
 	case "cc0-data":
-		return voices.License{Terms: i18n.G("Trained on CC0 data (public domain dedication)")}
+		return voices.License{Terms: i18n.UI("Trained on CC0 data (public domain dedication)")}
 	case "":
-		return voices.License{Terms: i18n.G("Installed by your administrator")}
+		return voices.License{Terms: i18n.UI("Installed by your administrator")}
 	}
 	return voices.License{Terms: label}
 }
@@ -197,14 +201,14 @@ func voiceQuality(name string) string {
 // administrator's password: it is the person's own data.
 func (c *Core) personalDownloads(m voice.Models) (bool, string) {
 	if !m.PersonalVoices {
-		return false, i18n.G("Your administrator does not allow voices of your own on this computer.")
+		return false, i18n.UI("Your administrator does not allow voices of your own on this computer.")
 	}
 	if c.VoiceDownloads == nil {
-		return false, i18n.G("Voice downloads are not available.")
+		return false, i18n.UI("Voice downloads are not available.")
 	}
 	if c.Models != nil {
 		if _, ask := c.Models.Ask(); ask != models.AskPerson {
-			return false, i18n.G("Downloads are turned off for you on this computer. Your administrator decides which voices are installed.")
+			return false, i18n.UI("Downloads are turned off for you on this computer. Your administrator decides which voices are installed.")
 		}
 	}
 	return true, ""
@@ -232,8 +236,9 @@ func (c *Core) VoicesList(ctx context.Context) map[string]any {
 	for _, v := range m.Voices {
 		lang := v.Lang
 		src, lic, quality := voices.SourceSystem, systemLicense(labels[v.Name]), voiceQuality(v.Name)
+		published := false
 		if p, ok := mine[v.Name]; ok && v.Personal {
-			src, lic = p.Sidecar.Source, p.Sidecar.License
+			src, lic, published = p.Sidecar.Source, p.Sidecar.License, true
 			if p.Settings.Lang != "" {
 				lang = p.Settings.Lang
 			}
@@ -248,7 +253,7 @@ func (c *Core) VoicesList(ctx context.Context) map[string]any {
 			}
 		}
 		installed = append(installed, map[string]any{"name": v.Name, "lang": lang, "lang_name": nativeName(lang),
-			"quality": quality, "size_mb": v.SizeMB, "source": src, "license": licenseView(lic), "allowed": v.Allowed,
+			"quality": quality, "size_mb": v.SizeMB, "source": src, "license": licenseView(lic, published), "allowed": v.Allowed,
 			"reason": v.Reason, "removable": v.Personal, "in_use": inUse[base] == v.Name})
 	}
 	answer, ok := voiceFor(eff, chosen, m)
@@ -281,7 +286,7 @@ func (c *Core) VoicesList(ctx context.Context) map[string]any {
 func (c *Core) VoicesCatalog(ctx context.Context, lang string) (map[string]any, error) {
 	cat, err := c.catalog()
 	if err != nil {
-		return nil, errors.New(i18n.G("The voice catalog is not installed (package basalt-voice)."))
+		return nil, errors.New(i18n.UI("The voice catalog is not installed (package basalt-voice)."))
 	}
 	if lang == "" {
 		lang = c.refreshPrefs().AnswerLang
@@ -298,10 +303,22 @@ func (c *Core) VoicesCatalog(ctx context.Context, lang string) (map[string]any, 
 	for _, e := range cat.ForLanguage(lang) {
 		list = append(list, map[string]any{"key": e.Key, "name": e.Name, "speaker": e.Speaker, "lang": e.Lang,
 			"lang_name": e.LangName, "quality": e.Quality, "speakers": e.Speakers, "size": e.Size,
-			"license": licenseView(e.License), "installed": have[e.Name], "host": voices.CatalogHost})
+			"license": licenseView(e.License, true), "installed": have[e.Name], "host": voices.CatalogHost})
 	}
 	can, why := c.personalDownloads(m)
-	return map[string]any{"lang": i18n.Tag(lang), "voices": list, "languages": cat.Languages(), "revision": cat.Revision,
+	// The languages by their own names where Basalt knows them (as the
+	// page's other language buttons), else as the catalog names them.
+	var langs []map[string]any
+	for _, l := range cat.Languages() {
+		name := l.Name
+		for _, k := range i18n.Languages {
+			if k.Tag == i18n.Tag(l.Tag) {
+				name = k.Native
+			}
+		}
+		langs = append(langs, map[string]any{"tag": l.Tag, "name": name, "voices": l.Voices})
+	}
+	return map[string]any{"lang": i18n.Tag(lang), "voices": list, "languages": langs, "revision": cat.Revision,
 		"repo": cat.Repo, "can_download": can, "download_note": why}, nil
 }
 
@@ -311,13 +328,13 @@ func (c *Core) VoicesCatalog(ctx context.Context, lang string) (map[string]any, 
 // license in plain words, for this person only).
 func (c *Core) voiceAddRequest(e voices.Entry) gateclient.Proposal {
 	mb := (e.Size + 1<<20 - 1) >> 20
-	text := i18n.G("Download the voice %s (%d MB) from %s for you only, into your own voices folder. It is checked against the catalog's size and checksum.", e.Key, mb, voices.CatalogHost)
+	text := i18n.UI("Download the voice %s (%d MB) from %s for you only, into your own voices folder. It is checked against the catalog's size and checksum.", e.Key, mb, voices.CatalogHost)
 	lines := []gateclient.Line{{Key: "models.download.consent", Args: map[string]any{"text": text}}}
 	terms := e.License.Terms
 	if terms == "" {
 		terms = "-"
 	}
-	lines = append(lines, gateclient.Line{Key: "models.download.consent", Args: map[string]any{"text": i18n.G("License as published: %s", terms)}})
+	lines = append(lines, gateclient.Line{Key: "models.download.consent", Args: map[string]any{"text": i18n.UI("License as published: %s", terms)}})
 	for _, n := range licenseNotes(e.License) {
 		lines = append(lines, gateclient.Line{Key: "models.download.consent", Args: map[string]any{"text": n}})
 	}
@@ -335,11 +352,11 @@ func (c *Core) voiceAddRequest(e voices.Entry) gateclient.Proposal {
 func (c *Core) VoicesAdd(ctx context.Context, key, by string) (any, error) {
 	cat, err := c.catalog()
 	if err != nil {
-		return nil, errors.New(i18n.G("The voice catalog is not installed (package basalt-voice)."))
+		return nil, errors.New(i18n.UI("The voice catalog is not installed (package basalt-voice)."))
 	}
 	e, ok := cat.Lookup(key)
 	if !ok {
-		return nil, errors.New(i18n.G("No voice %s in the catalog.", key))
+		return nil, errors.New(i18n.UI("No voice %s in the catalog.", key))
 	}
 	m := c.voiceModels(ctx)
 	if can, why := c.personalDownloads(m); !can {
@@ -347,7 +364,7 @@ func (c *Core) VoicesAdd(ctx context.Context, key, by string) (any, error) {
 	}
 	for _, v := range m.Voices {
 		if v.Name == e.Name {
-			return nil, errors.New(i18n.G("The voice %s is already installed.", e.Name))
+			return nil, errors.New(i18n.UI("The voice %s is already installed.", e.Name))
 		}
 	}
 	data := map[string]any{"kind": "personal-voice", "what": e.Key, "size": e.Size, "license": e.License.Terms,
@@ -364,9 +381,9 @@ func (c *Core) VoicesAdd(ctx context.Context, key, by string) (any, error) {
 	if c.gateMode("models") == gateEnforce {
 		info, err := c.gateDecideThen(c.voiceAddRequest(e), "voice download: "+e.Key, start, func(err error) {
 			_, _ = c.Audit.Append(actVoices, "fail", "daemon", "voice download not started after the approval: "+e.Key+" ("+err.Error()+")", data)
-			c.Broadcast("notify", map[string]any{"summary": i18n.G("The download did not start"),
-				"body": i18n.G("The download did not start: %s", err.Error()), "urgency": "normal",
-				"app": i18n.G("Voice and assistant"), "page": "voice"})
+			c.Broadcast("notify", map[string]any{"summary": i18n.UI("The download did not start"),
+				"body": i18n.UI("The download did not start: %s", err.Error()), "urgency": "normal",
+				"app": i18n.UI("Voice and assistant"), "page": "voice"})
 		})
 		if err != nil {
 			_, _ = c.Audit.Append(actVoices, "refuse", "gate", "voice download not started: "+err.Error(), data)
@@ -389,14 +406,14 @@ func (c *Core) voiceDownloadDone(j voices.Job) {
 	case voices.StateDone:
 		_, _ = c.Audit.Append(actVoices, "apply", "daemon", "voice downloaded and verified: "+j.Key, data)
 		c.Ledger.Append("model.download", "ok", "", data)
-		c.Broadcast("notify", map[string]any{"summary": i18n.G("The voice %s is ready", j.Name),
-			"body": i18n.G("Answers in %s can be spoken with it. Settings, Voice has a Test button.", nativeName(j.Lang)), "urgency": "normal",
-			"app": i18n.G("Voice and assistant"), "page": "voice"})
+		c.Broadcast("notify", map[string]any{"summary": i18n.UI("The voice %s is ready", j.Name),
+			"body": i18n.UI("Answers in %s can be spoken with it. Settings, Voice has a Test button.", nativeName(j.Lang)), "urgency": "normal",
+			"app": i18n.UI("Voice and assistant"), "page": "voice"})
 	case voices.StateFailed:
 		_, _ = c.Audit.Append(actVoices, "fail", "daemon", "voice download failed: "+j.Key+" ("+j.Error+")", data)
 		c.Ledger.Append("model.download", "error", "", data)
-		c.Broadcast("notify", map[string]any{"summary": i18n.G("The voice %s was not installed", j.Name),
-			"body": voiceDownloadError(j), "urgency": "normal", "app": i18n.G("Voice and assistant"), "page": "voice"})
+		c.Broadcast("notify", map[string]any{"summary": i18n.UI("The voice %s was not installed", j.Name),
+			"body": voiceDownloadError(j), "urgency": "normal", "app": i18n.UI("Voice and assistant"), "page": "voice"})
 	case voices.StateCancelled:
 		_, _ = c.Audit.Append(actVoices, "decline", "ui", "voice download cancelled: "+j.Key, data)
 	}
@@ -408,15 +425,15 @@ func (c *Core) voiceDownloadDone(j voices.Job) {
 func voiceDownloadError(j voices.Job) string {
 	switch j.Error {
 	case voices.ErrNetwork:
-		return i18n.G("The server could not be reached. What was downloaded is kept: Add the voice again to resume.")
+		return i18n.UI("The server could not be reached. What was downloaded is kept: Add the voice again to resume.")
 	case voices.ErrChecksum:
-		return i18n.G("A file did not match the catalog's size and checksum and was deleted. Nothing was installed.")
+		return i18n.UI("A file did not match the catalog's size and checksum and was deleted. Nothing was installed.")
 	case voices.ErrStorage:
-		return i18n.G("Your voices folder is not writable.")
+		return i18n.UI("Your voices folder is not writable.")
 	case voices.ErrUnknown:
-		return i18n.G("The catalog has no such voice.")
+		return i18n.UI("The catalog has no such voice.")
 	}
-	return i18n.G("The download failed: %s", j.Message)
+	return i18n.UI("The download failed: %s", j.Message)
 }
 
 // takenBySystem reports whether name is a voice installed for everyone.
@@ -434,7 +451,7 @@ func takenBySystem(m voice.Models, name string) bool {
 func (c *Core) VoicesImport(ctx context.Context, path, by string) (map[string]any, error) {
 	m := c.voiceModels(ctx)
 	if !m.PersonalVoices {
-		return nil, errors.New(i18n.G("Your administrator does not allow voices of your own on this computer."))
+		return nil, errors.New(i18n.UI("Your administrator does not allow voices of your own on this computer."))
 	}
 	if strings.HasPrefix(path, "~/") {
 		path = filepath.Join(homeOf(c.ConfigDir), path[2:])
@@ -447,15 +464,15 @@ func (c *Core) VoicesImport(ctx context.Context, path, by string) (map[string]an
 		var msg string
 		switch {
 		case errors.Is(err, voices.ErrNoSettings):
-			msg = i18n.G("The voice's settings file must be next to it, named like the voice with .json added (%s.json).", filepath.Base(path))
+			msg = i18n.UI("The voice's settings file must be next to it, named like the voice with .json added (%s.json).", filepath.Base(path))
 		case errors.Is(err, voices.ErrExists):
-			msg = i18n.G("A voice of that name is already installed.")
+			msg = i18n.UI("A voice of that name is already installed.")
 		case errors.Is(err, voices.ErrTooLarge):
-			msg = i18n.G("The file is too large for a voice.")
+			msg = i18n.UI("The file is too large for a voice.")
 		case errors.Is(err, voices.ErrNotVoice):
-			msg = i18n.G("This is not a Piper voice (a .onnx file with its .onnx.json).")
+			msg = i18n.UI("This is not a Piper voice (a .onnx file with its .onnx.json).")
 		default:
-			msg = i18n.G("The voice was not added: %s", err.Error())
+			msg = i18n.UI("The voice was not added: %s", err.Error())
 		}
 		_, _ = c.Audit.Append(actVoices, "refuse", by, "voice not imported: "+err.Error(), nil)
 		return nil, errors.New(msg)
@@ -477,12 +494,12 @@ func (c *Core) VoicesRemove(ctx context.Context, name, by string) (map[string]an
 	}
 	if !personal {
 		if takenBySystem(m, name) {
-			return nil, errors.New(i18n.G("The voice %s is installed for everyone; an administrator removes it.", name))
+			return nil, errors.New(i18n.UI("The voice %s is installed for everyone; an administrator removes it.", name))
 		}
 	}
 	if err := voices.Remove(c.voicesDir(), name); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, errors.New(i18n.G("The voice %s is not installed.", name))
+			return nil, errors.New(i18n.UI("The voice %s is not installed.", name))
 		}
 		return nil, err
 	}
@@ -527,7 +544,7 @@ var testSentences = map[string]string{
 func (c *Core) VoicesTest(ctx context.Context, name, by string) (any, error) {
 	m := c.voiceModels(ctx)
 	if !m.TTS {
-		return nil, errors.New(i18n.G("No speech synthesizer is installed (package basalt-voice-piper)."))
+		return nil, errors.New(i18n.UI("No speech synthesizer is installed (package basalt-voice-piper)."))
 	}
 	var found *voice.ModelInfo
 	for i := range m.Voices {
@@ -536,24 +553,24 @@ func (c *Core) VoicesTest(ctx context.Context, name, by string) (any, error) {
 		}
 	}
 	if found == nil {
-		return nil, errors.New(i18n.G("The voice %s is not installed.", name))
+		return nil, errors.New(i18n.UI("The voice %s is not installed.", name))
 	}
 	if !found.Allowed {
-		return nil, errors.New(i18n.G("Your administrator does not allow the voice %s.", name))
+		return nil, errors.New(i18n.UI("Your administrator does not allow the voice %s.", name))
 	}
 	text, ok := testSentences[i18n.Base(found.Lang)]
 	if !ok {
 		text = testSentences["en"]
 	}
 	if c.Voice == nil || !c.Voice.Available() {
-		return nil, errors.New(i18n.G("The voice service is not running."))
+		return nil, errors.New(i18n.UI("The voice service is not running."))
 	}
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
 	rep, err := c.speaker().Do(ctx, voice.Request{Op: "speak", Text: text, Voice: name})
 	if err != nil {
 		_, _ = c.Audit.Append(actVoices, "fail", by, "voice test failed: "+name, map[string]any{"name": name, "error": err.Error()})
-		return nil, fmt.Errorf("%s", i18n.G("The voice could not speak: %s", err.Error()))
+		return nil, fmt.Errorf("%s", i18n.UI("The voice could not speak: %s", err.Error()))
 	}
 	_, _ = c.Audit.Append(actVoices, "voice", by, "voice tested: "+name, map[string]any{"name": name, "spoken": rep.Spoken})
 	return rep.Spoken, nil
@@ -585,7 +602,7 @@ func (c *Core) voicesOp(ctx context.Context, op string, raw json.RawMessage, by 
 		return c.VoicesTest(ctx, a.Name, by)
 	case "voices.cancel":
 		if c.VoiceDownloads == nil || !c.VoiceDownloads.Cancel(a.Key) {
-			return nil, errors.New(i18n.G("No download of %s is running.", a.Key))
+			return nil, errors.New(i18n.UI("No download of %s is running.", a.Key))
 		}
 		return nil, nil
 	}

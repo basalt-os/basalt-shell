@@ -164,9 +164,11 @@ var shellKeys = map[string]string{
 	// toggle).
 	"Super+V": "the voice key",
 	// The dictation waiting on the voice card: typed into the focused
-	// field (the person's text_insert), or dropped.
+	// field (the person's text_insert), dropped, or sent to the assistant
+	// instead.
 	"Super+Shift+Return":    "the dictation keys",
 	"Super+Shift+BackSpace": "the dictation keys",
+	"Super+Shift+A":         "the dictation keys",
 	// The command bar: what is typed there is the person's request.
 	"Super+A": "the command bar key",
 	// The lock screen and the power menu (log out, restart, power off).
