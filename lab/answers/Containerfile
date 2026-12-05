@@ -1,0 +1,8 @@
+# The panel lab's image (lab/panel/Containerfile: the dev image with
+# systemd as init and a lingering user basalt) with the English and
+# Portuguese locales: the desktop runs in English, speech and answers in
+# Brazilian Portuguese (wtype needs the session's locale for "são").
+ARG BASE=localhost/basalt-panel-sd:44
+FROM ${BASE}
+USER root
+RUN dnf -y install --setopt=install_weak_deps=False glibc-langpack-en glibc-langpack-pt && dnf clean all
