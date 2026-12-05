@@ -22,7 +22,7 @@ for t in "$root"/shell/tests/qml/*.qml; do
   cp "$t" "$tmp/shell/$name"
   mkdir -p "$tmp/run"
   out=$(cd "$tmp" && env QT_QPA_PLATFORM=offscreen XDG_RUNTIME_DIR="$tmp/run" HOME="$tmp" \
-    BASALT_SHELL_SOCKET="$tmp/run/none.sock" timeout 120 "$qs" -p "$tmp/shell/$name" 2>&1) || true
+    BASALT_SHELL_SOCKET="$tmp/run/none.sock" BASALT_TEST_LOCALE_DIR="$root/locale" timeout 120 "$qs" -p "$tmp/shell/$name" 2>&1) || true
   printf '%s\n' "$out" | grep -oE '(PASS|FAIL|DONE) .*' || true
   if ! printf '%s\n' "$out" | grep -q 'DONE ok'; then
     fail=1

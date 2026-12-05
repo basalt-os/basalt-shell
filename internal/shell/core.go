@@ -238,6 +238,12 @@ type Core struct {
 	prefs prefsState
 	// voicesSt caches the Piper voice catalog snapshot (voices.go).
 	voicesSt voicesState
+	// everyday remembers that the system assistant has no everyday
+	// answers (everyday.go).
+	everyday everydayState
+	// voiceDict is the dictation waiting on the voice card, for "Ask the
+	// assistant instead" (dictation.go).
+	voiceDict *waitingDictation
 	// kbd is the person's keyboard (keyboard.go).
 	kbd kbdState
 	// ptr is the mouse and touchpad (pointer.go).

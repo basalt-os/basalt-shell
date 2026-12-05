@@ -47,7 +47,7 @@ func TestSettingsRoleLimits(t *testing.T) {
 		t.Fatal("Settings not seen as open")
 	}
 	for _, op := range []string{"decide", "edit", "ask", "chosen", "assistant.apply", "assistant.submit", "assistant.ignore",
-		"assistant.dismiss", "network.secrets.answer", "network.secrets.cancel", "voice.press", "voice.release", "voice.cancel",
+		"assistant.dismiss", "network.secrets.answer", "network.secrets.cancel", "voice.press", "voice.release", "voice.cancel", "voice.ask",
 		"ui.state", "grid.key", "pointer.refresh", "keyboard.switch", "updates.restart", "grant.revoke", "settings.launch",
 		"settings.close", "settings.confirmed", "ui.relay", "dock.activate", "dock.launch", "dock.close", "dock.pin",
 		"shot.begin", "shot.finish"} {

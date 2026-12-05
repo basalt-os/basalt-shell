@@ -223,6 +223,11 @@ Singleton {
         const id = bus.voice ? bus.voice.proposal : "";
         if (id) bus.decide(id, approve, null);
     }
+    // The dictation waiting on the card goes to the assistant instead (the
+    // same words, nothing typed).
+    function dictationAskInstead() {
+        if (bus.voice && bus.voice.proposal) call("voice.ask", {});
+    }
     // Apply a system assistant proposal the person accepted. Where the gate
     // decides those (path "apply"), the proposal is queued there, this UI
     // approves it (an administrator's password, through polkit) and the

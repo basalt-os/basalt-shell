@@ -18,7 +18,7 @@ Item {
     implicitHeight: Theme.fontSize * 2.4
     implicitWidth: 200
     objectName: e2e !== "" ? "e2e:" + e2e : ""
-    activeFocusOnTab: navigable
+    activeFocusOnTab: navigable || activeFocus
 
     readonly property real frac: to > from ? Math.max(0, Math.min(1, (value - from) / (to - from))) : 0
     // One key press: the step, or a fiftieth of the range without one.

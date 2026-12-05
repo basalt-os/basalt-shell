@@ -295,6 +295,28 @@ ColumnLayout {
         }
     }
 
+    // Where the words go while a text field has focus (focused_field):
+    // dictation into it (the default) or a request to the assistant.
+    Section { title: Tr.t("When a text field is focused") }
+    Txt {
+        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted; role: "small"
+        text: Tr.t("Super+V can type what you say into the focused field, after you choose Insert, or send it to the assistant. With dictation, the card also offers Ask the assistant instead (Super+Shift+A), and starting with \"assistant\" always asks the assistant.")
+    }
+    NavFlow {
+        Layout.fillWidth: true
+        spacing: Theme.s2
+        Btn {
+            text: Tr.t("Dictate into it"); variant: "outline"; focusable: true; e2e: "voice-field-dictate"
+            checkable: true; active: vs.eff !== null && vs.eff.focused_field !== "assistant"
+            onClicked: vs.save({ focused_field: "dictate" })
+        }
+        Btn {
+            text: Tr.t("Ask the assistant"); variant: "outline"; focusable: true; e2e: "voice-field-assistant"
+            checkable: true; active: vs.eff !== null && vs.eff.focused_field === "assistant"
+            onClicked: vs.save({ focused_field: "assistant" })
+        }
+    }
+
     // Speech model.
     Section { title: Tr.t("Speech model") }
     Txt {
@@ -521,7 +543,10 @@ ColumnLayout {
             Txt {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "small"
                 color: modelData.license.restricted ? Theme.warning : Theme.textMuted
-                text: (modelData.license.terms ? Tr.t("License: %1").arg(modelData.license.terms) + (/[.!?)]$/.test(modelData.license.terms) ? "" : ".") : "") +
+                // A publisher's own words are shown as written and said to
+                // be theirs (they exist in one language only).
+                text: (modelData.license.terms ? (modelData.license.published ? Tr.t("License, as its publisher wrote it: %1") : Tr.t("License: %1")).arg(modelData.license.terms)
+                          + (/[.!?)]$/.test(modelData.license.terms) ? "" : ".") : "") +
                       ((modelData.license.notes || []).length ? " " + modelData.license.notes.join(" ") : "")
                 visible: text !== ""
             }
@@ -635,7 +660,7 @@ ColumnLayout {
                 Txt {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "small"
                     color: modelData.license.restricted ? Theme.warning : Theme.text
-                    text: Tr.t("%1 (%2), %3, %4. License: %5").arg(modelData.speaker).arg(modelData.lang).arg(vs.qualityText(modelData.quality))
+                    text: Tr.t("%1 (%2), %3, %4. License as published: %5").arg(modelData.speaker).arg(modelData.lang).arg(vs.qualityText(modelData.quality))
                         .arg(vs.sizeText(modelData.size)).arg(modelData.license.terms || Tr.t("not stated"))
                 }
                 Txt { visible: modelData.installed; text: Tr.t("installed"); role: "small"; color: Theme.textMuted }
