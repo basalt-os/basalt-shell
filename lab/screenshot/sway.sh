@@ -343,7 +343,7 @@ k Return
 grab -o HEADLESS-1 /out/shot-08-shortcut-recording.png
 k ctrl+Print
 check 'grep -qx "screenshot.region = Ctrl+Print" ~/.config/basalt/shortcuts.conf' "Ctrl+Print saved"
-check 'grep -q "^bindsym Ctrl+Print exec basalt-shell-ui ipc call screenshot take region" ~/.config/basalt-shell/shortcuts/sway.conf' "sway's include rewritten"
+check 'grep -q "^bindsym --no-warn Ctrl+Print exec basalt-shell-ui ipc call screenshot take region" ~/.config/basalt-shell/shortcuts/sway.conf' "sway's include rewritten"
 grab -o HEADLESS-1 /out/shot-09-shortcuts.png
 ui shell close >/dev/null
 k ctrl+w

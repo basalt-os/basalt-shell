@@ -20,7 +20,15 @@ keeper=""
 binds=""
 
 swaysock() { find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'sway-ipc.*.sock' 2>/dev/null | head -1; }
-ui() { qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null; }
+# The shell UI's IPC; the focused control comes from Settings (a program
+# of its own) while Settings has the keyboard.
+ui() {
+  local r=""
+  case $1 in focused | focusedRect) r=$(basalt-settings ipc call settings "$1" 2>/dev/null) ;; esac
+  [ -z "$r" ] && r=$(qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null)
+  [ -n "$r" ] && printf '%s\n' "$r"
+  return 0
+}
 # shellcheck disable=SC2329 # used by the EXIT trap
 finish() {
   [ -n "$keeper" ] && kill "$keeper" 2>/dev/null
@@ -42,7 +50,7 @@ vk() { /tmp/vkeys "$@"; sleep 0.5; }
 # Key codes.
 SUPER=125 CTRL=29 NUMLOCK=69 ESC=1 RET=28
 KP7=71 KP8=72 KP9=73 KP4=75 KP5=76 KP6=77 KP1=79 KP2=80 KP3=81 KP0=82 KPENTER=96 KPPLUS=78 KPMINUS=74
-K7=8 KL=38 KM=50
+K7=8 KL=38 KM=50 KJ=36
 shot() { sleep "${3:-0}"; grim -o "${2:-HEADLESS-1}" "/out/grid-$1.png"; }
 mode() { swaymsg -t get_binding_state -r | jq -r .name; }
 gstate() { basalt-shell ctl grid.state 2>/dev/null; }
@@ -216,12 +224,25 @@ placed "Super+minus: back to one column at the right edge" HEADLESS-1 2 0 1 1
 sleep 1.6
 ended "plus and minus"
 
-echo "== No keypad: Super+Ctrl with 7 8 9 / U I O / J K L"
+echo "== No keypad: Super+Ctrl with 7 8 9 / U I O / J K L, off until turned on"
+before_rect=$(win_rect "$win")
+vk +$SUPER +$CTRL $KL -$CTRL -$SUPER
+sleep 0.5
+check '[ "$(win_rect $win)" = "$before_rect" ] && [ "$(mode)" = default ]' "off by default: Super+Ctrl+L leaves the window and the mode alone"
+ui setGridLetterKeys true >/dev/null
+check 'grep -q "Mod4+Ctrl+l" ~/.config/basalt-shell/grid/sway.conf 2>/dev/null' "turned on: the managed include has the keys"
 vk +$SUPER +$CTRL $K7 s150 $KL -$CTRL -$SUPER
 placed "Super+Ctrl+7 then L: the whole area" HEADLESS-1 0 0 3 3
 vk +$SUPER +$CTRL $KM -$CTRL -$SUPER
 check 'near "$(win_rect $win)" "$orig"' "Super+Ctrl+M restores ($(win_rect "$win"))"
 ended "Super+Ctrl"
+ui setGridLetterKeys false >/dev/null
+check '! grep -q "bindsym" ~/.config/basalt-shell/grid/sway.conf' "turned off again: the include has no keys"
+sleep 0.5
+before_rect=$(win_rect "$win")
+vk +$SUPER +$CTRL $KJ -$CTRL -$SUPER
+sleep 0.5
+check '[ "$(win_rect $win)" = "$before_rect" ] && [ "$(mode)" = default ]' "off: Super+Ctrl+J does nothing"
 
 echo "== Never stuck in the mode"
 vk +$SUPER $KP5 -$SUPER

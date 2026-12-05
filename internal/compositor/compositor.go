@@ -166,11 +166,13 @@ type TitleStyle struct {
 }
 
 // Event is a change notification. Kind is "windows", "workspaces",
-// "outputs", "keyboard" (the layouts or the active layout changed) or
-// "pointer" (a touchpad or a mouse came, went or changed its settings);
+// "outputs", "keyboard" (the layouts or the active layout changed),
+// "pointer" (a touchpad or a mouse came, went or changed its settings) or
+// "mode" (the compositor's key binding mode changed to Mode: sway);
 // consumers refetch what they need.
 type Event struct {
 	Kind string `json:"kind"`
+	Mode string `json:"mode,omitempty"`
 }
 
 // Adapter is one compositor backend.
@@ -244,6 +246,19 @@ type VoiceKeys interface {
 type GridKeys interface {
 	EndGridKeys(ctx context.Context) error
 }
+
+// GridLetterKeys is implemented by backends whose window grid keys
+// without a keypad (Super+Ctrl with letters) can be turned on and off
+// (Settings, Windows): sway.
+type GridLetterKeys interface {
+	SetGridLetterKeys(ctx context.Context, on bool) error
+}
+
+// GridKeysMode is the binding mode of the window grid's key sequence in
+// the shell's sway config. Backends with mode events report it as an
+// Event of Kind "mode": the daemon's watchdog leaves the mode when no key
+// sequence keeps it (internal/shell/grid.go).
+const GridKeysMode = "basalt-grid"
 
 // PointerRefresher is implemented by backends that can send the
 // pointer's position again to the surface under it without moving it

@@ -50,6 +50,8 @@ func (f *fakeSway) serve(t *testing.T, l net.Listener) {
 					}
 				case msgGetVersion:
 					reply = `{"human_readable":"1.11"}`
+				case msgGetBindState:
+					reply = `{"name":"default"}`
 				case msgGetWorkspaces:
 					reply = `[{"id":5,"num":1,"name":"1","output":"Virtual-1","focused":true,"visible":true}]`
 				case msgGetOutputs:

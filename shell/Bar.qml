@@ -58,6 +58,31 @@ PanelWindow {
     }
 
     readonly property var spaces: (Bus.desktop.workspaces || []).filter(w => !w.output || w.output === bar.screen.name)
+
+    // For the lab (ipc panelChips): "NUMBER X Y" per workspace chip, its
+    // center in the global layout, where a pointer click lands on it.
+    function chipCenters() {
+        const o = (Bus.desktop.outputs || []).find(o => o.name === bar.screen.name);
+        const out = [];
+        for (let i = 0; i < chips.count; i++) {
+            const it = chips.itemAt(i);
+            if (!it || !o) continue;
+            const p = it.mapToItem(null, it.width / 2, it.height / 2);
+            out.push([it.modelData.index > 0 ? it.modelData.index : it.modelData.name, Math.round(o.rect.x + p.x),
+                      Math.round(o.rect.y + (bar.top ? p.y : o.rect.height - bar.height + p.y))].join(" "));
+        }
+        return out;
+    }
+    Component.onCompleted: {
+        const m = Object.assign({}, Ui.barWindows);
+        m[screen.name] = bar;
+        Ui.barWindows = m;
+    }
+    Component.onDestruction: {
+        const m = Object.assign({}, Ui.barWindows);
+        if (m[screen.name] === bar) delete m[screen.name];
+        Ui.barWindows = m;
+    }
     readonly property var focusedWindow: (Bus.desktop.windows || []).find(w => w.focused)
     // The window list: windows of this screen's visible workspace, then
     // the minimized ones (any screen), in a stable order.
@@ -130,6 +155,7 @@ PanelWindow {
                 Row {
                     spacing: Theme.s1
                     Repeater {
+                        id: chips
                         model: bar.spaces
                         delegate: Pressable {
                             required property var modelData

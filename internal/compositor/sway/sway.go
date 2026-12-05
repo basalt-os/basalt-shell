@@ -40,6 +40,9 @@ type Adapter struct {
 	// styleMu runs one ApplyStyle at a time: two theme changes close
 	// together must not interleave their commands.
 	styleMu sync.Mutex
+	// gridLetters: whether this session's sway has the window grid's
+	// Super+Ctrl keys (gridkeys.go); nil until the first SetGridLetterKeys.
+	gridLetters *bool
 
 	// Windows known to draw their own decorations. sway reports border
 	// "csd" only while such a window floats; tiled, it shows the border
@@ -760,7 +763,10 @@ func (a *Adapter) SetVoiceKeys(_ context.Context, on bool) error {
 // (the shell's sway config): the first Super+keypad digit enters it, a
 // second digit extends the span, and releasing Super, pressing Super
 // again or Escape leave it from sway itself.
-const GridKeysMode = "basalt-grid"
+const GridKeysMode = compositor.GridKeysMode
+
+// evMode is the binding mode event (0x80000002 without the event bit).
+const evMode = 2
 
 // EndGridKeys leaves the window grid's binding mode when sway is still in
 // it (the sequence timed out before Super was released). Any other mode
@@ -880,14 +886,14 @@ func (a *Adapter) PointerScroll(_ context.Context, dx, dy int) error {
 	return step(dx, "button6", "button7")
 }
 
-// Subscribe opens a second connection for window, workspace and output
-// events.
+// Subscribe opens a second connection for window, workspace, output,
+// input and binding mode events.
 func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error) {
 	c, err := dial(a.path)
 	if err != nil {
 		return nil, err
 	}
-	if err := c.write(msgSubscribe, []byte(`["window","workspace","output","input"]`)); err != nil {
+	if err := c.write(msgSubscribe, []byte(`["window","workspace","output","input","mode"]`)); err != nil {
 		_ = c.close()
 		return nil, err
 	}
@@ -915,8 +921,18 @@ func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error
 			if typ&^0x80000000 == 3 {
 				a.windowEvent(body)
 			}
-			var kind string
+			var kind, mode string
 			switch typ &^ 0x80000000 {
+			case evMode:
+				// The binding mode (the window grid's watchdog,
+				// internal/shell/grid.go).
+				var ev struct {
+					Change string `json:"change"`
+				}
+				if json.Unmarshal(body, &ev) != nil {
+					continue
+				}
+				kind, mode = "mode", ev.Change
 			case 0:
 				kind = "workspaces"
 			case 1:
@@ -939,8 +955,18 @@ func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error
 			default:
 				continue
 			}
+			ev := compositor.Event{Kind: kind, Mode: mode}
+			if kind == "mode" {
+				// Never dropped: the daemon does not refetch the mode.
+				select {
+				case ch <- ev:
+				case <-ctx.Done():
+					return
+				}
+				continue
+			}
 			select {
-			case ch <- compositor.Event{Kind: kind}:
+			case ch <- ev:
 			default: // consumer is behind; it refetches anyway
 			}
 		}

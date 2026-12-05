@@ -10,6 +10,14 @@
 # Super+T tiles or floats the focused window, the Windows settings page and
 # the command bar ("tile windows") arrange a whole workspace.
 
+# sway's report on this config and the includes below (an unknown
+# command, a bad argument) goes to the shell, not to sway's bar: a
+# notification names the file and the line. A binding of the person's
+# (their sway.d files, Settings' shortcuts) that replaces one of this file
+# is what they asked for and is not reported (basalt-shell-ui
+# config-errors). First, so it covers every line after it.
+swaynag_command basalt-shell-ui config-errors
+
 set $mod Mod4
 set $ui basalt-shell-ui ipc call shell
 
@@ -187,7 +195,11 @@ bindsym $mod+Alt+9 exec $ui dockItem 9
 # Super+KP_0 restores, Super+KP_Enter maximizes or restores, Super+KP_Add
 # and Super+KP_Subtract make it a column wider or narrower. Without a
 # keypad: Super+Ctrl with 7 8 9 / U I O / J K L (the keypad laptops print
-# on those keys), Super+Ctrl+M restores.
+# on those keys), Super+Ctrl+M restores, only when turned on (Settings,
+# Windows): Ctrl with those letters is an everyday key in apps, and a
+# Super key brushed while typing one moved the window. basalt-shell writes
+# them to ~/.config/basalt-shell/grid/ (included below, before the
+# person's own files) and binds them at once.
 # The first digit enters the basalt-grid mode, where the digits extend.
 # sway cannot see Super's release there (it arms release bindings on a
 # press), so sway itself leaves the mode on the next press of Super, on
@@ -196,34 +208,24 @@ bindsym $mod+Alt+9 exec $ui dockItem 9
 # without the shell running.
 bindsym $mod+KP_7 mode "basalt-grid", exec $ui grid 7
 bindsym $mod+KP_Home mode "basalt-grid", exec $ui grid 7
-bindsym $mod+Ctrl+7 mode "basalt-grid", exec $ui grid 7
 bindsym $mod+KP_8 mode "basalt-grid", exec $ui grid 8
 bindsym $mod+KP_Up mode "basalt-grid", exec $ui grid 8
-bindsym $mod+Ctrl+8 mode "basalt-grid", exec $ui grid 8
 bindsym $mod+KP_9 mode "basalt-grid", exec $ui grid 9
 bindsym $mod+KP_Prior mode "basalt-grid", exec $ui grid 9
-bindsym $mod+Ctrl+9 mode "basalt-grid", exec $ui grid 9
 bindsym $mod+KP_4 mode "basalt-grid", exec $ui grid 4
 bindsym $mod+KP_Left mode "basalt-grid", exec $ui grid 4
-bindsym $mod+Ctrl+u mode "basalt-grid", exec $ui grid 4
 bindsym $mod+KP_5 mode "basalt-grid", exec $ui grid 5
 bindsym $mod+KP_Begin mode "basalt-grid", exec $ui grid 5
-bindsym $mod+Ctrl+i mode "basalt-grid", exec $ui grid 5
 bindsym $mod+KP_6 mode "basalt-grid", exec $ui grid 6
 bindsym $mod+KP_Right mode "basalt-grid", exec $ui grid 6
-bindsym $mod+Ctrl+o mode "basalt-grid", exec $ui grid 6
 bindsym $mod+KP_1 mode "basalt-grid", exec $ui grid 1
 bindsym $mod+KP_End mode "basalt-grid", exec $ui grid 1
-bindsym $mod+Ctrl+j mode "basalt-grid", exec $ui grid 1
 bindsym $mod+KP_2 mode "basalt-grid", exec $ui grid 2
 bindsym $mod+KP_Down mode "basalt-grid", exec $ui grid 2
-bindsym $mod+Ctrl+k mode "basalt-grid", exec $ui grid 2
 bindsym $mod+KP_3 mode "basalt-grid", exec $ui grid 3
 bindsym $mod+KP_Next mode "basalt-grid", exec $ui grid 3
-bindsym $mod+Ctrl+l mode "basalt-grid", exec $ui grid 3
 bindsym $mod+KP_0 exec $ui grid 0
 bindsym $mod+KP_Insert exec $ui grid 0
-bindsym $mod+Ctrl+m exec $ui grid 0
 bindsym $mod+KP_Enter exec $ui grid enter
 bindsym $mod+KP_Add mode "basalt-grid", exec $ui grid add
 bindsym $mod+KP_Subtract mode "basalt-grid", exec $ui grid sub
@@ -302,11 +304,17 @@ include ~/.config/basalt-shell/keyboard/*.conf
 # configured).
 include ~/.config/basalt-shell/displays/*.conf
 
+# The window grid's Super+Ctrl keys, when turned on (Settings, Windows;
+# see the window grid above).
+include ~/.config/basalt-shell/grid/*.conf
+
 # The person's key shortcuts (Settings, Keyboard, Shortcuts): Print,
 # Shift+Print and Alt+Print open the shell's screenshot tool by default.
 # basalt-session copies the defaults there; basalt-shell rewrites the file
 # and binds a change at once.
 include ~/.config/basalt-shell/shortcuts/*.conf
 
-# Local additions (not overwritten by updates).
+# Local additions (not overwritten by updates). Last, so a binding here
+# replaces the shell's for the same keys (quietly: see swaynag_command at
+# the top).
 include ~/.config/basalt-shell/sway.d/*

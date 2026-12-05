@@ -188,7 +188,8 @@ Super+T float or tile, Super+Q close, Super+Up maximize, Super+Left and
 Super+Right snap, Super+Down restore, Super+H minimize (the panel's window
 list brings it back), Super and a keypad digit the window grid (3x3:
 7 8 9 the top row, a second digit while Super is held spans both cells;
-Super+Ctrl with 7 8 9 / U I O / J K L without a keypad), Super+Alt+Space
+Super+Ctrl with 7 8 9 / U I O / J K L without a keypad, once turned on in
+Settings, Windows), Super+Alt+Space
 window menu, Super+1..5 workspaces,
 Super+Shift+Escape stop an agent's control session, Super+Shift+Space
 next keyboard layout, Super+L lock,
@@ -243,7 +244,10 @@ roundness, text size, spacing, panel position and opacity; every token on
 the Design tokens page; "Save as theme" keeps the look as a theme file in
 `~/.config/basalt-shell/themes/`. Themes are JSON: copy one from
 `/usr/share/basalt-shell/themes/` and edit it. Local compositor additions
-go in `~/.config/basalt-shell/sway.d/` (sway) or the copied niri config.
+go in `~/.config/basalt-shell/sway.d/` (sway; a binding there replaces the
+shell's for the same keys without sway's error bar, and a line sway cannot
+read shows as a notification with the file and the line) or the copied
+niri config.
 
 ## Build
 

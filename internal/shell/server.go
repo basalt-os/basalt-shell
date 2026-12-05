@@ -1570,12 +1570,33 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		// session could press it).
 		if a.Key != "end" && a.Key != "escape" {
 			if err := c.refuseAfterInput("grid.key"); err != nil {
+				// The binding already entered sway's grid mode: leave
+				// it, or the keyboard would run only the grid's keys.
+				c.gridEnd()
 				return nil, err
 			}
 		}
 		return c.GridKey(ctx, a.Key)
 	case "grid.state":
 		return c.GridShown(), nil
+	case "config.errors":
+		// sway's report on its config (configerrors.go): only the shell
+		// UI passes it on (basalt-shell-ui config-errors, sway's
+		// swaynag_command), and it shows a notification.
+		if err := ss.requireUI(); err != nil {
+			return nil, err
+		}
+		var a struct {
+			Text string `json:"text"`
+		}
+		if err := decode(req.Args, &a); err != nil {
+			return nil, err
+		}
+		shown, err := c.ConfigErrors(a.Text)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"shown": len(shown)}, nil
 	case "pointer.refresh":
 		// The window menu opened at the pointer (WindowMenu.qml): the
 		// compositor sends the pointer's position to its surface.

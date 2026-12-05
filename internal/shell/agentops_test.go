@@ -151,11 +151,12 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		"notification.app":      {map[string]any{"desktop_entry": "org.example.Chat", "app_name": mkPerson}},
 		"notification.activate": {map[string]any{"app": "org.example.Chat", "kind": "default", "action": "default", "name": mkPerson}},
 		"grid.key":              {map[string]any{"key": "7"}}, "grid.state": none, "pointer.refresh": none,
+		// config.errors: sway's report on its config, the shell UI's only.
+		"config.errors": {map[string]any{"text": "Error on line 1 (/x) 'y': z"}}, "ui.state": none,
 		"toplevels":   none,
 		"capture":     {map[string]any{"wait": 1}},
 		"input":       {map[string]any{"kind": "key", "keys": "Return"}},
 		"control":     none,
-		"ui.state":    none,
 		"voice.press": none, "voice.release": none, "voice.cancel": none, "voice.ask": none,
 		"voice.settings": none, "voice.settings.set": none, "voice.status": none,
 		"models": none, "models.list": none, "models.download": none, "models.dismiss": none,
