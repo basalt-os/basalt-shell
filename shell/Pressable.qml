@@ -50,7 +50,10 @@ Rectangle {
 
     objectName: e2e !== "" ? "e2e:" + e2e : ""
     color: "transparent"
-    activeFocusOnTab: navigable && Nav.isStop(parent, p)
+    // Still a Tab stop while it has the focus (Qt refuses to turn it off
+    // then, with a warning): a choice that stops being its group's stop
+    // when another one is chosen drops out once the focus moves on.
+    activeFocusOnTab: (navigable && Nav.isStop(parent, p)) || activeFocus
 
     Accessible.role: accessibleRole
     Accessible.name: accessibleName !== "" ? accessibleName : text

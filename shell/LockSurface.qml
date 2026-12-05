@@ -280,8 +280,10 @@ WlSessionLockSurface {
                     Accessible.ignored: true
                     readonly property string picture: acct.status === Image.Ready ? acct.source.toString()
                                                    : (face.status === Image.Ready ? face.source.toString() : "")
-                    Image { id: acct; visible: false; asynchronous: true; source: surf.ctl.userName !== "" ? "file:///var/lib/AccountsService/icons/" + surf.ctl.userName : "" }
-                    Image { id: face; visible: false; asynchronous: true; source: "file://" + (Quickshell.env("HOME") || "/nonexistent") + "/.face" }
+                    // Only files that exist (Lock.qml checks), so nothing is
+                    // logged for a person without a picture.
+                    Image { id: acct; visible: false; asynchronous: true; source: surf.ctl.acctPicture || "" }
+                    Image { id: face; visible: false; asynchronous: true; source: surf.ctl.facePicture || "" }
                     Rectangle {
                         id: disc
                         anchors.fill: parent

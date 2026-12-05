@@ -5,3 +5,8 @@ enable greetd.service
 # preset-all must never flip it to GDM. Switching to GDM while GNOME is in
 # use is an explicit, confirmed change (basalt fallback gnome).
 disable gdm.service
+# Bluetooth: the desktop has a Bluetooth panel and settings, so the daemon
+# runs. This file sorts before the distribution's 80-basalt.preset (which
+# disables bluetooth.* for a minimal server), so this line wins and the
+# choice holds through `systemctl preset-all`.
+enable bluetooth.service

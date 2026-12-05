@@ -37,7 +37,11 @@ PanelWindow {
         for (let i = 0; i < list.length; i++) out.push(list[i].name);
         return out;
     }
-    readonly property bool wanted: Bus.ready && mode !== "off" && D.showOn(screenNames, st.display || "").indexOf(screen.name) >= 0
+    // By the Variants' screen (modelData), not the window's own screen
+    // property: showing the window updates that one, which re-ran this
+    // binding while its own change was being applied (a binding loop
+    // logged whenever the dock's settings changed, e.g. opening Settings).
+    readonly property bool wanted: Bus.ready && mode !== "off" && D.showOn(screenNames, st.display || "").indexOf(modelData.name) >= 0
     visible: wanted
 
     readonly property var items: st.items || []

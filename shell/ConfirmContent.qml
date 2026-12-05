@@ -152,7 +152,7 @@ Item {
                 contentHeight: pview.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                activeFocusOnTab: contentHeight > height + 1
+                activeFocusOnTab: contentHeight > height + 1 || activeFocus
                 Accessible.role: Accessible.List
                 Accessible.name: Tr.t("The steps")
                 onContentYChanged: content.updateSeen()
