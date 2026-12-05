@@ -177,3 +177,38 @@ test("finishUnlock runs only after PAM's success for the person's answer", () =>
   const checking = [...code.matchAll(/phase\s*=\s*"checking"/g)].length;
   assert.equal(checking, 3);
 });
+
+test("the card goes to the main display, as on the login screen", () => {
+  const outs = [
+    { name: "eDP-1", focused: true, main: false },
+    { name: "DP-2", focused: false, main: true },
+  ];
+  assert.equal(L.mainOutput(outs), "DP-2");
+  assert.equal(L.mainOutput([{ name: "eDP-1", focused: true }]), "");
+  assert.equal(L.mainOutput(undefined), "");
+  // The main display, else the one remembered at lock time (the focused
+  // one), else the first screen.
+  assert.equal(L.cardOutput(["eDP-1", "DP-2"], "DP-2", "eDP-1"), "DP-2");
+  assert.equal(L.cardOutput(["eDP-1", "DP-2"], "", "eDP-1"), "eDP-1");
+  assert.equal(L.cardOutput(["eDP-1", "DP-2"], "HDMI-A-1", "gone"), "eDP-1");
+  assert.equal(L.cardOutput([], "DP-2", "eDP-1"), "");
+});
+
+test("basalt-lock hands a lock left by a stopped shell UI to the next one", () => {
+  const src = fs.readFileSync(path.join(shell, "..", "bin", "basalt-lock"), "utf8");
+  // The guard asks the restarted shell UI to lock before swaylock.
+  const guard = src.slice(src.indexOf("guard() {"), src.indexOf('if [ "${1:-}" = --guard ]'));
+  assert.ok(guard.indexOf("relock") >= 0 && guard.indexOf("relock") < guard.indexOf("swaylock_run"));
+  // No IPC call that unlocks, anywhere in the script.
+  assert.ok(!/ipc call lock unlock/.test(src));
+  // A quickshell ipc client is never taken for the shell UI.
+  assert.ok(/grep -qx ipc && continue/.test(src));
+});
+
+test("nothing the guard starts keeps the guard's lock open", () => {
+  const src = fs.readFileSync(path.join(shell, "..", "bin", "basalt-lock"), "utf8");
+  const start = src.slice(src.indexOf("start_ui() {"), src.indexOf("# relock OLD"));
+  for (const line of start.split("\n").filter(l => /basalt-shell-ui( |\.service)/.test(l) && /setsid|systemctl/.test(l)))
+    assert.match(line, /9>&-/, line);
+  assert.match(src, /swaylock_run 9>&-/);
+});

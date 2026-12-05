@@ -50,12 +50,14 @@ func (f *fakeSway) serve(t *testing.T, l net.Listener) {
 					}
 				case msgGetVersion:
 					reply = `{"human_readable":"1.11"}`
+				case msgGetBindState:
+					reply = `{"name":"default"}`
 				case msgGetWorkspaces:
 					reply = `[{"id":5,"num":1,"name":"1","output":"Virtual-1","focused":true,"visible":true}]`
 				case msgGetOutputs:
 					reply = `[{"name":"Virtual-1","active":true,"focused":true,"scale":1,"rect":{"x":0,"y":0,"width":1920,"height":1080}}]`
 				case msgGetTree:
-					reply = `{"id":1,"type":"root","nodes":[{"id":3,"type":"output","name":"__i3","nodes":[{"id":4,"type":"workspace","name":"__i3_scratch","nodes":[],"floating_nodes":[{"id":12,"type":"floating_con","name":"notes","app_id":"org.gnome.TextEditor","pid":44,"shell":"xdg_shell","border":"csd","rect":{"x":0,"y":0,"width":600,"height":400},"nodes":[]}]}]},{"id":2,"type":"output","name":"Virtual-1","nodes":[{"id":5,"type":"workspace","name":"1","rect":{"x":0,"y":44,"width":1920,"height":1036},"nodes":[{"id":10,"type":"con","name":"term","app_id":"foot","pid":42,"focused":true,"border":"normal","rect":{"x":0,"y":0,"width":800,"height":600},"nodes":[],"floating_nodes":[]}],"floating_nodes":[{"id":11,"type":"floating_con","name":"xeyes","app_id":null,"pid":43,"shell":"xwayland","border":"pixel","window":4194307,"window_properties":{"class":"XEyes"},"rect":{"x":100,"y":100,"width":200,"height":200},"nodes":[]},{"id":13,"type":"floating_con","name":"Firefox","app_id":"firefox","pid":45,"shell":"xdg_shell","border":"csd","rect":{"x":300,"y":100,"width":900,"height":700},"nodes":[]}]}]}]}`
+					reply = `{"id":1,"type":"root","nodes":[{"id":3,"type":"output","name":"__i3","nodes":[{"id":4,"type":"workspace","name":"__i3_scratch","nodes":[],"floating_nodes":[{"id":12,"type":"floating_con","name":"notes","app_id":"org.gnome.TextEditor","pid":44,"shell":"xdg_shell","border":"csd","rect":{"x":0,"y":0,"width":600,"height":400},"nodes":[]}]}]},{"id":2,"type":"output","name":"Virtual-1","nodes":[{"id":5,"type":"workspace","name":"1","rect":{"x":0,"y":44,"width":1920,"height":1036},"nodes":[{"id":10,"type":"con","name":"term","app_id":"foot","pid":42,"focused":true,"border":"normal","rect":{"x":0,"y":0,"width":800,"height":600},"nodes":[],"floating_nodes":[]}],"floating_nodes":[{"id":11,"type":"floating_con","name":"xeyes","app_id":null,"pid":43,"shell":"xwayland","border":"pixel","window":4194307,"window_properties":{"class":"XEyes","instance":"xeyes"},"rect":{"x":100,"y":100,"width":200,"height":200},"nodes":[]},{"id":13,"type":"floating_con","name":"Firefox","app_id":"firefox","pid":45,"shell":"xdg_shell","border":"csd","rect":{"x":300,"y":100,"width":900,"height":700},"nodes":[]}]}]}]}`
 				}
 				out := make([]byte, 14)
 				copy(out, magic)
@@ -77,6 +79,7 @@ func TestSwayAdapter(t *testing.T) {
 	f := &fakeSway{}
 	go f.serve(t, l)
 	a := New(p)
+	a.WantCSD = func(int) (bool, string) { return false, "" }
 	ctx := context.Background()
 	if a.Name() != "sway" {
 		t.Fatalf("name %s", a.Name())
@@ -89,7 +92,7 @@ func TestSwayAdapter(t *testing.T) {
 	if ws[0].State != "minimized" || ws[0].Workspace != "" || ws[0].Decoration != "client" {
 		t.Fatalf("minimized window: %+v", ws[0])
 	}
-	if ws[2].AppID != "XEyes" || !ws[2].XWayland || !ws[2].Floating || ws[1].Workspace != "5" {
+	if ws[2].AppID != "XEyes" || ws[2].Instance != "xeyes" || !ws[2].XWayland || !ws[2].Floating || ws[1].Workspace != "5" {
 		t.Fatalf("parse: %+v", ws)
 	}
 	if ws[1].Decoration != "server" || ws[2].Decoration != "none" || ws[3].Decoration != "client" {
@@ -182,22 +185,62 @@ func TestSwayAdapter(t *testing.T) {
 	_ = json.Valid
 }
 
-// The panel's layer gets blur (only where it draws) with a GPU and
-// nothing without; one effect per command, after a reset. The popovers'
-// full-screen layers never get blur, shadows or corners.
-func TestLayerEffects(t *testing.T) {
-	on := strings.Join(layerEffects(true), "\n")
-	for _, want := range []string{`layer_effects "basalt-panel" reset`, `layer_effects "basalt-panel" "blur enable"`,
-		`layer_effects "basalt-panel" "blur_ignore_transparent enable"`} {
-		if !strings.Contains(on, want) {
-			t.Errorf("missing %q in:\n%s", want, on)
-		}
+// A window that should draw its own title bar (Qt with the Adwaita
+// plugin) but that this daemon has not seen as client-decorated
+// (the shell restarted while it was tiled or maximized) is asked to draw
+// it: never `border normal`, which would give it sway's bar without
+// buttons. X11 windows are never asked.
+func TestOwnBarAfterRestart(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "sway.sock")
+	l, err := net.Listen("unix", p)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if strings.Contains(on, "shadows") || strings.Contains(on, "corner_radius") || strings.Contains(on, "basalt-drawer") {
-		t.Errorf("layer effects beyond the panel's blur:\n%s", on)
+	defer l.Close()
+	f := &fakeSway{}
+	go f.serve(t, l)
+	a := New(p)
+	// pid 42 is window 10 (reported "normal"); pid 43 is the X11 xeyes.
+	a.WantCSD = func(pid int) (bool, string) { return pid == 42 || pid == 43, "test" }
+	ctx := context.Background()
+	if err := a.ApplyStyle(ctx, compositor.Style{BorderWidth: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetFrame(ctx, "10", true); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	joined := strings.Join(f.cmds, "\n")
+	f.mu.Unlock()
+	if !strings.Contains(joined, "[con_id=10] border csd") || strings.Contains(joined, "[con_id=10] border normal") {
+		t.Errorf("window 10 not asked to draw its own bar:\n%s", joined)
+	}
+	if strings.Contains(joined, "[con_id=11] border csd") || !strings.Contains(joined, "[con_id=11] border normal 2") {
+		t.Errorf("the X11 window was asked for client-side decorations:\n%s", joined)
+	}
+}
+
+// The panel's layer gets blur (only where it draws) with a GPU and
+// nothing without; one effect per command. The popovers' full-screen
+// layers never get blur, shadows or corners.
+//
+// blur_ignore_transparent comes first and is never cleared (no reset, no
+// disable): with scenefx 0.5, a layer surface losing it while its blur
+// has a mask crashes the compositor on the next frame.
+func TestLayerEffects(t *testing.T) {
+	onCmds := layerEffects(true)
+	want := []string{`layer_effects "basalt-panel" "blur_ignore_transparent enable"`, `layer_effects "basalt-panel" "blur enable"`}
+	if strings.Join(onCmds, "\n") != strings.Join(want, "\n") {
+		t.Errorf("with a GPU:\n%s\nwant:\n%s", strings.Join(onCmds, "\n"), strings.Join(want, "\n"))
 	}
 	off := strings.Join(layerEffects(false), "\n")
-	if strings.Contains(off, "enable") || !strings.Contains(off, `layer_effects "basalt-panel" reset`) {
+	if off != `layer_effects "basalt-panel" "blur disable"` {
 		t.Errorf("without a GPU: %s", off)
+	}
+	for _, c := range append(onCmds, layerEffects(false)...) {
+		if strings.Contains(c, "reset") || strings.Contains(c, "blur_ignore_transparent disable") ||
+			strings.Contains(c, "shadows") || strings.Contains(c, "corner_radius") || strings.Contains(c, "basalt-drawer") {
+			t.Errorf("unsafe or unwanted layer effect: %s", c)
+		}
 	}
 }

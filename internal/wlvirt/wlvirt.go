@@ -230,6 +230,23 @@ func (d *Device) Key(code uint32, pressed bool) error {
 	return d.Err()
 }
 
+// Modifier masks of the keymap above (xkb's real modifiers).
+const (
+	ModShift uint32 = 1
+	ModCtrl  uint32 = 4
+	ModAlt   uint32 = 8
+	ModSuper uint32 = 64
+)
+
+// Modifiers sets the keyboard's modifier state (XKB masks: depressed,
+// latched, locked, and the layout group). The compositor does not derive
+// it from the keys of a virtual keyboard (wlroots), so a client that
+// holds Super or locks Num Lock says so here.
+func (d *Device) Modifiers(depressed, latched, locked, group uint32) error {
+	d.send(d.kb, 2, cat(u32(depressed), u32(latched), u32(locked), u32(group)), nil)
+	return d.Err()
+}
+
 // --- wire format ---
 
 func (d *Device) newID() uint32 {

@@ -180,3 +180,154 @@ test("sessionEnv passes the language picked on the login screen", () => {
   assert.deepEqual(L.sessionEnv(env, "xx", "en_US.UTF-8"), env);
   assert.deepEqual(env, ["XDG_SESSION_TYPE=wayland"]);
 });
+
+// ---- Displays: the same default scale as the shell (internal/display).
+function edidBytes(w, h, cw, ch) {
+  const b = new Array(128).fill(0);
+  [0, 255, 255, 255, 255, 255, 255, 0].forEach((v, i) => { b[i] = v; });
+  b[21] = cw; b[22] = ch;
+  b[54] = 0x1a; b[55] = 0x36;
+  b[66] = w & 255; b[67] = h & 255; b[68] = ((w >> 8) << 4) | (h >> 8);
+  return b;
+}
+
+test("defaultScale matches the shell's rule", () => {
+  const cases = [
+    [2560, 1600, 345, 215, true, 1.5],   // the 16-inch laptop panel sway starts at 1
+    [1920, 1080, 310, 174, true, 1.25],
+    [1920, 1080, 344, 194, true, 1],
+    [2560, 1600, 286, 179, true, 1.75],
+    [3840, 2160, 344, 194, true, 2],
+    [3840, 2160, 598, 336, false, 1.5],
+    [1920, 1080, 531, 299, false, 1],
+    [2560, 1600, 0, 0, true, 1],
+    [3840, 2160, 160, 90, false, 1],
+    [1280, 720, 110, 62, true, 1]
+  ];
+  for (const c of cases) assert.equal(L.defaultScale(c[0], c[1], c[2], c[3], c[4]), c[5], c.join(" "));
+});
+
+test("edidSize and parseEdids read the physical size", () => {
+  same(L.edidSize(edidBytes(345, 215, 34, 22)), [345, 215]);
+  same(L.edidSize(edidBytes(598, 336, 60, 34)), [598, 336]);
+  same(L.edidSize(edidBytes(0, 0, 60, 34)), [600, 340]);
+  same(L.edidSize([1, 2, 3]), [0, 0]);
+  const text = "card1-eDP-1 " + edidBytes(345, 215, 34, 22).join(" ") + "\ncard1-DP-2 " + edidBytes(598, 336, 60, 34).join(" ") + "\ncard1-HDMI-A-1 1 2 3\n";
+  same(L.parseEdids(text), { "eDP-1": [345, 215], "DP-2": [598, 336] });
+});
+
+test("scaleCommand scales the displays sway started at 1, and nothing else", () => {
+  const outputs = JSON.stringify([
+    { name: "eDP-1", active: true, scale: 1.0, current_mode: { width: 2560, height: 1600, refresh: 165000 } },
+    { name: "DP-2", active: true, scale: 2.0, current_mode: { width: 3840, height: 2160, refresh: 60000 } },
+    { name: "DP-3", active: false, scale: 1.0, current_mode: { width: 3840, height: 2160, refresh: 60000 } },
+    { name: "HEADLESS-1", active: true, scale: 1.0, current_mode: { width: 1920, height: 1080, refresh: 0 } },
+    { name: "bad;name", active: true, scale: 1.0, current_mode: { width: 2560, height: 1600, refresh: 0 } }
+  ]);
+  const edids = { "eDP-1": [345, 215], "DP-2": [598, 336], "DP-3": [598, 336], "bad;name": [345, 215] };
+  assert.equal(L.scaleCommand(outputs, edids), "output eDP-1 scale 1.5");
+  assert.equal(L.scaleCommand("garbage", edids), "");
+  assert.equal(L.scaleCommand(outputs, {}), "");
+});
+
+// A desk like many: the laptop's panel on the left at 150%, an
+// ultrawide monitor on its right, the login card on the monitor.
+const deskOutputs = JSON.stringify([
+  { name: "eDP-1", make: "BOE", model: "0x0A1B", serial: "", active: true, scale: 1, current_mode: { width: 2560, height: 1600 } },
+  { name: "HDMI-A-1", make: "Example", model: "UW34", serial: "0x0001", active: true, scale: 1, current_mode: { width: 2560, height: 1080 } },
+]);
+const deskCopy = JSON.stringify({ version: 1, layouts: [
+  { displays: [{ key: "Other Monitor 1", enabled: true, scale: 1, transform: "normal", x: 0, y: 0 }], main: "Other Monitor 1" },
+  { displays: [
+    { key: "BOE 0x0A1B Unknown", enabled: true, width: 2560, height: 1600, refresh: 165000, scale: 1.5, transform: "normal", x: 0, y: 0 },
+    { key: "Example UW34 0x0001", enabled: true, width: 2560, height: 1080, refresh: 60000, scale: 1, transform: "normal", x: 1706, y: 0 },
+  ], main: "Example UW34 0x0001" },
+] });
+
+test("monitorKeys names monitors as the shell keeps them", () => {
+  same(L.monitorKeys(JSON.parse(deskOutputs)), ["BOE 0x0A1B Unknown", "Example UW34 0x0001"]);
+  same(L.monitorKeys([{ name: "DP-1", make: "Dell", model: "U27", serial: "" }, { name: "DP-2", make: "Dell", model: "U27", serial: "" }, { name: "HEADLESS-1" }]),
+       ["Dell U27 Unknown @DP-1", "Dell U27 Unknown @DP-2", "Unknown Unknown Unknown @HEADLESS-1"]);
+});
+
+test("layoutPlan applies the kept layout of exactly these monitors", () => {
+  const p = L.layoutPlan(deskOutputs, deskCopy);
+  assert.equal(p.command, "output eDP-1 enable mode 2560x1600@165.000Hz pos 0 0 scale 1.5 transform normal; " +
+    "output HDMI-A-1 enable mode 2560x1080@60.000Hz pos 1706 0 scale 1 transform normal");
+  assert.equal(p.main, "HDMI-A-1");
+  // The monitor on another port: the same layout, by identity.
+  const moved = deskOutputs.replace("HDMI-A-1", "DP-2");
+  assert.equal(L.layoutPlan(moved, deskCopy).main, "DP-2");
+  // The laptop alone: no layout for that set (the default rule applies).
+  assert.equal(L.layoutPlan(JSON.stringify([JSON.parse(deskOutputs)[0]]), deskCopy), null);
+  // No copy, or a broken one.
+  assert.equal(L.layoutPlan(deskOutputs, ""), null);
+  assert.equal(L.layoutPlan(deskOutputs, "{"), null);
+});
+
+test("layoutPlan turns displays off last and refuses values sway should not get", () => {
+  const off = JSON.parse(deskCopy);
+  off.layouts[1].displays[0] = { key: "BOE 0x0A1B Unknown", enabled: false };
+  const p = L.layoutPlan(deskOutputs, JSON.stringify(off));
+  assert.equal(p.command, "output HDMI-A-1 enable mode 2560x1080@60.000Hz pos 1706 0 scale 1 transform normal; output eDP-1 disable");
+  for (const bad of [{ scale: 9 }, { transform: "x; exec foot" }, { x: "0; exec foot" }, { width: 1.5 }]) {
+    const b = JSON.parse(deskCopy);
+    Object.assign(b.layouts[1].displays[1], bad);
+    assert.equal(L.layoutPlan(deskOutputs, JSON.stringify(b)), null, JSON.stringify(bad));
+  }
+  const allOff = JSON.parse(deskCopy);
+  allOff.layouts[1].displays.forEach(d => { d.enabled = false; });
+  assert.equal(L.layoutPlan(deskOutputs, JSON.stringify(allOff)), null);
+  // A connector name sway could misread.
+  assert.equal(L.layoutPlan(deskOutputs.replace("eDP-1", "eDP-1;exec"), deskCopy), null);
+});
+
+// The main display for the login card: the shell's rule, plus the lid.
+// The owner's laptop: sway lists the ultrawide on HDMI first, the
+// built-in panel second.
+const mainOutputs = JSON.stringify([
+  { name: "HDMI-A-1", active: true, rect: { x: 1707, y: 0, width: 2560, height: 1080 } },
+  { name: "eDP-1", active: true, rect: { x: 0, y: 0, width: 1707, height: 1067 } },
+]);
+const mainEdids = { "HDMI-A-1": [800, 340], "eDP-1": [345, 215] };
+
+test("the login card goes to the built-in panel unless chosen", () => {
+  assert.equal(L.cardOutput("", mainOutputs, mainEdids, false, []), "eDP-1", "no kept layout: the panel");
+  assert.equal(L.cardOutput("HDMI-A-1", mainOutputs, mainEdids, false, []), "HDMI-A-1", "the person's choice in the copy");
+  assert.equal(L.cardOutput("DP-9", mainOutputs, mainEdids, false, []), "eDP-1", "a choice not connected");
+});
+
+test("a closed lid or a panel off never gets the card", () => {
+  assert.equal(L.cardOutput("", mainOutputs, mainEdids, true, []), "HDMI-A-1", "lid closed: the monitor");
+  assert.equal(L.cardOutput("eDP-1", mainOutputs, mainEdids, true, []), "HDMI-A-1", "chosen panel, lid closed");
+  const panelOff = JSON.stringify([
+    { name: "HDMI-A-1", active: true, rect: { width: 2560, height: 1080 } },
+    { name: "eDP-1", active: false },
+  ]);
+  assert.equal(L.cardOutput("eDP-1", panelOff, mainEdids, false, []), "HDMI-A-1", "the panel turned off in the layout");
+  // A laptop alone with its lid closed (an external keyboard): the panel
+  // is all there is.
+  const alone = JSON.stringify([{ name: "eDP-1", active: true, rect: { width: 1707, height: 1067 } }]);
+  assert.equal(L.cardOutput("", alone, mainEdids, true, []), "eDP-1");
+  assert.equal(L.parseLid("state:      closed\n"), true);
+  assert.equal(L.parseLid("state:      open\n"), false);
+  assert.equal(L.parseLid(""), false, "no lid (a desktop)");
+});
+
+test("without a built-in panel the largest display, as before", () => {
+  const two = JSON.stringify([
+    { name: "DP-1", active: true, rect: { width: 1920, height: 1080 } },
+    { name: "DP-2", active: true, rect: { width: 2560, height: 1440 } },
+  ]);
+  assert.equal(L.cardOutput("", two, { "DP-1": [527, 296], "DP-2": [597, 336] }, false, []), "DP-2");
+  assert.equal(L.cardOutput("", two, {}, false, []), "DP-2", "no EDID sizes: the logical area");
+  // A lab's virtual output treated as built-in.
+  const lab = JSON.stringify([
+    { name: "HEADLESS-1", active: true, rect: { width: 2560, height: 1080 } },
+    { name: "Virtual-1", active: true, rect: { width: 1280, height: 800 } },
+  ]);
+  assert.equal(L.cardOutput("", lab, {}, false, ["Virtual-1"]), "Virtual-1");
+  assert.equal(L.isInternal("eDP-1", []), true);
+  assert.equal(L.isInternal("DSI-1", []), true);
+  assert.equal(L.isInternal("DP-1", []), false);
+});

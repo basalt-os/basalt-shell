@@ -37,6 +37,13 @@ type Adapter struct {
 	version string
 	fx      *bool // SwayFX detected (nil: not probed yet)
 
+	// styleMu runs one ApplyStyle at a time: two theme changes close
+	// together must not interleave their commands.
+	styleMu sync.Mutex
+	// gridLetters: whether this session's sway has the window grid's
+	// Super+Ctrl keys (gridkeys.go); nil until the first SetGridLetterKeys.
+	gridLetters *bool
+
 	// Windows known to draw their own decorations. sway reports border
 	// "csd" only while such a window floats; tiled, it shows the border
 	// it would return to, so the adapter remembers them (to never force
@@ -47,6 +54,11 @@ type Adapter struct {
 	// unframed are windows the shell took the frame from (maximized):
 	// a style change must not give it back.
 	unframed map[int64]bool
+	// placed are windows the shell placed itself (maximize, snap, grid,
+	// arrange): the first seconds' fit check leaves them alone, since a
+	// placement reaches the work area's edges, outside sway's workspace
+	// rectangle inset by the gaps.
+	placed map[int64]bool
 	// WantCSD decides whether a new window should be asked to draw its
 	// own decorations (default: decor.WantClientSide).
 	WantCSD func(pid int) (bool, string)
@@ -54,7 +66,7 @@ type Adapter struct {
 
 // New returns an adapter for the socket at path.
 func New(path string) *Adapter {
-	return &Adapter{path: path, csd: map[int64]bool{}, unframed: map[int64]bool{}, border: -1,
+	return &Adapter{path: path, csd: map[int64]bool{}, unframed: map[int64]bool{}, placed: map[int64]bool{}, border: -1,
 		WantCSD: func(pid int) (bool, string) { return decor.WantClientSide("/", pid) }}
 }
 
@@ -271,6 +283,7 @@ func (a *Adapter) Windows(context.Context) ([]compositor.Window, error) {
 				w.AppID = *n.AppID
 			} else if n.WindowProperties != nil {
 				w.AppID = n.WindowProperties.Class
+				w.Instance = n.WindowProperties.Instance
 			}
 			out = append(out, w)
 		}
@@ -344,6 +357,9 @@ func (a *Adapter) Outputs(context.Context) ([]compositor.Output, error) {
 		Focused bool    `json:"focused"`
 		Scale   float64 `json:"scale"`
 		Rect    rect    `json:"rect"`
+		Make    string  `json:"make"`
+		Model   string  `json:"model"`
+		Serial  string  `json:"serial"`
 	}
 	if err := a.do(msgGetOutputs, nil, &raw); err != nil {
 		return nil, err
@@ -353,7 +369,8 @@ func (a *Adapter) Outputs(context.Context) ([]compositor.Output, error) {
 		if !o.Active {
 			continue
 		}
-		out = append(out, compositor.Output{Name: o.Name, Rect: o.Rect.toRect(), Scale: o.Scale, Focused: o.Focused})
+		out = append(out, compositor.Output{Name: o.Name, Rect: o.Rect.toRect(), Scale: o.Scale, Focused: o.Focused,
+			Make: o.Make, Model: o.Model, Serial: o.Serial})
 	}
 	return out, nil
 }
@@ -397,6 +414,17 @@ func (a *Adapter) SetFloating(_ context.Context, id string, on bool) error {
 
 // MoveResize floats a window and places it.
 func (a *Adapter) MoveResize(_ context.Context, id string, r compositor.Rect) error {
+	if n, err := strconv.ParseInt(id, 10, 64); err == nil {
+		a.mu.Lock()
+		a.placed[n] = true
+		a.mu.Unlock()
+	}
+	return a.moveResize(id, r)
+}
+
+// moveResize places a floating window (the shell's MoveResize and the
+// fit check).
+func (a *Adapter) moveResize(id string, r compositor.Rect) error {
 	c, err := conID(id)
 	if err != nil {
 		return err
@@ -460,6 +488,8 @@ func (a *Adapter) Spawn(_ context.Context, argv []string) error {
 // never set here (a "border" command on such a window would switch it
 // to server-side decorations).
 func (a *Adapter) ApplyStyle(ctx context.Context, s compositor.Style) error {
+	a.styleMu.Lock()
+	defer a.styleMu.Unlock()
 	var cmds []string
 	t := s.Title
 	if t.FocusedBg == "" {
@@ -576,8 +606,18 @@ func (a *Adapter) ApplyStyle(ctx context.Context, s compositor.Style) error {
 			if w.Decoration != "server" && w.Decoration != "none" {
 				continue
 			}
-			if id, err := strconv.ParseInt(w.ID, 10, 64); err == nil && a.isUnframed(id) {
+			id, perr := strconv.ParseInt(w.ID, 10, 64)
+			if perr == nil && a.isUnframed(id) {
 				continue // maximized: no frame until it is restored
+			}
+			// A window that should draw its own title bar but is not known
+			// as one (this daemon just started, and the window is tiled or
+			// was still negotiating): ask it to, never force sway's bar.
+			if perr == nil && a.ownBar(w) {
+				if err := a.clientSide(id); err != nil && first == nil {
+					first = err
+				}
+				continue
 			}
 			if err := a.run(fmt.Sprintf("[con_id=%s] border normal %d", w.ID, bw)); err != nil && first == nil {
 				first = err
@@ -597,17 +637,28 @@ var LayerNamespaces = []string{"basalt-panel"}
 
 // layerEffects are the SwayFX commands for the shell's layers: blur
 // behind what they draw with a GPU, nothing without one. SwayFX takes one
-// effect per IPC command and keeps the earlier ones of the namespace;
-// "reset" clears them.
+// effect per IPC command, keeps the earlier ones of the namespace and
+// applies each change to the open layer surfaces at once.
+//
+// blur_ignore_transparent is turned on first and never turned off: no
+// "reset" (it clears it too) and no "blur_ignore_transparent disable".
+// scenefx 0.5 crashes the compositor on the next frame when a layer
+// surface loses blur_ignore_transparent while its blur has a mask
+// (wlr_scene_blur_set_transparency_mask_source with no source, fixed
+// upstream in scenefx 5c8fdc20, not in a release yet), and a frame drawn
+// between "reset" and the commands that turn it back on is enough. Blur
+// off is "blur disable" alone: the mask setting left behind does nothing
+// while the blur node is off.
 func layerEffects(blur bool) []string {
 	var cmds []string
 	for _, ns := range LayerNamespaces {
 		q := quote(ns)
-		cmds = append(cmds, "layer_effects "+q+" reset")
 		if blur {
 			cmds = append(cmds,
-				"layer_effects "+q+" \"blur enable\"",
-				"layer_effects "+q+" \"blur_ignore_transparent enable\"")
+				"layer_effects "+q+" \"blur_ignore_transparent enable\"",
+				"layer_effects "+q+" \"blur enable\"")
+		} else {
+			cmds = append(cmds, "layer_effects "+q+" \"blur disable\"")
 		}
 	}
 	return cmds
@@ -639,10 +690,45 @@ func (a *Adapter) SetFrame(_ context.Context, id string, on bool) error {
 	if !on {
 		return a.run(c + "border none")
 	}
+	// Restoring a window this daemon did not see draw its own title bar
+	// (it was maximized before a restart of the shell): one that should
+	// draw it gets it back instead of sway's bar.
+	if wins, err := a.Windows(context.Background()); err == nil {
+		for _, w := range wins {
+			if w.ID == id && a.ownBar(w) {
+				a.mu.Lock()
+				delete(a.unframed, n)
+				a.mu.Unlock()
+				return a.clientSide(n)
+			}
+		}
+	}
 	if bw < 0 {
 		bw = 1
 	}
 	return a.run(fmt.Sprintf("%sborder normal %d", c, bw))
+}
+
+// ownBar reports whether window w should draw its own title bar by the
+// shell's rule (decor.WantClientSide: Qt with the Adwaita plugin). X11
+// windows never can.
+func (a *Adapter) ownBar(w compositor.Window) bool {
+	if w.XWayland || w.PID <= 0 || a.WantCSD == nil {
+		return false
+	}
+	ok, _ := a.WantCSD(w.PID)
+	return ok
+}
+
+// clientSide asks window id to draw its own decorations and remembers it.
+func (a *Adapter) clientSide(id int64) error {
+	if err := a.run(fmt.Sprintf("[con_id=%d] border csd", id)); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.csd[id] = true
+	a.mu.Unlock()
+	return nil
 }
 
 func (a *Adapter) isUnframed(id int64) bool {
@@ -671,6 +757,37 @@ func (a *Adapter) SetVoiceKeys(_ context.Context, on bool) error {
 		return a.run(`mode "basalt-voice"`)
 	}
 	return a.run("mode default")
+}
+
+// GridKeysMode is the binding mode of the window grid's key sequence
+// (the shell's sway config): the first Super+keypad digit enters it, a
+// second digit extends the span, and releasing Super, pressing Super
+// again or Escape leave it from sway itself.
+const GridKeysMode = compositor.GridKeysMode
+
+// evMode is the binding mode event (0x80000002 without the event bit).
+const evMode = 2
+
+// EndGridKeys leaves the window grid's binding mode when sway is still in
+// it (the sequence timed out before Super was released). Any other mode
+// (the voice mode) is left alone.
+func (a *Adapter) EndGridKeys(_ context.Context) error {
+	var st struct {
+		Name string `json:"name"`
+	}
+	if err := a.do(msgGetBindState, nil, &st); err != nil {
+		return err
+	}
+	if st.Name != GridKeysMode {
+		return nil
+	}
+	return a.run("mode default")
+}
+
+// RefreshPointer has sway send the pointer's position again to the
+// surface under it (a relative move by nothing; sway rebases the cursor).
+func (a *Adapter) RefreshPointer(_ context.Context) error {
+	return a.run("seat - cursor move 0 0")
 }
 
 // Minimize hides a window in sway's scratchpad.
@@ -703,11 +820,7 @@ func (a *Adapter) decorate(id int64, pid int, shell string) {
 	if !ok {
 		return
 	}
-	if err := a.run(fmt.Sprintf("[con_id=%d] border csd", id)); err == nil {
-		a.mu.Lock()
-		a.csd[id] = true
-		a.mu.Unlock()
-	}
+	_ = a.clientSide(id)
 }
 
 // hasForeignIDs reports whether this sway puts foreign-toplevel
@@ -773,14 +886,14 @@ func (a *Adapter) PointerScroll(_ context.Context, dx, dy int) error {
 	return step(dx, "button6", "button7")
 }
 
-// Subscribe opens a second connection for window, workspace and output
-// events.
+// Subscribe opens a second connection for window, workspace, output,
+// input and binding mode events.
 func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error) {
 	c, err := dial(a.path)
 	if err != nil {
 		return nil, err
 	}
-	if err := c.write(msgSubscribe, []byte(`["window","workspace","output","input"]`)); err != nil {
+	if err := c.write(msgSubscribe, []byte(`["window","workspace","output","input","mode"]`)); err != nil {
 		_ = c.close()
 		return nil, err
 	}
@@ -808,8 +921,18 @@ func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error
 			if typ&^0x80000000 == 3 {
 				a.windowEvent(body)
 			}
-			var kind string
+			var kind, mode string
 			switch typ &^ 0x80000000 {
+			case evMode:
+				// The binding mode (the window grid's watchdog,
+				// internal/shell/grid.go).
+				var ev struct {
+					Change string `json:"change"`
+				}
+				if json.Unmarshal(body, &ev) != nil {
+					continue
+				}
+				kind, mode = "mode", ev.Change
 			case 0:
 				kind = "workspaces"
 			case 1:
@@ -819,15 +942,31 @@ func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error
 			case evInput:
 				// A keyboard's layouts or its active layout changed, or a
 				// keyboard came or went (the panel's indicator follows).
-				if !keyboardEvent(body) {
+				switch {
+				case keyboardEvent(body):
+					kind = "keyboard"
+				case pointerEvent(body):
+					// A touchpad or a mouse came or went: the daemon
+					// checks the touchpad's way back (pointer.go).
+					kind = "pointer"
+				default:
 					continue
 				}
-				kind = "keyboard"
 			default:
 				continue
 			}
+			ev := compositor.Event{Kind: kind, Mode: mode}
+			if kind == "mode" {
+				// Never dropped: the daemon does not refetch the mode.
+				select {
+				case ch <- ev:
+				case <-ctx.Done():
+					return
+				}
+				continue
+			}
 			select {
-			case ch <- compositor.Event{Kind: kind}:
+			case ch <- ev:
 			default: // consumer is behind; it refetches anyway
 			}
 		}
@@ -855,6 +994,7 @@ func (a *Adapter) windowEvent(body []byte) {
 		a.mu.Lock()
 		delete(a.csd, ev.Container.ID)
 		delete(a.unframed, ev.Container.ID)
+		delete(a.placed, ev.Container.ID)
 		a.mu.Unlock()
 	}
 }
@@ -872,10 +1012,18 @@ var fitDelays = []time.Duration{0, 400 * time.Millisecond, 1500 * time.Milliseco
 // window as tall as the screen (IntelliJ IDEA restoring its size, an
 // X11 app asking for position 0,0) had its toolbar hidden behind the
 // shell's top bar. Only windows that do not fit are touched, and only
-// in their first seconds; fullscreen windows are left alone.
+// in their first seconds; fullscreen windows, and windows the shell
+// placed in the meantime (a key pressed right after the window opened),
+// are left alone.
 func (a *Adapter) keepInside(id int64) {
 	for _, d := range fitDelays {
 		time.Sleep(d)
+		a.mu.Lock()
+		placed := a.placed[id]
+		a.mu.Unlock()
+		if placed {
+			return
+		}
 		win, area, ok := a.floatingPlace(id)
 		if !ok {
 			return
@@ -884,7 +1032,7 @@ func (a *Adapter) keepInside(id int64) {
 		if !changed {
 			continue
 		}
-		_ = a.MoveResize(context.Background(), strconv.FormatInt(id, 10), r)
+		_ = a.moveResize(strconv.FormatInt(id, 10), r)
 	}
 }
 

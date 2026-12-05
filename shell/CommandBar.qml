@@ -14,6 +14,11 @@ import Quickshell.Wayland
 // so a second Return declines and never applies anything.
 PanelWindow {
     id: win
+    // On the display whose panel was clicked, else the focused display
+    // (Ui.workScreen), under its panel when it has one.
+    screen: Ui.screenNamed(Ui.workScreen)
+    readonly property real zone: Ui.hasPanel(Ui.workScreen) ? Theme.panelZone : 0
+    Component.onCompleted: Ui.registerSurface("commandbar", win, card)
     visible: Ui.commandBar || card.opacity > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
@@ -206,11 +211,11 @@ PanelWindow {
     Surface {
         id: card
         width: Math.min(720, parent.width - Theme.popoverGap * 2)
-        height: Math.min(content.implicitHeight + Theme.s4 * 2, parent.height - Theme.panelZone - Theme.popoverGap * 2)
+        height: Math.min(content.implicitHeight + Theme.s4 * 2, parent.height - win.zone - Theme.popoverGap * 2)
         anchors.horizontalCenter: parent.horizontalCenter
         readonly property real slide: Ui.commandBar ? 0 : Theme.s6
-        y: Theme.panelPosition === "bottom" ? parent.height - height - Theme.panelZone - Theme.popoverGap + slide
-                                            : Theme.panelZone + Theme.popoverGap - slide
+        y: Theme.panelPosition === "bottom" ? parent.height - height - win.zone - Theme.popoverGap + slide
+                                            : win.zone + Theme.popoverGap - slide
         opacity: Ui.commandBar ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.normal; easing.type: Theme.easing } }
         Behavior on y { NumberAnimation { duration: Theme.normal; easing.type: Theme.easing } }
@@ -308,7 +313,7 @@ PanelWindow {
                         warnings: win.skill && win.skill.warnings ? win.skill.warnings : []
                     }
                     Txt {
-                        visible: win.result && win.result.unknown && win.result.unknown.length > 0
+                        visible: !!(win.result && win.result.unknown && win.result.unknown.length > 0)
                         text: win.result && win.result.unknown ? Tr.t("Not understood: %1").arg(win.result.unknown.join(", ")) : ""
                         color: Theme.warning; role: "small"
                     }
@@ -338,7 +343,7 @@ PanelWindow {
                     }
                     // Warnings first: content that tried to instruct the assistant.
                     Rectangle {
-                        visible: win.skill && win.skill.warnings && win.skill.warnings.length > 0
+                        visible: !!(win.skill && win.skill.warnings && win.skill.warnings.length > 0)
                         width: parent.width
                         height: warnCol.implicitHeight + Theme.s3 * 2
                         radius: Theme.radiusMd
@@ -401,7 +406,7 @@ PanelWindow {
                         }
                     }
                     Txt {
-                        visible: win.skill && win.skill.model && win.skill.model.length > 0
+                        visible: !!(win.skill && win.skill.model && win.skill.model.length > 0)
                         width: parent.width
                         wrapMode: Text.Wrap
                         elide: Text.ElideNone
@@ -456,7 +461,7 @@ PanelWindow {
                             contentHeight: sysText.implicitHeight
                             clip: true
                             // A long report scrolls from the keyboard.
-                            activeFocusOnTab: contentHeight > height
+                            activeFocusOnTab: contentHeight > height || activeFocus
                             Accessible.role: Accessible.StaticText
                             Accessible.name: sysText.text
                             Keys.onPressed: e => Nav.scrollKey(sysFlick, e)
@@ -488,11 +493,42 @@ PanelWindow {
                     }
                 }
 
+                // An everyday answer about this computer (the time, the
+                // battery): a plain answer, from the system assistant.
+                Column {
+                    visible: win.result !== null && win.result.kind === "answer"
+                    width: parent.width
+                    spacing: Theme.s2
+                    Row {
+                        spacing: Theme.s2
+                        Icon { name: "spark"; size: Theme.fontLarge * 1.3; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                        Txt {
+                            objectName: "everyday-answer"
+                            width: content.width - Theme.fontLarge * 1.3 - Theme.s2
+                            wrapMode: Text.Wrap; elide: Text.ElideNone
+                            role: "large"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: win.result && win.result.kind === "answer" ? (win.result.text || "") : ""
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
+                        }
+                    }
+                    Txt {
+                        width: parent.width
+                        role: "small"; color: Theme.textMuted
+                        wrapMode: Text.Wrap; elide: Text.ElideNone
+                        text: Tr.t("Answered on this computer.")
+                    }
+                }
+
+                // Not understood, or not something this desktop does: a
+                // note, not an error. Errors stay in the error color.
                 Txt {
+                    objectName: "ask-note"
                     visible: win.result !== null && (win.result.kind === "error" || win.result.kind === "unknown")
                     width: parent.width
                     wrapMode: Text.Wrap
-                    color: Theme.danger
+                    color: win.result && win.result.kind === "unknown" ? Theme.text : Theme.danger
                     text: win.result ? (win.result.error || "") : ""
                 }
 

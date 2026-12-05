@@ -8,6 +8,24 @@ basalt-os documentation, `docs/local-model.md`), it understands more.
 
 ## How a request is understood
 
+0. Everyday questions about this computer ("Que horas são?", "what time
+   is it", "how much battery is left", "how much disk space is free",
+   "am I online"): the system assistant answers them with `basalt answer
+   --json --lang LANG -- REQUEST` (no model, no network, no privilege;
+   basalt-os `docs/assistant.md`, Everyday questions), after the read-only
+   skills and before anything below could refuse the request. The answer
+   is shown as a plain answer and, for a spoken request, its sentence for
+   the voice is spoken. The request is passed as one argument after
+   `--`, never through a shell, at most 200 bytes and one line; the call
+   is cut after 4 seconds. A `basalt` from before the subcommand (it
+   exits with "unknown command") is asked once: the request takes the
+   path below without an error, and the shell does not ask again until
+   the program on disk changes. Only the shell UI and the person's own
+   voice reach this (the `ask` call is the shell UI's, refused right after
+   agent input): the answer is the person's own data (the Wi-Fi name, the
+   battery). The activity log keeps "an everyday question answered" with
+   the kind of question (time, battery...), never the answer; agents read
+   only that a question was answered, not which.
 1. Fixed phrases (deterministic rules, `internal/intent/rules.go`). When
    they understand the whole request, they are used: exact and instant.
 2. Otherwise, the local model, when the system assistant's translator is
@@ -37,7 +55,11 @@ basalt-os documentation, `docs/local-model.md`), it understands more.
    rules, so the model adds languages and paraphrases, never actions.
 3. When the model is unavailable or unsure, whatever the fixed phrases
    understood is used; else the bar asks for detail or says the request
-   is outside what the desktop does.
+   is outside what the desktop does. That is a note in the bar's normal
+   color, not an error ("I can't help with that one here", with a few
+   examples; the time is among them only when this computer's assistant
+   answers it), and a spoken request hears only its first sentence, not
+   the examples.
 4. System questions ("why nginx", "disk", "snapshots", "selinux denials")
    go to the system assistant. When the model says a request is about the
    system, the assistant's own translator picks the command (`basalt ask
@@ -69,7 +91,9 @@ Model); its schema and the checks above are the same in every language.
 
 Every request is in the activity log with how it was understood: the
 backend (rules or model), the model's answer, the time it took, the
-phrases and calls, and what grounding dropped.
+phrases and calls, and what grounding dropped. Those records are the
+person's: agents read them only as "a request typed in the command bar",
+without the words.
 
 ## Questions from apps
 

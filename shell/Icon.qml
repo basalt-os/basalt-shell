@@ -19,6 +19,8 @@ Item {
         "wifi": '<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path d="M8.7 16a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19.2" r="0.9"/>',
         "network": '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
         "offline": '<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M8.7 16a5 5 0 0 1 6.6 0"/><path d="M4 4l16 16"/>',
+        "vpn": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"/>',
+        "airplane": '<path d="M10.5 4.5a1.5 1.5 0 0 1 3 0v5l7 4v2l-7-2v4l2 1.5v1.5l-3.5-1-3.5 1v-1.5l2-1.5v-4l-7 2v-2l7-4z"/>',
         "volume": '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/>',
         "mute": '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
         "battery": '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10.5v3"/>',
@@ -37,6 +39,17 @@ Item {
         "restart": '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>',
         "palette": '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-0.9 2-1.9 0-1-1-1.6-1-2.6 0-1 0.9-1.5 1.9-1.5h2.1a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="0.9"/><circle cx="10" cy="7" r="0.9"/><circle cx="14.5" cy="7" r="0.9"/>',
         "motion": '<path d="M3 12c3-6 6-6 9 0s6 6 9 0"/>',
+        "touchpad": '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 15h18M12 15v5"/>',
+        "mouse": '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v6M12 6.5v1"/>',
+        "bluetooth": '<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>',
+        "bluetooth-off": '<path d="M7 7.5l4 3.6M13.5 13.4l3.5 3.1-5 4.5V12.5M12 9V3l5 4.5-2.4 2.2"/><path d="M4 4l16 16"/>',
+        "headphones": '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4" height="6.5" rx="1.5"/><rect x="16.5" y="14" width="4" height="6.5" rx="1.5"/>',
+        "speaker": '<rect x="6" y="3" width="12" height="18" rx="2.5"/><circle cx="12" cy="14" r="3.2"/><path d="M12 7h.01"/>',
+        "phone": '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+        "gamepad": '<path d="M7 8h10a4 4 0 0 1 4 4.5l-.7 3.6a2.4 2.4 0 0 1-4.1 1.2L14.5 15h-5l-1.7 2.3a2.4 2.4 0 0 1-4.1-1.2L3 12.5A4 4 0 0 1 7 8z"/><path d="M7.5 11v3M6 12.5h3M15.5 12h.01M17.5 13.5h.01"/>',
+        "computer": '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+        "device": '<rect x="5" y="5" width="14" height="14" rx="3"/><circle cx="12" cy="12" r="2.5"/>',
+        "dock": '<rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="6.5" y="14.5" width="11" height="3" rx="1.2"/>',
         "window": '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9.5h18"/>',
         "shield": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
         "undo": '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
@@ -71,7 +84,9 @@ Item {
         anchors.fill: parent
         sourceSize.width: Math.ceil(root.size * 2)
         sourceSize.height: Math.ceil(root.size * 2)
-        source: "data:image/svg+xml;base64," + Qt.btoa(root.svg)
+        // Percent-encoded, not base64: Qt.btoa(string) is deprecated and
+        // logs a warning on every call (each icon, each theme change).
+        source: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(root.svg)
         smooth: true
         mipmap: true
     }

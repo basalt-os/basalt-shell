@@ -44,10 +44,16 @@ Rectangle {
     signal rightClicked()
     signal middleClicked()
     signal menuRequested()
+    // Where the context menu was asked for: the pointer's position in
+    // this control on a right click, (-1, -1) from the keyboard.
+    property point menuPoint: Qt.point(-1, -1)
 
     objectName: e2e !== "" ? "e2e:" + e2e : ""
     color: "transparent"
-    activeFocusOnTab: navigable && Nav.isStop(parent, p)
+    // Still a Tab stop while it has the focus (Qt refuses to turn it off
+    // then, with a warning): a choice that stops being its group's stop
+    // when another one is chosen drops out once the focus moves on.
+    activeFocusOnTab: (navigable && Nav.isStop(parent, p)) || activeFocus
 
     Accessible.role: accessibleRole
     Accessible.name: accessibleName !== "" ? accessibleName : text
@@ -75,7 +81,10 @@ Rectangle {
             if (p.focusable && mouse.button === Qt.LeftButton) p.forceActiveFocus(Qt.MouseFocusReason);
         }
         onClicked: mouse => {
-            if (mouse.button === Qt.RightButton) { p.rightClicked(); if (p.contextMenu) p.menuRequested(); }
+            if (mouse.button === Qt.RightButton) {
+                p.rightClicked();
+                if (p.contextMenu) { p.menuPoint = Qt.point(mouse.x, mouse.y); p.menuRequested(); }
+            }
             else if (mouse.button === Qt.MiddleButton) p.middleClicked();
             else p.clicked();
         }
@@ -90,6 +99,7 @@ Rectangle {
             return;
         }
         if (p.contextMenu && (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)))) {
+            p.menuPoint = Qt.point(-1, -1);
             p.menuRequested();
             e.accepted = true;
             return;

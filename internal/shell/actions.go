@@ -5,15 +5,20 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/basalt-os/basalt-shell/internal/apps"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/dock"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/theme"
+	"github.com/basalt-os/basalt-shell/internal/wingrid"
 )
 
 // Param describes one action parameter (rendered as JSON Schema for MCP).
@@ -60,9 +65,59 @@ type step struct {
 	// of file moves). Shown by the shell UI, recorded in the activity log.
 	Preview map[string]any
 	run     func(ctx context.Context) (any, error)
+	// Quote and Detail are an agent's own words the sheet shows with the
+	// step, apart and quoted (StepInfo); Destructive marks a step that
+	// closes or discards something.
+	Quote, Detail string
+	Destructive   bool
 	// end runs when the proposal ends without being applied (declined,
 	// expired, failed): undo what the preview put on screen.
 	end func(status string)
+}
+
+// launchWords are a launch's words on a sheet: the exact desktop id first
+// (it cannot be pushed out of sight by a long name), then the entry's name,
+// cleaned and cut, and whether the entry is the person's own (in the home
+// folder, where any program of theirs can write one).
+func launchWords(app apps.App, ws string) string {
+	id, name := shownText(app.ID, 80), shownText(app.Name, 60)
+	home := appFromHome(app)
+	ws = shownText(ws, 30)
+	switch {
+	case ws == "" && !home:
+		return i18n.G("Launch %s (named \"%s\")", id, name)
+	case ws == "":
+		return i18n.G("Launch %s (named \"%s\", from your home folder)", id, name)
+	case !home:
+		return i18n.G("Launch %s (named \"%s\") on workspace %s", id, name, ws)
+	}
+	return i18n.G("Launch %s (named \"%s\", from your home folder) on workspace %s", id, name, ws)
+}
+
+// appFromHome reports a desktop entry in the person's home folder.
+func appFromHome(app apps.App) bool {
+	if app.Path == "" {
+		return false
+	}
+	for _, dir := range []string{os.Getenv("XDG_DATA_HOME"), os.Getenv("HOME")} {
+		if dir != "" && strings.HasPrefix(filepath.Clean(app.Path), filepath.Clean(dir)+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// detailOf is the start of an agent's longer text as a sheet shows it on
+// one line: line breaks as a visible mark, cut with a count of what is not
+// shown.
+func detailOf(s string) string {
+	s = strings.ReplaceAll(strings.TrimSpace(s), "\n", " \u21b5 ")
+	const max = 160
+	if n := utf8.RuneCountInString(s); n > max {
+		r := []rune(s)
+		return string(r[:max]) + " " + i18n.G("(%d more characters)", n-max)
+	}
+	return s
 }
 
 // personError is a planning error written for the person, in their
@@ -82,12 +137,42 @@ type planner struct {
 	settings theme.Settings
 	touched  bool // settings changed
 	meta     Meta // who asks
+	// desk maps a window to its application's desktop id (deskID).
+	desk func(compositor.Window) string
+	// plan: planning a step of a plan (plan.go): stricter texts; strict:
+	// window references are exact ids (or a launched window, bound).
+	plan, strict bool
+	// keepFocus: a launch gives the keyboard back to the window that had
+	// it when its own window takes it (a plan's launches).
+	keepFocus bool
+	// launchWait: app.launch waits this long for the new window (agents'
+	// requests and plans; 0: the person's own launch returns at once).
+	launchWait time.Duration
+	// bound resolves the references of a plan's steps to the windows its
+	// earlier steps launched ("$1"; plan.go); ok false: not such a reference.
+	bound func(ref string) (w compositor.Window, ok bool, err error)
 }
 
+// window resolves a window reference: "focused", a window id, the
+// window's app id, the desktop id of its application (the dock's mapping
+// between desktop entries and windows: an agent launches
+// com.google.Chrome and gets a window whose app id is google-chrome), or
+// a fragment of an app id or title. When several windows match, an agent
+// gets an error that lists them (it picks one by id); the person's own
+// requests (the command bar, the voice) take the focused one, else the
+// first.
 func (p *planner) window(ref any) (compositor.Window, error) {
-	s := fmt.Sprint(ref)
+	s := strings.TrimSpace(fmt.Sprint(ref))
 	if s == "" || s == "<nil>" {
 		return compositor.Window{}, errors.New("window: missing")
+	}
+	if p.bound != nil {
+		if w, ok, err := p.bound(s); ok || err != nil {
+			return w, err
+		}
+	}
+	if p.strict && s == "focused" {
+		return compositor.Window{}, errors.New("a plan names windows by id")
 	}
 	if s == "focused" {
 		for _, w := range p.windows {
@@ -102,23 +187,83 @@ func (p *planner) window(ref any) (compositor.Window, error) {
 			return w, nil
 		}
 	}
-	// Then by app id or title, case-insensitive.
-	ls := strings.ToLower(s)
-	for _, w := range p.windows {
-		if strings.ToLower(w.AppID) == ls {
-			return w, nil
+	if p.strict {
+		// A plan's pinned reference: that window or none.
+		return compositor.Window{}, fmt.Errorf("window %s is gone", shownText(s, 20))
+	}
+	ls := strings.ToLower(strings.TrimSuffix(s, ".desktop"))
+	pick := func(match func(compositor.Window) bool) []compositor.Window {
+		var out []compositor.Window
+		for _, w := range p.windows {
+			if match(w) {
+				out = append(out, w)
+			}
+		}
+		return out
+	}
+	// The window's app id, exactly (case aside).
+	cands := pick(func(w compositor.Window) bool { return strings.ToLower(w.AppID) == ls })
+	if len(cands) == 0 {
+		// The desktop id of the window's application.
+		if desk := p.deskID(); desk != nil {
+			cands = pick(func(w compositor.Window) bool { return strings.ToLower(desk(w)) == ls })
 		}
 	}
-	for _, w := range p.windows {
-		if strings.Contains(strings.ToLower(w.AppID), ls) || strings.Contains(strings.ToLower(w.Title), ls) {
-			return w, nil
+	if len(cands) == 0 {
+		cands = pick(func(w compositor.Window) bool {
+			return strings.Contains(strings.ToLower(w.AppID), ls) || strings.Contains(strings.ToLower(w.Title), ls)
+		})
+	}
+	switch {
+	case len(cands) == 1:
+		return cands[0], nil
+	case len(cands) > 1 && (p.meta.Origin == "mcp" || p.meta.Origin == "ipc"):
+		names := make([]string, 0, len(cands))
+		for _, w := range cands {
+			names = append(names, label(w))
+		}
+		return compositor.Window{}, fmt.Errorf("%d windows match %q: %s; give the window id", len(cands), s, strings.Join(names, ", "))
+	case len(cands) > 1:
+		for _, w := range cands {
+			if w.Focused {
+				return w, nil
+			}
+		}
+		return cands[0], nil
+	}
+	return compositor.Window{}, fmt.Errorf("no window matches %q (give a window id from desktop_state, an app id or the desktop id the app was launched with)", s)
+}
+
+// deskID maps a window to the desktop id of its application (the dock's
+// matcher), computed once per plan.
+func (p *planner) deskID() func(compositor.Window) string {
+	if p.desk == nil && p.c != nil {
+		match := p.c.dockMatcher(dock.NewIndex(p.c.Apps()), p.windows)
+		cache := map[string]string{}
+		p.desk = func(w compositor.Window) string {
+			id, ok := cache[w.ID]
+			if !ok {
+				id = match(w)
+				cache[w.ID] = id
+			}
+			return id
 		}
 	}
-	return compositor.Window{}, fmt.Errorf("no window matches %q", s)
+	return p.desk
 }
 
 func (p *planner) workspace(ref any) (compositor.Workspace, error) {
 	s := strings.TrimSpace(fmt.Sprint(ref))
+	if id, ok := strings.CutPrefix(s, "#"); ok {
+		// A plan's pinned workspace: by its stable id only (niri numbers
+		// its workspaces by position, and the numbers change).
+		for _, w := range p.spaces {
+			if w.ID == id {
+				return w, nil
+			}
+		}
+		return compositor.Workspace{}, fmt.Errorf("workspace %s is gone", shownText(s, 20))
+	}
 	if w, ok := compositor.FindWorkspace(p.spaces, s); ok {
 		return w, nil
 	}
@@ -130,18 +275,25 @@ func (p *planner) workspace(ref any) (compositor.Workspace, error) {
 }
 
 func label(w compositor.Window) string {
-	name := w.AppID
+	if w.Shown != "" {
+		// Fixed earlier: a plan's step keeps the words approved.
+		return w.Shown
+	}
+	if strings.HasPrefix(w.ID, "$") {
+		// The window an earlier step of a plan opens (plan.go).
+		return i18n.G("the new %s window of step %s", shownText(w.AppID, 60), strings.TrimPrefix(w.ID, "$"))
+	}
+	// The app id and the title are the app's words: cleaned and cut
+	// (steptext.go), so a title cannot fake lines of a sheet.
+	name := shownText(w.AppID, 60)
 	if name == "" {
 		name = "window"
 	}
-	t := w.Title
-	if len(t) > 40 {
-		t = t[:40]
-	}
+	t := shownText(w.Title, 40)
 	if t != "" && t != name {
-		return fmt.Sprintf("%s \"%s\" (id %s)", name, t, w.ID)
+		return fmt.Sprintf("%s \"%s\" (id %s)", name, t, shownText(w.ID, 20))
 	}
-	return fmt.Sprintf("%s (id %s)", name, w.ID)
+	return fmt.Sprintf("%s (id %s)", name, shownText(w.ID, 20))
 }
 
 func argInt(args map[string]any, k string) (int, bool) {
@@ -188,18 +340,22 @@ func oneOf(v string, opts ...string) bool {
 	return false
 }
 
-var windowStates = []string{"normal", "minimized", "maximized", "left", "right"}
+var windowStates = []string{"normal", "minimized", "maximized", "left", "right", "grid"}
 
 var layouts = []string{"grid", "columns", "rows", "cascade", "center", "tile", "float"}
 var surfaces = []string{"launcher", "commandbar", "quicksettings", "activity", "notifications", "settings"}
-var pages = []string{"appearance", "tokens", "motion", "panel", "windows", "apps", "ai", "voice", "updates", "about"}
+
+// pages are the settings pages settings.open can show: every page of
+// shell/Settings.qml (a test keeps them in step), plus "panel" and
+// "apps", older names kept for callers that still send them.
+var pages = []string{"appearance", "tokens", "motion", "panel", "windows", "dock", "displays", "keyboard", "pointer", "network", "bluetooth", "apps", "ai", "voice", "updates", "snapshots", "drivers", "about"}
 
 // Actions is the closed set, in display order.
 var Actions = []*ActionDef{
 	{
 		Name: "window.focus", Title: "Focus a window",
 		Description: "Bring a window to the front and focus it (switches to its workspace).",
-		Params:      []Param{{Name: "window", Type: "string", Required: true, Description: "window id from desktop_state, or an app id / title fragment, or \"focused\""}},
+		Params:      []Param{{Name: "window", Type: "string", Required: true, Description: "window id from desktop_state, an app id, the desktop id the app was launched with, a title fragment, or \"focused\""}},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
 			w, err := p.window(a["window"])
 			if err != nil {
@@ -213,13 +369,13 @@ var Actions = []*ActionDef{
 	{
 		Name: "window.close", Title: "Close a window",
 		Description: "Ask a window to close (the app may ask to save first).",
-		Params:      []Param{{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""}},
+		Params:      []Param{{Name: "window", Type: "string", Required: true, Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\""}},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
 			w, err := p.window(a["window"])
 			if err != nil {
 				return step{}, err
 			}
-			return step{Summary: i18n.G("Close %s", label(w)), run: func(ctx context.Context) (any, error) {
+			return step{Summary: i18n.G("Close %s", label(w)), Destructive: true, run: func(ctx context.Context) (any, error) {
 				return nil, p.c.Comp.Close(ctx, w.ID)
 			}}, nil
 		},
@@ -228,7 +384,7 @@ var Actions = []*ActionDef{
 		Name: "window.move", Title: "Move and resize a window",
 		Description: "Float a window and place it at x, y with a size, in global logical pixels (see outputs in desktop_state).",
 		Params: []Param{
-			{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""},
+			{Name: "window", Type: "string", Required: true, Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\""},
 			{Name: "x", Type: "integer", Required: true, Description: "left edge"},
 			{Name: "y", Type: "integer", Required: true, Description: "top edge"},
 			{Name: "width", Type: "integer", Description: "width (default: current)"},
@@ -265,7 +421,7 @@ var Actions = []*ActionDef{
 		Name: "window.set_floating", Title: "Float or tile a window",
 		Description: "Make a window floating (free placement) or tiled.",
 		Params: []Param{
-			{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""},
+			{Name: "window", Type: "string", Required: true, Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\""},
 			{Name: "floating", Type: "boolean", Required: true, Description: "true to float, false to tile"},
 		},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
@@ -288,10 +444,11 @@ var Actions = []*ActionDef{
 	},
 	{
 		Name: "window.set_state", Title: "Minimize, maximize, snap or restore a window",
-		Description: "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, or restore it (normal: back from minimized, or to its size before maximize or snap).",
+		Description: "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, place it on cells of its display's window grid (grid, with cells), or restore it (normal: back from minimized, or to its size before maximize, snap or grid).",
 		Params: []Param{
-			{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""},
-			{Name: "state", Type: "string", Required: true, Enum: windowStates, Description: "normal, minimized, maximized, left or right"},
+			{Name: "window", Type: "string", Required: true, Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\""},
+			{Name: "state", Type: "string", Required: true, Enum: windowStates, Description: "normal, minimized, maximized, left, right or grid"},
+			{Name: "cells", Type: "string", Description: "grid only: \"column,row\" or \"column,row,width,height\" in cells of the display's grid (3x3 unless Settings say otherwise), from the top left cell 0,0"},
 		},
 		plan: planSetState,
 	},
@@ -299,7 +456,7 @@ var Actions = []*ActionDef{
 		Name: "window.to_workspace", Title: "Send a window to a workspace",
 		Description: "Move a window to another workspace without following it.",
 		Params: []Param{
-			{Name: "window", Type: "string", Required: true, Description: "window id, app id, title fragment or \"focused\""},
+			{Name: "window", Type: "string", Required: true, Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\""},
 			{Name: "workspace", Type: "string", Required: true, Description: "workspace number, id or name"},
 		},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
@@ -322,6 +479,7 @@ var Actions = []*ActionDef{
 		Params: []Param{
 			{Name: "layout", Type: "string", Required: true, Enum: layouts, Description: "layout"},
 			{Name: "workspace", Type: "string", Description: "workspace (default: the focused one)"},
+			{Name: "windows", Type: "array", Description: "window ids to arrange, all on that workspace (default: every window of the workspace)"},
 		},
 		plan: planArrange,
 	},
@@ -341,20 +499,40 @@ var Actions = []*ActionDef{
 	},
 	{
 		Name: "app.launch", Title: "Launch an application",
-		Description: "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command.",
-		Params:      []Param{{Name: "app", Type: "string", Required: true, Description: "desktop id (org.gnome.TextEditor) or name (Text Editor)"}},
+		Description: "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command. Its window opens on the workspace the person is on (the focused one when you ask), or on the workspace you name; the result gives the window's id when it appeared in time.",
+		Params: []Param{
+			{Name: "app", Type: "string", Required: true, Description: "desktop id (org.gnome.TextEditor) or name (Text Editor)"},
+			{Name: "workspace", Type: "string", Description: "workspace number, id or name for its window (default: the focused one when you ask)"},
+		},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
-			ref := argStr(a, "app")
-			app, ok := apps.Find(p.c.Apps(), ref)
-			if !ok {
-				return step{}, personError{i18n.G("No installed application is called \"%s\".", ref)}
+			app, ws, err := p.launchTarget(a)
+			if err != nil {
+				return step{}, err
 			}
 			argv, err := app.Argv()
 			if err != nil {
 				return step{}, err
 			}
-			return step{Summary: i18n.G("Launch %s (%s)", app.Name, app.ID), run: func(ctx context.Context) (any, error) {
-				return map[string]any{"app": app.ID}, p.c.Launch(ctx, app.ID, argv)
+			wsName := ""
+			if argStr(a, "workspace") != "" {
+				wsName = ws.Name
+			}
+			sum := launchWords(app, wsName)
+			wait, keep := p.launchWait, p.keepFocus
+			return step{Summary: sum, run: func(ctx context.Context) (any, error) {
+				if wait <= 0 {
+					// The person's own launch (the launcher, the command
+					// bar): it opens where they are.
+					err := p.c.Launch(ctx, app.ID, argv)
+					if err == nil {
+						// The launcher's "frequently used" (dock.go).
+						p.c.dockNoteLaunch(app.ID)
+					}
+					return map[string]any{"app": app.ID}, err
+				}
+				// An agent's: wait for the window, keep it where the person
+				// is (or where the agent said), give its id back.
+				return p.c.launchPlaced(ctx, app, argv, ws, wait, keep)
 			}}, nil
 		},
 	},
@@ -491,8 +669,26 @@ var Actions = []*ActionDef{
 		},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {
 			sum, body, urg := argStr(a, "summary"), argStr(a, "body"), argStr(a, "urgency")
+			if !p.plan {
+				// A single request's texts as pasted: carriage returns and
+				// tabs become line breaks and spaces (a plan takes its texts
+				// as they are, and refuses these).
+				sum, body = strings.TrimSpace(plainText(sum, true)), plainText(body, false)
+			}
 			if sum == "" || len(sum) > 200 || len(body) > 2000 {
 				return step{}, errors.New("summary is required (at most 200 characters), body at most 2000")
+			}
+			// The agent's words go on the sheet quoted, apart from the
+			// shell's (steptext.go): one line, nothing that fakes a step.
+			if why := quoteRefused("summary", sum, 200); why != "" {
+				return step{}, errors.New(why)
+			}
+			bodyCheck := strings.ReplaceAll(body, "\n", " ")
+			if p.plan {
+				bodyCheck = body // a plan's texts hold no line breaks at all
+			}
+			if why := quoteRefused("body", bodyCheck, 2000); why != "" {
+				return step{}, errors.New(why)
 			}
 			if urg == "" {
 				urg = "normal"
@@ -500,7 +696,10 @@ var Actions = []*ActionDef{
 			if !oneOf(urg, "low", "normal", "critical") {
 				return step{}, errors.New("urgency must be low, normal or critical")
 			}
-			return step{Summary: "Notify: " + sum, run: func(ctx context.Context) (any, error) {
+			if p.plan && urg == "critical" {
+				return step{}, errors.New("a plan cannot show a critical notification (ask for it on its own)")
+			}
+			return step{Summary: i18n.G("Show a notification"), Quote: sum, Detail: detailOf(body), run: func(ctx context.Context) (any, error) {
 				p.c.Broadcast("notify", map[string]any{"summary": sum, "body": body, "urgency": urg, "app": "Basalt assistant"})
 				return nil, nil
 			}}, nil
@@ -519,8 +718,8 @@ var Actions = []*ActionDef{
 				return step{}, fmt.Errorf("unknown page %q", pg)
 			}
 			return step{Summary: i18n.G("Open settings: %s", pg), run: func(ctx context.Context) (any, error) {
-				p.c.Broadcast("ui", map[string]any{"open": "settings", "page": pg})
-				return nil, nil
+				// Settings is its own program (settingsapp.go).
+				return nil, p.c.OpenSettings(ctx, pg)
 			}}, nil
 		},
 	},
@@ -604,15 +803,34 @@ func planArrange(ctx context.Context, p *planner, a map[string]any) (step, error
 		}
 	}
 	var wins []compositor.Window
-	for _, w := range p.windows {
-		if w.Workspace == ws.ID {
-			wins = append(wins, w)
+	if list, ok := a["windows"].([]any); ok && len(list) > 0 {
+		// The windows named (a plan pins them): each one, on that
+		// workspace, in the order given.
+		seen := map[string]bool{}
+		for _, ref := range list {
+			w, err := p.window(ref)
+			if err != nil {
+				return step{}, err
+			}
+			if w.Workspace != ws.ID {
+				return step{}, fmt.Errorf("%s is not on workspace %s", label(w), ws.Name)
+			}
+			if !seen[w.ID] {
+				seen[w.ID] = true
+				wins = append(wins, w)
+			}
 		}
+	} else {
+		for _, w := range p.windows {
+			if w.Workspace == ws.ID {
+				wins = append(wins, w)
+			}
+		}
+		sort.Slice(wins, func(i, j int) bool { return wins[i].ID < wins[j].ID })
 	}
 	if len(wins) == 0 {
 		return step{}, fmt.Errorf("workspace %s has no windows", ws.Name)
 	}
-	sort.Slice(wins, func(i, j int) bool { return wins[i].ID < wins[j].ID })
 	var out compositor.Output
 	for _, o := range p.outputs {
 		if o.Name == ws.Output || (ws.Output == "" && o.Focused) {
@@ -664,7 +882,19 @@ func planArrange(ctx context.Context, p *planner, a map[string]any) (step, error
 			rects[i] = compositor.Rect{X: area.X + (area.W-w)/2, Y: area.Y + (area.H-h)/2, W: w, H: h}
 		}
 	}
-	summary := i18n.G("Arrange %d windows of workspace %s: %s", n, ws.Name, layout)
+	// The windows it moves, by app, so the sheet says which.
+	var names []string
+	for i, w := range wins {
+		if i == 3 {
+			break
+		}
+		names = append(names, shownText(w.AppID, 30))
+	}
+	which := strings.Join(names, ", ")
+	if n > 3 {
+		which += " " + i18n.G("and %d more", n-3)
+	}
+	summary := i18n.G("Arrange %d windows of workspace %s (%s): %s", n, shownText(ws.Name, 30), which, layout)
 	return step{Summary: summary, run: func(ctx context.Context) (any, error) {
 		for i, w := range wins {
 			var err error
@@ -693,6 +923,7 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 	if err != nil {
 		return step{}, err
 	}
+	plan := p.plan
 	state := argStr(a, "state")
 	if !oneOf(state, windowStates...) {
 		return step{}, fmt.Errorf("state must be one of %s", strings.Join(windowStates, ", "))
@@ -741,10 +972,14 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 			if err := p.c.Comp.MoveResize(ctx, w.ID, pl.Before); err != nil {
 				return nil, err
 			}
+			if plan {
+				return nil, nil // a plan's placement leaves the keyboard where it is
+			}
 			return nil, p.c.Comp.Focus(ctx, w.ID)
 		}}, nil
 	}
-	// maximized, left, right: a floating placement on the usable area.
+	// maximized, left, right, grid: a floating placement on the usable
+	// area.
 	if !p.c.Comp.Caps().MoveResize {
 		return step{}, fmt.Errorf("%s cannot place windows", p.c.Comp.Name())
 	}
@@ -757,12 +992,22 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 		gap = int(tok.Num("window.gaps"))
 	}
 	r := area
+	var cells wingrid.Span
 	switch state {
 	case "left":
 		r.W = (area.W - gap) / 2
 	case "right":
 		r.W = (area.W - gap) / 2
 		r.X = area.X + area.W - r.W
+	case "grid":
+		g, err := p.gridOf(area)
+		if err != nil {
+			return step{}, err
+		}
+		if cells, err = wingrid.Parse(argStr(a, "cells"), g.Cols, g.Rows); err != nil {
+			return step{}, err
+		}
+		r = g.place(cells)
 	}
 	// A maximized window with the compositor's title bar loses the bar and
 	// the frame while maximized: the panel entry carries its title and
@@ -776,6 +1021,13 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 		sum = i18n.G("Snap to the left half: %s", label(w))
 	case "right":
 		sum = i18n.G("Snap to the right half: %s", label(w))
+	case "grid":
+		// Where on the grid, counted from 1 as the person reads it.
+		if cells.Cols == 1 && cells.Rows == 1 {
+			sum = i18n.G("Place %s on the window grid at column %d, row %d", label(w), cells.Col+1, cells.Row+1)
+		} else {
+			sum = i18n.G("Place %s on the window grid at column %d, row %d, %d by %d cells", label(w), cells.Col+1, cells.Row+1, cells.Cols, cells.Rows)
+		}
 	}
 	return step{Summary: sum, run: func(ctx context.Context) (any, error) {
 		p.c.mu.Lock()
@@ -785,7 +1037,7 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 			before = old.Before // keep the size from before the first placement
 		}
 		unframed := unframe || (had && old.Unframed && state == "maximized")
-		p.c.placed[w.ID] = placement{State: state, Before: before, At: r, Since: time.Now(), Unframed: unframed}
+		p.c.placed[w.ID] = placement{State: state, Before: before, At: r, Since: time.Now(), Unframed: unframed, Cells: cells}
 		p.c.mu.Unlock()
 		if w.State == "minimized" {
 			if canMin {
@@ -809,13 +1061,18 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 		if err := p.c.Comp.MoveResize(ctx, w.ID, r); err != nil {
 			return nil, err
 		}
+		if plan {
+			// A plan's placement leaves the keyboard where it is (the
+			// person may be typing elsewhere while it runs).
+			return nil, nil
+		}
 		return nil, p.c.Comp.Focus(ctx, w.ID)
 	}}, nil
 }
 
 // windowArea is the usable area (output minus panels) where a window is:
 // its workspace's area when the compositor reports one, else its output
-// minus the panel. It is not inset by the gaps: a maximized window
+// minus the panel and the dock when it is always shown there. It is not inset by the gaps: a maximized window
 // reaches the screen edges and the panel, and snapped halves keep the
 // gap only between them.
 func (p *planner) windowArea(w compositor.Window) (compositor.Rect, error) {
@@ -861,7 +1118,7 @@ func (p *planner) windowArea(w compositor.Window) (compositor.Rect, error) {
 	if out.Rect.W == 0 {
 		return compositor.Rect{}, errors.New("no output to place the window on")
 	}
-	return p.usable(out, tok), nil
+	return p.workArea(out, tok), nil
 }
 
 // intersect is the overlap of two rectangles (empty when they do not

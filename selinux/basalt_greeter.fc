@@ -2,3 +2,7 @@
 /usr/local/libexec/basalt-greeter/basalt-greeter	--	gen_context(system_u:object_r:basalt_greeter_exec_t,s0)
 /run/basalt-greeter(/.*)?				gen_context(system_u:object_r:basalt_greeter_runtime_t,s0)
 /var/cache/basalt-greeter(/.*)?				gen_context(system_u:object_r:basalt_greeter_cache_t,s0)
+/var/cache/basalt-greeter/cache/nvidia(/.*)?			gen_context(system_u:object_r:basalt_greeter_nvidia_t,s0)
+/usr/libexec/basalt-shell/basalt-greeter-displays	--	gen_context(system_u:object_r:basalt_greeter_displays_exec_t,s0)
+/usr/local/libexec/basalt-shell/basalt-greeter-displays	--	gen_context(system_u:object_r:basalt_greeter_displays_exec_t,s0)
+/var/lib/basalt-greeter(/.*)?				gen_context(system_u:object_r:basalt_greeter_layout_t,s0)

@@ -79,10 +79,10 @@ func (c *Core) refreshPrefs() voiceprefs.Effective {
 	p, err := voiceprefs.Load(c.prefsPath(), homeOf(c.ConfigDir))
 	ps.problems = nil
 	if err != nil {
-		ps.problems = append(ps.problems, i18n.G("Your voice settings could not be read: %s", err.Error()))
+		ps.problems = append(ps.problems, i18n.UI("Your voice settings could not be read: %s", err.Error()))
 	}
 	if err := p.Validate(); err != nil {
-		ps.problems = append(ps.problems, i18n.G("Your voice settings have a mistake (%s); the defaults are used.", err.Error()))
+		ps.problems = append(ps.problems, i18n.UI("Your voice settings have a mistake (%s); the defaults are used.", err.Error()))
 		p = voiceprefs.Prefs{Voices: map[string]string{}}
 	}
 	ps.system = voice.SystemFromFile(SystemVoiceConf)
@@ -203,9 +203,9 @@ func (c *Core) SetVoiceSettings(ctx context.Context, p voiceprefs.Prefs) error {
 		}
 		switch {
 		case found == nil:
-			return errors.New(i18n.G("The speech model %s is not installed.", p.SpeechModel))
+			return errors.New(i18n.UI("The speech model %s is not installed.", p.SpeechModel))
 		case !found.Allowed:
-			return errors.New(i18n.G("Your administrator does not allow the speech model %s.", p.SpeechModel))
+			return errors.New(i18n.UI("Your administrator does not allow the speech model %s.", p.SpeechModel))
 		}
 		model = p.SpeechModel
 	}
@@ -215,7 +215,7 @@ func (c *Core) SetVoiceSettings(ctx context.Context, p voiceprefs.Prefs) error {
 	lang := voiceprefs.Resolve(p, sysLang, i18n.SessionTag()).SpeechLang
 	if model != "" {
 		if _, err := voice.WhisperLanguage(lang, model); voice.ErrorCode(err) == voice.CodeEnglishOnly {
-			return errors.New(i18n.G("The speech model %s understands English only. Choose a multilingual model for %s.", model, i18n.EnglishName(lang)))
+			return errors.New(i18n.UI("The speech model %s understands English only. Choose a multilingual model for %s.", model, nativeName(lang)))
 		}
 	}
 	for l, v := range p.Voices {
@@ -227,20 +227,20 @@ func (c *Core) SetVoiceSettings(ctx context.Context, p voiceprefs.Prefs) error {
 		}
 		switch {
 		case found == nil:
-			return errors.New(i18n.G("The voice %s is not installed.", v))
+			return errors.New(i18n.UI("The voice %s is not installed.", v))
 		case !found.Allowed:
-			return errors.New(i18n.G("Your administrator does not allow the voice %s.", v))
+			return errors.New(i18n.UI("Your administrator does not allow the voice %s.", v))
 		case i18n.Base(found.Lang) != i18n.Base(l):
-			return errors.New(i18n.G("The voice %s does not speak that language.", v))
+			return errors.New(i18n.UI("The voice %s does not speak that language.", v))
 		}
 	}
 	if err := voiceprefs.Save(c.prefsPath(), p); err != nil {
 		return err
 	}
-	_, _ = c.Audit.Append("apply", "ui", "voice and assistant settings changed", map[string]any{
+	_, _ = c.Audit.Append(actVoicePrefs, "apply", "ui", "voice and assistant settings changed", map[string]any{
 		"speech_language": p.SpeechLang, "speech_model": p.SpeechModel, "answer_language": p.AnswerLang,
 		"spoken": p.Spoken, "voices": p.Voices, "model": p.Model, "allow_remote": p.AllowRemote,
-		"push_to_talk": p.PushToTalk, "auto_stop_silence": p.AutoStopSilence})
+		"push_to_talk": p.PushToTalk, "auto_stop_silence": p.AutoStopSilence, "focused_field": p.FocusedField})
 	c.prefs.mu.Lock()
 	c.prefs.loaded = false
 	c.prefs.mu.Unlock()

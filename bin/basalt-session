@@ -176,6 +176,11 @@ fi
 
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/basalt-shell
 mkdir -p "$conf/sway.d"
+# The person's key shortcuts (Settings, Keyboard, Shortcuts; the
+# screenshot tool on Print): the shipped defaults until basalt-shell
+# writes the person's own. The sway config includes this file.
+mkdir -p "$conf/shortcuts"
+[ -e "$conf/shortcuts/sway.conf" ] || cp "$share/sway/shortcuts.conf" "$conf/shortcuts/sway.conf" 2>/dev/null || true
 
 # The wallpaper from the compositor's first frame. The shell UI draws the
 # wallpaper itself, but only once Quickshell has loaded (about 2 s on a
@@ -248,6 +253,7 @@ fi
 # environment instead of reusing ones bound to a dead display.
 session_end() {
   [ "${BASALT_NESTED:-0}" = 1 ] && return
+  systemctl --user stop basalt-shell-ui.service basalt-shelld.service 2>/dev/null
   systemctl --user stop basalt-session.target graphical-session.target 2>/dev/null
   systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-gtk.service \
     xdg-desktop-portal-wlr.service xdg-desktop-portal-gnome.service 2>/dev/null
@@ -278,6 +284,12 @@ case "$which" in
     # The person's keyboard (Settings, Keyboard), included by config.kdl.
     cp -n "$share/niri/basalt-keyboard.kdl" "$conf/niri/basalt-keyboard.kdl" 2>/dev/null ||
       [ -e "$conf/niri/basalt-keyboard.kdl" ] || printf '// Your keyboard (Settings, Keyboard).\n' >"$conf/niri/basalt-keyboard.kdl"
+    # The person's mouse and touchpad (Settings, Mouse and touchpad).
+    cp -n "$share/niri/basalt-pointer.kdl" "$conf/niri/basalt-pointer.kdl" 2>/dev/null ||
+      [ -e "$conf/niri/basalt-pointer.kdl" ] || printf '// Your mouse and touchpad (Settings, Mouse and touchpad).\n' >"$conf/niri/basalt-pointer.kdl"
+    # The person's key shortcuts (Settings, Keyboard, Shortcuts).
+    cp -n "$share/niri/basalt-shortcuts.kdl" "$conf/niri/basalt-shortcuts.kdl" 2>/dev/null ||
+      [ -e "$conf/niri/basalt-shortcuts.kdl" ] || printf '// Your key shortcuts (Settings, Keyboard).\n' >"$conf/niri/basalt-shortcuts.kdl"
     [ -e "$conf/niri/local.kdl" ] || printf '// Your additions to the Basalt niri config (kept across updates).\n' >"$conf/niri/local.kdl"
     if [ ! -e "$conf/niri/config.kdl" ] || [ "$conf/niri/config.kdl" -ot "$share/niri/config.kdl" ]; then
       cp "$share/niri/config.kdl" "$conf/niri/config.kdl"

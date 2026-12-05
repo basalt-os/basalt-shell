@@ -89,3 +89,16 @@ test("an app window is named as the person knows it", () => {
   assert.equal(A.appLabel("", "", "IntelliJ IDEA"), "IntelliJ IDEA");
   assert.equal(A.appLabel("", "", ""), "");
 });
+
+test("the launcher's first screen: the apps used most, then every app by letter", () => {
+  const list = A.firstScreen(apps, ["firefox", "gone.App", "foot"], ["org.xfce.mousepad", "firefox"], 3, "Frequently used");
+  const head = Array.from(list.slice(0, 3), a => [a.id, a.section]);
+  assert.deepEqual(JSON.parse(JSON.stringify(head)), [["firefox", "Frequently used"], ["foot", "Frequently used"], ["org.xfce.mousepad", "Frequently used"]]);
+  // Then all of them, by name, under their first letter.
+  const rest = Array.from(list.slice(3), a => a.name + ":" + a.section);
+  assert.deepEqual(JSON.parse(JSON.stringify(rest)), ["Alacritty:A", "Firefox:F", "Foot:F", "KeePassXC:K", "Mousepad:M"]);
+  // A new account: the pins alone fill the first group.
+  const fresh = A.firstScreen(apps, [], ["foot"], 6, "Top");
+  assert.equal(fresh[0].id, "foot");
+  assert.equal(fresh[1].section, "A");
+});

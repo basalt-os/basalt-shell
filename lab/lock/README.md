@@ -21,10 +21,14 @@ the output that had the focus; keys typed on the other output reach it),
 `ipc call lock unlock` does not exist, a wrong password keeps the session
 locked (real PAM: pam_unix through unix_chkpwd), Escape, Caps Lock
 (guessed from the typed letters: the host's LEDs are hidden), the hint
-after three wrong passwords, the right password unlocks; the shell UI
-killed while locked (swaylock takes the lock over, the right password
-unlocks it, the shell UI comes back); `basalt-lock` without a shell UI
-(the swaylock fallback). In the container swaylock cannot load the
+after three wrong passwords, the screenshot tool and an agent's
+screenshot refused while locked, the right password unlocks; a terminal
+behind the lock that records every key it gets (none of the typed text
+may reach it); the shell UI killed while locked (the restarted shell UI
+takes the lock over, keys typed while it was gone reach nothing, wrong
+and right passwords), killed twice within a minute (swaylock takes the
+lock over, the right password unlocks it, the shell UI comes back);
+`basalt-lock` without a shell UI (the swaylock fallback). In the container swaylock cannot load the
 wallpaper (its image loader's sandbox needs namespaces), so it shows the
 theme's color there.
 

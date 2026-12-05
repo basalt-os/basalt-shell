@@ -8,7 +8,8 @@ import Quickshell.Services.SystemTray
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 
-// The panel: one per screen, top or bottom (token panel.position),
+// The panel: one per screen (or only on the display chosen in Settings,
+// Appearance), top or bottom (token panel.position),
 // attached to the screen edge across its whole width with a hairline
 // toward the windows (panel.style "attached", the default), or the
 // floating pill 2 units from the edges (panel.style "floating").
@@ -21,6 +22,11 @@ PanelWindow {
     id: bar
     required property var modelData
     screen: modelData
+    // Every display, or the one chosen in Settings, Appearance (Ui
+    // panelScreens: never none while a screen is connected). By the
+    // Variants' screen (modelData), not the window's own screen property,
+    // which showing the window updates (a binding loop at every start).
+    visible: Ui.hasPanel(modelData.name)
 
     readonly property bool top: Theme.panelPosition !== "bottom"
     anchors.top: top
@@ -34,24 +40,49 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
 
     // Is this the panel that takes the keyboard?
-    readonly property bool keyboardScreen: {
-        const ws = (Bus.desktop.workspaces || []).find(w => w.focused);
-        if (ws && ws.output) return ws.output === bar.screen.name;
-        const list = Quickshell.screens;
-        return list.length > 0 && list[0].name === bar.screen.name;
-    }
+    // (The focused screen's panel, or the first panel when the focused
+    // screen has none.)
+    readonly property bool keyboardScreen: Ui.panelScreen === bar.screen.name
     readonly property bool kbd: Ui.panelFocus && !Ui.modal && keyboardScreen
     WlrLayershell.keyboardFocus: kbd ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     onKbdChanged: if (kbd) Qt.callLater(() => { Nav.initial(pill, Ui.focusKey); Ui.focusKey = ""; })
 
     // Open a surface from a panel button: Escape comes back to the button
     // when the panel had the keyboard.
+    // A click (or Return while the panel has the keyboard) on this
+    // panel: the surface opens on this panel's display.
     function openSurface(surface, key) {
+        Ui.clickedOn(bar.screen.name);
         if (Ui.panelFocus) Ui.toggleFrom(surface, "panel", key);
         else Ui.toggle(surface);
     }
 
     readonly property var spaces: (Bus.desktop.workspaces || []).filter(w => !w.output || w.output === bar.screen.name)
+
+    // For the lab (ipc panelChips): "NUMBER X Y" per workspace chip, its
+    // center in the global layout, where a pointer click lands on it.
+    function chipCenters() {
+        const o = (Bus.desktop.outputs || []).find(o => o.name === bar.screen.name);
+        const out = [];
+        for (let i = 0; i < chips.count; i++) {
+            const it = chips.itemAt(i);
+            if (!it || !o) continue;
+            const p = it.mapToItem(null, it.width / 2, it.height / 2);
+            out.push([it.modelData.index > 0 ? it.modelData.index : it.modelData.name, Math.round(o.rect.x + p.x),
+                      Math.round(o.rect.y + (bar.top ? p.y : o.rect.height - bar.height + p.y))].join(" "));
+        }
+        return out;
+    }
+    Component.onCompleted: {
+        const m = Object.assign({}, Ui.barWindows);
+        m[screen.name] = bar;
+        Ui.barWindows = m;
+    }
+    Component.onDestruction: {
+        const m = Object.assign({}, Ui.barWindows);
+        if (m[screen.name] === bar) delete m[screen.name];
+        Ui.barWindows = m;
+    }
     readonly property var focusedWindow: (Bus.desktop.windows || []).find(w => w.focused)
     // The window list: windows of this screen's visible workspace, then
     // the minimized ones (any screen), in a stable order.
@@ -124,6 +155,7 @@ PanelWindow {
                 Row {
                     spacing: Theme.s1
                     Repeater {
+                        id: chips
                         model: bar.spaces
                         delegate: Pressable {
                             required property var modelData
@@ -252,11 +284,18 @@ PanelWindow {
                                 color: modelData.focused ? Theme.alpha(Theme.text, 0.08) : (task.hot ? Theme.hover : "transparent")
                                 onMiddleClicked: Bus.act("window.close", { window: modelData.id })
                                 onMenuRequested: {
+                                    // A right click: at the pointer. The Menu key:
+                                    // under the entry (above it on a bottom panel;
+                                    // the menu flips up when it does not fit).
                                     const w = task.modelData;
-                                    const p = task.mapToItem(bar.contentItem, 0, bar.top ? task.height + Theme.s2 : -Theme.s2);
+                                    const mouse = task.menuPoint.x >= 0;
+                                    const p = mouse ? task.mapToItem(bar.contentItem, task.menuPoint.x, task.menuPoint.y)
+                                                    : task.mapToItem(bar.contentItem, 0, bar.top ? task.height + Theme.s2 : -Theme.s2);
                                     const o = (Bus.desktop.outputs || []).find(o => o.name === bar.screen.name);
-                                    Ui.openWindowMenu(w.id, (o ? o.rect.x : 0) + p.x, (o ? o.rect.y : 0) + (bar.top ? p.y : bar.screen.height - 320),
-                                                      Ui.panelFocus ? "panel" : "", task.navKey);
+                                    // The panel's own top on its screen (bottom panel: the screen minus its height).
+                                    const top = bar.top ? 0 : bar.screen.height - bar.height;
+                                    Ui.openWindowMenu(w.id, (o ? o.rect.x : 0) + p.x, (o ? o.rect.y : 0) + top + p.y,
+                                                      Ui.panelFocus ? "panel" : "", task.navKey, mouse ? "pointer" : "anchor");
                                 }
                                 onClicked: {
                                     const w = task.modelData;
@@ -521,6 +560,10 @@ PanelWindow {
                     Txt { id: kbdLabel; anchors.centerIn: parent; text: kbdInd.label; role: "small"; font.weight: Font.DemiBold }
                 }
 
+                // The network and VPNs: its own popover.
+                NetworkIndicator { height: Theme.panelHeight - Theme.s2; onOpen: bar.openSurface("network", "panel-network") }
+                // Bluetooth, while it is on: its own popover.
+                BluetoothIndicator { height: Theme.panelHeight - Theme.s2; onOpen: bar.openSurface("bluetooth", "panel-bluetooth") }
                 StatusIcons { height: Theme.panelHeight - Theme.s2; onOpen: bar.openSurface("quicksettings", "panel-status") }
 
                 // Notifications and activity. The count is what waits for the
@@ -532,7 +575,7 @@ PanelWindow {
                     id: bellBtn
                     icon: "bell"
                     e2e: "panel-notifications"
-                    readonly property int waiting: Bus.pending.length + Bus.assistantPending.filter(p => !p.report_only).length
+                    readonly property int waiting: Bus.pending.length + Bus.assistantPending.filter(p => !p.report_only && !p.stale).length
                     accessibleName: waiting > 0 ? Tr.n("Notifications, %1 request waiting", "Notifications, %1 requests waiting", waiting)
                         : (Notifs.unread > 0 ? Tr.n("Notifications, %1 new", "Notifications, %1 new", Notifs.unread) : Tr.t("Notifications"))
                     implicitHeight: Theme.panelHeight - Theme.s2

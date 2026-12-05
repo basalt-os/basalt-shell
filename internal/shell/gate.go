@@ -161,10 +161,13 @@ func (c *Core) gateRequest(pr *Proposal) gateclient.Proposal {
 	return gp
 }
 
-// agentName is the client's own label from the actor ("agent:NAME (type)").
+// agentName is the client's own label from the actor
+// ("agent:NAME#IDENT (type)"): the gate's rules name agents by it, so a
+// rule the person remembered for an agent keeps matching it when it runs
+// again as a new process.
 func agentName(actor string) string {
 	s := strings.TrimPrefix(actor, "agent:")
-	if i := strings.IndexByte(s, ' '); i >= 0 {
+	if i := strings.IndexAny(s, " #"); i >= 0 {
 		s = s[:i]
 	}
 	return clipStr(s, 60)
@@ -276,6 +279,16 @@ func (pr *Proposal) gatePreview() gateclient.Preview {
 		args, _ := gateValue(clipValues(p)).(map[string]any)
 		pv.Lines = append(pv.Lines, gateclient.Line{Key: "shell.preview", Args: args})
 	}
+	if pr.Plan {
+		// The plan's hash (every pinned value and word shown): the claim
+		// must match it, so what runs is what the person approved.
+		pv.Lines = append(pv.Lines, gateclient.Line{Key: "shell.plan", Args: map[string]any{"hash": pr.PlanHash, "steps": len(pr.Steps)}})
+	}
+	for i, in := range pr.StepInfo {
+		if in.Quote != "" || in.Detail != "" {
+			pv.Lines = append(pv.Lines, gateclient.Line{Key: "shell.quote", Args: map[string]any{"step": i + 1, "quote": clipStr(in.Quote, 400), "detail": clipStr(in.Detail, 400)}})
+		}
+	}
 	if len(pr.Diff) > 0 {
 		if b, err := json.Marshal(pr.Diff); err == nil {
 			pv.Diff = clipStr(string(b), 8000)
@@ -323,7 +336,7 @@ func (c *Core) gateSubmit(pr *Proposal) error {
 	c.mu.Lock()
 	pr.Gate = info
 	c.mu.Unlock()
-	_, _ = c.Audit.Append("gate", pr.Actor, pr.summary(), map[string]any{"proposal": pr.ID, "gate_id": rep.ID,
+	_, _ = c.Audit.Append(actProposal, "gate", pr.Actor, pr.summary(), map[string]any{"proposal": pr.ID, "gate_id": rep.ID,
 		"decision": rep.Decision, "by": rep.By, "class": rep.Class, "reason": rep.Reason})
 	return nil
 }
@@ -405,8 +418,17 @@ func (c *Core) gateWait(pr *Proposal, id string) {
 // after synthetic input is not trusted (the request is asked again); the
 // claim proves that what runs is what was approved; the result goes back.
 func (c *Core) gateRun(pr *Proposal, id, by string) {
+	if pr.Plan && !strings.HasPrefix(by, "person:") {
+		// A plan always needs the person's own decision: a rule the gate
+		// remembered never approves one (the sheet does not offer
+		// "Approve and remember" for plans either).
+		_, _ = c.Audit.Append(actProposal, "refuse", gateBy(by), "a plan approved by a rule is not run", map[string]any{"proposal": pr.ID, "actor": pr.Actor, "gate_id": id})
+		c.gateCancel(id)
+		c.finish(pr, StatusRefused, gateBy(by), "a plan needs the person's own decision; an approval gate rule cannot approve it")
+		return
+	}
 	if strings.HasPrefix(by, "person:") && c.recentInput() {
-		_, _ = c.Audit.Append("refuse", gateBy(by), "confirmation right after synthetic input ignored", map[string]any{"proposal": pr.ID, "gate_id": id})
+		_, _ = c.Audit.Append(actProposal, "refuse", gateBy(by), "confirmation right after synthetic input ignored", map[string]any{"proposal": pr.ID, "actor": pr.Actor, "gate_id": id})
 		if err := c.gateSubmit(pr); err != nil {
 			c.finish(pr, StatusFailed, "gate", err.Error())
 			return
@@ -449,7 +471,7 @@ func (c *Core) gateRun(pr *Proposal, id, by string) {
 		exit, detail = 1, runErr.Error()
 	}
 	if _, err := cl.Result(id, ok, exit, clipStr(detail, 400)); err != nil {
-		_, _ = c.Audit.Append("fail", "gate", "result not reported to the approval gate: "+err.Error(), map[string]any{"proposal": pr.ID})
+		_, _ = c.Audit.Append(actProposal, "fail", "gate", "result not reported to the approval gate: "+err.Error(), map[string]any{"proposal": pr.ID, "actor": pr.Actor})
 	}
 }
 
@@ -557,10 +579,10 @@ func (c *Core) gateRemoveRules(ids []string) {
 			raw, _ := json.Marshal(map[string]any{"op": "remove", "scope": "user", "id": id})
 			rep, err := cl.Do(gateclient.Request{Op: "rules.apply", Rule: raw})
 			if err != nil || !rep.OK {
-				_, _ = c.Audit.Append("fail", "gate", "the grant's rule "+id+" was not removed: "+rep.Error, nil)
+				_, _ = c.Audit.Append(actGrant, "fail", "gate", "the grant's rule "+id+" was not removed: "+rep.Error, nil)
 				continue
 			}
-			_, _ = c.Audit.Append("apply", "gate", "the grant's rule "+id+" was removed", nil)
+			_, _ = c.Audit.Append(actGrant, "apply", "gate", "the grant's rule "+id+" was removed", nil)
 		}
 	}()
 }
@@ -608,7 +630,7 @@ func (c *Core) gateDecideThen(req gateclient.Proposal, what string, run func() e
 		return nil, fmt.Errorf("the approval gate: %w", err)
 	}
 	info := &GateInfo{ID: rep.ID, Decision: rep.Decision, By: rep.By, Class: rep.Class, Reason: rep.Reason}
-	_, _ = c.Audit.Append("gate", "ui", what, map[string]any{"gate_id": rep.ID, "decision": rep.Decision, "by": rep.By})
+	_, _ = c.Audit.Append(actGateRequest, "gate", "ui", what, map[string]any{"gate_id": rep.ID, "decision": rep.Decision, "by": rep.By})
 	claimRun := func(id, by string, w *decideWait) {
 		cl, err := c.gateDial()
 		if err != nil {
@@ -617,7 +639,7 @@ func (c *Core) gateDecideThen(req gateclient.Proposal, what string, run func() e
 		}
 		defer cl.Close()
 		if _, err := cl.ClaimCalls(id, req.Calls, req.Preview, "basalt-shell"); err != nil {
-			_, _ = c.Audit.Append("refuse", gateBy(by), what+": the approval gate refused the claim: "+err.Error(), map[string]any{"gate_id": id})
+			_, _ = c.Audit.Append(actGateRequest, "refuse", gateBy(by), what+": the approval gate refused the claim: "+err.Error(), map[string]any{"gate_id": id})
 			w.fail(fmt.Errorf("the approval gate refused the claim: %w", err))
 			return
 		}
@@ -681,7 +703,7 @@ func (c *Core) gateDecideThen(req gateclient.Proposal, what string, run func() e
 					claimRun(rep.ID, rw.By, w)
 					return
 				}
-				_, _ = c.Audit.Append("decline", gateBy(rw.By), what+": "+rw.Decision, map[string]any{"gate_id": rep.ID})
+				_, _ = c.Audit.Append(actGateRequest, "decline", gateBy(rw.By), what+": "+rw.Decision, map[string]any{"gate_id": rep.ID})
 				w.fail(errors.New(i18n.G("The request was not approved (%s).", rw.Decision)))
 				return
 			}

@@ -6,9 +6,10 @@ import "logic.js" as L
 
 // One output of the login screen: the wallpaper, softly blurred, the
 // clock, and on the main output the login card, the people and the
-// status and power buttons. The main output is the one the person moves
-// the pointer onto (the first output until then), so with several monitors
-// the card is where the person looks, not always on the first one.
+// status and power buttons. The main output is the main display
+// (Sys.placeCard, L.cardOutput: the kept layout's choice, else the
+// built-in panel unless its lid is closed, else the largest display),
+// until the person moves the pointer onto another.
 PanelWindow {
     id: win
     required property var modelData

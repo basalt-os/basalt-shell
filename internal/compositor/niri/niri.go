@@ -299,7 +299,10 @@ func (a *Adapter) Workspaces(ctx context.Context) ([]compositor.Workspace, error
 func (a *Adapter) Outputs(context.Context) ([]compositor.Output, error) {
 	var r struct {
 		Outputs map[string]struct {
-			Name    string `json:"name"`
+			Name    string  `json:"name"`
+			Make    string  `json:"make"`
+			Model   string  `json:"model"`
+			Serial  *string `json:"serial"`
 			Logical *struct {
 				X      int     `json:"x"`
 				Y      int     `json:"y"`
@@ -331,6 +334,9 @@ func (a *Adapter) Outputs(context.Context) ([]compositor.Output, error) {
 			Rect:    compositor.Rect{X: o.Logical.X, Y: o.Logical.Y, W: o.Logical.Width, H: o.Logical.Height},
 			Scale:   o.Logical.Scale,
 			Focused: name == focused,
+			Make:    o.Make,
+			Model:   o.Model,
+			Serial:  deref(o.Serial),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -676,4 +682,11 @@ func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error
 		}
 	}()
 	return ch, nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

@@ -25,6 +25,16 @@ input {
 // Lock, compose key, key repeat. Rewritten by basalt-shell; niri reloads it.
 include "basalt-keyboard.kdl"
 
+// The person's mouse and touchpad (Settings, Mouse and touchpad; quick
+// settings' touchpad tile). Rewritten by basalt-shell; niri reloads it.
+// If the touchpad stays off, delete basalt-pointer.kdl.
+include "basalt-pointer.kdl"
+
+// The person's key shortcuts (Settings, Keyboard, Shortcuts): Print,
+// Shift+Print and Alt+Print open the shell's screenshot tool by default.
+// Rewritten by basalt-shell; niri reloads it.
+include "basalt-shortcuts.kdl"
+
 layout {
     center-focused-column "on-overflow"
     default-column-width { proportion 0.5; }
@@ -51,8 +61,7 @@ window-rule {
 }
 
 spawn-at-startup "basalt-session-init"
-spawn-at-startup "basalt-shelld"
-spawn-at-startup "basalt-shell-ui"
+spawn-at-startup "basalt-shell-ui" "start"
 
 screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
@@ -75,6 +84,7 @@ binds {
     Mod+V repeat=false { spawn "basalt-shell-ui" "ipc" "call" "shell" "voice" "toggle"; }
     Mod+Shift+Return { spawn "basalt-shell-ui" "ipc" "call" "shell" "voice" "insert"; }
     Mod+Shift+BackSpace { spawn "basalt-shell-ui" "ipc" "call" "shell" "voice" "discard"; }
+    Mod+Shift+A { spawn "basalt-shell-ui" "ipc" "call" "shell" "voice" "ask"; }
     Mod+N { spawn "basalt-shell-ui" "ipc" "call" "shell" "toggle" "notifications"; }
     Mod+S { spawn "basalt-shell-ui" "ipc" "call" "shell" "toggle" "quicksettings"; }
     Mod+Comma { spawn "basalt-shell-ui" "ipc" "call" "shell" "toggle" "settings"; }
@@ -109,7 +119,6 @@ binds {
     Mod+Shift+Right { move-column-right; }
     Alt+Tab { focus-window-down-or-column-right; }
     Mod+O repeat=false { toggle-overview; }
-    Print { screenshot; }
 
     Mod+1 { focus-workspace 1; }
     Mod+2 { focus-workspace 2; }
@@ -122,11 +131,67 @@ binds {
     Mod+Shift+4 { move-window-to-workspace 4; }
     Mod+Shift+5 { move-window-to-workspace 5; }
 
+    // The dock's first nine icons (Mod+1 to 5 are the workspaces).
+    Mod+Alt+1 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "1"; }
+    Mod+Alt+2 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "2"; }
+    Mod+Alt+3 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "3"; }
+    Mod+Alt+4 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "4"; }
+    Mod+Alt+5 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "5"; }
+    Mod+Alt+6 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "6"; }
+    Mod+Alt+7 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "7"; }
+    Mod+Alt+8 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "8"; }
+    Mod+Alt+9 { spawn "basalt-shell-ui" "ipc" "call" "shell" "dockItem" "9"; }
+
     XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+"; }
     XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
     XF86AudioMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
     XF86MonBrightnessUp allow-when-locked=true { spawn "basalt-brightness" "+5%"; }
     XF86MonBrightnessDown allow-when-locked=true { spawn "basalt-brightness" "5%-"; }
+    // The touchpad keys: the shell turns the touchpad on or off (niri has
+    // no input command to fall back on: delete basalt-pointer.kdl).
+    XF86TouchpadToggle { spawn "basalt-shell-ui" "ipc" "call" "shell" "touchpad" "toggle"; }
+    XF86TouchpadOn { spawn "basalt-shell-ui" "ipc" "call" "shell" "touchpad" "on"; }
+    XF86TouchpadOff { spawn "basalt-shell-ui" "ipc" "call" "shell" "touchpad" "off"; }
+
+    // The window grid (Settings, Windows): Mod and a keypad digit put the
+    // focused window on a cell of a 3x3 grid of its display (7 8 9 the
+    // top row); a second digit within 1.2 s makes it cover both cells.
+    // niri has no binding modes or key release bindings, so the sequence
+    // ends by its timeout. Both keysyms of each key (Num Lock on and off);
+    // without a keypad, Mod+Ctrl with 7 8 9 / U I O / J K L.
+    Mod+KP_7 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "7"; }
+    Mod+KP_Home { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "7"; }
+    Mod+Ctrl+7 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "7"; }
+    Mod+KP_8 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "8"; }
+    Mod+KP_Up { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "8"; }
+    Mod+Ctrl+8 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "8"; }
+    Mod+KP_9 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "9"; }
+    Mod+KP_Prior { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "9"; }
+    Mod+Ctrl+9 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "9"; }
+    Mod+KP_4 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "4"; }
+    Mod+KP_Left { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "4"; }
+    Mod+Ctrl+U { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "4"; }
+    Mod+KP_5 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "5"; }
+    Mod+KP_Begin { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "5"; }
+    Mod+Ctrl+I { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "5"; }
+    Mod+KP_6 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "6"; }
+    Mod+KP_Right { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "6"; }
+    Mod+Ctrl+O { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "6"; }
+    Mod+KP_1 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "1"; }
+    Mod+KP_End { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "1"; }
+    Mod+Ctrl+J { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "1"; }
+    Mod+KP_2 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "2"; }
+    Mod+KP_Down { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "2"; }
+    Mod+Ctrl+K { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "2"; }
+    Mod+KP_3 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "3"; }
+    Mod+KP_Next { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "3"; }
+    Mod+Ctrl+L { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "3"; }
+    Mod+KP_0 { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "0"; }
+    Mod+KP_Insert { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "0"; }
+    Mod+Ctrl+M { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "0"; }
+    Mod+KP_Enter { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "enter"; }
+    Mod+KP_Add { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "add"; }
+    Mod+KP_Subtract { spawn "basalt-shell-ui" "ipc" "call" "shell" "grid" "sub"; }
 
     // The shell's power menu (lock, log out, suspend, restart, power off);
     // without a running shell UI, niri's own quit confirmation.

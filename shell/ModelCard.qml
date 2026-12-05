@@ -10,6 +10,8 @@ import Quickshell.Wayland
 // holds for the session (Settings, Voice and assistant, still offers it).
 PanelWindow {
     id: mc
+    // With the voice card (VoiceHud): the focused display.
+    screen: Ui.screenNamed(Ui.focusedScreen)
     readonly property var st: Bus.models || ({ offers: [], jobs: [] })
     readonly property var offer: (st.offers || []).find(o => o.kind === "llm") || null
     readonly property var job: offer ? null : ((st.jobs || []).find(j => j.kind === "llm" && j.purpose === "skill" &&
@@ -34,7 +36,7 @@ PanelWindow {
     Surface {
         id: card
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Theme.panelZone + Theme.s4 + (mc.voiceCard ? Theme.fontSize * 9 : 0)
+        y: (Ui.hasPanel(Ui.focusedScreen) ? Theme.panelZone : 0) + Theme.s4 + (mc.voiceCard ? Theme.fontSize * 9 : 0)
         width: Math.min(660, mc.width - Theme.s6 * 2)
         height: row.implicitHeight + Theme.s3 * 2
         Accessible.role: mc.offer ? Accessible.Dialog : Accessible.AlertMessage

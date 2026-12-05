@@ -19,16 +19,25 @@ import (
 	"time"
 )
 
+// Kind names what a record is about (a proposal, a Wi-Fi join, a voice
+// turn), stable across versions and independent of its text. Who may read
+// which kind, and in what form, is the daemon's decision (the shell
+// package's activity rules); the log only stores it.
+type Kind string
+
 // Record is one entry.
 type Record struct {
-	Seq   int64          `json:"seq"`
-	Time  time.Time      `json:"time"`
-	Type  string         `json:"type"`  // request, confirm, decline, expire, apply, fail, ask, start
-	Actor string         `json:"actor"` // ui, mcp:<client>, ipc:<client>, commandbar, assistant
-	Text  string         `json:"text"`
-	Data  map[string]any `json:"data,omitempty"`
-	Prev  string         `json:"prev"`
-	Hash  string         `json:"hash"`
+	Seq   int64     `json:"seq"`
+	Time  time.Time `json:"time"`
+	Type  string    `json:"type"`  // request, confirm, decline, expire, apply, fail, ask, start
+	Actor string    `json:"actor"` // ui, mcp:<client>, ipc:<client>, commandbar, assistant
+	// Kind is empty in records written before kinds existed; the hash
+	// covers it when present, so older chains still verify.
+	Kind Kind           `json:"kind,omitempty"`
+	Text string         `json:"text"`
+	Data map[string]any `json:"data,omitempty"`
+	Prev string         `json:"prev"`
+	Hash string         `json:"hash"`
 }
 
 // Log is an open audit log.
@@ -80,8 +89,8 @@ func hashOf(r Record) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Append writes a record.
-func (l *Log) Append(typ, actor, text string, data map[string]any) (Record, error) {
+// Append writes a record of the given kind.
+func (l *Log) Append(kind Kind, typ, actor, text string, data map[string]any) (Record, error) {
 	// Canonical form: what a reader will decode (maps with sorted keys),
 	// so that the hash can be recomputed from the file.
 	if data != nil {
@@ -93,7 +102,7 @@ func (l *Log) Append(typ, actor, text string, data map[string]any) (Record, erro
 		}
 	}
 	l.mu.Lock()
-	r := Record{Seq: l.seq + 1, Time: time.Now().UTC().Truncate(time.Millisecond), Type: typ, Actor: actor, Text: text, Data: data, Prev: l.prev}
+	r := Record{Seq: l.seq + 1, Time: time.Now().UTC().Truncate(time.Millisecond), Type: typ, Actor: actor, Kind: kind, Text: text, Data: data, Prev: l.prev}
 	r.Hash = hashOf(r)
 	b, err := json.Marshal(r)
 	if err != nil {

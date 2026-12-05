@@ -35,6 +35,9 @@ ColumnLayout {
     property bool showAllChannels: false
     property bool adding: false        // the "Add a source" panel is open
     property bool restartAfter: false
+    // A snapshot rollback waits for the restart: no update is installed
+    // before it (the assistant refuses it too).
+    readonly property bool rollbackWaits: !!(upd && upd.restart && upd.restart.rollback_pending)
 
     readonly property bool comingSoon: (upd !== null && upd.coming_soon === true) || (chan !== null && chan.coming_soon === true)
     readonly property var updates: upd && upd.updates ? upd.updates : []
@@ -388,7 +391,7 @@ ColumnLayout {
             Txt {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
                 text: up.upd && up.upd.restart && up.upd.restart.rollback_pending || up.restartAfter
-                      ? Tr.t("The system goes back to the snapshot when the computer restarts.")
+                      ? Tr.t("The system goes back to the snapshot when the computer restarts. Updates wait until then: installed now, they would be lost at the restart.")
                       : Tr.t("Some updates, such as a new kernel, take effect when the computer restarts. Save your work first.")
             }
             Flow {
@@ -513,12 +516,12 @@ ColumnLayout {
             Btn {
                 visible: (up.counts.security || 0) > 0 && (up.counts.security || 0) < up.updates.length
                 text: Tr.t("Security updates only"); icon: "shield"; variant: "outline"; focusable: true; e2e: "updates-install-security"
-                enabled: !up.busy; onClicked: up.propose("updates.propose", { security: true }, "security")
+                enabled: !up.busy && !up.rollbackWaits; onClicked: up.propose("updates.propose", { security: true }, "security")
             }
             Btn {
                 text: up.offlineAll ? Tr.t("Restart and update") : Tr.t("Install updates")
                 icon: up.offlineAll ? "restart" : "download"; variant: "primary"; focusable: true; e2e: "updates-install"
-                enabled: !up.busy; onClicked: up.propose("updates.propose", { security: false }, "install")
+                enabled: !up.busy && !up.rollbackWaits; onClicked: up.propose("updates.propose", { security: false }, "install")
             }
         }
         Txt {
@@ -548,6 +551,12 @@ ColumnLayout {
     }
 
     // History and undo.
+    Txt {
+        visible: !!(up.upd && up.upd.undo_gone)
+        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "small"; color: Theme.textMuted
+        property string e2e: "updates-undo-gone"
+        text: Tr.t("The last update can no longer be undone: the snapshot taken before it was deleted.")
+    }
     Section { visible: up.upd !== null && up.upd.history && up.upd.history.length > 0; title: Tr.t("Update history") }
     Repeater {
         model: up.upd && up.upd.history ? up.upd.history : []

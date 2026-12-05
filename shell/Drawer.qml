@@ -12,6 +12,11 @@ import Quickshell.Widgets
 // closes it and returns to where it was opened.
 PanelWindow {
     id: win
+    // Hangs from the panel: on the display whose panel was clicked, else
+    // the focused display when it has a panel, else under the panel of
+    // another display (Ui.anchorScreen).
+    screen: Ui.screenNamed(Ui.anchorScreen)
+    Component.onCompleted: Ui.registerSurface("drawer", win, card)
     visible: Ui.drawer || card.opacity > 0
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
@@ -133,12 +138,19 @@ PanelWindow {
                         id: apCard
                         required property var modelData
                         readonly property bool report: modelData.report_only === true
+                        // Not seen again for days: the problem may have
+                        // been fixed by hand (not counted as waiting).
+                        readonly property bool stale: modelData.stale === true
+                        readonly property int ageDays: {
+                            const t = Date.parse(modelData.last_seen || modelData.created || "");
+                            return isNaN(t) ? 0 : Math.max(0, Math.floor((Date.now() - t) / 86400000));
+                        }
                         property string note: ""
                         Layout.fillWidth: true
                         implicitHeight: apRow.implicitHeight + Theme.s3 * 2
                         radius: Theme.radiusMd
-                        color: report ? Theme.alpha(Theme.textMuted, 0.08) : Theme.alpha(Theme.warning, 0.12)
-                        border.width: 1; border.color: report ? Theme.alpha(Theme.textMuted, 0.3) : Theme.alpha(Theme.warning, 0.5)
+                        color: report || stale ? Theme.alpha(Theme.textMuted, 0.08) : Theme.alpha(Theme.warning, 0.12)
+                        border.width: 1; border.color: report || stale ? Theme.alpha(Theme.textMuted, 0.3) : Theme.alpha(Theme.warning, 0.5)
                         RowLayout {
                             id: apRow
                             anchors.fill: parent
@@ -150,7 +162,10 @@ PanelWindow {
                                 Txt {
                                     width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideNone
                                     text: apCard.note !== "" ? apCard.note
-                                        : (apCard.report ? Tr.t("A report for you to read: nothing to decide.") : Tr.t("The system assistant proposes a change (%1).").arg(modelData.id))
+                                        : apCard.report ? Tr.t("A report for you to read: nothing to decide.")
+                                        : apCard.stale ? Tr.n("Last seen %1 day ago: it may no longer apply. Review it before you apply it, or ignore it.",
+                                                              "Last seen %1 days ago: it may no longer apply. Review it before you apply it, or ignore it.", apCard.ageDays)
+                                        : Tr.t("The system assistant proposes a change (%1).").arg(modelData.id)
                                     role: "small"; color: Theme.textMuted
                                 }
                             }
@@ -186,7 +201,7 @@ PanelWindow {
                     clip: true
                     spacing: Theme.s1
                     // Read with the keyboard: a stop of its own that scrolls.
-                    activeFocusOnTab: count > 0
+                    activeFocusOnTab: count > 0 || activeFocus
                     Accessible.role: Accessible.List
                     Accessible.name: Tr.t("Activity")
                     Keys.onPressed: e => Nav.scrollKey(feed, e)

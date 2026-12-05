@@ -53,7 +53,7 @@ Rectangle {
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontLarge
         clip: true
-        activeFocusOnTab: f.navigable
+        activeFocusOnTab: f.navigable || activeFocus
         selectByMouse: true
         Accessible.role: Accessible.EditableText
         Accessible.name: f.accessibleName !== "" ? f.accessibleName : f.placeholder

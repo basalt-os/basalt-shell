@@ -5,9 +5,11 @@ import Quickshell
 // The settings window: a normal (floating) window so it behaves like any
 // app. Every token is editable here; simple controls on the Appearance
 // page, the full token list on the Tokens page. Changes apply at once.
+// It is the window of the Settings program (settings.qml): closing it
+// ends the program.
 FloatingWindow {
     id: win
-    visible: Ui.settings
+    visible: true
     // One title: the window's (the sidebar shows the mark and the pages).
     title: Tr.t("Settings")
     // Fits a 1280x800 screen with the panel; never smaller than 720x480.
@@ -15,8 +17,11 @@ FloatingWindow {
     implicitHeight: 640
     minimumSize: Qt.size(720, 480)
     color: Theme.surface
+    // The compositor closed the window (its title bar's close button,
+    // Super+Q): Quickshell reports it as closed, not as hidden.
+    onClosed: Qt.quit()
     onVisibleChanged: {
-        if (!visible) { Ui.settings = false; return; }
+        if (!visible) { Qt.quit(); return; }
         Qt.callLater(win.focusSidebar);
     }
 
@@ -53,10 +58,16 @@ FloatingWindow {
         { id: "tokens", label: Tr.t("Design tokens"), icon: "sliders" },
         { id: "motion", label: Tr.t("Motion"), icon: "motion" },
         { id: "windows", label: Tr.t("Windows"), icon: "window" },
+        { id: "dock", label: Tr.t("Dock"), icon: "dock" },
+        { id: "displays", label: Tr.t("Displays"), icon: "screen" },
         { id: "keyboard", label: Tr.t("Keyboard"), icon: "keyboard" },
+        { id: "pointer", label: Tr.t("Mouse and touchpad"), icon: "mouse" },
+        { id: "network", label: Tr.t("Network"), icon: "network" },
+        { id: "bluetooth", label: Tr.t("Bluetooth"), icon: "bluetooth" },
         { id: "ai", label: Tr.t("Assistant and AI"), icon: "spark" },
         { id: "voice", label: Tr.t("Voice and assistant"), icon: "mic" },
         { id: "updates", label: Tr.t("Updates and channels"), icon: "download" },
+        { id: "snapshots", label: Tr.t("Snapshots"), icon: "undo" },
         { id: "drivers", label: Tr.t("Additional drivers"), icon: "chip" },
         { id: "about", label: Tr.t("About"), icon: "info" }
     ]
@@ -67,7 +78,7 @@ FloatingWindow {
         anchors.fill: parent
         spacing: 0
         Keys.onPressed: e => {
-            if ((e.modifiers & Qt.ControlModifier) && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) { Ui.settings = false; e.accepted = true; return; }
+            if ((e.modifiers & Qt.ControlModifier) && (e.key === Qt.Key_W || e.key === Qt.Key_Q)) { e.accepted = true; Qt.quit(); return; }
             e.accepted = false;
         }
 
@@ -145,6 +156,15 @@ FloatingWindow {
                         return;
                     }
                     e.accepted = false;
+                }
+
+                // The daemon refused this program the settings role (a policy
+                // without the Settings domain, a second Settings): every
+                // change would be refused, so say it once, on top.
+                Txt {
+                    visible: Bus.ready && Bus.role !== "" && Bus.role !== "settings" && Bus.role !== "ui"
+                    text: Tr.t("Settings could not take its role in the shell's daemon: changes are refused. Restart the shell, or reinstall it.")
+                    color: Theme.danger; wrapMode: Text.Wrap; Layout.fillWidth: true; elide: Text.ElideNone
                 }
 
                 // Appearance.
@@ -234,6 +254,56 @@ FloatingWindow {
                         Txt { text: Tr.t("Panel style"); width: 160; anchors.verticalCenter: parent.verticalCenter }
                         Btn { text: Tr.t("Attached"); e2e: "settings-panel-attached"; variant: "outline"; checkable: true; active: !Theme.panelFloating; onClicked: win.setTokens({ "panel.style": "attached" }) }
                         Btn { text: Tr.t("Floating"); e2e: "settings-panel-floating"; variant: "outline"; checkable: true; active: Theme.panelFloating; onClicked: win.setTokens({ "panel.style": "floating" }) }
+                    }
+                    // Every display or one (this computer's monitors, so
+                    // not part of a theme: the daemon keeps it in
+                    // ~/.config/basalt/panel.json). Shown with two or more
+                    // displays, or while the chosen one is away.
+                    RowLayout {
+                        id: panelOn
+                        readonly property var choices: Bus.panel.choices || []
+                        property string status: ""
+                        visible: choices.length > 1 || (Bus.panel.display || "") !== ""
+                        Layout.fillWidth: true
+                        spacing: Theme.s2
+                        function choose(name) {
+                            Bus.call("panel.set", { display: name }, (ok, res) => {
+                                if (ok && res) Bus.panel = res;
+                                panelOn.status = ok ? "" : String(res);
+                            });
+                        }
+                        Txt { text: Tr.t("Panel shows on"); Layout.preferredWidth: 160; Layout.alignment: Qt.AlignTop; topPadding: Theme.s2 }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s1
+                            NavFlow {
+                                Layout.fillWidth: true
+                                spacing: Theme.s2
+                                Accessible.name: Tr.t("Panel shows on")
+                                Btn { text: Tr.t("Every display"); variant: "outline"; checkable: true; e2e: "settings-panel-display-all"; active: (Bus.panel.display || "") === ""; onClicked: panelOn.choose("") }
+                                Repeater {
+                                    model: panelOn.choices
+                                    delegate: Btn {
+                                        required property var modelData
+                                        text: modelData.main ? Tr.t("%1 (main display)").arg(modelData.label || modelData.name) : (modelData.label || modelData.name)
+                                        variant: "outline"
+                                        checkable: true
+                                        e2e: "settings-panel-display-" + modelData.name
+                                        active: Bus.panel.chosen === modelData.name
+                                        onClicked: panelOn.choose(modelData.name)
+                                    }
+                                }
+                            }
+                            Txt {
+                                visible: !!Bus.panel.fallback || panelOn.status !== ""
+                                text: panelOn.status !== "" ? panelOn.status
+                                    : Tr.t("The chosen display is not connected: the panel shows on every display until it is back.")
+                                role: "small"
+                                color: Theme.textMuted
+                                wrapMode: Text.Wrap
+                                Layout.fillWidth: true
+                            }
+                        }
                     }
 
                     Section { title: Tr.t("Keep this look") }
@@ -365,6 +435,18 @@ FloatingWindow {
                         model: win.specs.filter(s => s.group === "windows")
                         delegate: TokenRow { required property var modelData; spec: modelData; Layout.fillWidth: true }
                     }
+                    // The window grid's keys (its switch, size and gap are
+                    // the window tokens above).
+                    Section { title: Tr.t("Window grid") }
+                    Repeater {
+                        model: [
+                            Tr.t("Super and a keypad digit: the focused window on that cell of its display (7 8 9 the top row, 1 2 3 the bottom). Another digit while Super is held: the block from the first cell to that one (Super+7 then 9: the top row)."),
+                            Tr.t("Super and the keypad's 0 restores the window, Enter maximizes it, plus and minus make it a column wider or narrower."),
+                            Tr.t("Without a keypad, once turned on above: Super+Ctrl with 7 8 9, U I O, J K L (the keypad printed on many laptop keys); Super+Ctrl+M restores. They are off by default because Ctrl with those letters is an everyday key in apps. The window menu has the grid too."),
+                            Tr.t("The gap between cells is the window gap. On wide displays (21:9) the keypad reaches the first, middle and last columns.")
+                        ]
+                        delegate: Txt { required property var modelData; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted; text: modelData }
+                    }
                     Section { title: Tr.t("What this compositor supports") }
                     Repeater {
                         model: Object.keys(Bus.desktop.caps || {})
@@ -434,9 +516,40 @@ FloatingWindow {
                     }
                 }
 
+                // Displays: scale, resolution, refresh rate, orientation,
+                // which displays are on and their arrangement.
+                DisplaysSettings {
+                    visible: Ui.settingsPage === "displays" && Ui.settings
+                    Layout.fillWidth: true
+                }
+                DockSettings {
+                    visible: Ui.settingsPage === "dock" && Ui.settings
+                    Layout.fillWidth: true
+                }
+
                 // Keyboard: layouts, the switch key, Caps Lock, compose, repeat.
                 KeyboardSettings {
                     visible: Ui.settingsPage === "keyboard" && Ui.settings
+                    Layout.fillWidth: true
+                }
+
+                // Mouse and touchpad: the touchpad on or off, tap, scrolling,
+                // speed; the mouse's speed, acceleration, left handed.
+                PointerSettings {
+                    visible: Ui.settingsPage === "pointer" && Ui.settings
+                    Layout.fillWidth: true
+                }
+
+                // Bluetooth: on or off, visible to others, nearby devices,
+                // pairing, connecting, forgetting. Scans only while shown.
+                BluetoothSettings {
+                    visible: Ui.settingsPage === "bluetooth" && Ui.settings
+                    Layout.fillWidth: true
+                }
+
+                // Network: connections, VPNs, importing a VPN file, the editor.
+                NetworkSettings {
+                    visible: Ui.settingsPage === "network" && Ui.settings
                     Layout.fillWidth: true
                 }
 
@@ -450,6 +563,15 @@ FloatingWindow {
                 UpdatesSettings {
                     visible: Ui.settingsPage === "updates" && Ui.settings
                     Layout.fillWidth: true
+                }
+
+                // Snapshots: roll the system back, clean up, take one. Loaded
+                // only while shown (its reports and sizes cost nothing else).
+                Loader {
+                    visible: Ui.settingsPage === "snapshots" && Ui.settings
+                    active: visible
+                    Layout.fillWidth: true
+                    source: "SnapshotsSettings.qml"
                 }
 
                 // Additional drivers (the NVIDIA driver of basalt-nonfree).
@@ -476,6 +598,28 @@ FloatingWindow {
                         delegate: Txt { required property var modelData; text: Tr.t("Applied to apps: %1").arg(modelData); role: "small"; color: Theme.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
                     }
                     Btn { text: Tr.t("Reload themes"); variant: "outline"; onClicked: Bus.call("reload", {}, () => {}) }
+                    // Problem reports: the notice after a crash of the desktop
+                    // (crashes.go). Off: crashes are not looked at for it.
+                    Section { title: Tr.t("Problem reports") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.s3
+                        onVisibleChanged: if (visible) Bus.call("crash.list", {}, (ok, res) => { if (ok && res) Bus.crash = res; })
+                        Toggle {
+                            id: crashToggle
+                            checked: Bus.crash.enabled !== false
+                            label: Tr.t("Offer to report a problem when the desktop stops unexpectedly")
+                            e2e: "about-crash-reports"
+                            onToggled: Bus.call("crash.settings", { enabled: !checked }, (ok, res) => {
+                                if (ok && res) Bus.crash = Object.assign({}, Bus.crash, { enabled: res.enabled });
+                            })
+                        }
+                        Txt { text: crashToggle.label; Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
+                    }
+                    Txt {
+                        text: Tr.t("After a crash, a notice shows the whole text of the report first. Reports are public issues on GitHub, sent only when you choose Report. Saved reports are in ~/.local/state/basalt/reports.")
+                        role: "small"; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true; elide: Text.ElideNone
+                    }
                     // GNOME as the fallback session: which login screen starts.
                     FallbackSettings { Layout.fillWidth: true }
                 }

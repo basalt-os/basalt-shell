@@ -3,8 +3,8 @@
 // The rule of the shell: an application that can draw a proper title bar
 // with buttons (client-side decorations, CSD) draws it; the compositor
 // draws a themed title bar only for the rest (X11 apps on sway, tiled
-// windows). GTK 4 / libadwaita, GTK 3 headerbar apps, Firefox, Chromium
-// and Electron ask for CSD by themselves; the session makes every other
+// windows). GTK 4 / libadwaita, GTK 3 headerbar apps, Firefox and
+// Chromium ask for CSD by themselves; the session makes every other
 // GTK 3 window do so (GTK_CSD=1). Basalt's terminal, foot, draws its own
 // bar too, with the title and a close button (appearance.FootINI). Qt asks the
 // compositor for server-side decorations whenever the compositor offers
@@ -13,6 +13,12 @@
 // qt6-qtwayland-adwaita-decoration, qadwaitadecorations-qt5); without the
 // plugin Qt would draw its plain fallback frame, so the window keeps the
 // compositor's title bar.
+//
+// Electron windows with a frame (Slack, Element) ask for server-side
+// decorations whenever the compositor offers them and decide that once,
+// when the window is created: switched to client-side afterwards they
+// draw no title bar at all (tested with Element on sway 1.11), so the
+// shell leaves them with sway's bar, like X11 windows.
 package decor
 
 import (

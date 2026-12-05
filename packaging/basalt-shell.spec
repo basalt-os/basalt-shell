@@ -57,6 +57,9 @@ Requires:       poppler-utils
 Requires:       pipewire-utils
 Recommends:     chromium
 Recommends:     basalt-voice
+# Spoken answers: the Piper text-to-speech program (GPL-3.0-or-later, a
+# separate program the voice service runs).
+Recommends:     basalt-voice-piper
 Recommends:     xdg-desktop-portal-wlr
 Recommends:     xdg-desktop-portal-gnome
 Recommends:     adw-gtk3-theme
@@ -70,7 +73,12 @@ Recommends:     swayidle
 Requires:       swaylock
 # Brightness keys and the quick settings slider (basalt-brightness).
 Requires:       brightnessctl
-Recommends:     wl-clipboard
+# Bluetooth (the panel, quick settings, Settings, the pairing agent):
+# BlueZ on the system bus. Without it the shell says the service is not
+# there and the rest works.
+Recommends:     bluez
+# The screenshot tool copies to the clipboard (Enter, its default).
+Requires:       wl-clipboard
 Recommends:     cliphist
 Recommends:     slurp
 Recommends:     foot
@@ -269,8 +277,10 @@ make build VERSION=%{version}
 make selinux
 
 %install
-make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} LIBEXECDIR=%{_libexecdir}
+make install VERSION=%{version} DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} LIBEXECDIR=%{_libexecdir}
 install -Dpm 0644 config/desktop/greetd.toml %{buildroot}%{_sysconfdir}/basalt/greetd.toml
+# The login screen's copy of display layouts (basalt-greeter-displays).
+install -dm 0755 %{buildroot}%{_sharedstatedir}/basalt-greeter
 install -Dpm 0644 config/desktop/greetd-basalt.conf %{buildroot}%{_unitdir}/greetd.service.d/50-basalt.conf
 install -Dpm 0644 config/desktop/80-basalt-desktop.preset %{buildroot}%{_presetdir}/80-basalt-desktop.preset
 # Launcher overrides of the Basalt session (bin/basalt-session puts this
@@ -360,11 +370,12 @@ fi
 
 %files
 %license LICENSE LICENSE-artwork NOTICE
-%doc README.md docs/design.md docs/voice.md
+%doc README.md docs/design.md docs/voice.md docs/crash-reports.md
 %{_bindir}/basalt-shell
 %{_bindir}/basalt-shelld
 %{_bindir}/basalt-voiced
 %{_bindir}/basalt-shell-ui
+%{_bindir}/basalt-settings
 %{_bindir}/basalt-session
 %{_bindir}/basalt-lock
 %{_bindir}/basalt-brightness
@@ -373,9 +384,14 @@ fi
 %exclude %{_datadir}/basalt-shell/niri/
 %{_datadir}/wayland-sessions/basalt-sway.desktop
 %{_datadir}/applications/org.basalt.Settings.desktop
+%{_datadir}/applications/org.basalt.Screenshot.desktop
 %config(noreplace) %{_sysconfdir}/xdg/xdg-desktop-portal/sway-portals.conf
 %{_userunitdir}/basalt-session.target
 %{_userunitdir}/basalt-headless.service
+%{_userunitdir}/basalt-shelld.service
+%{_userunitdir}/basalt-shell-ui.service
+%dir %{_userunitdir}/xdg-desktop-portal-wlr.service.d
+%{_userunitdir}/xdg-desktop-portal-wlr.service.d/basalt-shell.conf
 %{_userunitdir}/basalt-voice.service
 %{_userpresetdir}/80-basalt-shell.preset
 %dir %{_sysconfdir}/basalt
@@ -413,9 +429,11 @@ fi
 %{_libexecdir}/basalt-greeter/greeter-session
 %{_libexecdir}/basalt-greeter/basalt-greeter
 %{_libexecdir}/basalt-greeter/greeter-ui
+%{_libexecdir}/basalt-greeter/nvidia-nodes
 %dir %{_sysconfdir}/basalt
 %config(noreplace) %{_sysconfdir}/basalt/greeter.conf
 %{_tmpfilesdir}/basalt-greeter.conf
+%attr(0755,root,root) %dir %{_sharedstatedir}/basalt-greeter
 
 %files -n basalt-greeter-selinux
 %{_datadir}/selinux/packages/%{selinuxtype}/basalt_greeter.pp.bz2

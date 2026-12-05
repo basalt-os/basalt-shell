@@ -14,10 +14,10 @@ import (
 
 // AskResult is what the command bar shows for a request.
 type AskResult struct {
-	Kind      string              `json:"kind"` // proposal, system, unknown, error
+	Kind      string              `json:"kind"` // proposal, system, answer, unknown, error
 	Request   string              `json:"request"`
 	Proposal  *Proposal           `json:"proposal,omitempty"`
-	Text      string              `json:"text,omitempty"` // assistant output
+	Text      string              `json:"text,omitempty"` // assistant output, or an everyday answer
 	Assistant *assistant.Proposal `json:"assistant,omitempty"`
 	Explain   []string            `json:"explain,omitempty"`
 	Unknown   []string            `json:"unknown,omitempty"`
@@ -30,6 +30,12 @@ type AskResult struct {
 	// Retry is the request to run again once the proposal (a grant the
 	// skill needs) is applied.
 	Retry string `json:"retry,omitempty"`
+	// Speech is what the voice says for this result when it differs from
+	// what the screen shows: an everyday answer's spoken sentence, only
+	// the first sentence of a refusal (not its list of examples).
+	Speech string `json:"speech,omitempty"`
+	// Intent is the everyday question answered (kind "answer").
+	Intent string `json:"intent,omitempty"`
 }
 
 // Ask understands a command-bar request: the fixed phrases (rules) when
@@ -52,6 +58,12 @@ func (c *Core) Ask(ctx context.Context, text string) AskResult {
 	// read a page (and grants, "open result N"). They are recognized by
 	// fixed rules on the person's words, before anything is read.
 	if r, ok := c.skillAsk(ctx, text); ok {
+		return r
+	}
+	// Everyday questions about this computer (the time, the battery, free
+	// disk space): the system assistant answers them without a model,
+	// before the desktop's rules would refuse them (everyday.go).
+	if r, ok := c.askEveryday(ctx, text, eff.AnswerLang); ok {
 		return r
 	}
 	st := c.Theme()
@@ -82,7 +94,7 @@ func (c *Core) Ask(ctx context.Context, text string) AskResult {
 		}
 	}
 	res.Explain, res.Unknown, res.Backend, res.Clarify, res.Model = r.Explain, r.Unknown, r.Backend, r.Clarify, r.Model
-	_, _ = c.Audit.Append("ask", "commandbar", text, map[string]any{"backend": r.Backend, "calls": r.Calls, "system": r.System,
+	_, _ = c.Audit.Append(actCommandBar, "ask", "commandbar", text, map[string]any{"backend": r.Backend, "calls": r.Calls, "system": r.System,
 		"ask_system": r.AskSystem, "unknown": r.Unknown, "clarify": r.Clarify, "model": r.Model, "phrases": r.Phrases})
 
 	if r.AskSystem && len(r.Calls) == 0 {
@@ -132,12 +144,21 @@ func (c *Core) Ask(ctx context.Context, text string) AskResult {
 		return res
 	}
 	if len(r.Calls) == 0 {
+		// Not an error: a note in the command bar's normal color, and the
+		// voice says only its first sentence (not the examples).
 		res.Kind = "unknown"
-		res.Error = i18n.G("I did not understand that. Try: \"make it darker with rounder corners\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".")
+		res.Error = i18n.G("I did not understand that. You can try: \"make it darker with rounder corners\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".")
+		res.Speech = i18n.G("I did not understand that.")
 		if r.None {
-			res.Error = i18n.G("That is not something the desktop does. Try: \"dark mode\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".")
+			// The examples name only what this computer can answer.
+			res.Error = i18n.G("I can't help with that one here. I can change this desktop and look into this computer, for example: \"dark mode\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".")
+			if c.everydayAvailable() {
+				res.Error = i18n.G("I can't help with that one here. I can change this desktop and answer a few questions about this computer, for example: \"what time is it\", \"dark mode\", \"open text editor\", \"why nginx\".")
+			}
+			res.Speech = i18n.G("I can't help with that one here.")
 		} else if len(r.Clarify) > 0 {
 			res.Error = i18n.G("Please say which one: %s", strings.Join(r.Clarify, "; "))
+			res.Speech = ""
 		}
 		return res
 	}
@@ -174,7 +195,13 @@ func (c *Core) AssistantApply(ctx context.Context, id, code string) (string, err
 	if c.Assistant == nil {
 		return "", fmt.Errorf("the system assistant is not installed")
 	}
-	_, _ = c.Audit.Append("confirm", "ui", "apply assistant proposal "+id, map[string]any{"assistant_proposal": id, "code": code})
+	// A key enrollment asked for on the Additional drivers page applies
+	// only with the check code the page showed (drivers.go).
+	if err := c.checkMOKByID(ctx, id); err != nil {
+		_, _ = c.Audit.Append(actAssistant, "refuse", "ui", "apply assistant proposal "+id+": "+err.Error(), map[string]any{"assistant_proposal": id})
+		return "", err
+	}
+	_, _ = c.Audit.Append(actAssistant, "confirm", "ui", "apply assistant proposal "+id, map[string]any{"assistant_proposal": id, "code": code})
 	out, err := c.Assistant.Apply(ctx, id, code)
 	typ := "apply"
 	data := map[string]any{"assistant_proposal": id, "output": tail(out, 4000)}
@@ -182,7 +209,7 @@ func (c *Core) AssistantApply(ctx context.Context, id, code string) (string, err
 		typ = "fail"
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append(typ, "assistant", "basalt apply "+id, data)
+	_, _ = c.Audit.Append(actAssistant, typ, "assistant", "basalt apply "+id, data)
 	return out, err
 }
 
@@ -192,12 +219,16 @@ func (c *Core) AssistantSubmit(ctx context.Context, id string) (assistant.Submit
 	if c.Assistant == nil {
 		return assistant.Submitted{}, fmt.Errorf("the system assistant is not installed")
 	}
+	if err := c.checkMOKByID(ctx, id); err != nil {
+		_, _ = c.Audit.Append(actAssistant, "refuse", "ui", "queue assistant proposal "+id+": "+err.Error(), map[string]any{"assistant_proposal": id})
+		return assistant.Submitted{}, err
+	}
 	s, err := c.Assistant.Submit(ctx, id)
 	data := map[string]any{"assistant_proposal": id, "gate_id": s.ID, "decision": s.Decision}
 	if err != nil {
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append("propose", "ui", "queue assistant proposal "+id+" in the approval gate", data)
+	_, _ = c.Audit.Append(actAssistant, "propose", "ui", "queue assistant proposal "+id+" in the approval gate", data)
 	return s, err
 }
 
@@ -211,7 +242,7 @@ func (c *Core) AssistantIgnore(ctx context.Context, id string) (string, error) {
 	if err != nil {
 		data["error"] = err.Error()
 	}
-	_, _ = c.Audit.Append("decline", "ui", "ignore assistant proposal "+id, data)
+	_, _ = c.Audit.Append(actAssistant, "decline", "ui", "ignore assistant proposal "+id, data)
 	return out, err
 }
 

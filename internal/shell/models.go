@@ -137,7 +137,7 @@ func (c *Core) ensureVoice(ctx context.Context) error {
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) {
 		if c.Voice.Available() {
-			_, _ = c.Audit.Append("apply", "daemon", "voice service started for push to talk", nil)
+			_, _ = c.Audit.Append(actVoice, "apply", "daemon", "voice service started for push to talk", nil)
 			return nil
 		}
 		select {
@@ -199,12 +199,12 @@ func (c *Core) offerVoice(ctx context.Context, eff voiceprefs.Effective, model s
 	if err != nil || o == nil {
 		msg := i18n.G("The speech model for %s cannot be downloaded here.", langName)
 		if err != nil {
-			_, _ = c.Audit.Append("refuse", "daemon", "speech model offer failed: "+err.Error(), map[string]any{"model": model})
+			_, _ = c.Audit.Append(actModels, "refuse", "daemon", "speech model offer failed: "+err.Error(), map[string]any{"model": model})
 		}
 		c.setVoice(VoiceState{State: "error", Error: msg})
 		return errors.New(msg)
 	}
-	_, _ = c.Audit.Append("propose", "ui", "push to talk: the speech model is not downloaded; download offered",
+	_, _ = c.Audit.Append(actModels, "propose", "ui", "push to talk: the speech model is not downloaded; download offered",
 		map[string]any{"model": model, "target": target, "bytes": o.Bytes, "language": lang})
 	c.setVoice(VoiceState{State: "offer", Offer: o, LangName: langName})
 	return nil
@@ -235,7 +235,7 @@ func (c *Core) offerLocalModel(ctx context.Context, request string) {
 	if err != nil || o == nil {
 		return
 	}
-	_, _ = c.Audit.Append("propose", "ui", "a skill needs the assistant's local model; download offered",
+	_, _ = c.Audit.Append(actModels, "propose", "ui", "a skill needs the assistant's local model; download offered",
 		map[string]any{"bytes": o.Bytes, "files": o.Files, "request_chars": len([]rune(request))})
 }
 
@@ -254,7 +254,7 @@ func (c *Core) consent(kind, target, purpose string, bytes int64, files []models
 	if len(names) > 0 {
 		data["models"] = names
 	}
-	_, _ = c.Audit.Append("apply", "ui", "model download agreed: "+kind+" "+target, data)
+	_, _ = c.Audit.Append(actModels, "apply", "ui", "model download agreed: "+kind+" "+target, data)
 	c.Ledger.Append("model.download.consent", "allowed", "", data)
 }
 
@@ -273,7 +273,7 @@ func (c *Core) AcceptOffer(id string) (models.Job, error) {
 	}
 	j, err := c.Models.Accept(id)
 	if err != nil {
-		_, _ = c.Audit.Append("refuse", "ui", "model download not started: "+err.Error(), map[string]any{"kind": o.Kind, "what": o.Target})
+		_, _ = c.Audit.Append(actModels, "refuse", "ui", "model download not started: "+err.Error(), map[string]any{"kind": o.Kind, "what": o.Target})
 		return j, err
 	}
 	c.consent(o.Kind, o.Target, o.Purpose, o.Bytes, o.Files)
@@ -311,7 +311,7 @@ func (c *Core) DismissOffer(id string) {
 	if !ok {
 		return
 	}
-	_, _ = c.Audit.Append("decline", "ui", "model download declined (not now): "+o.Kind+" "+o.Target, nil)
+	_, _ = c.Audit.Append(actModels, "decline", "ui", "model download declined (not now): "+o.Kind+" "+o.Target, nil)
 	if o.Kind == models.LLM {
 		c.mu.Lock()
 		c.llmDeclined = true
@@ -362,9 +362,9 @@ func (c *Core) downloadDone(j models.Job) {
 	data := map[string]any{"kind": j.Kind, "what": j.Target, "state": j.State, "error": j.Error, "bytes": j.Total, "attempts": j.Attempts}
 	switch j.State {
 	case models.StateDone:
-		_, _ = c.Audit.Append("apply", "daemon", "model downloaded and verified: "+j.Kind+" "+j.Target, data)
+		_, _ = c.Audit.Append(actModels, "apply", "daemon", "model downloaded and verified: "+j.Kind+" "+j.Target, data)
 	case models.StateFailed:
-		_, _ = c.Audit.Append("fail", "daemon", "model download failed: "+j.Kind+" "+j.Target+" ("+j.Error+")", data)
+		_, _ = c.Audit.Append(actModels, "fail", "daemon", "model download failed: "+j.Kind+" "+j.Target+" ("+j.Error+")", data)
 	}
 	cur := c.VoiceStatus()
 	onCard := cur.State == "download" && cur.Download != nil && cur.Download.ID == j.ID
@@ -471,7 +471,7 @@ func (c *Core) modelsDownloadViaGate(ctx context.Context, id, kind, target strin
 		return err
 	}, func(err error) { c.downloadNotStarted(kind, err) })
 	if err != nil {
-		_, _ = c.Audit.Append("refuse", "gate", "model download not started: "+err.Error(), map[string]any{"kind": kind, "what": target})
+		_, _ = c.Audit.Append(actModels, "refuse", "gate", "model download not started: "+err.Error(), map[string]any{"kind": kind, "what": target})
 		return nil, err
 	}
 	return map[string]any{"gate": info, "kind": kind, "target": target}, nil
@@ -485,7 +485,7 @@ func (c *Core) modelsDownloadViaGate(ctx context.Context, id, kind, target strin
 // end in silence.
 func (c *Core) downloadNotStarted(kind string, err error) {
 	msg := i18n.G("The download did not start: %s", err.Error())
-	_, _ = c.Audit.Append("fail", "daemon", "model download not started after the approval: "+kind+" ("+err.Error()+")", map[string]any{"kind": kind})
+	_, _ = c.Audit.Append(actModels, "fail", "daemon", "model download not started after the approval: "+kind+" ("+err.Error()+")", map[string]any{"kind": kind})
 	if st := c.VoiceStatus().State; kind == models.Voice && (st == "offer" || st == "download") {
 		c.setVoice(VoiceState{State: "error", Error: msg})
 		return
