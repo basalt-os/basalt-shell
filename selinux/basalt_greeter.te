@@ -1,4 +1,4 @@
-policy_module(basalt_greeter, 0.1.0)
+policy_module(basalt_greeter, 0.3.0)
 
 ########################################
 #
@@ -53,6 +53,13 @@ files_type(basalt_greeter_cache_t)
 # Shared memory (Wayland buffers, memfd).
 type basalt_greeter_tmpfs_t;
 files_tmpfs_file(basalt_greeter_tmpfs_t)
+
+# /var/cache/basalt-greeter/cache/nvidia: the proprietary NVIDIA driver's
+# shader cache and its temporary code files (below, NVIDIA), kept apart
+# from the rest of the cache: the only files the greeter may map
+# executable.
+type basalt_greeter_nvidia_t;
+files_type(basalt_greeter_nvidia_t)
 
 ########################################
 #
@@ -172,6 +179,64 @@ dontaudit basalt_greeter_t basalt_greeter_tmpfs_t:file { execute execmod };
 # reload, and /usr is not to be watched.
 dontaudit basalt_greeter_t usr_t:{ file dir } watch;
 
+# The proprietary NVIDIA driver (basalt-nonfree, Settings, Additional
+# drivers). With it the greeter compositor and the login screen render
+# through the NVIDIA userspace (EGL, GBM): its libraries are lib_t, its
+# vendor files usr_t and etc_t, /proc/driver/nvidia is proc_t and the
+# device in /sys is sysfs_t, all granted above. Denials measured on a
+# laptop with driver 595 (Intel panel, external monitor on the NVIDIA GPU,
+# enforcing) decided the rules below. The rules on types of other modules
+# sit in optional blocks, so the module builds and loads where those types
+# are not defined; the ones on this module's types and the base policy
+# need no block.
+#
+# Device files: /dev/nvidiactl, /dev/nvidia-modeset, /dev/nvidiaN,
+# /dev/nvidia-uvm and /dev/nvidia-caps are xserver_misc_device_t, read and
+# written as xdm_t and the user session may in Fedora policy. No denial
+# was recorded for them.
+optional_policy(`
+	dev_rw_xserver_misc(basalt_greeter_t)
+')
+
+# nvidia-modprobe (xserver_exec_t, setuid root) creates missing device
+# files and loads modules. The libraries look at it first (getattr, kept)
+# and run it when a device file is missing. Not allowed to run it: on
+# Fedora running it means a transition to xserver_t, an unconfined domain,
+# and Fedora grants that to xdm_t only because GDM starts the X server.
+# The device files are created before the greeter instead: greetd runs
+# /usr/libexec/basalt-greeter/nvidia-nodes as root first (its unit
+# drop-in), so on an installed driver the greeter finds them all. The
+# refusal stays audited: a denial here means a device file was missing.
+optional_policy(`
+	gen_require(`
+		type xserver_exec_t;
+	')
+	allow basalt_greeter_t xserver_exec_t:file getattr;
+')
+
+# Executable code in files: the NVIDIA GL library writes code to an
+# unlinked temporary file (mkstemp, names .glXXXXXX), opens it again for
+# writing and maps it executable, trying its cache directory first, then
+# TMPDIR or /tmp; refused everywhere, it falls back to slower paths. The
+# launcher points both at one directory (TMPDIR and
+# __GL_SHADER_DISK_CACHE_PATH set to the cache directory nvidia), which
+# has its own type, so neither the general cache nor /tmp gains execute.
+# Only mapping is granted (execute without execute_no_trans): nothing in
+# that directory can be run as a program. This adds little to what the
+# domain already has (its own process may hold executable memory,
+# execmem, above) and is much narrower than Fedora gives GDM (xdm_t may
+# execute everything in its home, /var/lib/gdm, and user_tmp_t files).
+# Directories named nvidia created in the cache get the type at once; the
+# package relabels an existing one (restorecon in posttrans).
+manage_dirs_pattern(basalt_greeter_t, basalt_greeter_nvidia_t, basalt_greeter_nvidia_t)
+manage_files_pattern(basalt_greeter_t, basalt_greeter_nvidia_t, basalt_greeter_nvidia_t)
+allow basalt_greeter_t basalt_greeter_nvidia_t:file { map execute };
+filetrans_pattern(basalt_greeter_t, basalt_greeter_cache_t, basalt_greeter_nvidia_t, dir, "nvidia")
+
+# /proc/sys/dev (sysctl_dev_t): the libraries read a few device settings
+# there. Read only and harmless; xdm_t may read it too.
+kernel_read_device_sysctls(basalt_greeter_t)
+
 optional_policy(`
 	accountsd_read_lib_files(basalt_greeter_t)
 ')
@@ -187,6 +252,67 @@ optional_policy(`
 
 ########################################
 #
+# The login screen's display layouts (0.10): /var/lib/basalt-greeter,
+# root's, written only by basalt-greeter-displays, which the desktop
+# shell's daemon runs through pkexec when an administrator keeps a layout
+# (polkit decides who). The greeter reads it. The helper reads one checked
+# layout on its standard input and may write nothing else: no home
+# directories, no network, no other program.
+#
+
+type basalt_greeter_layout_t;
+files_type(basalt_greeter_layout_t)
+
+type basalt_greeter_displays_t;
+type basalt_greeter_displays_exec_t;
+application_domain(basalt_greeter_displays_t, basalt_greeter_displays_exec_t)
+role system_r types basalt_greeter_displays_t;
+
+# The greeter reads the copy.
+list_dirs_pattern(basalt_greeter_t, basalt_greeter_layout_t, basalt_greeter_layout_t)
+read_files_pattern(basalt_greeter_t, basalt_greeter_layout_t, basalt_greeter_layout_t)
+
+# The helper writes it (a new file, then renamed over the old one).
+files_search_var_lib(basalt_greeter_displays_t)
+allow basalt_greeter_displays_t basalt_greeter_layout_t:dir { getattr search open read write add_name remove_name };
+manage_files_pattern(basalt_greeter_displays_t, basalt_greeter_layout_t, basalt_greeter_layout_t)
+allow basalt_greeter_displays_t self:fifo_file rw_fifo_file_perms;
+kernel_read_system_state(basalt_greeter_displays_t)
+kernel_read_kernel_sysctls(basalt_greeter_displays_t)
+dev_read_sysfs(basalt_greeter_displays_t)
+files_read_etc_files(basalt_greeter_displays_t)
+libs_use_ld_so(basalt_greeter_displays_t)
+libs_use_shared_libs(basalt_greeter_displays_t)
+miscfiles_read_localization(basalt_greeter_displays_t)
+dontaudit basalt_greeter_displays_t self:capability { dac_override dac_read_search };
+
+optional_policy(`
+	# The daemon of the desktop shell runs it through pkexec (which keeps
+	# the domain of its caller): the request on a pipe, the answer on another.
+	gen_require(`
+		type basalt_shell_t;
+	')
+	domtrans_pattern(basalt_shell_t, basalt_greeter_displays_exec_t, basalt_greeter_displays_t)
+	allow basalt_greeter_displays_t basalt_shell_t:fd use;
+	allow basalt_greeter_displays_t basalt_shell_t:fifo_file rw_inherited_fifo_file_perms;
+	allow basalt_greeter_displays_t basalt_shell_t:process sigchld;
+')
+optional_policy(`
+	# An administrator may run it by hand (and the role of the session
+	# may enter the domain: the daemon runs in it).
+	unconfined_run_to(basalt_greeter_displays_t, basalt_greeter_displays_exec_t)
+	gen_require(`
+		type unconfined_t;
+	')
+	allow basalt_greeter_displays_t unconfined_t:fd use;
+	allow basalt_greeter_displays_t unconfined_t:fifo_file rw_inherited_fifo_file_perms;
+')
+optional_policy(`
+	userdom_use_user_terminals(basalt_greeter_displays_t)
+')
+
+########################################
+#
 # What the login screen never gets: no password database, no one's home.
 # (Fedora does not check neverallow at install; these document the intent
 # and the policy above grants none of it.)
@@ -194,3 +320,7 @@ optional_policy(`
 
 neverallow basalt_greeter_t shadow_t:file ~getattr;
 neverallow basalt_greeter_t { user_home_dir_t user_home_t }:file { read write open };
+# The greeter reads the layout copy, never writes it; its helper touches
+# nothing of people or passwords.
+neverallow basalt_greeter_t basalt_greeter_layout_t:file { write append create unlink rename };
+neverallow basalt_greeter_displays_t { shadow_t user_home_dir_t user_home_t }:file { read write open };

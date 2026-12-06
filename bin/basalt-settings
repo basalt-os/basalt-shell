@@ -1,0 +1,35 @@
+#!/bin/bash
+# Settings, the Basalt desktop's settings program:
+#   basalt-settings [PAGE]          open Settings (on PAGE: appearance, displays,
+#                                   keyboard, network, updates, drivers, about, ...);
+#                                   an open Settings goes to the page instead
+#   basalt-settings ipc call settings page    talk to the running Settings (Quickshell IPC)
+#
+# Settings runs only while its window is open, as its own program (not in
+# the shell UI). basalt-settings-launch enters its SELinux domain
+# (basalt_settings_t) and pins what runs there.
+set -eu
+self=$(dirname "$(readlink -f "$0")")
+launcher() {
+  for l in "$self/../libexec/basalt-shell/basalt-settings-launch" /usr/local/libexec/basalt-shell/basalt-settings-launch /usr/libexec/basalt-shell/basalt-settings-launch; do
+    if [ -x "$l" ]; then echo "$l"; return 0; fi
+  done
+  return 1
+}
+if [ "${1:-}" = ipc ]; then
+  shift
+  qs=$(command -v qs || command -v quickshell)
+  # The Settings program on this Wayland display (its environment says
+  # BASALT_APP=settings), else any.
+  for pid in $(pgrep -u "$(id -u)" -x quickshell; pgrep -u "$(id -u)" -x qs); do
+    env=$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null) || continue
+    grep -qx BASALT_APP=settings <<<"$env" || continue
+    if [ -z "${WAYLAND_DISPLAY:-}" ] || grep -qx "WAYLAND_DISPLAY=$WAYLAND_DISPLAY" <<<"$env"; then
+      exec "$qs" ipc --pid "$pid" "$@"
+    fi
+  done
+  echo "basalt-settings: Settings is not running" >&2
+  exit 1
+fi
+l=$(launcher) || { echo "basalt-settings: basalt-settings-launch not found" >&2; exit 1; }
+exec "$l" "$@"

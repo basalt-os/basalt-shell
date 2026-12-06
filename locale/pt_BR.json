@@ -5,11 +5,29 @@
  " px unit": [
   " px/unid."
  ],
+ "%1 (%2)": [
+  "%1 (%2)"
+ ],
+ "%1 (%2), %3, %4. License as published: %5": [
+  "%1 (%2), %3, %4. Licença como publicada (no idioma original): %5"
+ ],
  "%1 (%2), on this computer": [
   "%1 (%2), neste computador"
  ],
+ "%1 (main display)": [
+  "%1 (tela principal)"
+ ],
+ "%1 (native)": [
+  "%1 (nativa)"
+ ],
  "%1 GB": [
   "%1 GB"
+ ],
+ "%1 Gb/s": [
+  "%1 Gb/s"
+ ],
+ "%1 Hz": [
+  "%1 Hz"
  ],
  "%1 MB": [
   "%1 MB"
@@ -20,9 +38,33 @@
  "%1 MB, multilingual": [
   "%1 MB, multilíngue"
  ],
+ "%1 Mb/s": [
+  "%1 Mb/s"
+ ],
+ "%1 device": [
+  "%1 dispositivo",
+  "%1 dispositivos"
+ ],
+ "%1 file differs": [
+  "%1 arquivo difere",
+  "%1 arquivos diferem"
+ ],
+ "%1 free of %2 on the system disk": [
+  "%1 livres de %2 no disco do sistema"
+ ],
+ "%1 from %2, checked against the catalog's size and checksum, saved in %3. Only you can use it; Basalt does not share it. A voice file is read by the speech synthesizer, which runs without network and without access to your other files.": [
+  "%1 de %2, conferido com o tamanho e o checksum do catálogo, salvo em %3. Só você usa; o Basalt não compartilha. Um arquivo de voz é lido pelo sintetizador de fala, que roda sem rede e sem acesso aos seus outros arquivos."
+ ],
  "%1 h left": [
   "falta %1 h",
   "faltam %1 h"
+ ],
+ "%1 inches": [
+  "%1 polegadas"
+ ],
+ "%1 installed": [
+  "%1 instalado",
+  "%1 instalados"
  ],
  "%1 is now the default layout.": [
   "%1 agora é o layout padrão."
@@ -44,11 +86,25 @@
   "falta %1 min",
   "faltam %1 min"
  ],
+ "%1 more step below: scroll to see it before you confirm": [
+  "Mais %1 passo abaixo: role para vê-lo antes de confirmar",
+  "Mais %1 passos abaixo: role para vê-los antes de confirmar"
+ ],
  "%1 ms": [
   "%1 ms"
  ],
  "%1 needs NVIDIA's 580 legacy driver, made for Maxwell, Pascal and Volta GPUs. Basalt OS does not package it: the system assistant will guide that install step by step in a later version. Until then nouveau drives this GPU.": [
   "%1 precisa do driver legado 580 da NVIDIA, feito para GPUs Maxwell, Pascal e Volta. O Basalt OS não empacota esse driver: o assistente do sistema vai guiar essa instalação passo a passo numa versão futura. Até lá, o nouveau cuida desta GPU."
+ ],
+ "%1 needs a password or a code to connect.": [
+  "%1 precisa de uma senha ou de um código para conectar."
+ ],
+ "%1 of %2 snapshots taken by hand.": [
+  "%1 de %2 snapshots tirados à mão."
+ ],
+ "%1 on": [
+  "%1 ligada",
+  "%1 ligadas"
  ],
  "%1 per second": [
   "%1 por segundo"
@@ -56,6 +112,19 @@
  "%1 permission": [
   "%1 permissão",
   "%1 permissões"
+ ],
+ "%1 pixels per inch": [
+  "%1 pixels por polegada"
+ ],
+ "%1 px": [
+  "%1 px"
+ ],
+ "%1 removed": [
+  "%1 removido",
+  "%1 removidos"
+ ],
+ "%1 runs a plan: step %2 of %3": [
+  "%1 executa um plano: passo %2 de %3"
  ],
  "%1 s": [
   "%1 s"
@@ -67,6 +136,14 @@
  "%1 security update": [
   "%1 atualização de segurança",
   "%1 atualizações de segurança"
+ ],
+ "%1 snapshot": [
+  "%1 snapshot",
+  "%1 snapshots"
+ ],
+ "%1 step, run in this order once you confirm. It stops at the first step that fails.": [
+  "%1 passo, feito nesta ordem quando você confirmar. Para no primeiro passo que falhar.",
+  "%1 passos, feitos nesta ordem quando você confirmar. Para no primeiro passo que falhar."
  ],
  "%1 to %2": [
   "%1 para %2"
@@ -82,17 +159,45 @@
   "%1 atualização está pronta",
   "%1 atualizações estão prontas"
  ],
- "%1 uses a company login (802.1X): join it in the network settings.": [
-  "%1 usa login corporativo (802.1X): conecte nas configurações de rede."
+ "%1 updated": [
+  "%1 atualizado",
+  "%1 atualizados"
+ ],
+ "%1 uses a company login (802.1X) or WEP: join it in the network settings.": [
+  "%1 usa login de empresa (802.1X) ou WEP: conecte nas configurações de rede."
+ ],
+ "%1 wants to pair with this computer. Allow it only if you are pairing it yourself now.": [
+  "%1 quer parear com este computador. Permita só se você mesmo estiver pareando agora."
+ ],
+ "%1 wants to use %2 on this computer.": [
+  "%1 quer usar %2 neste computador."
  ],
  "%1 was added outside these settings (%2); it is shown, not changed here.": [
   "%1 foi adicionada fora destes ajustes (%2); ela aparece aqui, mas não é alterada aqui."
  ],
+ "%1 was forgotten.": [
+  "%1 foi esquecida."
+ ],
+ "%1 was not installed (%2).": [
+  "%1 não foi instalada (%2)."
+ ],
  "%1 · total %2 s": [
   "%1 · total %2 s"
  ],
+ "%1%": [
+  "%1%"
+ ],
+ "%1% (recommended)": [
+  "%1% (recomendado)"
+ ],
  "%1% battery": [
   "Bateria: %1%"
+ ],
+ "%1, %2, %3": [
+  "%1, %2, %3"
+ ],
+ "%1, VPN on": [
+  "%1, VPN ligada"
  ],
  "%1, from %2": [
   "%1, de %2"
@@ -102,6 +207,22 @@
  ],
  "%1: %2": [
   "%1: %2"
+ ],
+ "%1: %2 of %3 downloaded.": [
+  "%1: %2 de %3 baixados."
+ ],
+ "%1: %2, %3, %4 MB, %5": [
+  "%1: %2, %3, %4 MB, %5"
+ ],
+ "%1: checking the files.": [
+  "%1: conferindo os arquivos."
+ ],
+ "%1: waiting for the network; it goes on by itself when the computer is back online.": [
+  "%1: esperando a rede; continua sozinho quando o computador voltar a ficar online."
+ ],
+ "%2, %1 window open": [
+  "%2, %1 janela aberta",
+  "%2, %1 janelas abertas"
  ],
  "%d %s %d": [
   "%d de %s de %d"
@@ -113,6 +234,10 @@
  "%d hour": [
   "%d hora",
   "%d horas"
+ ],
+ "%d line of your sway settings has a problem": [
+  "%d linha das suas configurações do sway tem um problema",
+  "%d linhas das suas configurações do sway têm problemas"
  ],
  "%d message contains text that tries to instruct the assistant, hidden text or deceptive links. I ignored it and did nothing it asked.": [
   "%d mensagem contém texto que tenta dar instruções ao assistente, texto oculto ou links enganosos. Ignorei e não fiz nada do que ela pede.",
@@ -136,6 +261,9 @@
  ],
  "%q is not a file name I can use.": [
   "%q não é um nome de arquivo que eu possa usar."
+ ],
+ "%q: use letters, digits, spaces, apostrophes, hyphens or periods, at most %d characters.": [
+  "%q: use letras, números, espaços, apóstrofos, hífens ou pontos, com no máximo %d caracteres."
  ],
  "%s %d": [
   "%s de %d"
@@ -161,14 +289,32 @@
  "%s does not exist any more": [
   "%s não existe mais"
  ],
+ "%s is already a key of the desktop.": [
+  "%s já é uma tecla da área de trabalho."
+ ],
+ "%s is not a key a shortcut can use.": [
+  "%s não é uma tecla que um atalho possa usar."
+ ],
+ "%s is not a modifier (Super, Ctrl, Alt, Shift).": [
+  "%s não é um modificador (Super, Ctrl, Alt, Shift)."
+ ],
  "%s is outside the folder you allowed": [
   "%s está fora da pasta que você permitiu"
  ],
  "%s is outside the folders you allowed.": [
   "%s está fora das pastas que você permitiu."
  ],
+ "%s is there twice.": [
+  "%s aparece duas vezes."
+ ],
+ "%s is used by two shortcuts.": [
+  "%s está em dois atalhos."
+ ],
  "%s needs a password.": [
   "%s pede uma senha."
+ ],
+ "%s types text: add Super, Ctrl or Alt.": [
+  "%s digita texto: acrescente Super, Ctrl ou Alt."
  ],
  "%s uses a company login (802.1X) or WEP: join it in the network settings.": [
   "%s usa login corporativo (802.1X) ou WEP: conecte nas configurações de rede."
@@ -182,12 +328,24 @@
  "%s, created %s, in %s": [
   "%s, criado em %s, em %s"
  ],
+ "%s, line %d: %s": [
+  "%s, linha %d: %s"
+ ],
  "(%1 more waiting)": [
   "(mais %1 esperando)",
   "(mais %1 esperando)"
  ],
+ "(%d more characters)": [
+  "(mais %d caracteres)"
+ ],
+ "(in use)": [
+  "(em uso)"
+ ],
  "(not allowed by your administrator)": [
   "(não permitido pelo administrador)"
+ ],
+ "(the first %1 below)": [
+  "(os primeiros %1 abaixo)"
  ],
  "(the sender of the message; not editable)": [
   "(o remetente da mensagem; não editável)"
@@ -195,23 +353,59 @@
  ", ": [
   ", "
  ],
+ "/etc comes with it: passwords, users and groups, Wi-Fi and VPN connections, fstab and crypttab, the kernel command line. /home and the other data volumes stay as they are.": [
+  "O /etc vem junto: senhas, usuários e grupos, conexões Wi-Fi e VPN, fstab e crypttab, a linha de comando do kernel. O /home e os outros volumes de dados ficam como estão."
+ ],
+ "/etc goes back too: passwords, users and groups, Wi-Fi and VPN connections, fstab and crypttab, the kernel command line.": [
+  "O /etc também volta: senhas, usuários e grupos, conexões Wi-Fi e VPN, fstab e crypttab, a linha de comando do kernel."
+ ],
+ "1 to 8": [
+  "1 a 8"
+ ],
+ "A Bluetooth device": [
+  "Um dispositivo Bluetooth"
+ ],
  "A COPR project": [
   "Um projeto do COPR"
+ ],
+ "A PIN is 1 to 16 letters or digits, without spaces.": [
+  "Um PIN tem de 1 a 16 letras ou dígitos, sem espaços."
  ],
  "A Wi-Fi password has 8 to 63 characters (or 64 hexadecimal digits), on one line.": [
   "Uma senha de Wi-Fi tem de 8 a 63 caracteres (ou 64 dígitos hexadecimais), em uma linha."
  ],
+ "A change that never finished": [
+  "Uma mudança que nunca terminou"
+ ],
  "A coming update of Basalt OS installs drivers such as NVIDIA's from this page. Until then the open drivers in use keep your hardware working, and nothing needs to be done.": [
   "Uma próxima atualização do Basalt OS instala drivers como o da NVIDIA por esta página. Até lá, os drivers abertos em uso mantêm o seu hardware funcionando, e não é preciso fazer nada."
  ],
+ "A connection it depends on failed.": [
+  "Uma conexão da qual ela depende falhou."
+ ],
+ "A device asks to pair": [
+  "Um dispositivo pede para parear"
+ ],
+ "A file did not match the catalog's size and checksum and was deleted. Nothing was installed.": [
+  "Um arquivo não bateu com o tamanho e o checksum do catálogo e foi apagado. Nada foi instalado."
+ ],
  "A kernel update waits for its NVIDIA module": [
   "Uma atualização do kernel aguarda o seu módulo NVIDIA"
+ ],
+ "A main display is chosen among two or more displays.": [
+  "A tela principal é escolhida entre duas ou mais telas."
  ],
  "A message dictates what the assistant should say. Its summary was withheld; read the message yourself.": [
   "Uma mensagem dita o que o assistente deve falar. O resumo foi retido; leia a mensagem você mesmo."
  ],
  "A name for it": [
   "Um nome para ela"
+ ],
+ "A package change is running": [
+  "Uma mudança de pacotes está em andamento"
+ ],
+ "A package change that did not finish, or is still running": [
+  "Uma mudança de pacotes que não terminou, ou ainda está em andamento"
  ],
  "A package or a source failed its signature check, so it was not used.": [
   "Um pacote ou uma fonte não passou na verificação de assinatura, então não foi usado."
@@ -228,8 +422,14 @@
  "A restart is needed at the end.": [
   "No final é preciso reiniciar."
  ],
+ "A rollback waits for the restart": [
+  "Uma reversão espera a reinicialização"
+ ],
  "A screenshot of a screen or of one window, for the agent that asked.": [
   "Uma captura de uma tela ou de uma janela, para o agente que pediu."
+ ],
+ "A shortcut is a few keys, like Shift+Print.": [
+  "Um atalho são poucas teclas, como Shift+Print."
  ],
  "A snapshot is taken first. The next start checks the driver; if it fails, the start after it uses nouveau again and you can return to the snapshot.": [
   "Primeiro é tirado um snapshot. A próxima inicialização verifica o driver; se ele falhar, a inicialização seguinte volta a usar o nouveau e você pode voltar ao snapshot."
@@ -240,8 +440,41 @@
  "A snapshot of the system is taken first, so you can undo the update from this page. Some updates need a restart to take effect.": [
   "Antes, é feito um snapshot do sistema, então você pode desfazer a atualização por esta página. Algumas atualizações só valem depois de reiniciar."
  ],
+ "A snapshot of the system is taken first. The driver is downloaded and installed, which takes a few minutes; then restart the computer to finish. Approving the install on the next screen accepts the NVIDIA Driver License Agreement shown on this page.": [
+  "Um snapshot do sistema é tirado antes. O driver é baixado e instalado, o que leva alguns minutos; depois reinicie o computador para terminar. Aprovar a instalação na próxima tela aceita o Contrato de Licença do Driver NVIDIA mostrado nesta página."
+ ],
+ "A snapshot taken by hand stays until you delete it: neither a cleanup nor snapper removes it.": [
+  "Um snapshot tirado à mão fica até você apagá-lo: nem a limpeza nem o snapper o removem."
+ ],
+ "A software change is running. Rolling back and deleting wait until it ends.": [
+  "Uma mudança de software está em andamento. Reverter e apagar esperam até ela terminar."
+ ],
+ "A step that points where you release (Ctrl: where you pressed)": [
+  "Um passo que aponta para onde você soltar (Ctrl: para onde clicou)"
+ ],
+ "A switch on the computer turns Bluetooth off. Turn it on there first.": [
+  "Uma chave do computador desliga o Bluetooth. Ligue por ela primeiro."
+ ],
+ "A voice file you have": [
+  "Um arquivo de voz que você tem"
+ ],
+ "A voice of that name is already installed.": [
+  "Já existe uma voz instalada com esse nome."
+ ],
+ "A voice of your choice, for you only": [
+  "Uma voz da sua escolha, só para você"
+ ],
+ "A voice speaks the answers in its own language, on this computer. Voices installed for everyone come with a license that lets Basalt offer them; a voice you add is yours only, in your own folder.": [
+  "Uma voz fala as respostas no idioma dela, neste computador. As vozes instaladas para todos vêm com uma licença que permite ao Basalt oferecê-las; uma voz que você adiciona é só sua, na sua própria pasta."
+ ],
+ "A whole older system (release %1)": [
+  "Um sistema antigo inteiro (versão %1)"
+ ],
  "About": [
   "Sobre"
+ ],
+ "Acceleration": [
+  "Aceleração"
  ],
  "Accent": [
   "Destaque"
@@ -249,8 +482,23 @@
  "Accent color": [
   "Cor de destaque"
  ],
+ "Accept the NVIDIA Driver License Agreement first.": [
+  "Aceite primeiro o Contrato de Licença do Driver NVIDIA."
+ ],
+ "Accept the license above to install.": [
+  "Aceite a licença acima para instalar."
+ ],
+ "Actions for %1": [
+  "Ações de %1"
+ ],
+ "Active application": [
+  "Aplicativo ativo"
+ ],
  "Activity": [
   "Atividade"
+ ],
+ "Adaptive: faster moves go further": [
+  "Adaptativa: movimentos rápidos vão mais longe"
  ],
  "Add": [
   "Adicionar"
@@ -263,6 +511,15 @@
  ],
  "Add a source": [
   "Adicionar uma fonte"
+ ],
+ "Add a voice": [
+  "Adicionar uma voz"
+ ],
+ "Add connections": [
+  "Adicionar conexões"
+ ],
+ "Add this file": [
+  "Adicionar este arquivo"
  ],
  "Add this software source?": [
   "Adicionar esta fonte de software?"
@@ -279,6 +536,9 @@
  "Adding a source needs an administrator's password.": [
   "Adicionar uma fonte pede a senha de um administrador."
  ],
+ "Adding the driver channels": [
+  "Adicionando os canais do driver"
+ ],
  "Additional drivers": [
   "Drivers adicionais"
  ],
@@ -294,14 +554,35 @@
  "Address of the repository (https)": [
   "Endereço do repositório (https)"
  ],
+ "Advanced: kernel %1, also installed, already has a module. Start it from the boot menu, remove the newer kernel (%2), then install from here.": [
+  "Avançado: o kernel %1, também instalado, já tem módulo. Inicie por ele no menu de boot, remova o kernel mais novo (%2) e depois instale por aqui."
+ ],
+ "Advanced: remove kernel %1 first, then install from here.": [
+  "Avançado: remova antes o kernel %1 e depois instale por aqui."
+ ],
+ "After a crash, a notice shows the whole text of the report first. Reports are public issues on GitHub, sent only when you choose Report. Saved reports are in ~/.local/state/basalt/reports.": [
+  "Depois de uma falha, um aviso mostra primeiro o texto inteiro do relato. Os relatos são issues públicas no GitHub, enviadas só quando você escolhe Relatar. Os relatos salvos ficam em ~/.local/state/basalt/reports."
+ ],
  "Agent in control": [
   "Agente no controle"
  ],
  "Agent in control: stop it": [
   "Agente no controle: parar"
  ],
+ "Agree to the preview build above to install.": [
+  "Concorde com a versão de prévia acima para instalar."
+ ],
+ "Airplane mode": [
+  "Modo avião"
+ ],
+ "Airplane mode: every radio off (Wi-Fi, Bluetooth, mobile)": [
+  "Modo avião: todos os rádios desligados (Wi-Fi, Bluetooth, celular)"
+ ],
  "Allow": [
   "Permitir"
+ ],
+ "Allow a Bluetooth service?": [
+  "Permitir um serviço Bluetooth?"
  ],
  "Allow a remote model: off": [
   "Permitir um modelo remoto: desligado"
@@ -321,11 +602,20 @@
  "Allow the assistant to read pages of %s for %s, in a separate browser profile? It never submits forms.": [
   "Permitir que o assistente leia páginas de %s por %s, num perfil de navegador separado? Ele nunca envia formulários."
  ],
+ "Along the edge": [
+  "Pela borda"
+ ],
  "Alt+Shift": [
   "Alt+Shift"
  ],
  "Always on": [
   "Sempre ligado"
+ ],
+ "Always visible": [
+  "Sempre visível"
+ ],
+ "An administrator can start it: systemctl enable --now bluetooth.": [
+  "Um administrador pode iniciá-lo: systemctl enable --now bluetooth."
  ],
  "An administrator must approve model downloads on this computer.": [
   "Um administrador precisa aprovar downloads de modelos neste computador."
@@ -333,11 +623,20 @@
  "An administrator's password is needed for downloads on this computer.": [
   "Downloads neste computador precisam da senha de um administrador."
  ],
+ "An agent just used the keyboard; press the key again.": [
+  "Um agente acabou de usar o teclado; pressione a tecla de novo."
+ ],
+ "An agent just used the keyboard; type your request again.": [
+  "Um agente acabou de usar o teclado; digite seu pedido de novo."
+ ],
  "An app": [
   "Um app"
  ],
  "An app wants to change your desktop": [
   "Um app quer mudar sua área de trabalho"
+ ],
+ "An assistant asks for several changes": [
+  "Um assistente pede várias mudanças"
  ],
  "An assistant wants to change your desktop": [
   "Um assistente quer mudar sua área de trabalho"
@@ -360,8 +659,17 @@
  "Answer language": [
   "Idioma das respostas"
  ],
+ "Answer the open dialog first, then take the screenshot.": [
+  "Responda primeiro a janela aberta e depois faça a captura."
+ ],
+ "Answered on this computer.": [
+  "Respondido neste computador."
+ ],
  "Answers are shown, not spoken: no voice for %s is installed.": [
   "As respostas aparecem na tela, sem fala: nenhuma voz para %s está instalada."
+ ],
+ "Answers in %s can be spoken with it. Settings, Voice has a Test button.": [
+  "As respostas em %s podem ser faladas com ela. Em Configurações, Voz, há um botão Testar."
  ],
  "Appearance": [
   "Aparência"
@@ -390,6 +698,9 @@
  "Apply the change you confirmed (%1). Changing the system needs an administrator's password.": [
   "Aplicar a mudança que você confirmou (%1). Mudar o sistema pede a senha de um administrador."
  ],
+ "Apply the display settings": [
+  "Aplicar as configurações das telas"
+ ],
  "Apply the palette to apps": [
   "Aplicar a paleta aos apps"
  ],
@@ -405,6 +716,9 @@
  "Approve this request. Your password confirms it is you.": [
   "Aprovar este pedido. A sua senha confirma que é você."
  ],
+ "Approving accepts the NVIDIA Driver License Agreement that Settings showed in full. The system records your approval as the acceptance.": [
+  "Aprovar aceita o Contrato de Licença do Driver NVIDIA que as Configurações mostraram por inteiro. O sistema registra sua aprovação como a aceitação."
+ ],
  "Apps": [
   "Apps"
  ],
@@ -414,14 +728,23 @@
  "April": [
   "abril"
  ],
- "Arrange %d windows of workspace %s: %s": [
-  "Organizar %d janelas da área de trabalho %s: %s"
+ "Arrange %d windows of workspace %s (%s): %s": [
+  "Organizar %d janelas da área de trabalho %s (%s): %s"
  ],
  "Arrange the windows of a workspace: grid, columns, rows, cascade, center (floating placements), tile (hand them to the compositor's tiling) or float (all floating, cascaded).": [
   "Organiza as janelas de uma área de trabalho: grade, colunas, linhas, cascata, centralizar (posições flutuantes), lado a lado (entrega ao lado a lado do compositor) ou flutuar (todas flutuantes, em cascata)."
  ],
  "Arrange windows": [
   "Organizar as janelas"
+ ],
+ "Arrangement": [
+  "Disposição"
+ ],
+ "Arrow": [
+  "Seta"
+ ],
+ "Arrow keys": [
+  "Setas do teclado"
  ],
  "As %1": [
   "Como %1"
@@ -431,6 +754,18 @@
  ],
  "Ask a window to close (the app may ask to save first).": [
   "Pede que uma janela feche (o aplicativo pode pedir para salvar antes)."
+ ],
+ "Ask before it connects": [
+  "Perguntar antes de conectar"
+ ],
+ "Ask the assistant": [
+  "Perguntar ao assistente"
+ ],
+ "Ask the assistant instead": [
+  "Perguntar ao assistente em vez disso"
+ ],
+ "Ask the assistant instead (Super+Shift+A)": [
+  "Perguntar ao assistente (Super+Shift+A)"
  ],
  "Ask the system": [
   "Pergunte ao sistema"
@@ -444,6 +779,12 @@
  "Asked from %1. It only reads; any change waits for your approval.": [
   "Pedido por %1. Só faz leituras; qualquer mudança espera a sua aprovação."
  ],
+ "Asking NetworkManager": [
+  "Pedindo ao NetworkManager"
+ ],
+ "Asking the firmware to enroll the key": [
+  "Pedindo ao firmware que registre a chave"
+ ],
  "Assistant": [
   "Assistente"
  ],
@@ -453,8 +794,26 @@
  "At most %1 layouts can be used at once. Remove one first.": [
   "No máximo %1 layouts podem ser usados ao mesmo tempo. Remova um antes."
  ],
+ "At most 80 characters.": [
+  "No máximo 80 caracteres."
+ ],
+ "At the next start": [
+  "Na próxima inicialização"
+ ],
+ "At the next start, GNOME's login screen opens, not Basalt's.": [
+  "Na próxima inicialização, abre a tela de login do GNOME, não a do Basalt."
+ ],
+ "At the next start, the login screen of %1 opens, not Basalt's.": [
+  "Na próxima inicialização, abre a tela de login do %1, não a do Basalt."
+ ],
+ "At the start, confirm the Secure Boot key on the blue screen first (step 1 above).": [
+  "Na inicialização, confirme primeiro a chave do Secure Boot na tela azul (passo 1 acima)."
+ ],
  "Attached": [
   "Na borda"
+ ],
+ "Audio": [
+  "Áudio"
  ],
  "Audio stays on this computer and is not kept.": [
   "O áudio fica neste computador e não é guardado."
@@ -483,6 +842,12 @@
  "Available actions": [
   "Ações disponíveis"
  ],
+ "Back to %1": [
+  "Voltar para %1"
+ ],
+ "Back to no shortcut": [
+  "Voltar a nenhum atalho"
+ ],
  "Background": [
   "Fundo"
  ],
@@ -504,8 +869,17 @@
  "Basalt OS is up to date": [
   "O Basalt OS está atualizado"
  ],
+ "Basalt OS takes a snapshot of the system before and after every software change. You can bring the system back to one of them, or delete old ones to free space. Your files in /home are never part of a snapshot and are never changed here.": [
+  "O Basalt OS tira um snapshot do sistema antes e depois de cada mudança de software. Você pode voltar o sistema a um deles, ou apagar os antigos para liberar espaço. Seus arquivos em /home nunca fazem parte de um snapshot e nunca são mudados aqui."
+ ],
+ "Basalt may still start from there if that screen lists its sessions. Nothing changes until the computer restarts.": [
+  "O Basalt ainda pode iniciar por lá, se aquela tela listar as sessões dele. Nada muda até o computador reiniciar."
+ ],
  "Basalt shell %1 (prototype)": [
   "Basalt shell %1 (protótipo)"
+ ],
+ "Basalt shell was updated. Restart the shell to finish.": [
+  "O Basalt shell foi atualizado. Reinicie o shell para concluir."
  ],
  "Basalt testing": [
   "Basalt em teste"
@@ -525,8 +899,35 @@
  "Blue": [
   "Azul"
  ],
+ "Bluetooth": [
+  "Bluetooth"
+ ],
+ "Bluetooth could not do that: %s": [
+  "O Bluetooth não conseguiu fazer isso: %s"
+ ],
+ "Bluetooth is blocked by airplane mode or a switch.": [
+  "O Bluetooth está bloqueado pelo modo avião ou por uma chave."
+ ],
+ "Bluetooth is off.": [
+  "O Bluetooth está desligado."
+ ],
+ "Bluetooth on": [
+  "Bluetooth ligado"
+ ],
+ "Bluetooth settings": [
+  "Configurações de Bluetooth"
+ ],
+ "Bluetooth, %1": [
+  "Bluetooth, %1"
+ ],
+ "Blur": [
+  "Desfocar"
+ ],
  "Blur behind translucent surfaces": [
   "Desfoque atrás de superfícies translúcidas"
+ ],
+ "Blur, pixelate (hides what is under it)": [
+  "Desfocar, pixelizar (esconde o que está embaixo)"
  ],
  "Border": [
   "Borda"
@@ -534,11 +935,17 @@
  "Border width": [
   "Largura da borda"
  ],
+ "Both": [
+  "Os dois"
+ ],
  "Both Alt keys": [
   "As duas teclas Alt"
  ],
  "Bottom": [
   "Embaixo"
+ ],
+ "Bottom right corner": [
+  "Canto inferior direito"
  ],
  "Brightness": [
   "Brilho"
@@ -546,11 +953,20 @@
  "Bring a window to the front and focus it (switches to its workspace).": [
   "Traz uma janela para a frente e coloca o foco nela (troca para a área de trabalho dela)."
  ],
+ "Built-in display": [
+  "Tela embutida"
+ ],
  "COPR project": [
   "Projeto do COPR"
  ],
+ "Cable unplugged": [
+  "Cabo desconectado"
+ ],
  "Cancel": [
   "Cancelar"
+ ],
+ "Cancel (Escape)": [
+  "Cancelar (Esc)"
  ],
  "Cancel drops the words.": [
   "Cancelar descarta as palavras."
@@ -570,6 +986,9 @@
  "Change %1": [
   "Alterar %1"
  ],
+ "Change applied by the system assistant": [
+  "Mudança aplicada pelo assistente do sistema"
+ ],
  "Change theme tokens": [
   "Mudar tokens do tema"
  ],
@@ -579,8 +998,23 @@
  "Channels": [
   "Canais"
  ],
+ "Check again": [
+  "Verificar de novo"
+ ],
+ "Check code of this key enrollment: %s. It must match the code Settings showed next to the number.": [
+  "Código de verificação deste registro de chave: %s. Ele tem de ser igual ao código que as Configurações mostraram ao lado do número."
+ ],
+ "Check code: %1. The approval shows the same code; if it shows another one, decline.": [
+  "Código de verificação: %1. A aprovação mostra o mesmo código; se mostrar outro, recuse."
+ ],
  "Check for updates": [
   "Procurar atualizações"
+ ],
+ "Check that %1 shows this number, then pair. If the numbers differ, do not pair.": [
+  "Confira se %1 mostra este número e então pareie. Se os números forem diferentes, não pareie."
+ ],
+ "Check the internet connection, then check again.": [
+  "Verifique a conexão com a internet e depois verifique de novo."
  ],
  "Check this source": [
   "Conferir esta fonte"
@@ -598,8 +1032,53 @@
  "Checking for updates": [
   "Procurando atualizações"
  ],
+ "Checking that everything is in place": [
+  "Verificando se está tudo no lugar"
+ ],
  "Checking that the download is intact": [
   "Conferindo se o download está íntegro"
+ ],
+ "Checking the NVIDIA driver": [
+  "Verificando o driver NVIDIA"
+ ],
+ "Checking the driver's channel": [
+  "Verificando o canal do driver"
+ ],
+ "Choose": [
+  "Escolher"
+ ],
+ "Choose %1": [
+  "Escolher %1"
+ ],
+ "Choose Enroll MOK, then Continue.": [
+  "Escolha Enroll MOK e depois Continue."
+ ],
+ "Choose Reboot. Basalt OS starts again, and this page tells you whether it worked.": [
+  "Escolha Reboot. O Basalt OS inicia de novo, e esta página diz se deu certo."
+ ],
+ "Choose a file on this computer.": [
+  "Escolha um arquivo deste computador."
+ ],
+ "Choose a row's keys, then press the new ones. Backspace turns a shortcut off, Escape keeps it.": [
+  "Escolha as teclas de uma linha e pressione as novas. Backspace desliga o atalho, Esc mantém o atual."
+ ],
+ "Choose an OpenVPN file (.ovpn) or a WireGuard file (.conf).": [
+  "Escolha um arquivo do OpenVPN (.ovpn) ou do WireGuard (.conf)."
+ ],
+ "Choosing a file": [
+  "Escolhendo um arquivo"
+ ],
+ "Choosing the snapshot for the next start": [
+  "Escolhendo o snapshot da próxima inicialização"
+ ],
+ "Chose %s on a notification of %s": [
+  "Escolheu %s em uma notificação de %s"
+ ],
+ "Clean up": [
+  "Limpar"
+ ],
+ "Clean up old snapshots": [
+  "Limpar snapshots antigos"
  ],
  "Clear": [
   "Limpar"
@@ -607,8 +1086,15 @@
  "Clear all notifications": [
   "Limpar todas as notificações"
  ],
+ "Click": [
+  "Clique"
+ ],
  "Close": [
   "Fechar"
+ ],
+ "Close %1 window": [
+  "Fechar %1 janela",
+  "Fechar %1 janelas"
  ],
  "Close %s": [
   "Fechar %s"
@@ -616,8 +1102,20 @@
  "Close a window": [
   "Fechar uma janela"
  ],
+ "Close by": [
+  "Perto"
+ ],
+ "Close the password dialog first: the screenshot tool does not open over it.": [
+  "Feche primeiro a janela de senha: a captura de tela não abre por cima dela."
+ ],
  "Color": [
   "Cor"
+ ],
+ "Color %1": [
+  "Cor %1"
+ ],
+ "Colors": [
+  "Cores"
  ],
  "Coming with the approval gate's schedules. Until then, security updates are shown here first.": [
   "Chega com os agendamentos do portão de aprovações. Até lá, as atualizações de segurança aparecem aqui primeiro."
@@ -630,6 +1128,12 @@
  ],
  "Commands": [
   "Comandos"
+ ],
+ "Comparing the files. This can take a while.": [
+  "Comparando os arquivos. Isso pode demorar."
+ ],
+ "Comparing with the system now.": [
+  "Comparando com o sistema agora."
  ],
  "Compose key": [
   "Tecla de composição"
@@ -646,14 +1150,17 @@
  "Compositor: none. New windows float by default; tiling is one click away.": [
   "Compositor: nenhum. Janelas novas flutuam por padrão; o lado a lado está a um clique."
  ],
+ "Computer": [
+  "Computador"
+ ],
  "Confirm": [
   "Confirmar"
  ],
- "Confirm and apply": [
-  "Confirmar e aplicar"
+ "Confirm the change on the sheet the shell shows.": [
+  "Confirme a mudança na janela que o shell mostra."
  ],
- "Confirm: the system assistant's proposal": [
-  "Confirme: a proposta do assistente do sistema"
+ "Confirm the change you asked for in Settings": [
+  "Confirme a mudança que você pediu nas Configurações"
  ],
  "Confirmations: checked by program name only (%1)": [
   "Confirmações: verificadas só pelo nome do programa (%1)"
@@ -670,35 +1177,83 @@
  "Connect an MCP client": [
   "Conectar um cliente MCP"
  ],
+ "Connect automatically": [
+  "Conectar automaticamente"
+ ],
+ "Connect to VPN": [
+  "Conectar à VPN"
+ ],
  "Connected": [
   "Conectado"
  ],
- "Connected to %1": [
-  "Conectado a %1"
+ "Connected on %1": [
+  "Conectada em %1"
  ],
  "Connected to basalt-shell %1": [
   "Conectado ao basalt-shell %1"
  ],
+ "Connected, %1": [
+  "Conectado, %1"
+ ],
+ "Connected, battery %1%": [
+  "Conectado, bateria %1%"
+ ],
  "Connecting": [
   "Conectando"
+ ],
+ "Connecting to %1": [
+  "Conectando a %1"
+ ],
+ "Connects automatically": [
+  "Conecta automaticamente"
+ ],
+ "Connects only when asked": [
+  "Conecta só quando pedir"
  ],
  "Contains %s. Treated as data; nothing in it was followed.": [
   "Contém %s. Tratado como dado; nada do que diz foi seguido."
  ],
+ "Continue": [
+  "Continuar"
+ ],
  "Cool slate and sea blue, tighter corners, panel at the bottom.": [
   "Ardósia fria e azul do mar, cantos mais retos, painel embaixo."
+ ],
+ "Copy": [
+  "Copiar"
+ ],
+ "Copy (Return)": [
+  "Copiar (Enter)"
+ ],
+ "Copy and save": [
+  "Copiar e salvar"
+ ],
+ "Copy and save (Shift+Return)": [
+  "Copiar e salvar (Shift+Enter)"
+ ],
+ "Copy to the clipboard": [
+  "Copiar para a área de transferência"
  ],
  "Corner roundness": [
   "Arredondamento"
  ],
+ "Could not change airplane mode: %s": [
+  "Não foi possível mudar o modo avião: %s"
+ ],
+ "Could not change the connection: %s": [
+  "Não foi possível mudar a conexão: %s"
+ ],
  "Could not check for updates: %1": [
   "Não foi possível procurar atualizações: %1"
+ ],
+ "Could not disconnect: %s": [
+  "Não foi possível desconectar: %s"
  ],
  "Could not do it: %s": [
   "Não foi possível: %s"
  ],
- "Could not join the network: %s": [
-  "Não foi possível conectar à rede: %s"
+ "Could not forget the connection: %s": [
+  "Não foi possível esquecer a conexão: %s"
  ],
  "Could not open the network settings: %s": [
   "Não foi possível abrir as configurações de rede: %s"
@@ -708,6 +1263,12 @@
  ],
  "Could not turn Wi-Fi on: %s": [
   "Não foi possível ligar o Wi-Fi: %s"
+ ],
+ "Could not unblock Bluetooth: %s": [
+  "Não foi possível desbloquear o Bluetooth: %s"
+ ],
+ "Counting the packages that changed.": [
+  "Contando os pacotes que mudaram."
  ],
  "Ctrl": [
   "Ctrl"
@@ -730,6 +1291,15 @@
  "Dark": [
   "Escuro"
  ],
+ "Data volumes are not rolled back (databases, containers, logs, /home): data written by newer software may not work with the older software.": [
+  "Os volumes de dados não voltam (bancos de dados, contêineres, logs, /home): dados gravados por programas mais novos podem não funcionar com os programas mais antigos."
+ ],
+ "Databases, containers and other data volumes stay as they are now: data written by newer software may not work with the older software.": [
+  "Bancos de dados, contêineres e outros volumes de dados ficam como estão agora: dados gravados por programas mais novos podem não funcionar com os programas mais antigos."
+ ],
+ "Dataset: %1": [
+  "Dados de treino: %1"
+ ],
  "December": [
   "dezembro"
  ],
@@ -739,20 +1309,64 @@
  "Decline": [
   "Recusar"
  ],
+ "Declined: nothing was changed.": [
+  "Recusado: nada foi alterado."
+ ],
  "Default": [
   "Padrão"
+ ],
+ "Default rate": [
+  "Taxa padrão"
  ],
  "Delay before repeating": [
   "Espera antes de repetir"
  ],
+ "Delete": [
+  "Apagar"
+ ],
+ "Delete %1 selected": [
+  "Apagar %1 selecionado",
+  "Apagar %1 selecionados"
+ ],
+ "Delete %1 snapshot": [
+  "Apagar %1 snapshot",
+  "Apagar %1 snapshots"
+ ],
+ "Deleted snapshots cannot be brought back, and the system can no longer go back to them.": [
+  "Snapshots apagados não podem ser recuperados, e o sistema não pode mais voltar a eles."
+ ],
+ "Deleted snapshots cannot be brought back.": [
+  "Snapshots apagados não podem ser recuperados."
+ ],
  "Deleting is not available to the assistant. I can move or rename files, and you can undo that.": [
   "Apagar não está disponível para o assistente. Posso mover ou renomear arquivos, e você pode desfazer isso."
+ ],
+ "Describe it in a few words, so you know later what it was for.": [
+  "Descreva em poucas palavras, para saber depois para que era."
+ ],
+ "Description of the snapshot": [
+  "Descrição do snapshot"
+ ],
+ "Description: %1": [
+  "Descrição: %1"
  ],
  "Design tokens": [
   "Tokens de design"
  ],
  "Details": [
   "Detalhes"
+ ],
+ "Details: %1": [
+  "Detalhes: %1"
+ ],
+ "Device": [
+  "Dispositivo"
+ ],
+ "Devices": [
+  "Dispositivos"
+ ],
+ "Dictate into it": [
+  "Ditar nele"
  ],
  "Dictating into %1. Press Super+V again to stop (%2 s)": [
   "Ditando em %1. Aperte Super+V de novo para parar (%2 s)"
@@ -766,8 +1380,20 @@
  "Dim inactive windows": [
   "Escurecer janelas inativas"
  ],
+ "Disable while typing": [
+  "Desativar enquanto digita"
+ ],
  "Discard": [
   "Descartar"
+ ],
+ "Disconnect": [
+  "Desconectar"
+ ],
+ "Disconnected": [
+  "Desconectado"
+ ],
+ "Disconnecting": [
+  "Desconectando"
  ],
  "Dismiss": [
   "Dispensar"
@@ -777,6 +1403,24 @@
  ],
  "Dismiss this report": [
   "Dispensar este relatório"
+ ],
+ "Display 1. The login screen shows its card there. Automatic uses the built-in display when it is in use, else the largest one.": [
+  "A tela 1. A tela de login mostra o cartão nela. Automático usa a tela embutida quando ela está em uso; senão, a maior."
+ ],
+ "Displays": [
+  "Telas"
+ ],
+ "Distance from the screen edge": [
+  "Distância da borda da tela"
+ ],
+ "Do not install updates before restarting: they would be lost at the restart, and a new kernel could stop the rolled-back system from starting. Updates wait until then.": [
+  "Não instale atualizações antes de reiniciar: elas se perderiam ao reiniciar, e um kernel novo poderia impedir o sistema restaurado de iniciar. As atualizações esperam até lá."
+ ],
+ "Do step 1 first: without the key, Secure Boot would refuse the driver.": [
+  "Faça o passo 1 antes: sem a chave, o Secure Boot recusaria o driver."
+ ],
+ "Dock": [
+  "Dock"
  ],
  "Don't allow": [
   "Não permitir"
@@ -790,9 +1434,6 @@
  "Done. GNOME's login screen starts from the next restart. To come back, use this page or run basalt fallback basalt.": [
   "Pronto. A tela de login do GNOME começa a partir do próximo reinício. Para voltar, use esta página ou rode basalt fallback basalt."
  ],
- "Done. Restart the computer to finish: the first start checks the driver.": [
-  "Pronto. Reinicie o computador para concluir: a primeira inicialização verifica o driver."
- ],
  "Done. Say \"undo\" to put the files back.": [
   "Feito. Diga \"desfazer\" para devolver os arquivos."
  ],
@@ -804,6 +1445,9 @@
  ],
  "Done. The login screen and new accounts use these layouts from now on.": [
   "Pronto. A tela de login e as novas contas usam estes layouts a partir de agora."
+ ],
+ "Done: Secure Boot now trusts the kernel modules Basalt OS signs, the NVIDIA driver included.": [
+  "Pronto: o Secure Boot agora confia nos módulos do kernel que o Basalt OS assina, inclusive o driver NVIDIA."
  ],
  "Done: one of your rules allowed it.": [
   "Feito: uma das suas regras permitiu."
@@ -817,6 +1461,9 @@
  "Download a signed knowledge pack for a topic the assistant needs (data only, checked before use). Asked by the assistant or the person, never by an agent.": [
   "Baixa um pacote de conhecimento assinado sobre um assunto de que o assistente precisa (só dados, verificados antes do uso). Pedido pelo assistente ou pela pessoa, nunca por um agente."
  ],
+ "Download for me": [
+  "Baixar para mim"
+ ],
  "Download the assistant's local model (%1 GB) from %2? It runs on this computer.": [
   "Baixar o modelo local do assistente (%1 GB) de %2? Ele roda neste computador."
  ],
@@ -826,8 +1473,23 @@
  "Download the local model": [
   "Baixar o modelo local"
  ],
+ "Download the model %s": [
+  "Baixar o modelo %s"
+ ],
  "Download the model %s (%d MB) from %s. It is checked against its published checksum before use, by a system service that cannot read your files.": [
   "Baixar o modelo %s (%d MB) de %s. Ele é conferido com o checksum publicado antes do uso, por um serviço do sistema que não lê os seus arquivos."
+ ],
+ "Download the voice %1 for you?": [
+  "Baixar a voz %1 para você?"
+ ],
+ "Download the voice %s (%d MB) from %s for you only, into your own voices folder. It is checked against the catalog's size and checksum.": [
+  "Baixar a voz %s (%d MB) de %s só para você, na sua própria pasta de vozes. Ela é conferida com o tamanho e o checksum do catálogo."
+ ],
+ "Download the voice %s for you": [
+  "Baixar a voz %s para você"
+ ],
+ "Downloading and installing the driver (a few minutes)": [
+  "Baixando e instalando o driver (alguns minutos)"
  ],
  "Downloading the assistant's local model: %1 of %2 MB": [
   "Baixando o modelo local do assistente: %1 de %2 MB"
@@ -835,11 +1497,23 @@
  "Downloading the speech model: %1 of %2 MB": [
   "Baixando o modelo de fala: %1 de %2 MB"
  ],
+ "Downloads are turned off for you on this computer. Your administrator decides which voices are installed.": [
+  "Os downloads estão desligados para você neste computador. O administrador decide quais vozes são instaladas."
+ ],
+ "Drag": [
+  "Arrastar"
+ ],
+ "Drag to select an area, click a window, or press Space for the whole display. Escape cancels.": [
+  "Arraste para selecionar uma área, clique numa janela ou pressione Espaço para a tela inteira. Esc cancela."
+ ],
  "Driver in use: %1": [
   "Driver em uso: %1"
  ],
  "Driver installation is coming soon": [
   "A instalação de drivers chega em breve"
+ ],
+ "Driver installation is not available on this computer yet: the driver channels are not published.": [
+  "A instalação de drivers ainda não está disponível neste computador: os canais de drivers não foram publicados."
  ],
  "Drivers that are not free software but make your hardware work better. Nothing is installed until you read what changes and confirm.": [
   "Drivers que não são software livre, mas fazem o seu hardware funcionar melhor. Nada é instalado até você ler o que muda e confirmar."
@@ -850,11 +1524,20 @@
  "Drop the user's overrides (all, or the listed token keys) so the theme's values apply again.": [
   "Descarta o que o usuário mudou (tudo, ou as chaves de token da lista) para que os valores do tema voltem a valer."
  ],
+ "Each new kernel gets its signed NVIDIA module a little after Fedora publishes it. Check again in a day or two; the open driver keeps the screen working until then.": [
+  "Cada kernel novo recebe o módulo NVIDIA assinado pouco depois que o Fedora o publica. Verifique de novo em um ou dois dias; até lá o driver aberto mantém a tela funcionando."
+ ],
  "Easing": [
   "Curva de animação"
  ],
+ "Edit": [
+  "Editar"
+ ],
  "Elevation": [
   "Elevação"
+ ],
+ "Ellipse": [
+  "Elipse"
  ],
  "End": [
   "Encerrar"
@@ -884,6 +1567,9 @@
  "Escape": [
   "Esc"
  ],
+ "Every display": [
+  "Todas as telas"
+ ],
  "Every value the shell is drawn with. Colors apply to the current mode (dark). A dot marks your overrides.": [
   "Todos os valores com que o shell é desenhado. As cores valem para o modo atual (escuro). Um ponto marca o que você mudou."
  ],
@@ -899,8 +1585,14 @@
  "Failed: %1": [
   "Falhou: %1"
  ],
+ "Far": [
+  "Longe"
+ ],
  "Fast (ms)": [
   "Rápido (ms)"
+ ],
+ "Faster": [
+  "Mais rápido"
  ],
  "February": [
   "fevereiro"
@@ -914,8 +1606,14 @@
  "Files: %1": [
   "Arquivos: %1"
  ],
+ "First snapshot of the system": [
+  "Primeiro snapshot do sistema"
+ ],
  "Fix security problems. Install these soon.": [
   "Corrigem problemas de segurança. Instale logo."
+ ],
+ "Flat: the same for every move": [
+  "Plana: igual para todo movimento"
  ],
  "Float": [
   "Flutuante"
@@ -947,8 +1645,20 @@
  "For computers with that hardware.": [
   "Para computadores com esse hardware."
  ],
+ "For everyone on this computer": [
+  "Para todos neste computador"
+ ],
  "For everyone.": [
   "Para todo mundo."
+ ],
+ "For example: Ana Lima, Criciúma": [
+  "Por exemplo: Ana Lima, Criciúma"
+ ],
+ "For example: before trying a new desktop": [
+  "Por exemplo: antes de testar uma área de trabalho nova"
+ ],
+ "For example: ~/Downloads/pt_BR-voice-medium.onnx": [
+  "Por exemplo: ~/Downloads/pt_BR-voz-medium.onnx"
  ],
  "For people who use those tools.": [
   "Para quem usa essas ferramentas."
@@ -959,11 +1669,44 @@
  "For testers with supported hardware.": [
   "Para quem testa e tem hardware compatível."
  ],
+ "For two minutes, so a phone or another computer can find this one.": [
+  "Por dois minutos, para que um celular ou outro computador encontre este."
+ ],
+ "Forget": [
+  "Esquecer"
+ ],
+ "Forget %1 for everyone on this computer? Its settings and saved password are removed.": [
+  "Esquecer %1 para todas as pessoas deste computador? As configurações e a senha guardada são apagadas."
+ ],
+ "Forget %1? It has to be paired again to connect.": [
+  "Esquecer %1? Será preciso parear de novo para conectar."
+ ],
+ "Forget %1? Its settings and saved password are removed.": [
+  "Esquecer %1? As configurações e a senha guardada são apagadas."
+ ],
+ "Forget this device": [
+  "Esquecer este dispositivo"
+ ],
+ "Frees at least %1. Deleted snapshots cannot be brought back, and the system can no longer go back to them.": [
+  "Libera pelo menos %1. Snapshots apagados não podem ser recuperados, e o sistema não pode mais voltar a eles."
+ ],
+ "Frees at least %1. Deleted snapshots cannot be brought back.": [
+  "Libera pelo menos %1. Snapshots apagados não podem ser recuperados."
+ ],
+ "Frequently used": [
+  "Mais usados"
+ ],
  "From": [
   "De"
  ],
  "From %1, key %2": [
   "De %1, chave %2"
+ ],
+ "From a terminal it is: sudo basalt-rollback, then restart.": [
+  "Pelo terminal: sudo basalt-rollback e depois reinicie."
+ ],
+ "From the public Piper voice catalog (revision %1). Before the download you see the voice's license as its publisher wrote it. The voice is saved in your own folder, only you use it, and Basalt does not share it.": [
+  "Do catálogo público de vozes do Piper (revisão %1). Antes do download você vê a licença da voz como quem publicou escreveu. A voz fica na sua própria pasta, só você usa, e o Basalt não compartilha."
  ],
  "Full": [
   "Completo"
@@ -983,14 +1726,29 @@
  "GPU: %1, CPUs: %2, memory: %3 MiB": [
   "GPU: %1, CPUs: %2, memória: %3 MiB"
  ],
+ "Game controller": [
+  "Controle de jogo"
+ ],
  "Gaps": [
   "Espaços entre janelas"
  ],
  "GeForce and Titan software is not licensed for datacenter deployment (NVIDIA Driver License Agreement, section 2.8).": [
   "O software para GeForce e Titan não é licenciado para uso em datacenter (NVIDIA Driver License Agreement, seção 2.8)."
  ],
+ "Get a new number": [
+  "Pedir um número novo"
+ ],
+ "Get the number": [
+  "Pedir o número"
+ ],
  "Give the read-only skills a scope for a limited time: a folder (and below), a mailbox, or a web site. Read only: the skills search, read and summarize; they never change, send, submit or delete.": [
   "Dá às habilidades somente leitura um escopo por tempo limitado: uma pasta (e o que está dentro), uma caixa de correio ou um site. Somente leitura: as habilidades buscam, leem e resumem; nunca mudam, enviam, submetem nem apagam."
+ ],
+ "Go back to the snapshot of %1": [
+  "Voltar ao snapshot de %1"
+ ],
+ "Go back to the state before the change of %1": [
+  "Voltar ao estado de antes da mudança de %1"
  ],
  "Graphics hardware": [
   "Placas de vídeo"
@@ -1000,6 +1758,18 @@
  ],
  "Grid": [
   "Grade"
+ ],
+ "Grid cell, column %1, row %2": [
+  "Célula da grade, coluna %1, linha %2"
+ ],
+ "Grid columns": [
+  "Colunas da grade"
+ ],
+ "Grid columns on wide displays (21:9)": [
+  "Colunas da grade em telas largas (21:9)"
+ ],
+ "Grid rows": [
+  "Linhas da grade"
  ],
  "Hardware can animate smoothly": [
   "O hardware dá conta de animar com fluidez"
@@ -1034,11 +1804,14 @@
  "Hide the assistant's report": [
   "Ocultar o relatório do assistente"
  ],
- "Hide the license": [
-  "Esconder a licença"
- ],
  "Hide the list": [
   "Ocultar a lista"
+ ],
+ "Hide when a window covers it": [
+  "Esconder quando uma janela o cobrir"
+ ],
+ "Highlighter": [
+  "Marca-texto"
  ],
  "Hold Super+V, or the microphone button in the panel, and speak.": [
   "Segure Super+V, ou o botão do microfone no painel, e fale."
@@ -1049,17 +1822,29 @@
  "Hold to talk": [
   "Segurar para falar"
  ],
+ "Holds %1": [
+  "Ocupa %1"
+ ],
  "How Super+V and the panel's microphone button open the microphone. Escape cancels without sending.": [
   "Como Super+V e o botão do microfone no painel abrem o microfone. Esc cancela sem enviar."
  ],
  "How updates are verified": [
   "Como as atualizações são conferidas"
  ],
- "I accept the NVIDIA Driver License Agreement": [
-  "Aceito o NVIDIA Driver License Agreement"
+ "I agree to install a preview build of the NVIDIA driver": [
+  "Concordo em instalar uma versão de prévia do driver NVIDIA"
  ],
  "I can reply to a message you name (for example: reply to Ana: Thursday works). Sending new messages and forwarding are not available.": [
   "Posso responder a uma mensagem que você indicar (por exemplo: responda à Ana: quinta-feira está bom). Enviar mensagens novas e encaminhar não estão disponíveis."
+ ],
+ "I can't help with that one here.": [
+  "Com isso eu não consigo ajudar por aqui."
+ ],
+ "I can't help with that one here. I can change this desktop and answer a few questions about this computer, for example: \"what time is it\", \"dark mode\", \"open text editor\", \"why nginx\".": [
+  "Com isso eu não consigo ajudar por aqui. Eu mexo nesta área de trabalho e respondo algumas perguntas sobre este computador, por exemplo: \"que horas são\", \"modo escuro\", \"abra o editor de texto\", \"por que o nginx\"."
+ ],
+ "I can't help with that one here. I can change this desktop and look into this computer, for example: \"dark mode\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".": [
+  "Com isso eu não consigo ajudar por aqui. Eu mexo nesta área de trabalho e olho este computador, por exemplo: \"modo escuro\", \"abra o editor de texto\", \"organize as janelas lado a lado\", \"por que o nginx\"."
  ],
  "I cannot undo the last move: %s": [
   "Não consigo desfazer a última mudança: %s"
@@ -1076,8 +1861,11 @@
  "I did not summarize: the page tells the assistant what to say, and the summary repeated it.": [
   "Não resumi: a página diz ao assistente o que falar, e o resumo repetiu isso."
  ],
- "I did not understand that. Try: \"make it darker with rounder corners\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".": [
-  "Não entendi. Experimente: \"deixe mais escuro com cantos arredondados\", \"abra o editor de texto\", \"organize as janelas lado a lado\", \"por que o nginx\"."
+ "I did not understand that.": [
+  "Não entendi."
+ ],
+ "I did not understand that. You can try: \"make it darker with rounder corners\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".": [
+  "Não entendi. Você pode tentar: \"deixe mais escuro com cantos arredondados\", \"abra o editor de texto\", \"organize as janelas lado a lado\", \"por que o nginx\"."
  ],
  "I drafted a reply to %s. Please check it on the screen and press Send.": [
   "Escrevi um rascunho de resposta para %s. Confira na tela e pressione Enviar."
@@ -1102,6 +1890,9 @@
  "I found no recent message that matches. Say who sent it, for example: reply to Ana: thanks.": [
   "Não achei nenhuma mensagem recente que corresponda. Diga quem enviou, por exemplo: responda à Ana: obrigado."
  ],
+ "I have read and accept the NVIDIA Driver License Agreement": [
+  "Li e aceito o Contrato de Licença do Driver NVIDIA"
+ ],
  "I need your permission to read %s. Please confirm on the screen.": [
   "Preciso da sua permissão para ler %s. Confirme na tela."
  ],
@@ -1118,8 +1909,27 @@
  "I will rename %s to %s. Please confirm on the screen.": [
   "Vou renomear %s para %s. Confirme na tela."
  ],
+ "I wrote the number down": [
+  "Anotei o número"
+ ],
+ "Icon size": [
+  "Tamanho dos ícones"
+ ],
  "Icon theme": [
   "Tema de ícones"
+ ],
+ "If the computer does not start afterwards: in the boot menu choose \"Basalt OS snapshots\", then a snapshot from before the rollback.": [
+  "Se o computador não iniciar depois: no menu de inicialização escolha \"Basalt OS snapshots\", depois um snapshot de antes da reversão."
+ ],
+ "If the computer does not start: choose \"Basalt OS snapshots\" in the boot menu, then the newest snapshot, and roll back to it from this page.": [
+  "Se o computador não iniciar: escolha \"Basalt OS snapshots\" no menu de inicialização, depois o snapshot mais recente, e reverta para ele nesta página."
+ ],
+ "If you do nothing, the previous settings come back in %1 second.": [
+  "Se você não fizer nada, as configurações anteriores voltam em %1 segundo.",
+  "Se você não fizer nada, as configurações anteriores voltam em %1 segundos."
+ ],
+ "If you miss the blue screen, nothing changes and the computer starts as usual. The blue screen uses an English keyboard; numbers are typed the same way.": [
+  "Se você perder a tela azul, nada muda e o computador inicia normalmente. A tela azul usa teclado em inglês; os números são digitados do mesmo jeito."
  ],
  "Ignore": [
   "Ignorar"
@@ -1130,6 +1940,30 @@
  "Ignored. Nothing changed.": [
   "Ignorado. Nada mudou."
  ],
+ "Import a VPN configuration": [
+  "Importar uma configuração de VPN"
+ ],
+ "Import a VPN file": [
+  "Importar arquivo de VPN"
+ ],
+ "Import reads an OpenVPN file (.ovpn) or a WireGuard file (.conf) and adds the connection for you. New connections of other kinds, and every detail of a connection, are in the network editor.": [
+  "Importar lê um arquivo do OpenVPN (.ovpn) ou do WireGuard (.conf) e adiciona a conexão para você. Conexões novas de outros tipos, e todos os detalhes de uma conexão, ficam no editor de rede."
+ ],
+ "Imported %1. Its password is asked when it connects.": [
+  "%1 foi importada. A senha é pedida quando ela conectar."
+ ],
+ "Imported.": [
+  "Importada."
+ ],
+ "In range": [
+  "Ao alcance"
+ ],
+ "In the assistant's words:": [
+  "Nas palavras do assistente:"
+ ],
+ "In use": [
+  "Em uso"
+ ],
  "Indexing your files failed: %s": [
   "A indexação dos seus arquivos falhou: %s"
  ],
@@ -1138,6 +1972,9 @@
  ],
  "Insert": [
   "Inserir"
+ ],
+ "Install": [
+  "Instalar"
  ],
  "Install %1 security update": [
   "Instalar %1 atualização de segurança",
@@ -1153,8 +1990,14 @@
  "Install the NVIDIA driver": [
   "Instalar o driver NVIDIA"
  ],
+ "Install the NVIDIA driver?": [
+  "Instalar o driver NVIDIA?"
+ ],
  "Install the security updates?": [
   "Instalar as atualizações de segurança?"
+ ],
+ "Install the system's updates (Settings, Updates and channels), then check again.": [
+  "Instale as atualizações do sistema (Configurações, Atualizações e canais) e verifique de novo."
  ],
  "Install the updates?": [
   "Instalar as atualizações?"
@@ -1162,8 +2005,14 @@
  "Install updates": [
   "Instalar atualizações"
  ],
+ "Installed by your administrator": [
+  "Instalada pelo administrador"
+ ],
  "Installed: %1. NVIDIA's software comes unmodified; the open kernel modules are built and signed by Basalt OS for each kernel, so Secure Boot stays on.": [
   "Instalados: %1. O software da NVIDIA vem sem modificações; os módulos abertos do kernel são compilados e assinados pelo Basalt OS para cada kernel, então o Secure Boot continua ligado."
+ ],
+ "Installing the NVIDIA driver": [
+  "Instalando o driver NVIDIA"
  ],
  "Installing updates": [
   "Instalando atualizações"
@@ -1174,17 +2023,44 @@
  "Into %1": [
   "Em %1"
  ],
+ "Issue link": [
+  "Link da issue"
+ ],
  "It also stops after %1 s of silence, and at %2 s.": [
   "Também para depois de %1 s de silêncio, e em %2 s."
  ],
  "It belongs to: %1": [
   "Ela pertence a: %1"
  ],
+ "It cannot start or end with a space.": [
+  "Não pode começar nem terminar com espaço."
+ ],
+ "It cannot start with a dash.": [
+  "Não pode começar com hífen."
+ ],
+ "It happened %d times.": [
+  "Aconteceu %d vezes."
+ ],
+ "It is already connecting.": [
+  "Ela já está conectando."
+ ],
  "It runs on this computer. Ask again: summaries and requests in your own words now use it.": [
   "Ele roda neste computador. Peça de novo: resumos e pedidos com as suas palavras agora usam esse modelo."
  ],
  "It stops at %1 s at the latest.": [
   "Para no máximo em %1 s."
+ ],
+ "It was fine-tuned from the hifi_tts_92 voice, whose data (Hi-Fi TTS) is CC BY 4.0: attribution required.": [
+  "Foi ajustada a partir da voz hifi_tts_92, cujos dados (Hi-Fi TTS) são CC BY 4.0: é preciso dar atribuição."
+ ],
+ "It was fine-tuned from the lessac voice, whose data may not be used commercially.": [
+  "Foi ajustada a partir da voz lessac, cujos dados não podem ser usados comercialmente."
+ ],
+ "It was fine-tuned from the ryan voice, whose data is CC BY-NC-SA: not for commercial use.": [
+  "Foi ajustada a partir da voz ryan, cujos dados são CC BY-NC-SA: não é para uso comercial."
+ ],
+ "It was switched with basalt fallback gnome (or on this page) so that GNOME can lock its screen. Basalt still starts from there: choose Basalt in that screen's session list. Nothing changes until the computer restarts.": [
+  "Isso foi trocado com basalt fallback gnome (ou nesta página) para que o GNOME possa bloquear a tela. O Basalt ainda inicia por lá: escolha Basalt na lista de sessões daquela tela. Nada muda até o computador reiniciar."
  ],
  "It will receive an image of what is on the screen now, including any private content shown there.": [
   "Ele vai receber uma imagem do que está na tela agora, incluindo qualquer conteúdo privado que apareça nela."
@@ -1198,20 +2074,56 @@
  "January": [
   "janeiro"
  ],
- "Joined %s, but the network has not given this computer an address yet. It keeps trying.": [
-  "Conectado a %s, mas a rede ainda não deu um endereço a este computador. Ele continua tentando."
- ],
  "July": [
   "julho"
  ],
  "June": [
   "junho"
  ],
+ "Keep": [
+  "Manter"
+ ],
  "Keep Basalt OS up to date and choose where its software comes from. Every update starts with a snapshot, so you can go back.": [
   "Mantenha o Basalt OS atualizado e escolha de onde vem o software. Toda atualização começa com um snapshot, então dá para voltar."
  ],
+ "Keep changes": [
+  "Manter alterações"
+ ],
+ "Keep link": [
+  "Guardar link"
+ ],
+ "Keep snapshot %d as the system": [
+  "Manter o snapshot %d como o sistema"
+ ],
+ "Keep these display settings?": [
+  "Manter estas configurações de tela?"
+ ],
  "Keep this look": [
   "Guardar este visual"
+ ],
+ "Keep this state": [
+  "Manter este estado"
+ ],
+ "Keep this state to make it the system again, or restart without keeping it to go back to the system as it was.": [
+  "Mantenha este estado para que ele volte a ser o sistema, ou reinicie sem mantê-lo para voltar ao sistema como estava."
+ ],
+ "Keeping it makes it the system from the next start: a writable copy of it becomes the root, and the system as it was before stays as a snapshot.": [
+  "Mantê-lo faz dele o sistema a partir da próxima inicialização: uma cópia gravável dele vira a raiz, e o sistema como estava antes fica guardado como snapshot."
+ ],
+ "Kept by a rollback": [
+  "Guardado por uma reversão"
+ ],
+ "Kept. These settings come back whenever these displays are connected.": [
+  "Mantidas. Estas configurações voltam sempre que estas telas forem conectadas."
+ ],
+ "Kept: %1": [
+  "Fica: %1"
+ ],
+ "Kept: the snapshot the system runs from, the one the next start uses, the newest %1 changes, the first snapshot, snapshots marked important, the ones taken by hand, and those that undo the last update or the NVIDIA driver.": [
+  "Ficam: o snapshot de onde o sistema roda, o que a próxima inicialização usa, as %1 mudanças mais recentes, o primeiro snapshot, os marcados como importantes, os tirados à mão e os que desfazem a última atualização ou o driver NVIDIA."
+ ],
+ "Kernel %1 is installed and newer than the kernel the driver follows (%2), so the install cannot go ahead now.": [
+  "O kernel %1 está instalado e é mais novo que o kernel que o driver acompanha (%2), então a instalação não pode seguir agora."
  ],
  "Kernel %1 waits for its signed NVIDIA module; the computer keeps starting the previous kernel until it is published.": [
   "O kernel %1 aguarda o seu módulo NVIDIA assinado; o computador continua iniciando o kernel anterior até ele ser publicado."
@@ -1219,8 +2131,14 @@
  "Kernel %s is installed, but its signed NVIDIA module is not published yet: the computer keeps starting the previous kernel.": [
   "O kernel %s está instalado, mas o seu módulo NVIDIA assinado ainda não foi publicado: o computador continua iniciando o kernel anterior."
  ],
+ "Kernel %s now has its signed NVIDIA module. Restart the computer to use the new kernel with the NVIDIA driver.": [
+  "O kernel %s agora tem o módulo NVIDIA assinado. Reinicie o computador para usar o kernel novo com o driver NVIDIA."
+ ],
  "Kernel updates wait until their signed NVIDIA module is published, so the computer never starts a kernel without it.": [
   "Atualizações do kernel aguardam até o módulo NVIDIA assinado delas ser publicado, então o computador nunca inicia um kernel sem ele."
+ ],
+ "Kernels with a module now: %1": [
+  "Kernels que já têm módulo: %1"
  ],
  "Key %1, %2": [
   "Chave %1, %2"
@@ -1240,6 +2158,15 @@
  "Keyboard layouts": [
   "Layouts de teclado"
  ],
+ "Keys (F1)": [
+  "Teclas (F1)"
+ ],
+ "Landscape": [
+  "Paisagem"
+ ],
+ "Landscape, upside down": [
+  "Paisagem, de cabeça para baixo"
+ ],
  "Language model": [
   "Modelo de linguagem"
  ],
@@ -1255,8 +2182,27 @@
  "Last resort for apps without a typed action: ask the person for a time-limited control session in which this agent may see the screen and use a virtual keyboard and pointer. The shell shows that an agent is in control and the person can stop it at any time.": [
   "Último recurso para aplicativos sem uma ação tipada: pede à pessoa uma sessão de controle com tempo limitado, em que este agente pode ver a tela e usar um teclado e um ponteiro virtuais. O shell mostra que um agente está no controle e a pessoa pode pará-lo a qualquer momento."
  ],
- "Launch %s (%s)": [
-  "Abrir %s (%s)"
+ "Last seen %1 day ago: it may no longer apply. Review it before you apply it, or ignore it.": [
+  "Visto pela última vez há %1 dia: pode não valer mais. Revise antes de aplicar, ou ignore.",
+  "Visto pela última vez há %1 dias: pode não valer mais. Revise antes de aplicar, ou ignore."
+ ],
+ "Later": [
+  "Depois"
+ ],
+ "Launch %s (named \"%s\")": [
+  "Abrir %s (chamado \"%s\")"
+ ],
+ "Launch %s (named \"%s\") on workspace %s": [
+  "Abrir %s (chamado \"%s\") na área de trabalho %s"
+ ],
+ "Launch %s (named \"%s\", from your home folder)": [
+  "Abrir %s (chamado \"%s\", da sua pasta pessoal)"
+ ],
+ "Launch %s (named \"%s\", from your home folder) on workspace %s": [
+  "Abrir %s (chamado \"%s\", da sua pasta pessoal) na área de trabalho %s"
+ ],
+ "Launch %s: %s": [
+  "Abrir %s: %s"
  ],
  "Launch an application": [
   "Abrir um aplicativo"
@@ -1264,8 +2210,20 @@
  "Layouts": [
   "Layouts"
  ],
+ "Left": [
+  "Esquerda"
+ ],
+ "Left handed": [
+  "Para canhotos"
+ ],
+ "Left on: no mouse was connected when the session started.": [
+  "Mantido ligado: nenhum mouse estava conectado quando a sessão começou."
+ ],
  "Let an agent control the desktop": [
   "Deixar um agente controlar a área de trabalho"
+ ],
+ "Let it connect without asking": [
+  "Deixar conectar sem perguntar"
  ],
  "Let the assistant read and search the files in %s (and below; hidden files, keys and browser data stay closed) for %s": [
   "Deixar o assistente ler e pesquisar os arquivos em %s (e subpastas; arquivos ocultos, chaves e dados do navegador continuam fechados) por %s"
@@ -1288,11 +2246,26 @@
  "Libraries, drivers and services that everything else runs on.": [
   "Bibliotecas, drivers e serviços sobre os quais todo o resto roda."
  ],
+ "License as published: %1": [
+  "Licença como publicada (no idioma original): %1"
+ ],
+ "License as published: %s": [
+  "Licença como publicada (no idioma original): %s"
+ ],
+ "License, as its publisher wrote it: %1": [
+  "Licença, como o autor escreveu (no idioma original): %1"
+ ],
+ "License: %1": [
+  "Licença: %1"
+ ],
  "Lichen": [
   "Líquen"
  ],
  "Light": [
   "Claro"
+ ],
+ "Line": [
+  "Linha"
  ],
  "Listening for the assistant. Release to send (%1 s)": [
   "Ouvindo para o assistente. Solte para enviar (%1 s)"
@@ -1330,6 +2303,9 @@
  "Log out now?": [
   "Sair da sessão agora?"
  ],
+ "Login screen": [
+  "Tela de login"
+ ],
  "Login screen and new accounts": [
   "Tela de login e novas contas"
  ],
@@ -1342,20 +2318,38 @@
  "Looking at the hardware.": [
   "Olhando o hardware."
  ],
+ "Looking for devices in pairing mode.": [
+  "Procurando dispositivos em modo de pareamento."
+ ],
  "Looking for what is installed.": [
   "Vendo o que está instalado."
  ],
  "Mail": [
   "E-mail"
  ],
+ "Main display": [
+  "Tela principal"
+ ],
  "Make a window floating (free placement) or tiled.": [
   "Deixa uma janela flutuante (posição livre) ou lado a lado."
+ ],
+ "Make text and everything else bigger or smaller, and choose the resolution, refresh rate and orientation of each display. These settings are yours: other people on this computer keep theirs.": [
+  "Aumente ou diminua o texto e todo o resto, e escolha a resolução, a taxa de atualização e a orientação de cada tela. Estas configurações são suas: as outras pessoas deste computador mantêm as delas."
+ ],
+ "Makes text, windows and the panel bigger.": [
+  "Aumenta o texto, as janelas e o painel."
+ ],
+ "Makes text, windows and the panel bigger. Recommended for this display: %1%.": [
+  "Aumenta o texto, as janelas e o painel. Recomendado para esta tela: %1%."
  ],
  "Manual": [
   "Manual"
  ],
  "March": [
   "março"
+ ],
+ "Marked important": [
+  "Marcado como importante"
  ],
  "Maximize": [
   "Maximizar"
@@ -1366,11 +2360,29 @@
  "May": [
   "maio"
  ],
+ "Measure space": [
+  "Medir espaço"
+ ],
+ "Measured %1, in part: it stopped at its time limit.": [
+  "Medido em %1, em parte: parou no limite de tempo."
+ ],
+ "Measured %1.": [
+  "Medido em %1."
+ ],
+ "Measuring": [
+  "Medindo"
+ ],
+ "Measuring the space each snapshot holds. The list works meanwhile.": [
+  "Medindo o espaço que cada snapshot ocupa. A lista funciona enquanto isso."
+ ],
  "Medium radius": [
   "Raio médio"
  ],
  "Menu key": [
   "Tecla Menu"
+ ],
+ "Menu key: the paired devices": [
+  "Tecla Menu: os dispositivos pareados"
  ],
  "Mic on": [
   "Microfone ligado"
@@ -1378,14 +2390,17 @@
  "Microphone open only while you hold the key. Audio stays on this computer and is not kept.": [
   "O microfone só fica aberto enquanto você segura a tecla. O áudio fica neste computador e não é guardado."
  ],
+ "Middle click": [
+  "Clique do meio"
+ ],
  "Minimize": [
   "Minimizar"
  ],
  "Minimize %s": [
   "Minimizar %s"
  ],
- "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, or restore it (normal: back from minimized, or to its size before maximize or snap).": [
-  "Minimiza uma janela (oculta; a lista de janelas do painel a traz de volta), maximiza na área útil, encaixa na metade esquerda ou direita, ou restaura (normal: volta de minimizada, ou ao tamanho de antes de maximizar ou encaixar)."
+ "Minimize a window (hidden; the panel's window list brings it back), maximize it to the usable area, snap it to the left or right half, place it on cells of its display's window grid (grid, with cells), or restore it (normal: back from minimized, or to its size before maximize, snap or grid).": [
+  "Minimiza uma janela (oculta; a lista de janelas do painel a traz de volta), maximiza na área útil, encaixa na metade esquerda ou direita, coloca em células da grade de janelas da sua tela (grid, com cells), ou restaura (normal: volta de minimizada, ou ao tamanho de antes de maximizar, encaixar ou usar a grade)."
  ],
  "Minimize, maximize, snap or restore a window": [
   "Minimizar, maximizar, encaixar ou restaurar uma janela"
@@ -1406,6 +2421,15 @@
  "Monospace font": [
   "Fonte monoespaçada"
  ],
+ "More": [
+  "Mais"
+ ],
+ "More for %1": [
+  "Mais opções de %1"
+ ],
+ "More resolutions": [
+  "Mais resoluções"
+ ],
  "Moss on stone: soft greens, rounder shapes, calmer motion.": [
   "Musgo na pedra: verdes suaves, formas mais redondas, movimento mais calmo."
  ],
@@ -1421,8 +2445,26 @@
  "Motion: reduced": [
   "Movimento: reduzido"
  ],
+ "Mouse": [
+  "Mouse"
+ ],
+ "Mouse and touchpad": [
+  "Mouse e touchpad"
+ ],
+ "Mouse speed": [
+  "Velocidade do mouse"
+ ],
+ "Move %1": [
+  "Mover %1"
+ ],
  "Move %1 down": [
   "Mover %1 para baixo"
+ ],
+ "Move %1 earlier": [
+  "Mover %1 para antes"
+ ],
+ "Move %1 later": [
+  "Mover %1 para depois"
  ],
  "Move %1 up": [
   "Mover %1 para cima"
@@ -1441,8 +2483,20 @@
  "Move and resize a window": [
   "Mover e redimensionar uma janela"
  ],
+ "Move down": [
+  "Mover para baixo"
+ ],
+ "Move left": [
+  "Mover para a esquerda"
+ ],
  "Move or rename files": [
   "Mover ou renomear arquivos"
+ ],
+ "Move right": [
+  "Mover para a direita"
+ ],
+ "Move the selection (Ctrl: by 10)": [
+  "Mover a seleção (Ctrl: de 10 em 10)"
  ],
  "Move to": [
   "Mover para"
@@ -1450,17 +2504,35 @@
  "Move to workspace %1": [
   "Mover para a área de trabalho %1"
  ],
+ "Move up": [
+  "Mover para cima"
+ ],
  "Mute": [
   "Sem som"
  ],
  "Muted text": [
   "Texto discreto"
  ],
+ "My devices": [
+  "Meus dispositivos"
+ ],
+ "N, then drag": [
+  "N, depois arraste"
+ ],
  "NVIDIA Driver License Agreement": [
   "NVIDIA Driver License Agreement"
  ],
  "Name for a new theme": [
   "Nome do novo tema"
+ ],
+ "Names and words the speech recognizer should know, separated by commas: people, products, places. Basalt's own names and your apps' names are already in. Keep the list short: a long one makes recognition worse.": [
+  "Nomes e palavras que o reconhecimento de fala deve conhecer, separados por vírgulas: pessoas, produtos, lugares. Os nomes do próprio Basalt e dos seus apps já estão incluídos. Mantenha a lista curta: uma lista longa piora o reconhecimento."
+ ],
+ "Natural scrolling": [
+  "Rolagem natural"
+ ],
+ "Nearby devices": [
+  "Dispositivos próximos"
  ],
  "Needs Flatpak": [
   "Precisa do Flatpak"
@@ -1474,26 +2546,74 @@
  "Network": [
   "Rede"
  ],
+ "Network password": [
+  "Senha da rede"
+ ],
  "Network settings": [
   "Configurações de rede"
  ],
- "NetworkManager does not answer: %s": [
-  "O NetworkManager não responde: %s"
+ "NetworkManager could not import the file: %s": [
+  "O NetworkManager não conseguiu importar o arquivo: %s"
+ ],
+ "NetworkManager does not answer.": [
+  "O NetworkManager não responde."
+ ],
+ "NetworkManager refused: %s": [
+  "O NetworkManager recusou: %s"
  ],
  "Never": [
   "Nunca"
  ],
+ "Never for this problem": [
+  "Nunca para este problema"
+ ],
  "New folder: %1": [
   "Pasta nova: %1"
+ ],
+ "New window": [
+  "Nova janela"
+ ],
+ "Next start": [
+  "Próxima inicialização"
+ ],
+ "Next start: GNOME's login screen": [
+  "Próxima inicialização: tela de login do GNOME"
+ ],
+ "Next start: another login screen": [
+  "Próxima inicialização: outra tela de login"
+ ],
+ "Next to each other": [
+  "Lado a lado"
+ ],
+ "No NVIDIA GPU that this driver supports answered. When the GPU is switched off in the firmware settings, or missing, the driver cannot start.": [
+  "Nenhuma GPU NVIDIA compatível com este driver respondeu. Quando a GPU está desligada nas configurações do firmware, ou ausente, o driver não consegue iniciar."
  ],
  "No NVIDIA GPU: the drivers in use are the right ones.": [
   "Nenhuma GPU NVIDIA: os drivers em uso são os certos."
  ],
+ "No VPN connections yet. Import a file, or add one in the network editor.": [
+  "Nenhuma VPN ainda. Importe um arquivo ou adicione uma no editor de rede."
+ ],
+ "No VPN connections. Import one in Settings, Network.": [
+  "Nenhuma VPN. Importe uma em Configurações, Rede."
+ ],
  "No application matches \"%1\".": [
   "Nenhum aplicativo corresponde a \"%1\"."
  ],
+ "No devices found. Put the device in pairing mode and search again.": [
+  "Nenhum dispositivo encontrado. Coloque o dispositivo em modo de pareamento e procure de novo."
+ ],
+ "No dictation is waiting.": [
+  "Nenhum ditado está esperando."
+ ],
+ "No display change is waiting to be kept.": [
+  "Nenhuma alteração de tela está esperando para ser mantida."
+ ],
  "No display controller was found.": [
   "Nenhuma placa de vídeo foi encontrada."
+ ],
+ "No download of %s is running.": [
+  "Nenhum download de %s está em andamento."
  ],
  "No driver in use": [
   "Nenhum driver em uso"
@@ -1510,6 +2630,9 @@
  "No layout was chosen for this computer, so the login screen uses English (US).": [
   "Nenhum layout foi escolhido para este computador, então a tela de login usa Inglês (EUA)."
  ],
+ "No license is stated. Basalt does not know the terms of this voice.": [
+  "Nenhuma licença é informada. O Basalt não conhece os termos desta voz."
+ ],
  "No mail account is set up for the assistant (skills.conf).": [
   "Nenhuma conta de e-mail está configurada para o assistente (skills.conf)."
  ],
@@ -1525,14 +2648,32 @@
  "No more updates come from it. What is already installed stays.": [
   "Nenhuma atualização vem mais dele. O que já está instalado fica."
  ],
+ "No mouse is connected. Its settings show here when one is.": [
+  "Nenhum mouse conectado. As opções dele aparecem aqui quando houver um."
+ ],
+ "No mouse is connected. Turn the touchpad on with %s, the touchpad key, or in quick settings: Super+S, then the Touchpad tile.": [
+  "Nenhum mouse conectado. Ligue o touchpad com %s, com a tecla do touchpad ou nas configurações rápidas: Super+S e depois o bloco Touchpad."
+ ],
+ "No mouse is connected. Turn the touchpad on with the touchpad key, or in quick settings: Super+S, then the Touchpad tile.": [
+  "Nenhum mouse conectado. Ligue o touchpad com a tecla do touchpad ou nas configurações rápidas: Super+S e depois o bloco Touchpad."
+ ],
  "No network settings application is installed (nm-connection-editor, or NetworkManager-tui with foot).": [
   "Nenhum aplicativo de configurações de rede está instalado (nm-connection-editor, ou NetworkManager-tui com foot)."
  ],
- "No networks in range.": [
-  "Nenhuma rede ao alcance."
- ],
  "No notifications": [
   "Nenhuma notificação"
+ ],
+ "No package changed": [
+  "Nenhum pacote mudou"
+ ],
+ "No paired devices yet. Put a device in pairing mode, then choose it below.": [
+  "Nenhum dispositivo pareado ainda. Coloque um dispositivo em modo de pareamento e escolha-o abaixo."
+ ],
+ "No paired devices. Pair one in Settings, Bluetooth.": [
+  "Nenhum dispositivo pareado. Pareie um em Configurações, Bluetooth."
+ ],
+ "No password was given.": [
+  "Nenhuma senha foi informada."
  ],
  "No result yet from the program that applies it.": [
   "Ainda sem resultado do programa que aplica a mudança."
@@ -1543,17 +2684,29 @@
  "No speech model is on this computer yet. Download one below, or hold Super+V: the voice card offers the one for your language.": [
   "Ainda não há modelo de fala neste computador. Baixe um abaixo, ou segure Super+V: o cartão de voz oferece o do seu idioma."
  ],
+ "No speech synthesizer is installed (package basalt-voice-piper).": [
+  "Nenhum sintetizador de fala está instalado (pacote basalt-voice-piper)."
+ ],
+ "No speech synthesizer is installed on this computer yet, so answers are shown, not spoken.": [
+  "Ainda não há sintetizador de fala neste computador, então as respostas aparecem na tela e não são faladas."
+ ],
+ "No voice %s in the catalog.": [
+  "Não há voz %s no catálogo."
+ ],
  "No voice for %1 is installed: answers in it are shown, not spoken.": [
   "Nenhuma voz para %1 está instalada: as respostas nesse idioma aparecem na tela, sem fala."
  ],
- "No voice is installed on this computer yet, so answers are shown, not spoken.": [
-  "Nenhuma voz está instalada neste computador ainda, então as respostas são mostradas, não faladas."
+ "No voice is installed yet.": [
+  "Nenhuma voz instalada ainda."
  ],
  "Nobody confirmed it": [
   "Ninguém confirmou"
  ],
  "None": [
   "Nenhuma"
+ ],
+ "None (flush)": [
+  "Nenhuma (encostado)"
  ],
  "Normal (ms)": [
   "Normal (ms)"
@@ -1564,9 +2717,6 @@
  "Not applied.": [
   "Não aplicado."
  ],
- "Not applied. The assistant's output is below.": [
-  "Não aplicado. A saída do assistente está abaixo."
- ],
  "Not available yet: a package this needs is not published.": [
   "Ainda não disponível: um pacote necessário não foi publicado."
  ],
@@ -1576,17 +2726,35 @@
  "Not checked yet on this computer.": [
   "Ainda não houve procura neste computador."
  ],
+ "Not confirmed in time: nothing was changed.": [
+  "Não confirmado a tempo: nada foi alterado."
+ ],
+ "Not connected": [
+  "Não conectada"
+ ],
  "Not dismissed.": [
   "Não foi dispensado."
  ],
  "Not in the list of this NVIDIA driver version": [
   "Fora da lista desta versão do driver NVIDIA"
  ],
+ "Not in use": [
+  "Fora de uso"
+ ],
  "Not installed on this computer.": [
   "Não instalado neste computador."
  ],
+ "Not kept in time: the previous display settings are back.": [
+  "Não foram mantidas a tempo: as configurações de tela anteriores voltaram."
+ ],
+ "Not managed by NetworkManager": [
+  "Fora do controle do NetworkManager"
+ ],
  "Not now": [
   "Agora não"
+ ],
+ "Not paired": [
+  "Não pareado"
  ],
  "Not sent. The draft was discarded.": [
   "Não enviado. O rascunho foi descartado."
@@ -1600,11 +2768,23 @@
  "Nothing is deleted or replaced. Say \"undo\" afterwards to put the files back.": [
   "Nada é apagado nem substituído. Diga \"desfazer\" depois para devolver os arquivos."
  ],
+ "Nothing is pinned. Right click a running application on the dock and choose Pin to the dock.": [
+  "Nada está fixado. Clique com o botão direito num aplicativo aberto no dock e escolha Fixar no dock."
+ ],
  "Nothing runs unless you confirm. Your decision goes to the approvals queue and is recorded.": [
   "Nada é executado sem a sua confirmação. Sua decisão vai para a fila de aprovações e fica registrada."
  ],
  "Nothing runs unless you confirm. Your decision is recorded in the activity log.": [
   "Nada é executado sem a sua confirmação. Sua decisão fica registrada no registro de atividades."
+ ],
+ "Nothing to clean up: every snapshot is kept by one of these rules.": [
+  "Nada para limpar: cada snapshot fica por uma destas regras."
+ ],
+ "Nothing was changed, or not everything worked.": [
+  "Nada foi mudado, ou nem tudo funcionou."
+ ],
+ "Nothing was changed, or not everything worked. The assistant's report is below.": [
+  "Nada foi mudado, ou nem tudo funcionou. O relatório do assistente está abaixo."
  ],
  "Nothing was changed, or not everything worked. The assistant's report is under Details.": [
   "Nada foi alterado, ou nem tudo funcionou. O relatório do assistente está em Detalhes."
@@ -1612,11 +2792,17 @@
  "Nothing was changed, or not everything worked: %1": [
   "Nada foi alterado, ou nem tudo deu certo: %1"
  ],
+ "Nothing was changed.": [
+  "Nada foi alterado."
+ ],
  "Nothing was changed: the approval was not given.": [
   "Nada foi alterado: a aprovação não foi dada."
  ],
  "Nothing yet": [
   "Nada por enquanto"
+ ],
+ "Notices from the system": [
+  "Avisos do sistema"
  ],
  "Notifications": [
   "Notificações"
@@ -1641,11 +2827,26 @@
  "Now: animations on": [
   "Agora: animações ligadas"
  ],
+ "Numbered step": [
+  "Passo numerado"
+ ],
+ "Numbered step (%1): click to place it, drag to point at something": [
+  "Passo numerado (%1): clique para colocar, arraste para apontar algo"
+ ],
  "October": [
   "outubro"
  ],
  "Off": [
   "Desligado"
+ ],
+ "Off (airplane mode)": [
+  "Desligado (modo avião)"
+ ],
+ "Off: airplane mode. Turning Bluetooth on leaves airplane mode for Bluetooth only.": [
+  "Desligado: modo avião. Ligar o Bluetooth sai do modo avião só para o Bluetooth."
+ ],
+ "Offer to report a problem when the desktop stops unexpectedly": [
+  "Oferecer relatar um problema quando a área de trabalho parar inesperadamente"
  ],
  "Offline": [
   "Sem conexão"
@@ -1656,11 +2857,26 @@
  "On niri, Super+V always works as press to start and stop: niri has no key-release bindings. The panel's microphone button follows this setting.": [
   "No niri, Super+V sempre funciona como apertar para começar e parar: o niri não tem atalhos ao soltar a tecla. O botão do microfone no painel segue esta configuração."
  ],
+ "On, nothing connected": [
+  "Ligado, nada conectado"
+ ],
+ "One above the other": [
+  "Uma acima da outra"
+ ],
+ "One of the newest": [
+  "Um dos mais recentes"
+ ],
+ "One-time number: %1": [
+  "Número de uso único: %1"
+ ],
  "Only NVIDIA's old %1 driver supports it; nouveau drives it": [
   "Só o antigo driver %1 da NVIDIA dá suporte; o nouveau cuida dela"
  ],
  "Only https addresses are accepted: software and keys must not travel unprotected.": [
   "Só endereços https são aceitos: software e chaves não podem trafegar sem proteção."
+ ],
+ "Only needed when the other device starts the pairing.": [
+  "Só é preciso quando o outro dispositivo inicia o pareamento."
  ],
  "Open": [
   "Abrir"
@@ -1692,6 +2908,9 @@
  "Open apps: %1. Save your work first: unsaved changes in them may be lost.": [
   "Apps abertos: %1. Salve seu trabalho antes: alterações não salvas neles podem ser perdidas."
  ],
+ "Open folder": [
+  "Abrir pasta"
+ ],
  "Open network": [
   "Rede aberta"
  ],
@@ -1701,8 +2920,14 @@
  "Open the launcher, command bar, quick settings, activity feed or notification center.": [
   "Abre o lançador, a barra de comandos, os ajustes rápidos, a atividade ou a central de notificações."
  ],
+ "Open the network editor": [
+  "Abrir o editor de rede"
+ ],
  "Open the shell's settings on a page.": [
   "Abre as configurações do shell em uma página."
+ ],
+ "Opened a notification of %s": [
+  "Abriu uma notificação de %s"
  ],
  "Opening %s. Please confirm.": [
   "Abrindo %s. Confirme."
@@ -1710,14 +2935,38 @@
  "Opens quick settings": [
   "Abre os ajustes rápidos"
  ],
+ "Opens the Bluetooth menu": [
+  "Abre o menu do Bluetooth"
+ ],
+ "Opens the network menu": [
+  "Abre o menu de rede"
+ ],
  "Optional tools from OpenBasalt, such as Samba Conductor.": [
   "Ferramentas opcionais da OpenBasalt, como o Samba Conductor."
  ],
  "Orange": [
   "Laranja"
  ],
+ "Orientation": [
+  "Orientação"
+ ],
+ "Orientation of %1": [
+  "Orientação de %1"
+ ],
+ "Other": [
+  "Outra"
+ ],
+ "Other connections": [
+  "Outras conexões"
+ ],
+ "Other devices see this computer as %1 while it is visible.": [
+  "Outros dispositivos veem este computador como %1 enquanto ele está visível."
+ ],
  "Other software sources": [
   "Outras fontes de software"
+ ],
+ "PIN": [
+  "PIN"
  ],
  "Package signatures are not checked.": [
   "As assinaturas dos pacotes não são conferidas."
@@ -1727,6 +2976,27 @@
  ],
  "Packages built by people on Fedora's COPR service. Basalt OS does not review them.": [
   "Pacotes feitos por pessoas no serviço COPR do Fedora. O Basalt OS não os revisa."
+ ],
+ "Pair": [
+  "Parear"
+ ],
+ "Pair with %1": [
+  "Parear com %1"
+ ],
+ "Paired devices": [
+  "Dispositivos pareados"
+ ],
+ "Pairing": [
+  "Pareando"
+ ],
+ "Pairing took too long. Try again and answer on both devices.": [
+  "O pareamento demorou demais. Tente de novo e responda nos dois dispositivos."
+ ],
+ "Pairing was cancelled.": [
+  "O pareamento foi cancelado."
+ ],
+ "Pairing was refused. Check the code on both devices and try again.": [
+  "O pareamento foi recusado. Confira o código nos dois dispositivos e tente de novo."
  ],
  "Panel": [
   "Painel"
@@ -1740,8 +3010,17 @@
  "Panel position": [
   "Posição do painel"
  ],
+ "Panel shown on %s": [
+  "Painel mostrado em %s"
+ ],
+ "Panel shows on": [
+  "Painel aparece em"
+ ],
  "Panel style": [
   "Estilo do painel"
+ ],
+ "Passkey": [
+  "Código"
  ],
  "Password": [
   "Senha"
@@ -1749,17 +3028,53 @@
  "Password for %1": [
   "Senha de %1"
  ],
+ "Password of the private key": [
+  "Senha da chave privada"
+ ],
+ "Paste it with Ctrl+V.": [
+  "Cole com Ctrl+V."
+ ],
+ "Paste the issue's link here (optional)": [
+  "Cole aqui o link da issue (opcional)"
+ ],
+ "Pen": [
+  "Caneta"
+ ],
+ "Pen, highlighter, text, numbered step": [
+  "Caneta, marca-texto, texto, passo numerado"
+ ],
  "Permission": [
   "Permissão"
  ],
  "Permissions": [
   "Permissões"
  ],
+ "Phone": [
+  "Celular"
+ ],
  "Pick a theme, then make it yours. Everything below also changes your apps (GTK, libadwaita, Qt) and window borders.": [
   "Escolha um tema e deixe do seu jeito. Tudo aqui embaixo também muda os seus apps (GTK, libadwaita, Qt) e as bordas das janelas."
  ],
+ "Pin to the dock": [
+  "Fixar no dock"
+ ],
  "Pink": [
   "Rosa"
+ ],
+ "Pinned applications": [
+  "Aplicativos fixados"
+ ],
+ "Pinned to the dock": [
+  "Fixado no dock"
+ ],
+ "Pixelate": [
+  "Pixelizar"
+ ],
+ "Place %s on the window grid at column %d, row %d": [
+  "Colocar %s na grade de janelas na coluna %d, linha %d"
+ ],
+ "Place %s on the window grid at column %d, row %d, %d by %d cells": [
+  "Colocar %s na grade de janelas na coluna %d, linha %d, %d por %d células"
  ],
  "Plain text, no attachment. You can change the subject and the text; exactly this is sent, and only when you press Send.": [
   "Texto simples, sem anexo. Você pode mudar o assunto e o texto; é enviado exatamente isto, e só quando você toca em Enviar."
@@ -1776,8 +3091,20 @@
  "Please say which one: %s": [
   "Diga qual: %s"
  ],
+ "Pointer": [
+  "Apontador"
+ ],
+ "Portrait, turned left": [
+  "Retrato, girada para a esquerda"
+ ],
+ "Portrait, turned right": [
+  "Retrato, girada para a direita"
+ ],
  "Portuguese (Brazil, ABNT2)": [
   "Português (Brasil, ABNT2)"
+ ],
+ "Position": [
+  "Posição"
  ],
  "Power": [
   "Energia"
@@ -1790,6 +3117,27 @@
  ],
  "Power off the computer now?": [
   "Desligar o computador agora?"
+ ],
+ "Prepare the Secure Boot key?": [
+  "Preparar a chave do Secure Boot?"
+ ],
+ "Prepare the key": [
+  "Preparar a chave"
+ ],
+ "Preparing the check at the next start": [
+  "Preparando a verificação na próxima inicialização"
+ ],
+ "Press Enter to open it.": [
+  "Pressione Enter para abri-la."
+ ],
+ "Press the new keys": [
+  "Pressione as novas teclas"
+ ],
+ "Press to connect": [
+  "Pressione para conectar"
+ ],
+ "Press to disconnect": [
+  "Pressione para desconectar"
  ],
  "Press to start and stop": [
   "Apertar para começar e parar"
@@ -1815,6 +3163,21 @@
  "Preview builds of the additional drivers, tested here before they reach everyone.": [
   "Versões de teste dos drivers adicionais, testadas aqui antes de chegarem a todo mundo."
  ],
+ "Preview builds of the driver are available": [
+  "Há versões de teste do driver disponíveis"
+ ],
+ "Preview builds of the drivers are on. The page checked the driver again.": [
+  "As versões de teste dos drivers estão ligadas. A página verificou o driver de novo."
+ ],
+ "Private key": [
+  "Chave privada"
+ ],
+ "Problem report": [
+  "Relato de problema"
+ ],
+ "Problem reports": [
+  "Relatos de problemas"
+ ],
  "Programs you open from the launcher.": [
   "Programas que você abre pelo lançador."
  ],
@@ -1823,6 +3186,9 @@
  ],
  "Push to talk": [
   "Apertar para falar"
+ ],
+ "Push to talk stopped unexpectedly at %s": [
+  "O apertar para falar parou inesperadamente às %s"
  ],
  "Put %d file back where it was": [
   "Devolver %d arquivo para onde estava",
@@ -1847,17 +3213,14 @@
  "Read more": [
   "Saiba mais"
  ],
- "Read the license": [
-  "Ler a licença"
- ],
  "Reading mail failed: %s": [
   "A leitura do e-mail falhou: %s"
  ],
  "Reading the page failed: %s": [
   "A leitura da página falhou: %s"
  ],
- "Reason: %1. The computer uses nouveau now, so the screen keeps working.": [
-  "Motivo: %1. O computador usa o nouveau agora, então a tela continua funcionando."
+ "Reading the snapshots.": [
+  "Lendo os snapshots."
  ],
  "Reason: %s. More in Settings, Additional drivers.": [
   "Motivo: %s. Mais em Configurações, Drivers adicionais."
@@ -1868,8 +3231,14 @@
  "Recommended: NVIDIA driver %1 (proprietary)": [
   "Recomendado: driver NVIDIA %1 (proprietário)"
  ],
+ "Rectangle": [
+  "Retângulo"
+ ],
  "Red": [
   "Vermelho"
+ ],
+ "Redo (Ctrl+Shift+Z)": [
+  "Refazer (Ctrl+Shift+Z)"
  ],
  "Reduced": [
   "Reduzido"
@@ -1877,14 +3246,27 @@
  "Reduced motion": [
   "Movimento reduzido"
  ],
+ "Refresh rate": [
+  "Taxa de atualização"
+ ],
+ "Refresh rate of %1": [
+  "Taxa de atualização de %1"
+ ],
  "Refused": [
   "Recusado"
+ ],
+ "Refused in %1 second without an answer.": [
+  "Recusado em %1 segundo sem resposta.",
+  "Recusado em %1 segundos sem resposta."
  ],
  "Refused: %1": [
   "Recusado: %1"
  ],
  "Reload themes": [
   "Recarregar os temas"
+ ],
+ "Remember the password in my keyring": [
+  "Guardar a senha no meu chaveiro"
  ],
  "Remote: %1": [
   "Remoto: %1"
@@ -1898,11 +3280,23 @@
  "Remove source": [
   "Remover fonte"
  ],
+ "Remove the NVIDIA driver?": [
+  "Remover o driver NVIDIA?"
+ ],
+ "Remove the driver": [
+  "Remover o driver"
+ ],
  "Remove this software source?": [
   "Remover esta fonte de software?"
  ],
  "Removed %1.": [
   "%1 removido."
+ ],
+ "Removing the NVIDIA driver": [
+  "Removendo o driver NVIDIA"
+ ],
+ "Removing the driver": [
+  "Removendo o driver"
  ],
  "Rename %s to %s": [
   "Renomear %s para %s"
@@ -1922,6 +3316,18 @@
  "Reply": [
   "Resposta"
  ],
+ "Report": [
+  "Relatar"
+ ],
+ "Report goes to the public issues of github.com/%1, with your GitHub account.": [
+  "Relatar vai para as issues públicas de github.com/%1, com a sua conta do GitHub."
+ ],
+ "Report text": [
+  "Texto do relato"
+ ],
+ "Reports are public. Below is the whole text a report would carry: versions, the drivers' names, the stack trace and a few filtered log lines. Your name, this computer's name, your files, addresses and the windows you had open are not in it. Nothing is sent unless you choose Report, which opens a new issue in your browser for you to send.": [
+  "Os relatos são públicos. Abaixo está o texto inteiro que um relato levaria: versões, os nomes dos drivers, o rastro de pilha e algumas linhas de log filtradas. Seu nome, o nome deste computador, seus arquivos, endereços e as janelas que você tinha abertas não estão nele. Nada é enviado a menos que você escolha Relatar, que abre uma issue nova no navegador para você enviar."
+ ],
  "Reset": [
   "Restaurar"
  ],
@@ -1939,6 +3345,15 @@
  ],
  "Reset tokens": [
   "Restaurar tokens"
+ ],
+ "Resize the selection": [
+  "Mudar o tamanho da seleção"
+ ],
+ "Resolution": [
+  "Resolução"
+ ],
+ "Resolution of %1": [
+  "Resolução de %1"
  ],
  "Restart": [
   "Reiniciar"
@@ -1961,8 +3376,23 @@
  "Restart the computer now?": [
   "Reiniciar o computador agora?"
  ],
+ "Restart the computer to finish. The first start checks the driver and goes back to the open driver by itself if it does not work.": [
+  "Reinicie o computador para terminar. A primeira inicialização verifica o driver e volta sozinha ao driver aberto se ele não funcionar."
+ ],
+ "Restart the computer to finish: it starts from the snapshot taken before the install.": [
+  "Reinicie o computador para terminar: ele inicia a partir do snapshot feito antes da instalação."
+ ],
+ "Restart the computer to finish: the open driver (nouveau) drives the GPU again from the next start.": [
+  "Reinicie o computador para terminar: o driver aberto (nouveau) volta a controlar a GPU a partir da próxima inicialização."
+ ],
+ "Restart the shell": [
+  "Reiniciar o shell"
+ ],
  "Restart to finish": [
   "Reinicie para terminar"
+ ],
+ "Restarting the shell. Your windows stay open.": [
+  "Reiniciando o shell. Suas janelas continuam abertas."
  ],
  "Restarting to install updates": [
   "Reiniciando para instalar as atualizações"
@@ -1979,8 +3409,23 @@
  "Retry now": [
   "Tentar agora"
  ],
+ "Return copies, Ctrl+S saves, Shift+Return does both, Escape cancels. F1: all keys.": [
+  "Enter copia, Ctrl+S salva, Shift+Enter faz os dois, Esc cancela. F1: todas as teclas."
+ ],
+ "Return or Ctrl+C": [
+  "Enter ou Ctrl+C"
+ ],
+ "Revert": [
+  "Reverter"
+ ],
  "Review": [
   "Revisar"
+ ],
+ "Review the report to send it to Basalt's developers, or keep it on this computer.": [
+  "Revise o relato para enviá-lo aos desenvolvedores do Basalt, ou guarde-o neste computador."
+ ],
+ "Right": [
+  "Direita"
  ],
  "Right Alt": [
   "Alt da direita"
@@ -1988,14 +3433,50 @@
  "Right Ctrl": [
   "Ctrl da direita"
  ],
+ "Right after the computer's logo, a blue screen appears: Shim UEFI key management. Press any key within 10 seconds.": [
+  "Logo depois do logotipo do computador aparece uma tela azul: Shim UEFI key management. Aperte qualquer tecla em até 10 segundos."
+ ],
+ "Roll back": [
+  "Voltar"
+ ],
  "Roll back to the snapshot": [
   "Voltar ao snapshot"
+ ],
+ "Roll back to the snapshot?": [
+  "Voltar ao snapshot?"
+ ],
+ "Rolling back cannot work on this system's layout, so it is not offered. The list and deleting still work.": [
+  "Voltar o sistema não funciona na organização de discos deste sistema, por isso não é oferecido. A lista e apagar continuam funcionando."
+ ],
+ "Rolling back to the snapshot": [
+  "Voltando ao snapshot"
+ ],
+ "Rolls back the NVIDIA driver": [
+  "Reverte o driver NVIDIA"
+ ],
+ "Running now": [
+  "Em uso agora"
  ],
  "Same as speech": [
   "O mesmo da fala"
  ],
+ "Save": [
+  "Salvar"
+ ],
+ "Save (Ctrl+S)": [
+  "Salvar (Ctrl+S)"
+ ],
  "Save as theme": [
   "Salvar como tema"
+ ],
+ "Save only": [
+  "Só salvar"
+ ],
+ "Save to ~/Pictures/Screenshots": [
+  "Salvar em ~/Pictures/Screenshots"
+ ],
+ "Save words": [
+  "Salvar palavras"
  ],
  "Saved": [
   "Salva"
@@ -2003,20 +3484,71 @@
  "Saved in %1.": [
   "Salvo em %1."
  ],
+ "Saved, but the compositor did not take every setting: %s": [
+  "Salvo, mas o compositor não aceitou todas as opções: %s"
+ ],
  "Saved, but the compositor did not take them: %s": [
   "Salvo, mas o compositor não aceitou: %s"
+ ],
+ "Saved. %1 works at once.": [
+  "Salvo. %1 já funciona."
  ],
  "Saved. It applies to your next request.": [
   "Salvo. Vale a partir do seu próximo pedido."
  ],
+ "Saved. The displays changed at once.": [
+  "Salvo. As telas mudaram na hora."
+ ],
  "Saved. The multilingual speech model %1 is used for %2.": [
   "Salvo. O modelo de fala multilíngue %1 será usado para %2."
+ ],
+ "Saved. The speech recognizer expects these words from your next request.": [
+  "Salvo. O reconhecimento de fala espera estas palavras a partir do seu próximo pedido."
  ],
  "Saved. Your keyboard changed at once.": [
   "Salvo. Seu teclado mudou na hora."
  ],
+ "Scale": [
+  "Escala"
+ ],
+ "Scale of %1": [
+  "Escala de %1"
+ ],
+ "Scheduled snapshot": [
+  "Snapshot agendado"
+ ],
+ "Screenshot": [
+  "Captura de tela"
+ ],
+ "Screenshot copied": [
+  "Captura de tela copiada"
+ ],
+ "Screenshot copied and saved": [
+  "Captura de tela copiada e salva"
+ ],
+ "Screenshot keys": [
+  "Teclas da captura de tela"
+ ],
+ "Screenshot of an area, with drawing tools": [
+  "Captura de uma área, com ferramentas de desenho"
+ ],
+ "Screenshot of the focused window": [
+  "Captura da janela em foco"
+ ],
+ "Screenshot of the whole display": [
+  "Captura da tela inteira"
+ ],
+ "Screenshot saved": [
+  "Captura de tela salva"
+ ],
+ "Screenshot tools": [
+  "Ferramentas da captura de tela"
+ ],
  "Scrim behind sheets": [
   "Véu atrás das folhas"
+ ],
+ "Scrolling": [
+  "Rolagem"
  ],
  "Search again": [
   "Procurar de novo"
@@ -2030,20 +3562,44 @@
  "Search layouts, like Portuguese or ABNT2": [
   "Procure layouts, como Português ou ABNT2"
  ],
+ "Searching": [
+  "Procurando"
+ ],
  "Searching failed: %s": [
   "A pesquisa falhou: %s"
  ],
  "Searching for networks": [
   "Procurando redes"
  ],
- "Secure Boot is on and the Basalt kernel module CA is not enrolled yet, so the kernel would refuse the NVIDIA module. Enroll it first: run sudo basalt-secureboot enroll-mok in a terminal and confirm at the next start (one time only).": [
-  "O Secure Boot está ligado e a CA de módulos do kernel do Basalt ainda não foi registrada, então o kernel recusaria o módulo NVIDIA. Registre-a primeiro: rode sudo basalt-secureboot enroll-mok num terminal e confirme na próxima inicialização (só uma vez)."
+ "Secondary click": [
+  "Clique secundário"
+ ],
+ "Secure Boot is on, so the computer only loads drivers signed by keys it trusts. Basalt OS signs the NVIDIA driver with its own key, and the computer needs to learn that key once. You confirm it at the next start, on a blue screen, with a number this page gives you.": [
+  "O Secure Boot está ligado, então o computador só carrega drivers assinados por chaves em que confia. O Basalt OS assina o driver NVIDIA com a própria chave, e o computador precisa conhecer essa chave uma vez. Você confirma na próxima inicialização, numa tela azul, com um número que esta página fornece."
  ],
  "Security updates": [
   "Atualizações de segurança"
  ],
  "Security updates only": [
   "Só as de segurança"
+ ],
+ "Select an area, across displays too": [
+  "Selecionar uma área, também entre telas"
+ ],
+ "Select and move": [
+  "Selecionar e mover"
+ ],
+ "Select the snapshot of %1": [
+  "Selecionar o snapshot de %1"
+ ],
+ "Select the whole display": [
+  "Selecionar a tela inteira"
+ ],
+ "Select the window under the pointer": [
+  "Selecionar a janela sob o ponteiro"
+ ],
+ "Select, arrow, line, rectangle, ellipse": [
+  "Selecionar, seta, linha, retângulo, elipse"
  ],
  "Send": [
   "Enviar"
@@ -2090,8 +3646,17 @@
  "Settings": [
   "Configurações"
  ],
+ "Settings (basalt-settings) is not installed": [
+  "As Configurações (basalt-settings) não estão instaladas"
+ ],
+ "Settings could not take its role in the shell's daemon: changes are refused. Restart the shell, or reinstall it.": [
+  "As Configurações não conseguiram seu papel no daemon do shell: as mudanças são recusadas. Reinicie o shell ou reinstale-o."
+ ],
  "Settings pages": [
   "Páginas dos Ajustes"
+ ],
+ "Settings stopped unexpectedly at %s": [
+  "As Configurações pararam inesperadamente às %s"
  ],
  "Shadow softness": [
   "Suavidade da sombra"
@@ -2111,6 +3676,18 @@
  "Sheet radius": [
   "Raio das folhas"
  ],
+ "Shift while drawing": [
+  "Shift ao desenhar"
+ ],
+ "Shift+Return": [
+  "Shift+Enter"
+ ],
+ "Shift+arrow keys": [
+  "Shift+setas"
+ ],
+ "Shortcuts": [
+  "Atalhos"
+ ],
  "Show a desktop notification from the assistant.": [
   "Mostra uma notificação na área de trabalho, vinda do assistente."
  ],
@@ -2126,6 +3703,15 @@
  "Show all channels": [
   "Mostrar todos os canais"
  ],
+ "Show applications": [
+  "Mostrar aplicativos"
+ ],
+ "Show less": [
+  "Mostrar menos"
+ ],
+ "Show on": [
+  "Mostrar em"
+ ],
  "Show password": [
   "Mostrar senha"
  ],
@@ -2135,8 +3721,14 @@
  "Show the assistant's report": [
   "Mostrar o relatório do assistente"
  ],
+ "Show the changed files": [
+  "Mostrar os arquivos mudados"
+ ],
  "Show the list": [
   "Mostrar a lista"
+ ],
+ "Show the whole notification": [
+  "Mostrar a notificação inteira"
  ],
  "Shown underlined in the field. Nothing is typed until you choose Insert (Super+Shift+Return).": [
   "Aparece sublinhado no campo. Nada é digitado até você escolher Inserir (Super+Shift+Return)."
@@ -2153,11 +3745,26 @@
  "Signing key: %1": [
   "Chave de assinatura: %1"
  ],
+ "Since this snapshot: %1 installed, %2 removed, %3 in another version.": [
+  "Desde este snapshot: %1 instalados, %2 removidos, %3 em outra versão."
+ ],
+ "Size not measured": [
+  "Tamanho não medido"
+ ],
+ "Sizes are not measured on this system: btrfs quotas are off. Deleting snapshots still frees space. The first snapshot, the ones taken by hand and the ones Undo and the driver need are never deleted by a cleanup: Measure space tells what they hold.": [
+  "Os tamanhos não são medidos neste sistema: as cotas do btrfs estão desligadas. Apagar snapshots continua liberando espaço. O primeiro snapshot, os tirados à mão e os que Desfazer e o driver precisam nunca são apagados por uma limpeza: Medir espaço diz quanto eles ocupam."
+ ],
+ "Sizes are not measured yet.": [
+  "Os tamanhos ainda não foram medidos."
+ ],
  "Slate": [
   "Ardósia"
  ],
  "Slow (ms)": [
   "Lento (ms)"
+ ],
+ "Slower": [
+  "Mais lento"
  ],
  "Small radius": [
   "Raio pequeno"
@@ -2174,11 +3781,38 @@
  "Snap to the right half: %s": [
   "Encaixar na metade direita: %s"
  ],
+ "Snapshot": [
+  "Snapshot"
+ ],
+ "Snapshot %1 holds the system as it was before the install.": [
+  "O snapshot %1 guarda o sistema como estava antes da instalação."
+ ],
  "Snapshot %1 holds the system as it was before the install. Rolling back returns to it at the next start; your files in your home folder stay as they are.": [
   "O snapshot %1 guarda o sistema como estava antes da instalação. Voltar a ele vale a partir da próxima inicialização; os seus arquivos na pasta pessoal ficam como estão."
  ],
+ "Snapshot %d is kept: restart to use it as the system.": [
+  "O snapshot %d foi mantido: reinicie para usá-lo como o sistema."
+ ],
+ "Snapshot %s is the NVIDIA driver's rollback snapshot: after this, the driver can no longer be rolled back to the system as it was before it.": [
+  "O snapshot %s é o snapshot de volta do driver NVIDIA: depois disto, não dá mais para voltar o driver ao sistema como estava antes dele."
+ ],
+ "Snapshot %s is the one Undo the last update needs: after this, the last update can no longer be undone.": [
+  "O snapshot %s é o que Desfazer a última atualização precisa: depois disto, a última atualização não pode mais ser desfeita."
+ ],
+ "Snapshots": [
+  "Snapshots"
+ ],
+ "Snapshots are not set up on this system (snapper has no configuration for the system). An administrator can set them up with basalt-snapshots-setup.": [
+  "Os snapshots não estão configurados neste sistema (o snapper não tem configuração para o sistema). Um administrador pode configurá-los com basalt-snapshots-setup."
+ ],
+ "Software change": [
+  "Mudança de software"
+ ],
  "Software from this source can change your whole system. Only add sources you trust.": [
   "Software desta fonte pode mudar o sistema inteiro. Só adicione fontes em que você confia."
+ ],
+ "Software installed or updated after that snapshot is gone from the system once it restarts.": [
+  "Programas instalados ou atualizados depois desse snapshot somem do sistema quando ele reiniciar."
  ],
  "Some of these updates replace core parts of the system, so they install while the computer restarts, before the desktop starts. Once they are downloaded, the computer restarts after a 60 second countdown you can cancel. A snapshot is taken before and after, so you can undo it from this page.": [
   "Algumas destas atualizações trocam partes centrais do sistema, então são instaladas enquanto o computador reinicia, antes de a área de trabalho abrir. Depois do download, o computador reinicia após uma contagem de 60 segundos que você pode cancelar. Um snapshot é feito antes e depois, então dá para desfazer por esta página."
@@ -2195,6 +3829,9 @@
  "Source removed.": [
   "Fonte removida."
  ],
+ "Space": [
+  "Espaço"
+ ],
  "Spacing": [
   "Espaçamento"
  ],
@@ -2206,6 +3843,9 @@
  ],
  "Speaking": [
   "Falando"
+ ],
+ "Speaking with %1.": [
+  "Falando com %1."
  ],
  "Speech is turned into text on this computer; your voice never leaves it. The file is checked before it is used: a damaged or altered download is never installed.": [
   "A fala vira texto neste computador; a sua voz nunca sai dele. O arquivo é conferido antes de ser usado: um download danificado ou alterado nunca é instalado."
@@ -2237,11 +3877,29 @@
  "Stable. Turning it off stops updates of those tools.": [
   "Estável. Desligar interrompe as atualizações dessas ferramentas."
  ],
- "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command.": [
-  "Abre um aplicativo instalado pelo id do desktop ou pelo nome (veja apps_list). Só entradas de desktop instaladas podem ser abertas; não há comando livre."
+ "Start an installed application by desktop id or name (see apps_list). Only installed desktop entries can be started; there is no free-form command. Its window opens on the workspace the person is on (the focused one when you ask), or on the workspace you name; the result gives the window's id when it appeared in time.": [
+  "Abre um aplicativo instalado pelo id do desktop ou pelo nome (veja apps_list). Só entradas de desktop instaladas podem ser abertas; não há comando livre. A janela abre na área de trabalho em que a pessoa está (a que tem o foco quando você pede) ou na área de trabalho que você indicar; o resultado traz o id da janela quando ela aparece a tempo."
+ ],
+ "Started from the boot menu": [
+  "Iniciado pelo menu de inicialização"
  ],
  "Step %1 of %2: %3": [
   "Passo %1 de %2: %3"
+ ],
+ "Step 1: let Secure Boot trust Basalt's drivers": [
+  "Passo 1: deixar o Secure Boot confiar nos drivers do Basalt"
+ ],
+ "Step 1: the NVIDIA license": [
+  "Passo 1: a licença da NVIDIA"
+ ],
+ "Step 2: install": [
+  "Passo 2: instalar"
+ ],
+ "Step 2: the NVIDIA license": [
+  "Passo 2: a licença da NVIDIA"
+ ],
+ "Step 3: install": [
+  "Passo 3: instalar"
  ],
  "Stop (%1)": [
   "Parar (%1)"
@@ -2255,6 +3913,9 @@
  "Stop the agent": [
   "Parar o agente"
  ],
+ "Straight angles, squares and circles": [
+  "Ângulos retos, quadrados e círculos"
+ ],
  "Subject": [
   "Assunto"
  ],
@@ -2267,11 +3928,20 @@
  "Suggestions": [
   "Sugestões"
  ],
+ "Super and a keypad digit: the focused window on that cell of its display (7 8 9 the top row, 1 2 3 the bottom). Another digit while Super is held: the block from the first cell to that one (Super+7 then 9: the top row).": [
+  "Super e um dígito do teclado numérico: a janela em foco vai para aquela célula da sua tela (7 8 9 a linha de cima, 1 2 3 a de baixo). Outro dígito com Super ainda pressionado: o bloco da primeira célula até essa (Super+7 e depois 9: a linha de cima)."
+ ],
+ "Super and the keypad's 0 restores the window, Enter maximizes it, plus and minus make it a column wider or narrower.": [
+  "Super e o 0 do teclado numérico restauram a janela, Enter maximiza, mais e menos a deixam uma coluna mais larga ou mais estreita."
+ ],
  "Super+Shift+Space always switches, and so does the layout shown in the panel. You can add one more key combination:": [
   "Super+Shift+Espaço sempre troca, assim como o layout mostrado no painel. Você pode adicionar mais uma combinação de teclas:"
  ],
  "Super+Shift+Space only": [
   "Só Super+Shift+Espaço"
+ ],
+ "Super+V can type what you say into the focused field, after you choose Insert, or send it to the assistant. With dictation, the card also offers Ask the assistant instead (Super+Shift+A), and starting with \"assistant\" always asks the assistant.": [
+  "Super+V pode digitar o que você fala no campo em foco, depois que você escolhe Inserir, ou mandar para o assistente. No ditado, o cartão também oferece Perguntar ao assistente (Super+Shift+A), e começar com \"assistente\" sempre pergunta ao assistente."
  ],
  "Supported by the NVIDIA driver %1 (open kernel modules)": [
   "Suportada pelo driver NVIDIA %1 (módulos abertos do kernel)"
@@ -2327,11 +3997,32 @@
  "System default": [
   "Padrão do sistema"
  ],
+ "Take a snapshot now": [
+  "Tirar um snapshot agora"
+ ],
+ "Take the snapshot": [
+  "Tirar o snapshot"
+ ],
+ "Taken by hand": [
+  "Tirado à mão"
+ ],
+ "Taking a snapshot of the system": [
+  "Fazendo um snapshot do sistema"
+ ],
+ "Tap to click": [
+  "Tocar para clicar"
+ ],
  "Teal": [
   "Verde-azulado"
  ],
  "Terra": [
   "Terra"
+ ],
+ "Test": [
+  "Testar"
+ ],
+ "Test %1": [
+  "Testar %1"
  ],
  "Tested before release. Always on.": [
   "Testado antes do lançamento. Sempre ligado."
@@ -2342,14 +4033,41 @@
  "Text on accent": [
   "Texto sobre o destaque"
  ],
+ "Text on the screenshot": [
+  "Texto na captura de tela"
+ ],
  "Text size": [
   "Tamanho do texto"
  ],
+ "That connection is not there any more.": [
+  "Essa conexão não existe mais."
+ ],
+ "That connection or device is not there any more.": [
+  "Essa conexão ou esse dispositivo não existe mais."
+ ],
+ "That device does not support this.": [
+  "Esse dispositivo não suporta isso."
+ ],
+ "That device is not there any more.": [
+  "Esse dispositivo não está mais lá."
+ ],
+ "That display is not connected.": [
+  "Essa tela não está conectada."
+ ],
+ "That file cannot be read.": [
+  "Não é possível ler esse arquivo."
+ ],
+ "That file is too large for a VPN configuration.": [
+  "Esse arquivo é grande demais para uma configuração de VPN."
+ ],
+ "That is already going on.": [
+  "Isso já está em andamento."
+ ],
+ "That is already this shortcut.": [
+  "Esse já é este atalho."
+ ],
  "That is not a network name.": [
   "Isso não é um nome de rede."
- ],
- "That is not something the desktop does. Try: \"dark mode\", \"open text editor\", \"arrange windows side by side\", \"why nginx\".": [
-  "Isso não é algo que a área de trabalho faz. Experimente: \"modo escuro\", \"abra o editor de texto\", \"organize as janelas lado a lado\", \"por que o nginx\"."
  ],
  "That message has no sender to answer.": [
   "Essa mensagem não tem remetente para responder."
@@ -2363,26 +4081,77 @@
  "That password did not work. Try again.": [
   "Essa senha não funcionou. Tente de novo."
  ],
- "The Basalt kernel module CA waits for its confirmation at the next start (blue MokManager screen); the NVIDIA module loads after it.": [
-  "A CA de módulos do kernel do Basalt aguarda a sua confirmação na próxima inicialização (tela azul do MokManager); o módulo NVIDIA carrega depois disso."
+ "That question is over.": [
+  "Essa pergunta já terminou."
  ],
- "The NVIDIA driver %1 is in use.": [
-  "O driver NVIDIA %1 está em uso."
+ "That request is over.": [
+  "Esse pedido já terminou."
  ],
- "The NVIDIA driver %1 is installed. Restart the computer: the first start checks it and goes back to nouveau if it fails.": [
-  "O driver NVIDIA %1 está instalado. Reinicie o computador: a primeira inicialização verifica o driver e volta ao nouveau se ele falhar."
+ "That snapshot has another SELinux policy: the data volumes are relabeled at the next start, which can make it slower.": [
+  "Esse snapshot tem outra política do SELinux: os volumes de dados são reetiquetados na próxima inicialização, o que pode deixá-la mais lenta."
+ ],
+ "That value cannot be used.": [
+  "Esse valor não pode ser usado."
+ ],
+ "The %1 channel did not answer, so the page cannot tell whether the driver is there.": [
+  "O canal %1 não respondeu, então a página não consegue saber se o driver está lá."
+ ],
+ "The %1 channel does not have everything the driver needs (missing: %2).": [
+  "O canal %1 não tem tudo de que o driver precisa (falta: %2)."
+ ],
+ "The %1 channel, where the driver comes from, is not published yet.": [
+  "O canal %1, de onde vem o driver, ainda não foi publicado."
+ ],
+ "The Bluetooth adapter is off or blocked.": [
+  "O adaptador Bluetooth está desligado ou bloqueado."
+ ],
+ "The Bluetooth service is not running.": [
+  "O serviço de Bluetooth não está rodando."
+ ],
+ "The NVIDIA driver %1 is in use": [
+  "O driver NVIDIA %1 está em uso"
+ ],
+ "The NVIDIA driver and its kernel modules are removed, and the open driver (nouveau) drives the GPU again from the next start. A snapshot is taken first.": [
+  "O driver NVIDIA e os módulos do kernel dele são removidos, e o driver aberto (nouveau) volta a controlar a GPU a partir da próxima inicialização. Primeiro é feito um snapshot."
+ ],
+ "The NVIDIA driver cannot be installed right now": [
+  "O driver NVIDIA não pode ser instalado agora"
  ],
  "The NVIDIA driver did not start": [
   "O driver NVIDIA não iniciou"
  ],
+ "The NVIDIA driver for this computer comes from basalt-nonfree-testing, the channel of preview builds. Preview builds are tested on real hardware before they reach everyone, but they can break things, the display included. A snapshot is taken first, so you can go back.": [
+  "O driver NVIDIA para este computador vem do basalt-nonfree-testing, o canal das versões de prévia. As versões de prévia são testadas em hardware real antes de chegar a todos, mas podem quebrar coisas, inclusive a tela. Um snapshot é tirado antes, então você pode voltar."
+ ],
+ "The NVIDIA driver is installed": [
+  "O driver NVIDIA está instalado"
+ ],
  "The NVIDIA driver is proprietary software. You may use it with NVIDIA GPUs; it may not be modified, and it comes with this license, in English. Read it before you accept.": [
   "O driver NVIDIA é software proprietário. Você pode usá-lo com GPUs NVIDIA; ele não pode ser modificado e vem com esta licença, em inglês. Leia antes de aceitar."
+ ],
+ "The NVIDIA driver is removed": [
+  "O driver NVIDIA foi removido"
+ ],
+ "The NVIDIA module for the new kernel arrived": [
+  "Chegou o módulo NVIDIA do kernel novo"
+ ],
+ "The VPN service could not start. Is its plugin installed?": [
+  "O serviço da VPN não conseguiu iniciar. O plugin dela está instalado?"
+ ],
+ "The VPN service did not start in time.": [
+  "O serviço da VPN não iniciou a tempo."
+ ],
+ "The VPN service stopped.": [
+  "O serviço da VPN parou."
  ],
  "The address of its .repo file, or its address and the address of its signing key. Only https sources that sign their packages and package lists can be added.": [
   "O endereço do arquivo .repo dela, ou o endereço dela e o da chave de assinatura. Só dá para adicionar fontes https que assinam os pacotes e as listas de pacotes."
  ],
  "The administrator turned model downloads off on this computer.": [
   "O administrador desligou os downloads de modelos neste computador."
+ ],
+ "The applications stay in the launcher (Super+Space).": [
+  "Os aplicativos continuam no lançador (Super+Espaço)."
  ],
  "The approvals service is not connected.": [
   "O serviço de aprovações não está conectado."
@@ -2408,8 +4177,29 @@
  "The basalt-nonfree repository is turned on. Its packages are signed with the OpenBasalt release key, like the other Basalt repositories.": [
   "O repositório basalt-nonfree é ligado. Os pacotes dele são assinados com a chave de release do OpenBasalt, como os outros repositórios do Basalt."
  ],
+ "The basalt-nonfree-testing channel has the preview builds of the drivers, tested on real hardware before they reach everyone. Preview builds can break things, the display included. A snapshot is taken before each update, so you can go back.": [
+  "O canal basalt-nonfree-testing tem as versões de teste dos drivers, testadas em hardware real antes de chegarem a todos. Versões de teste podem quebrar coisas, inclusive a tela. Um snapshot é feito antes de cada atualização, então dá para voltar."
+ ],
+ "The basalt-nonfree-testing channel is turned on: this system follows the preview builds. Its packages are signed with the OpenBasalt release key, like the other Basalt repositories.": [
+  "O canal basalt-nonfree-testing é ligado: este sistema segue as versões de teste. Os pacotes dele são assinados com a chave de release do OpenBasalt, como os outros repositórios do Basalt."
+ ],
+ "The catalog has no such voice.": [
+  "O catálogo não tem essa voz."
+ ],
  "The check for updates could not reach every repository: %s": [
   "A verificação de atualizações não alcançou todos os repositórios: %s"
+ ],
+ "The chosen display is not connected: the panel shows on every display until it is back.": [
+  "A tela escolhida não está conectada: o painel aparece em todas as telas até ela voltar."
+ ],
+ "The compositor did not take every setting: %1": [
+  "O compositor não aceitou todas as opções: %1"
+ ],
+ "The compositor did not take them: %1": [
+  "O compositor não aceitou: %1"
+ ],
+ "The compositor did not take these display settings, so nothing changed: %s": [
+  "O compositor não aceitou estas configurações de tela, então nada mudou: %s"
  ],
  "The computer powers off in %1 s.": [
   "O computador desliga em %1 s."
@@ -2420,8 +4210,62 @@
  "The computer restarts in %1 s.": [
   "O computador reinicia em %1 s."
  ],
+ "The computer restarts into that snapshot with kernel %s, the newest kernel on /boot whose modules it has.": [
+  "O computador reinicia nesse snapshot com o kernel %s, o mais novo do /boot cujos módulos ele tem."
+ ],
+ "The computer restarts into that state. The rollback takes effect at the next start; until then nothing changes.": [
+  "O computador reinicia nesse estado. A reversão vale na próxima inicialização; até lá nada muda."
+ ],
+ "The computer starts in the state of the snapshot you chose. Until then nothing changes. Your files in /home stay as they are.": [
+  "O computador inicia no estado do snapshot que você escolheu. Até lá nada muda. Seus arquivos em /home ficam como estão."
+ ],
+ "The computer uses the open driver (nouveau) now, so the screen keeps working.": [
+  "O computador usa agora o driver aberto (nouveau), então a tela continua funcionando."
+ ],
+ "The computer's firmware is asked to trust Basalt OS's key for kernel modules. Nothing changes until you confirm it on the blue screen at the next start, with the number on this page.": [
+  "O firmware do computador recebe o pedido de confiar na chave do Basalt OS para módulos do kernel. Nada muda até você confirmar na tela azul na próxima inicialização, com o número desta página."
+ ],
+ "The connection's settings could not be applied.": [
+  "Não foi possível aplicar as configurações da conexão."
+ ],
+ "The content follows your fingers.": [
+  "O conteúdo acompanha os dedos."
+ ],
+ "The current state is kept as a snapshot, so you can undo the rollback from this page.": [
+  "O estado atual fica guardado como snapshot, então você pode desfazer a reversão nesta página."
+ ],
+ "The data's license asks for attribution: name its source if you share what this voice says.": [
+  "A licença dos dados pede atribuição: cite a fonte se você compartilhar o que esta voz fala."
+ ],
+ "The data's license is share-alike: what is made from it keeps the same license.": [
+  "A licença dos dados é compartilhada pela mesma licença: o que é feito com eles mantém a mesma licença."
+ ],
+ "The desktop draws this window's title bar, and it has no buttons: right-click the title bar for this menu, middle-click it to close.": [
+  "A barra de título desta janela é desenhada pela área de trabalho e não tem botões: clique com o botão direito nela para abrir este menu, ou com o botão do meio para fechar."
+ ],
+ "The desktop stopped unexpectedly at %s": [
+  "A área de trabalho parou inesperadamente às %s"
+ ],
  "The desktop, the assistant and the other parts made for Basalt OS.": [
   "A área de trabalho, o assistente e as outras partes feitas para o Basalt OS."
+ ],
+ "The device did not answer in time. Is it on and close by?": [
+  "O dispositivo não respondeu a tempo. Ele está ligado e perto?"
+ ],
+ "The device did not answer. It may be off or out of range.": [
+  "O dispositivo não respondeu. Ele pode estar desligado ou fora de alcance."
+ ],
+ "The display settings could not be saved: %s": [
+  "Não foi possível salvar as configurações de tela: %s"
+ ],
+ "The displays could not be read: %s": [
+  "Não foi possível ler as telas: %s"
+ ],
+ "The displays join into one desktop: the pointer and windows move from one to the next. Mirroring the same picture on two displays is not available with this compositor.": [
+  "As telas formam uma só área de trabalho: o ponteiro e as janelas passam de uma para a outra. Espelhar a mesma imagem em duas telas não está disponível com este compositor."
+ ],
+ "The dock comes back when no window covers it, or when the pointer reaches the screen edge under it.": [
+  "O dock volta quando nenhuma janela o cobre, ou quando o ponteiro chega à borda da tela embaixo dele."
  ],
  "The download did not start": [
   "O download não começou"
@@ -2434,6 +4278,9 @@
  ],
  "The download failed. Try again later.": [
   "O download falhou. Tente de novo mais tarde."
+ ],
+ "The download failed: %s": [
+  "O download falhou: %s"
  ],
  "The download is starting": [
   "O download está começando"
@@ -2453,14 +4300,56 @@
  "The downloaded file arrived damaged or altered, so it was deleted. Nothing was installed.": [
   "O arquivo baixado chegou danificado ou alterado e foi apagado. Nada foi instalado."
  ],
+ "The driver is published in the basalt-nonfree-testing channel, where every new build is tested on real hardware before it reaches everyone. Preview builds can break things, the display included. A snapshot is taken before each update, so you can go back.": [
+  "O driver está publicado no canal basalt-nonfree-testing, onde cada versão nova é testada em hardware real antes de chegar a todos. Versões de teste podem quebrar coisas, inclusive a tela. Um snapshot é feito antes de cada atualização, então dá para voltar."
+ ],
+ "The driver loaded, but its check failed (the display or nvidia-smi).": [
+  "O driver carregou, mas a verificação falhou (a tela ou o nvidia-smi)."
+ ],
+ "The driver's check at the start failed.": [
+  "A verificação do driver na inicialização falhou."
+ ],
+ "The driver's kernel module and its other parts are of different versions.": [
+  "O módulo do kernel do driver e as outras partes dele são de versões diferentes."
+ ],
+ "The driver's state could not be read on this computer. Open this page again in a moment.": [
+  "Não foi possível ler o estado do driver neste computador. Abra esta página de novo daqui a pouco."
+ ],
  "The edited draft could not be sent for approval.": [
   "O rascunho editado não pôde ser enviado para aprovação."
+ ],
+ "The file chooser closed.": [
+  "O seletor de arquivos fechou."
+ ],
+ "The file chooser is not available: %s": [
+  "O seletor de arquivos não está disponível: %s"
+ ],
+ "The file could not be saved:": [
+  "Não foi possível salvar o arquivo:"
+ ],
+ "The file is too large for a voice.": [
+  "O arquivo é grande demais para uma voz."
  ],
  "The first one is the default. Super+Shift+Space switches to the next one.": [
   "O primeiro é o padrão. Super+Shift+Espaço troca para o próximo."
  ],
+ "The first snapshot": [
+  "O primeiro snapshot"
+ ],
  "The focused field is for a password or code: it gets no dictation.": [
   "O campo em foco é de senha ou código: não recebe ditado."
+ ],
+ "The gap between cells is the window gap. On wide displays (21:9) the keypad reaches the first, middle and last columns.": [
+  "O espaço entre as células é o espaço entre janelas. Em telas largas (21:9) o teclado numérico alcança a primeira, as do meio e a última coluna."
+ ],
+ "The issue page opened in your browser. The full text is also on your clipboard and saved in %1.": [
+  "A página da issue abriu no navegador. O texto completo também está na área de transferência e foi salvo em %1."
+ ],
+ "The kernel refused the driver's signature: Secure Boot does not trust Basalt OS's key on this computer yet.": [
+  "O kernel recusou a assinatura do driver: o Secure Boot ainda não confia na chave do Basalt OS neste computador."
+ ],
+ "The kernel that started has no NVIDIA module.": [
+  "O kernel que iniciou não tem módulo NVIDIA."
  ],
  "The key file %s cannot be read.": [
   "Não é possível ler o arquivo de chave %s."
@@ -2468,11 +4357,29 @@
  "The key file %s must be private (mode 0600).": [
   "O arquivo de chave %s precisa ser privado (modo 0600)."
  ],
+ "The key waits for its confirmation at the next start. If you no longer have its number, get a new one: the old number stops working.": [
+  "A chave aguarda a confirmação na próxima inicialização. Se você não tem mais o número, peça um novo: o número antigo deixa de valer."
+ ],
+ "The key was not enrolled at the last start. The blue screen waits only 10 seconds for a key press; when it is missed, nothing changes. Get a new number and try again.": [
+  "A chave não foi registrada na última inicialização. A tela azul espera só 10 segundos por uma tecla; quando passa, nada muda. Peça um número novo e tente de novo."
+ ],
  "The keyboard layouts of this system could not be read: %s": [
   "Não foi possível ler os layouts de teclado deste sistema: %s"
  ],
  "The language you speak to the assistant. Automatic detection needs a multilingual model and is slower and less reliable on short requests.": [
   "O idioma em que você fala com o assistente. A detecção automática precisa de um modelo multilíngue e é mais lenta e menos confiável em pedidos curtos."
+ ],
+ "The last attempt was refused. Check what you type and try again.": [
+  "A última tentativa foi recusada. Confira o que digitou e tente de novo."
+ ],
+ "The last update can no longer be undone: the snapshot taken before it was deleted.": [
+  "A última atualização não pode mais ser desfeita: o snapshot tirado antes dela foi apagado."
+ ],
+ "The link must be an issue of github.com/basalt-os.": [
+  "O link precisa ser de uma issue de github.com/basalt-os."
+ ],
+ "The list of snapshots could not be read: %1": [
+  "Não foi possível ler a lista de snapshots: %1"
  ],
  "The local model that fits this computer is %1 (%2). It runs on this computer: what you ask stays here.": [
   "O modelo local que cabe neste computador é o %1 (%2). Ele roda neste computador: o que você pede fica aqui."
@@ -2486,8 +4393,14 @@
  "The login screen, the text console and new accounts use the system's layouts: %1.": [
   "A tela de login, o console de texto e as novas contas usam os layouts do sistema: %1."
  ],
+ "The login was refused: check the user name, password or code.": [
+  "O login foi recusado: confira o usuário, a senha ou o código."
+ ],
  "The mail password file is missing or not private (0600).": [
   "O arquivo de senha do e-mail não existe ou não é privado (0600)."
+ ],
+ "The main button is the right one.": [
+  "O botão principal é o direito."
  ],
  "The message asks for replies to go to %s. This reply goes to the sender, %s.": [
   "A mensagem pede que as respostas vão para %s. Esta resposta vai para o remetente, %s."
@@ -2507,8 +4420,26 @@
  "The model that understands your requests and writes the summaries. Your administrator decides which ones you may choose.": [
   "O modelo que entende seus pedidos e escreve os resumos. O administrador decide quais você pode escolher."
  ],
- "The network did not answer in time. Try again closer to it.": [
-  "A rede não respondeu a tempo. Tente de novo mais perto dela."
+ "The network %1 needs its password.": [
+  "A rede %1 precisa da senha."
+ ],
+ "The network device is gone.": [
+  "O dispositivo de rede sumiu."
+ ],
+ "The network did not answer in time.": [
+  "A rede não respondeu a tempo."
+ ],
+ "The network did not give this computer an address.": [
+  "A rede não deu um endereço a este computador."
+ ],
+ "The network editor is open in its own window.": [
+  "O editor de rede abriu na própria janela."
+ ],
+ "The network it goes through was disconnected.": [
+  "A rede por onde ela passa foi desconectada."
+ ],
+ "The next screen names the kernel it starts with. When that snapshot has another SELinux policy, the data volumes are relabeled at the next start.": [
+  "A próxima tela diz com qual kernel ele inicia. Quando esse snapshot tem outra política do SELinux, os volumes de dados são reetiquetados na próxima inicialização."
  ],
  "The page dictates what the assistant should say. Its summary was withheld; read the page yourself.": [
   "A página dita o que o assistente deve falar. O resumo foi retido; leia a página você mesmo."
@@ -2516,11 +4447,11 @@
  "The password could not be checked. Try again.": [
   "Não foi possível verificar a senha. Tente de novo."
  ],
- "The password was not accepted, or the network did not answer. Check the password and try again.": [
-  "A senha não foi aceita, ou a rede não respondeu. Confira a senha e tente de novo."
+ "The password was not accepted.": [
+  "A senha não foi aceita."
  ],
- "The password was not accepted. Check it and try again.": [
-  "A senha não foi aceita. Confira e tente de novo."
+ "The path of a Piper voice (.onnx), with its settings file (.onnx.json) next to it. It is copied into your voices folder. Basalt does not know the license of a file you bring: use a voice you may use.": [
+  "O caminho de uma voz do Piper (.onnx), com o arquivo de configuração (.onnx.json) ao lado. Ela é copiada para a sua pasta de vozes. O Basalt não conhece a licença de um arquivo que você traz: use uma voz que você pode usar."
  ],
  "The permission to read that folder has ended. Allow it again to open the file.": [
   "A permissão para ler essa pasta terminou. Permita de novo para abrir o arquivo."
@@ -2528,11 +4459,75 @@
  "The permission to that folder has ended. Allow it again first.": [
   "A permissão para essa pasta terminou. Permita de novo primeiro."
  ],
+ "The previous display settings are back.": [
+  "As configurações de tela anteriores voltaram."
+ ],
+ "The public voice catalog has %1 voice for %2: %3.": [
+  "O catálogo público de vozes tem %1 voz para %2: %3.",
+  "O catálogo público de vozes tem %1 vozes para %2: %3."
+ ],
+ "The public voice catalog has no voice for %1 yet.": [
+  "O catálogo público de vozes ainda não tem voz para %1."
+ ],
+ "The publisher says: all rights reserved. The model card grants no license to use this voice.": [
+  "Quem publicou diz: todos os direitos reservados. A ficha do modelo não concede licença para usar esta voz."
+ ],
+ "The publisher says: for research use.": [
+  "Quem publicou diz: para uso em pesquisa."
+ ],
+ "The publisher says: not for commercial use.": [
+  "Quem publicou diz: não é para uso comercial."
+ ],
  "The request was not approved (%s).": [
   "O pedido não foi aprovado (%s)."
  ],
+ "The rollback is ready": [
+  "A volta ao snapshot está pronta"
+ ],
+ "The rollback is ready: it takes effect when the computer restarts.": [
+  "A reversão está pronta: ela vale quando o computador reiniciar."
+ ],
+ "The screen could not be captured:": [
+  "Não foi possível capturar a tela:"
+ ],
+ "The screen is locked.": [
+  "A tela está bloqueada."
+ ],
  "The screen is locked. Unlock it to talk.": [
   "A tela está bloqueada. Desbloqueie para falar."
+ ],
+ "The screenshot could not be copied:": [
+  "Não foi possível copiar a captura de tela:"
+ ],
+ "The screenshot could not be finished": [
+  "Não foi possível concluir a captura de tela"
+ ],
+ "The server could not be reached. What was downloaded is kept: Add the voice again to resume.": [
+  "Não foi possível alcançar o servidor. O que já foi baixado fica guardado: adicione a voz de novo para continuar."
+ ],
+ "The server did not answer in time.": [
+  "O servidor não respondeu a tempo."
+ ],
+ "The server sent addresses that cannot be used.": [
+  "O servidor mandou endereços que não podem ser usados."
+ ],
+ "The shell is not running: nothing was changed.": [
+  "O shell não está em execução: nada foi alterado."
+ ],
+ "The shell's daemon restarted. Try again.": [
+  "O serviço do shell reiniciou. Tente de novo."
+ ],
+ "The sizes could not be measured: %1": [
+  "Não foi possível medir os tamanhos: %1"
+ ],
+ "The sizes may be off until btrfs finishes counting them again.": [
+  "Os tamanhos podem estar errados até o btrfs terminar de contá-los de novo."
+ ],
+ "The snapshot was taken.": [
+  "O snapshot foi tirado."
+ ],
+ "The snapshots were deleted.": [
+  "Os snapshots foram apagados."
  ],
  "The software sources could not be reached. Check the internet connection and try again.": [
   "Não foi possível acessar as fontes de software. Verifique a conexão com a internet e tente de novo."
@@ -2555,6 +4550,12 @@
  "The speech model for %s cannot be downloaded here.": [
   "O modelo de fala para %s não pode ser baixado aqui."
  ],
+ "The start with the NVIDIA driver did not finish: it froze, or the computer was switched off.": [
+  "A inicialização com o driver NVIDIA não terminou: travou, ou o computador foi desligado."
+ ],
+ "The steps": [
+  "Os passos"
+ ],
  "The suggested text was not used (%s); the draft has your own words.": [
   "O texto sugerido não foi usado (%s); o rascunho tem as suas próprias palavras."
  ],
@@ -2563,6 +4564,9 @@
  ],
  "The system assistant (basalt) is not installed: Additional drivers needs it.": [
   "O assistente do sistema (basalt) não está instalado: os Drivers adicionais precisam dele."
+ ],
+ "The system assistant (basalt) is not installed: Snapshots needs it.": [
+  "O assistente do sistema (basalt) não está instalado: Snapshots precisa dele."
  ],
  "The system assistant (basalt) is not installed: Updates and channels needs it.": [
   "O assistente do sistema (basalt) não está instalado: Atualizações e canais precisa dele."
@@ -2573,20 +4577,41 @@
  "The system assistant (basalt) is not installed: changing the login screen needs it.": [
   "O assistente do sistema (basalt) não está instalado: ele é necessário para trocar a tela de login."
  ],
+ "The system assistant on this computer does not offer this page yet. Update the system to get it.": [
+  "O assistente do sistema neste computador ainda não oferece esta página. Atualize o sistema para tê-la."
+ ],
  "The system assistant on this computer is older than this page. A coming update of Basalt OS brings it.": [
   "O assistente do sistema neste computador é mais antigo que esta página. Uma próxima atualização do Basalt OS traz o que falta."
  ],
  "The system assistant proposes a change (%1).": [
   "O assistente do sistema propõe uma mudança (%1)."
  ],
+ "The system did not allow that.": [
+  "O sistema não permitiu isso."
+ ],
+ "The system goes back to the snapshot taken just before the driver was installed, at the next start. Your files in your home folder stay as they are.": [
+  "O sistema volta ao snapshot feito logo antes da instalação do driver, na próxima inicialização. Seus arquivos na sua pasta pessoal ficam como estão."
+ ],
  "The system goes back to the snapshot taken just before the last update, at the next start. Your files in your home folder stay as they are.": [
   "O sistema volta ao snapshot feito logo antes da última atualização, no próximo início. Seus arquivos na pasta pessoal ficam como estão."
  ],
- "The system goes back to the snapshot when the computer restarts.": [
-  "O sistema volta ao snapshot quando o computador reiniciar."
+ "The system goes back to the snapshot when the computer restarts. Updates wait until then: installed now, they would be lost at the restart.": [
+  "O sistema volta ao snapshot quando o computador reiniciar. As atualizações esperam até lá: instaladas agora, elas se perderiam ao reiniciar."
+ ],
+ "The system runs from it": [
+  "O sistema roda a partir dele"
  ],
  "The text field lost focus, so nothing was typed. Click in the field and dictate again.": [
   "O campo de texto perdeu o foco, então nada foi digitado. Clique no campo e dite de novo."
+ ],
+ "The text is too long for a link: the issue page gets its beginning, and the full text goes to your clipboard to paste there.": [
+  "O texto é longo demais para um link: a página da issue recebe o começo, e o texto completo vai para a área de transferência para você colar lá."
+ ],
+ "The touchpad is off": [
+  "O touchpad está desligado"
+ ],
+ "The touchpad is on": [
+  "O touchpad está ligado"
  ],
  "The updates are downloaded and ready. They install when the computer restarts.": [
   "As atualizações foram baixadas e estão prontas. Elas são instaladas quando o computador reiniciar."
@@ -2594,14 +4619,41 @@
  "The voice %s does not speak that language.": [
   "A voz %s não fala esse idioma."
  ],
+ "The voice %s is already installed.": [
+  "A voz %s já está instalada."
+ ],
+ "The voice %s is installed for everyone; an administrator removes it.": [
+  "A voz %s está instalada para todos; quem remove é um administrador."
+ ],
  "The voice %s is not installed.": [
   "A voz %s não está instalada."
+ ],
+ "The voice %s is ready": [
+  "A voz %s está pronta"
+ ],
+ "The voice %s was not installed": [
+  "A voz %s não foi instalada"
+ ],
+ "The voice catalog is not installed (package basalt-voice).": [
+  "O catálogo de vozes não está instalado (pacote basalt-voice)."
+ ],
+ "The voice could not speak: %s": [
+  "A voz não conseguiu falar: %s"
  ],
  "The voice service could not start. Try again in a moment; if it keeps failing, log out and in again.": [
   "O serviço de voz não conseguiu iniciar. Tente de novo em um instante; se continuar falhando, saia da sessão e entre de novo."
  ],
  "The voice service is not running.": [
   "O serviço de voz não está rodando."
+ ],
+ "The voice was added for you.": [
+  "A voz foi adicionada para você."
+ ],
+ "The voice was not added: %s": [
+  "A voz não foi adicionada: %s"
+ ],
+ "The voice's settings file must be next to it, named like the voice with .json added (%s.json).": [
+  "O arquivo de configuração da voz precisa estar ao lado dela, com o nome da voz e .json no fim (%s.json)."
  ],
  "Theme": [
   "Tema"
@@ -2616,8 +4668,14 @@
   "Há %d resultado; diga 1.",
   "Há %d resultados; diga um número de 1 a %d."
  ],
+ "There is no NVIDIA module yet for the kernel this computer runs (%1).": [
+  "Ainda não há módulo NVIDIA para o kernel que este computador usa (%1)."
+ ],
  "There is no file result to open. Ask me to find a file first.": [
   "Não há resultado de arquivo para abrir. Peça primeiro para eu encontrar um arquivo."
+ ],
+ "There is no network cable port for this connection.": [
+  "Não há porta de cabo de rede para esta conexão."
  ],
  "There is no result %d. Ask me to find the files first.": [
   "Não há resultado %d. Peça primeiro para eu encontrar os arquivos."
@@ -2631,11 +4689,20 @@
  "These are the system's layouts, the same as the login screen. Change them here to make them yours.": [
   "Estes são os layouts do sistema, os mesmos da tela de login. Mude aqui para que sejam só seus."
  ],
+ "These display settings cannot be used: %s": [
+  "Estas configurações de tela não podem ser usadas: %s"
+ ],
  "These keyboard settings cannot be used: %s": [
   "Estas configurações de teclado não podem ser usadas: %s"
  ],
  "These settings are yours only. They do not change the language of the desktop: you can speak to the assistant and get answers in another language.": [
   "Estas configurações são só suas. Elas não mudam o idioma da área de trabalho: você pode falar com o assistente e receber respostas em outro idioma."
+ ],
+ "These settings cannot be used: %s": [
+  "Essas opções não podem ser usadas: %s"
+ ],
+ "These shortcuts cannot be used: %s": [
+  "Estes atalhos não podem ser usados: %s"
  ],
  "These updates include core parts of the system, so they install while the computer restarts, before the desktop starts. A snapshot is taken before and after.": [
   "Estas atualizações incluem partes centrais do sistema, então são instaladas enquanto o computador reinicia, antes de a área de trabalho abrir. Um snapshot é feito antes e depois."
@@ -2643,8 +4710,20 @@
  "They are downloaded and install while the computer restarts, before the desktop starts. Save your work first.": [
   "Elas já foram baixadas e são instaladas enquanto o computador reinicia, antes de a área de trabalho abrir. Salve seu trabalho antes."
  ],
+ "Thicker (])": [
+  "Mais grosso (])"
+ ],
+ "Thickness %1 of 5": [
+  "Espessura %1 de 5"
+ ],
  "Thinking": [
   "Pensando"
+ ],
+ "Thinner ([)": [
+  "Mais fino ([)"
+ ],
+ "Thinner, thicker (or the mouse wheel)": [
+  "Mais fino, mais grosso (ou a roda do mouse)"
  ],
  "This NVIDIA GPU is not in the list of the NVIDIA driver Basalt OS ships; it may be newer than that driver. Nothing is recommended.": [
   "Esta GPU NVIDIA não está na lista do driver NVIDIA que o Basalt OS distribui; ela pode ser mais nova que o driver. Nada é recomendado."
@@ -2652,20 +4731,56 @@
  "This NVIDIA GPU is supported only by an old NVIDIA driver that no longer gets updates. nouveau drives it.": [
   "Esta GPU NVIDIA só tem suporte de um driver NVIDIA antigo que não recebe mais atualizações. O nouveau cuida dela."
  ],
+ "This change needs an administrator's password.": [
+  "Esta mudança pede a senha de um administrador."
+ ],
  "This changes the whole computer, so it needs an administrator's password.": [
   "Isto muda o computador inteiro, então precisa da senha de um administrador."
  ],
  "This changes the whole computer, so it needs an administrator's password. Nothing changes in the sessions running now.": [
   "Isso muda o computador inteiro, então pede a senha de um administrador. Nada muda nas sessões abertas agora."
  ],
+ "This closes by itself when pairing ends.": [
+  "Isto fecha sozinho quando o pareamento termina."
+ ],
+ "This compositor (%1) cannot change displays from Settings.": [
+  "Este compositor (%1) não permite mudar as telas pelas Configurações."
+ ],
+ "This compositor (%s) cannot change displays from Settings.": [
+  "Este compositor (%s) não permite mudar as telas pelas Configurações."
+ ],
+ "This compositor does not offer mouse and touchpad settings.": [
+  "Este compositor não oferece configurações de mouse e touchpad."
+ ],
+ "This computer has no Bluetooth adapter.": [
+  "Este computador não tem adaptador Bluetooth."
+ ],
  "This computer has no Wi-Fi adapter that works.": [
   "Este computador não tem um adaptador Wi-Fi funcionando."
  ],
- "This computer has no Wi-Fi adapter that works. A cable or the network settings can connect it.": [
-  "Este computador não tem um adaptador Wi-Fi funcionando. Use um cabo ou as configurações de rede."
+ "This computer has nothing to connect to on that device (no audio or input service for it).": [
+  "Este computador não tem a que se conectar nesse dispositivo (nenhum serviço de áudio ou de entrada para ele)."
+ ],
+ "This computer's system assistant is older than this page, so the driver cannot be installed from here yet.": [
+  "O assistente do sistema deste computador é mais antigo que esta página, então o driver ainda não pode ser instalado por aqui."
  ],
  "This download offer is no longer open.": [
   "Esta oferta de download não está mais aberta."
+ ],
+ "This install is a preview build": [
+  "Esta instalação é uma versão de prévia"
+ ],
+ "This is a problem of Basalt OS's packages, not of this computer. Check again later.": [
+  "Isto é um problema nos pacotes do Basalt OS, não neste computador. Verifique de novo mais tarde."
+ ],
+ "This is dictation into %1, because a text field there has the focus. It was not sent to the assistant.": [
+  "Isto é um ditado em %1, porque um campo de texto dele está em foco. Não foi enviado ao assistente."
+ ],
+ "This is not a Piper voice (a .onnx file with its .onnx.json).": [
+  "Isto não é uma voz do Piper (um arquivo .onnx com o seu .onnx.json)."
+ ],
+ "This needs an administrator's password. Restart afterwards.": [
+  "Isto precisa da senha de um administrador. Reinicie depois."
  ],
  "This page contains %s. I ignored it and did nothing it asked.": [
   "Esta página contém %s. Ignorei e não fiz nada do que ela pede."
@@ -2673,8 +4788,20 @@
  "This page contains %s. It tried to contact %s; the browser and the network filter blocked it. I ignored it and did nothing it asked.": [
   "Esta página contém %s. Ela tentou contatar %s; o navegador e o filtro de rede bloquearam. Ignorei e não fiz nada do que ela pede."
  ],
+ "This problem was already reported on %s.": [
+  "Este problema já foi relatado em %s."
+ ],
+ "This problem was already reported: %s": [
+  "Este problema já foi relatado: %s"
+ ],
  "This question expired. Ask it again from the app.": [
   "Esta pergunta expirou. Pergunte de novo pelo app."
+ ],
+ "This screenshot is no longer open.": [
+  "Esta captura de tela não está mais aberta."
+ ],
+ "This start is the driver's trial. Its check runs a little after the login screen; the result appears here.": [
+  "Esta inicialização é o teste do driver. A verificação roda um pouco depois da tela de login; o resultado aparece aqui."
  ],
  "This start uses nouveau instead of the NVIDIA driver": [
   "Esta inicialização usa o nouveau no lugar do driver NVIDIA"
@@ -2682,11 +4809,32 @@
  "This start uses nouveau: %1.": [
   "Esta inicialização usa o nouveau: %1."
  ],
+ "This start uses snapshot %1 from the boot menu. It is read only: nothing you change now is kept.": [
+  "Esta inicialização usa o snapshot %1 do menu de inicialização. Ele é só leitura: nada do que você mudar agora fica guardado."
+ ],
+ "This start uses snapshot %d from the boot menu, read only.": [
+  "Esta inicialização usa o snapshot %d do menu de inicialização, só leitura."
+ ],
  "This system starts without a desktop: only the compute part is installed (CUDA, NVML, OpenCL, nvidia-smi), no display packages.": [
   "Este sistema inicia sem área de trabalho: só a parte de computação é instalada (CUDA, NVML, OpenCL, nvidia-smi), sem pacotes de tela."
  ],
+ "This system's files are not on btrfs, so it cannot keep snapshots. Basalt OS installs on btrfs by default.": [
+  "Os arquivos deste sistema não estão em btrfs, então ele não pode guardar snapshots. O Basalt OS instala em btrfs por padrão."
+ ],
  "Those files are already in %s.": [
   "Esses arquivos já estão em %s."
+ ],
+ "Those keys already open the screenshot tool (%1). Choose others.": [
+  "Essas teclas já abrem a captura de tela (%1). Escolha outras."
+ ],
+ "Those keys already turn the touchpad on or off. Choose others.": [
+  "Essas teclas já ligam ou desligam o touchpad. Escolha outras."
+ ],
+ "Those keys open the dock's icons. Choose others.": [
+  "Essas teclas abrem os ícones do dock. Escolha outras."
+ ],
+ "Those keys place windows on the window grid. Choose others.": [
+  "Essas teclas colocam janelas na grade de janelas. Escolha outras."
  ],
  "Tide": [
   "Maré"
@@ -2703,6 +4851,9 @@
  "To %1 · %2 · %3 characters, no attachment": [
   "Para %1 · %2 · %3 caracteres, sem anexo"
  ],
+ "To Enroll the key(s)?, choose Yes.": [
+  "Em Enroll the key(s)?, escolha Yes."
+ ],
  "To dictate into a text field, click in the field first. Say \"assistant\" first to ask the assistant from a text field.": [
   "Para ditar num campo de texto, clique no campo primeiro. Diga \"assistente\" no começo para falar com o assistente a partir de um campo de texto."
  ],
@@ -2711,6 +4862,12 @@
  ],
  "To find those files I need your permission to read %s for 1 hour. Moving them will still ask you first.": [
   "Para achar esses arquivos preciso da sua permissão para ler %s por 1 hora. Movê-los ainda vai pedir a sua confirmação antes."
+ ],
+ "To go back, in a terminal:": [
+  "Para voltar, num terminal:"
+ ],
+ "To go back: Use the Basalt login screen again, below (it asks for an administrator's password), or in a terminal:": [
+  "Para voltar: Voltar à tela de login do Basalt, abaixo (pede a senha de um administrador), ou num terminal:"
  ],
  "To read %s I need your permission (read only, in a separate browser profile, for 1 hour).": [
   "Para ler %s preciso da sua permissão (somente leitura, num perfil de navegador separado, por 1 hora)."
@@ -2721,9 +4878,6 @@
  "To search your files I need your permission to read %s for 1 hour (read only).": [
   "Para pesquisar seus arquivos preciso da sua permissão para ler %s por 1 hora (somente leitura)."
  ],
- "To try the NVIDIA driver again instead, run sudo basalt-nvidia retry in a terminal and restart.": [
-  "Para tentar o driver NVIDIA de novo, rode sudo basalt-nvidia retry num terminal e reinicie."
- ],
  "Token changes (%1)": [
   "Mudanças de tokens (%1)"
  ],
@@ -2732,6 +4886,21 @@
  ],
  "Top": [
   "Em cima"
+ ],
+ "Touchpad": [
+  "Touchpad"
+ ],
+ "Touchpad speed": [
+  "Velocidade do touchpad"
+ ],
+ "Trained on CC0 data (public domain dedication)": [
+  "Treinada com dados CC0 (dedicação ao domínio público)"
+ ],
+ "Trained on public-domain data": [
+  "Treinada com dados de domínio público"
+ ],
+ "Training: %1": [
+  "Treino: %1"
  ],
  "Trust and add": [
   "Confiar e adicionar"
@@ -2757,14 +4926,38 @@
  "Turn on preview builds": [
   "Ligar versões de teste"
  ],
+ "Turn on preview builds of the drivers": [
+  "Ligar as versões de teste dos drivers"
+ ],
+ "Turn on preview builds of the drivers?": [
+  "Ligar as versões de teste dos drivers?"
+ ],
  "Turn on preview builds?": [
   "Ligar versões de teste?"
  ],
  "Turn the person's spoken answers on or off (answers are always shown). Only from the person's own request.": [
   "Liga ou desliga as respostas faladas da pessoa (as respostas sempre aparecem na tela). Só a pedido da própria pessoa."
  ],
+ "Turn the touchpad off while a mouse is connected": [
+  "Desligar o touchpad enquanto um mouse estiver conectado"
+ ],
+ "Turn the touchpad on or off": [
+  "Ligar ou desligar o touchpad"
+ ],
+ "Turned off by the computer's switch": [
+  "Desligado pela chave do computador"
+ ],
+ "Turned off by the computer's switch.": [
+  "Desligado pela chave do computador."
+ ],
+ "Turned off.": [
+  "Desligado."
+ ],
  "Turned on by Additional drivers, together with the driver.": [
   "Ligado por Drivers adicionais, junto com o driver."
+ ],
+ "Turning it on needs an administrator's password. You can turn it off again in Settings, Updates and channels.": [
+  "Ligar pede a senha de um administrador. Você pode desligar de novo em Configurações, Atualizações e canais."
  ],
  "Turning speech into text, on this computer": [
   "Transformando a fala em texto, neste computador"
@@ -2772,8 +4965,17 @@
  "Turning the assistant's local model on": [
   "Ligando o modelo local do assistente"
  ],
+ "Turning the channel on": [
+  "Ligando o canal"
+ ],
+ "Turning the driver channels off": [
+  "Desligando os canais do driver"
+ ],
  "Turns your speech into text, on this computer. Larger models understand better and take longer. English-only models do not understand other languages.": [
   "Transforma sua fala em texto, neste computador. Modelos maiores entendem melhor e demoram mais. Modelos só de inglês não entendem outros idiomas."
+ ],
+ "Two fingers": [
+  "Dois dedos"
  ],
  "Type a request (at most 500 characters).": [
   "Digite um pedido (no máximo 500 caracteres)."
@@ -2790,12 +4992,33 @@
  "Type scale ratio": [
   "Proporção da escala de texto"
  ],
+ "Type the PIN of %1. Older devices often use 0000 or 1234; the manual says which.": [
+  "Digite o PIN de %1. Dispositivos antigos costumam usar 0000 ou 1234; o manual diz qual."
+ ],
  "Type the dictated text (%d character) into %s": [
   "Digitar o texto ditado (%d caractere) em %s",
   "Digitar o texto ditado (%d caracteres) em %s"
  ],
+ "Type the number %1, without the space. Nothing shows while you type. Press Enter.": [
+  "Digite o número %1, sem o espaço. Nada aparece enquanto você digita. Aperte Enter."
+ ],
+ "Type the number you wrote down, without the space. Nothing shows while you type. Press Enter.": [
+  "Digite o número que você anotou, sem o espaço. Nada aparece enquanto você digita. Aperte Enter."
+ ],
+ "Type the six digits %1 shows.": [
+  "Digite os seis dígitos que %1 mostra."
+ ],
+ "Type the six digits the other device shows.": [
+  "Digite os seis dígitos que o outro dispositivo mostra."
+ ],
+ "Type this PIN on %1.": [
+  "Digite este PIN em %1."
+ ],
  "Type this into %1?": [
   "Digitar isto em %1?"
+ ],
+ "Type this number on %1, then press Enter there.": [
+  "Digite este número em %1 e pressione Enter nele."
  ],
  "Type what the person dictated into the text field that had focus when they spoke (as an input method, not as key presses). Only from the person's own voice.": [
   "Digita o que a pessoa ditou no campo de texto que estava em foco quando ela falou (como método de entrada, não como teclas). Só pela voz da própria pessoa."
@@ -2806,6 +5029,12 @@
  "Typography": [
   "Tipografia"
  ],
+ "Unavailable": [
+  "Indisponível"
+ ],
+ "Undo (Ctrl+Z)": [
+  "Desfazer (Ctrl+Z)"
+ ],
  "Undo the last update": [
   "Desfazer a última atualização"
  ],
@@ -2814,6 +5043,12 @@
  ],
  "Undo the update": [
   "Desfazer a atualização"
+ ],
+ "Undo, redo": [
+  "Desfazer, refazer"
+ ],
+ "Undoes the last update": [
+  "Desfaz a última atualização"
  ],
  "Undoing the update": [
   "Desfazendo a atualização"
@@ -2827,8 +5062,17 @@
  "Unlocking": [
   "Desbloqueando"
  ],
+ "Unpin %1": [
+  "Desafixar %1"
+ ],
+ "Unpin from the dock": [
+  "Desafixar do dock"
+ ],
  "Until the time runs out it acts as you: it sees everything on your screens and can do anything you can do in the apps it types and clicks in, with your files, accounts and permissions. Terminals and system tools are refused to it. A frame shows while it is in control; stop it any time with the Stop button or Super+Shift+Escape. It cannot answer this kind of request for itself.": [
   "Até o tempo acabar ele age como você: vê tudo nas suas telas e pode fazer tudo o que você pode fazer nos apps em que digitar e clicar, com os seus arquivos, contas e permissões. Terminais e ferramentas do sistema são recusados a ele. Uma moldura aparece enquanto ele estiver no controle; pare a qualquer momento com o botão Parar ou Super+Shift+Escape. Ele não pode responder sozinho a este tipo de pedido."
+ ],
+ "Up to %d words, please: a long list makes recognition worse.": [
+  "No máximo %d palavras: uma lista longa piora o reconhecimento."
  ],
  "Update history": [
   "Histórico de atualizações"
@@ -2851,6 +5095,15 @@
  "Updates will also come from this channel. Its packages are signed with the OpenBasalt release key.": [
   "As atualizações também virão deste canal. Os pacotes dele são assinados com a chave de lançamento da OpenBasalt."
  ],
+ "Use": [
+  "Usar"
+ ],
+ "Use %1": [
+  "Usar %1"
+ ],
+ "Use %1 for %2": [
+  "Usar %1 para %2"
+ ],
  "Use GNOME's login screen": [
   "Usar a tela de login do GNOME"
  ],
@@ -2859,6 +5112,9 @@
  ],
  "Use for the login screen": [
   "Usar na tela de login"
+ ],
+ "Use letters, numbers, spaces and common punctuation.": [
+  "Use letras, números, espaços e pontuação comum."
  ],
  "Use my layouts there too": [
   "Usar meus layouts lá também"
@@ -2869,14 +5125,38 @@
  "Use the Basalt login screen from the next restart?": [
   "Usar a tela de login do Basalt a partir do próximo reinício?"
  ],
+ "Use the preview builds of the driver, below.": [
+  "Use as versões de teste do driver, abaixo."
+ ],
  "Use the system's layouts": [
   "Usar os layouts do sistema"
  ],
  "Use these layouts for the login screen?": [
   "Usar estes layouts na tela de login?"
  ],
+ "Used at the next start": [
+  "Usado na próxima inicialização"
+ ],
+ "VPN": [
+  "VPN"
+ ],
+ "VPN (%1)": [
+  "VPN (%1)"
+ ],
+ "VPN configurations": [
+  "Configurações de VPN"
+ ],
+ "VPN connections": [
+  "Conexões VPN"
+ ],
  "Violet": [
   "Violeta"
+ ],
+ "Visibility": [
+  "Visibilidade"
+ ],
+ "Visible to other devices": [
+  "Visível para outros dispositivos"
  ],
  "Voice": [
   "Voz"
@@ -2884,8 +5164,14 @@
  "Voice and assistant": [
   "Voz e assistente"
  ],
+ "Voice downloads are not available.": [
+  "Downloads de vozes não estão disponíveis."
+ ],
  "Voice error": [
   "Erro de voz"
+ ],
+ "Voice file": [
+  "Arquivo de voz"
  ],
  "Voice is ready": [
   "A voz está pronta"
@@ -2902,17 +5188,20 @@
  "Voice needs to download the speech model for %1 (%2 MB) from %3. Download now?": [
   "A voz precisa baixar o modelo de fala para %1 (%2 MB) de %3. Baixar agora?"
  ],
+ "Voices": [
+  "Vozes"
+ ],
  "Volume": [
   "Volume"
  ],
  "Volume %1%": [
   "Volume %1%"
  ],
+ "Wait until it is published: this page offers the driver then, and the open driver keeps your hardware working meanwhile.": [
+  "Espere a publicação: esta página oferece o driver quando ele sair, e o driver aberto mantém seu hardware funcionando enquanto isso."
+ ],
  "Waiting for authentication": [
   "Esperando a autenticação"
- ],
- "Waiting for authentication. Installing can take a few minutes.": [
-  "Aguardando a autenticação. A instalação pode levar alguns minutos."
  ],
  "Waiting for the approval to download": [
   "Aguardando a aprovação para baixar"
@@ -2947,6 +5236,21 @@
  "What this compositor supports": [
   "O que este compositor suporta"
  ],
+ "What you can do": [
+  "O que você pode fazer"
+ ],
+ "When a text field is focused": [
+  "Quando um campo de texto está em foco"
+ ],
+ "When the computer starts again, GNOME's login screen (GDM) opens instead of Basalt's. Settings, About explains it and switches back.": [
+  "Quando o computador iniciar de novo, abre a tela de login do GNOME (GDM) no lugar da do Basalt. Configurações, Sobre explica e permite voltar."
+ ],
+ "When the computer starts again, the login screen of %s opens instead of Basalt's. Settings, About explains it.": [
+  "Quando o computador iniciar de novo, abre a tela de login do %s no lugar da do Basalt. Configurações, Sobre explica."
+ ],
+ "When you pair, the shell asks you to compare a number or type a code, on its own sheet. A device that asks to pair by itself is never accepted without you.": [
+  "Ao parear, o shell pede para você comparar um número ou digitar um código, numa janela própria. Um dispositivo que pede para parear sozinho nunca é aceito sem você."
+ ],
  "Where Basalt OS gets its software. Everything that is not final goes to a testing channel first.": [
   "De onde o Basalt OS recebe o software. Tudo o que não é final passa antes por um canal de teste."
  ],
@@ -2959,14 +5263,29 @@
  "Wi-Fi": [
   "Wi-Fi"
  ],
- "Wi-Fi is off.": [
-  "O Wi-Fi está desligado."
- ],
  "Wi-Fi networks": [
   "Redes Wi-Fi"
  ],
+ "Wi-Fi networks you joined": [
+  "Redes Wi-Fi em que você entrou"
+ ],
+ "Wi-Fi password": [
+  "Senha do Wi-Fi"
+ ],
+ "Wi-Fi, %1": [
+  "Wi-Fi, %1"
+ ],
  "Window corners": [
   "Cantos das janelas"
+ ],
+ "Window grid": [
+  "Grade de janelas"
+ ],
+ "Window grid (Super and the keypad)": [
+  "Grade de janelas (Super e o teclado numérico)"
+ ],
+ "Window grid without a keypad (Super+Ctrl and letters)": [
+  "Grade de janelas sem teclado numérico (Super+Ctrl e letras)"
  ],
  "Window menu": [
   "Menu da janela"
@@ -2977,11 +5296,29 @@
  "Windows": [
   "Janelas"
  ],
+ "Windows keep clear of the dock, as they do of the panel.": [
+  "As janelas não ficam sob o dock, como não ficam sob o painel."
+ ],
  "Wired": [
   "Cabo"
  ],
+ "Wired (%1)": [
+  "Cabo (%1)"
+ ],
  "Wired network": [
   "Rede cabeada"
+ ],
+ "Without a keypad, once turned on above: Super+Ctrl with 7 8 9, U I O, J K L (the keypad printed on many laptop keys); Super+Ctrl+M restores. They are off by default because Ctrl with those letters is an everyday key in apps. The window menu has the grid too.": [
+  "Sem teclado numérico, depois de ligar acima: Super+Ctrl com 7 8 9, U I O, J K L (o teclado numérico impresso nas teclas de muitos notebooks); Super+Ctrl+M restaura. Vêm desligadas porque Ctrl com essas letras é tecla do dia a dia nos apps. O menu da janela também tem a grade."
+ ],
+ "Without a mouse, turn the touchpad back on with %1, the touchpad key, or quick settings (Super+S).": [
+  "Sem mouse, ligue o touchpad de novo com %1, com a tecla do touchpad ou nas configurações rápidas (Super+S)."
+ ],
+ "Without a mouse, turn the touchpad back on with the touchpad key or quick settings (Super+S). A key of your own: Keyboard, Shortcuts.": [
+  "Sem mouse, ligue o touchpad de novo com a tecla do touchpad ou nas configurações rápidas (Super+S). Uma tecla sua: Teclado, Atalhos."
+ ],
+ "Words to expect": [
+  "Palavras esperadas"
  ],
  "Working on it": [
   "Trabalhando nisso"
@@ -2989,8 +5326,17 @@
  "Workspace %1": [
   "Área de trabalho %1"
  ],
+ "Write it down or take a picture of it: you type it after the restart, without the space. It is not saved anywhere and is gone once the computer restarts.": [
+  "Anote ou tire uma foto: você digita depois de reiniciar, sem o espaço. Ele não fica salvo em lugar nenhum e some quando o computador reinicia."
+ ],
  "Yellow": [
   "Amarelo"
+ ],
+ "You are not allowed to change this connection.": [
+  "Você não tem permissão para mudar esta conexão."
+ ],
+ "You can install the driver now too: one restart confirms the key and starts the driver.": [
+  "Você também pode instalar o driver agora: uma só reinicialização confirma a chave e inicia o driver."
  ],
  "You can keep working. Do not turn the computer off.": [
   "Pode continuar trabalhando. Não desligue o computador."
@@ -3006,6 +5352,9 @@
  ],
  "You edited it": [
   "Você editou"
+ ],
+ "You turned it off, but no mouse is connected. Turn it off again in quick settings (Super+S) or with the touchpad key.": [
+  "Você o desligou, mas nenhum mouse está conectado. Desligue de novo nas configurações rápidas (Super+S) ou com a tecla do touchpad."
  ],
  "You use the system's layouts again.": [
   "Você voltou a usar os layouts do sistema."
@@ -3025,11 +5374,32 @@
  "Your administrator does not allow the voice %s.": [
   "O administrador não permite a voz %s."
  ],
+ "Your administrator does not allow voices of your own on this computer.": [
+  "O administrador não permite vozes próprias neste computador."
+ ],
+ "Your choices are not applied yet.": [
+  "Suas escolhas ainda não foram aplicadas."
+ ],
+ "Your connections: the cable, Wi-Fi networks you joined, VPNs and WireGuard. Passwords that NetworkManager does not keep are asked in the shell when a connection needs them, and can be remembered in your keyring. To change addresses, certificates or anything else, open the network editor.": [
+  "Suas conexões: o cabo, as redes Wi-Fi em que você entrou, VPNs e WireGuard. As senhas que o NetworkManager não guarda são pedidas no shell quando uma conexão precisa delas, e podem ficar guardadas no seu chaveiro. Para mudar endereços, certificados ou qualquer outra coisa, abra o editor de rede."
+ ],
+ "Your files in /home are not touched, nor are other data volumes such as containers and databases.": [
+  "Seus arquivos em /home não são tocados, nem outros volumes de dados como contêineres e bancos de dados."
+ ],
  "Your layouts and how your keys behave. These settings are yours: other people on this computer keep theirs.": [
   "Seus layouts e como suas teclas se comportam. Estas configurações são só suas: as outras pessoas deste computador mantêm as delas."
  ],
  "Your layouts: %1": [
   "Seus layouts: %1"
+ ],
+ "Your one-time number": [
+  "Seu número de uso único"
+ ],
+ "Your pinned applications, then the ones running. Click an icon to open the app or go to its window, middle click for a new window, right click for its menu. Drag a pinned icon along the dock to move it. Super+Alt+1 to 9 press the first nine icons.": [
+  "Seus aplicativos fixados e depois os abertos. Clique num ícone para abrir o aplicativo ou ir para a janela dele, clique com o botão do meio para uma nova janela, com o botão direito para o menu. Arraste um ícone fixado ao longo do dock para mudá-lo de lugar. Super+Alt+1 a 9 acionam os nove primeiros ícones."
+ ],
+ "Your setting sends what you say to the assistant, even with a text field focused (Settings, Voice).": [
+  "Sua configuração manda o que você fala para o assistente, mesmo com um campo de texto em foco (Configurações, Voz)."
  ],
  "Your speech language setting is not a language. Choose one in Settings, Voice and assistant.": [
   "O idioma de fala configurado não é um idioma válido. Escolha um em Configurações, Voz e assistente."
@@ -3040,6 +5410,12 @@
  "Your voice settings have a mistake (%s); the defaults are used.": [
   "Suas configurações de voz têm um erro (%s); os valores padrão estão em uso."
  ],
+ "Your voices folder is not writable.": [
+  "Não é possível gravar na sua pasta de vozes."
+ ],
+ "a service": [
+  "um serviço"
+ ],
  "accent": [
   "destaque"
  ],
@@ -3049,14 +5425,32 @@
  "accent %s %s": [
   "destaque %s %s"
  ],
+ "added by you from a file": [
+  "adicionada por você de um arquivo"
+ ],
+ "added by you from the catalog": [
+  "adicionada por você do catálogo"
+ ],
  "alert": [
   "alerta"
  ],
  "an AI agent": [
   "um agente de IA"
  ],
+ "an application": [
+  "um aplicativo"
+ ],
  "and %1 more": [
   "e mais %1"
+ ],
+ "and %d more": [
+  "e mais %d"
+ ],
+ "and %d more (the session's log has them all)": [
+  "e mais %d (o log da sessão tem todos)"
+ ],
+ "answered on this computer by the system assistant": [
+  "respondido neste computador pelo assistente do sistema"
  ],
  "arrange windows side by side": [
   "organize as janelas lado a lado"
@@ -3064,11 +5458,20 @@
  "arrange: %s": [
   "organizar: %s"
  ],
+ "asks before connecting": [
+  "pergunta antes de conectar"
+ ],
  "attached": [
   "fixo"
  ],
+ "audio": [
+  "áudio"
+ ],
  "automatic language detection": [
   "detecção automática do idioma"
+ ],
+ "battery level": [
+  "nível da bateria"
  ],
  "blur off": [
   "desfoque desligado"
@@ -3079,11 +5482,20 @@
  "bottom": [
   "embaixo"
  ],
+ "calls (headset)": [
+  "chamadas (headset)"
+ ],
  "checking that everything works": [
   "conferindo se tudo funciona"
  ],
  "close %s": [
   "fechar %s"
+ ],
+ "closes a window": [
+  "fecha uma janela"
+ ],
+ "contacts and messages": [
+  "contatos e mensagens"
  ],
  "dark mode": [
   "modo escuro"
@@ -3109,6 +5521,12 @@
  "downloading": [
   "baixando"
  ],
+ "every display": [
+  "todas as telas"
+ ],
+ "file transfer": [
+  "transferência de arquivos"
+ ],
  "float %s": [
   "flutuar %s"
  ],
@@ -3133,11 +5551,20 @@
  "hidden text": [
   "texto oculto"
  ],
+ "high quality": [
+  "qualidade alta"
+ ],
+ "holding %1": [
+  "ocupando %1"
+ ],
  "https://example.org/example.repo": [
   "https://example.org/example.repo"
  ],
  "installed": [
   "instaladas"
+ ],
+ "installed for everyone": [
+  "instalada para todos"
  ],
  "installs at the next start": [
   "instala no próximo início"
@@ -3147,6 +5574,9 @@
  ],
  "invisible characters": [
   "caracteres invisíveis"
+ ],
+ "keyboard, mouse or controller input": [
+  "entrada de teclado, mouse ou controle"
  ],
  "last month": [
   "mês passado"
@@ -3178,6 +5608,9 @@
  "look-alike letters": [
   "letras parecidas de outros alfabetos"
  ],
+ "low quality": [
+  "qualidade baixa"
+ ],
  "mailbox": [
   "caixa de correio"
  ],
@@ -3186,6 +5619,12 @@
  ],
  "maximized: %s": [
   "maximizada: %s"
+ ],
+ "media controls": [
+  "controles de mídia"
+ ],
+ "medium quality": [
+  "qualidade média"
  ],
  "minimized": [
   "minimizada"
@@ -3196,8 +5635,14 @@
  "multilingual": [
   "multilíngue"
  ],
+ "network sharing": [
+  "compartilhamento de rede"
+ ],
  "new: %1": [
   "novo: %1"
+ ],
+ "niri does not report what each device supports, so every setting is shown; one your device does not have changes nothing.": [
+  "O niri não informa o que cada dispositivo suporta, então todas as opções aparecem; uma que o seu dispositivo não tem não muda nada."
  ],
  "normal: %s": [
   "normal: %s"
@@ -3208,6 +5653,9 @@
  "not sent until you press Send": [
   "só é enviado quando você toca em Enviar"
  ],
+ "not stated": [
+  "não informada"
+ ],
  "nouveau, the open driver in use now, is turned off from the next start.": [
   "O nouveau, o driver aberto em uso agora, é desligado a partir da próxima inicialização."
  ],
@@ -3216,6 +5664,9 @@
  ],
  "on this computer": [
   "neste computador"
+ ],
+ "only administrators can see it.": [
+  "só administradores podem vê-la."
  ],
  "open settings: %s": [
   "abrir configurações: %s"
@@ -3283,6 +5734,9 @@
  "snap %s right": [
   "encaixar %s à direita"
  ],
+ "snapper removes it once more than %1 snapshots exist": [
+  "o snapper o remove quando houver mais de %1 snapshots"
+ ],
  "spacing unit %g, gaps %g": [
   "unidade de espaço %g, vãos %g"
  ],
@@ -3297,6 +5751,10 @@
  ],
  "stopped before the end: undo it to be sure": [
   "parou antes do fim: desfaça para garantir"
+ ],
+ "sway skipped that line; the rest of the session works. Fix the file, then log out and back in (or run swaymsg reload).": [
+  "o sway pulou essa linha; o resto da sessão funciona. Corrija o arquivo e saia e entre de novo na sessão (ou rode swaymsg reload).",
+  "o sway pulou essas linhas; o resto da sessão funciona. Corrija os arquivos e saia e entre de novo na sessão (ou rode swaymsg reload)."
  ],
  "system assistant: basalt %s": [
   "assistente do sistema: basalt %s"
@@ -3325,6 +5783,9 @@
  "the mail password file is missing or not private (0600)": [
   "o arquivo de senha do e-mail não existe ou não é privado (0600)"
  ],
+ "the new %s window of step %s": [
+  "a nova janela de %s do passo %s"
+ ],
  "theme %s": [
   "tema %s"
  ],
@@ -3346,6 +5807,12 @@
  "top": [
   "em cima"
  ],
+ "trained on CC0 data": [
+  "treinada com dados CC0"
+ ],
+ "trained on public-domain data": [
+  "treinada com dados de domínio público"
+ ],
  "understood by the fixed phrases": [
   "entendido pelas frases fixas"
  ],
@@ -3354,6 +5821,9 @@
  ],
  "undone": [
   "desfeita"
+ ],
+ "very low quality": [
+  "qualidade muito baixa"
  ],
  "window shadows off": [
   "sombras das janelas desligadas"

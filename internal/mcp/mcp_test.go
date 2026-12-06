@@ -59,7 +59,7 @@ func TestMCPFlow(t *testing.T) {
 	for _, x := range tools {
 		names[x.(map[string]any)["name"].(string)] = true
 	}
-	for _, n := range []string{"desktop_state", "theme_get", "window_move", "theme_set_tokens", "app_launch", "workspace_switch", "settings_open"} {
+	for _, n := range []string{"desktop_state", "theme_get", "window_move", "theme_set_tokens", "app_launch", "workspace_switch", "settings_open", "network_status"} {
 		if !names[n] {
 			t.Errorf("missing tool %s", n)
 		}
@@ -69,6 +69,13 @@ func TestMCPFlow(t *testing.T) {
 	for _, n := range []string{"session_power", "text_insert", "mail_send", "files_move", "voice_answers_set"} {
 		if names[n] {
 			t.Errorf("tool %s offered to agents", n)
+		}
+	}
+	// The network is read only for agents, and only coarsely: no tool
+	// connects, disconnects, joins a network or touches a password.
+	for n := range names {
+		if (strings.Contains(n, "network") || strings.Contains(n, "wifi") || strings.Contains(n, "vpn") || strings.Contains(n, "secret")) && n != "network_status" {
+			t.Errorf("tool %s touches the network", n)
 		}
 	}
 	// A write: the UI confirms it while the tool waits.

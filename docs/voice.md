@@ -41,9 +41,16 @@ downloaded before the person chooses Download.
   the Wayland input method), holding Super+V dictates into it: the card
   says "Dictating into Mousepad", the words appear underlined in the
   field, and they are typed only after Insert (or Super+Shift+Return);
-  Discard (Super+Shift+BackSpace) drops them. Starting with "assistant"
-  sends the words to the assistant instead. Password and PIN fields get
-  no dictation.
+  Discard (Super+Shift+BackSpace) drops them. The card says in one line
+  that this is dictation into that app and not a question, and offers
+  Ask the assistant instead (Super+Shift+A): the same words go to the
+  assistant without speaking again, and nothing is typed. Starting with
+  "assistant" sends the words to the assistant as well, and Settings,
+  Voice, "When a text field is focused" can send them there always (the
+  default is dictation). Password and PIN fields get no dictation.
+- Everyday questions ("Que horas são?", "how much battery is left?") are
+  answered by the system assistant on this computer (docs/command-bar.md,
+  step 0), on the screen and, with spoken answers on, aloud.
 - "Reply to Priya: the slides will be ready on Friday" shows the reply:
   from and to (the sender of Priya's message, not editable), the subject
   and the text, both editable. Nothing is sent until Send.
@@ -114,6 +121,13 @@ would need a second inference runtime in the confined voice service.
 Speech and answers have their own language, set per person in Settings,
 Voice and assistant (Super+Comma), independent of the desktop's language:
 an English desktop can be spoken to, and answer, in Brazilian Portuguese.
+The Settings page itself is in the desktop's language: what the daemon
+writes for it (a voice's license in Basalt's words, the notes on what a
+license restricts, why a change was refused) goes through the catalog
+of the session's language (`i18n.UI`), not the answer language the
+daemon speaks in. A publisher's own text (a catalog voice's license, as
+its model card states it) exists in one language: it is shown as
+published and said to be the publisher's.
 
 - Speech language: the session's language until the person or the
   administrator chooses one; Automatic (a multilingual model detects
@@ -138,9 +152,12 @@ an English desktop can be spoken to, and answer, in Brazilian Portuguese.
   in it (Model below).
 - Spoken answers: on or off, and a voice per language. An answer is read
   only by a voice of its own language; without one it is shown and not
-  spoken, and the card says so once per language and session. The Piper
-  voices allowed today are English only (the basalt-os documentation,
-  `docs/voice.md`, says why), so Portuguese answers are shown, not spoken.
+  spoken, and the card says so once per language and session. Voices for
+  everyone come from basalt-voice's manifest (English voices trained on
+  public-domain data, two Brazilian Portuguese voices trained on CC0
+  data; the basalt-os documentation, `docs/voice.md`, says why); a person
+  can add any voice of the public Piper catalog, or a voice file they
+  have, for themselves (Voices below).
 - Turning spoken answers off: the "Spoken answers" tile of the quick
   settings (Super+S), the On and Off buttons of the Settings page, or the
   requests "stop speaking answers" and "pare de falar as respostas"
@@ -178,6 +195,8 @@ language = pt-BR          # auto, or a language tag; empty: the system's default
 model = ggml-base-q5_1    # an installed speech model; empty: the system's default
 push_to_talk = hold       # hold, or toggle (press to start and stop)
 auto_stop_silence = 2s    # toggle only: stop after this much quiet once you spoke; 0: never
+focused_field = dictate   # with a text field focused: dictate (into it) or assistant
+words = Ana Lima, Criciúma  # words to expect (Settings, Voice, Words to expect); at most 20
 
 [answers]
 language =                # empty: the speech language, then the session's language
@@ -207,6 +226,78 @@ at the next request (it checks the file's modification time): no restart.
 A change of `/etc/basalt/voice.conf` applies at the next session (see
 For administrators).
 
+## Voices
+
+Settings, Voice, Voices lists every installed voice: its name, language,
+quality, size, where it came from (installed for everyone, added from the
+catalog, added from a file) and its license as known (the manifest's
+label, or the voice's model card). Use picks it for its language (the
+`[voices]` choice of the settings file), Test speaks one fixed sentence in
+its language, and Remove deletes a voice the person added (a voice
+installed for everyone is removed by an administrator). When the answer
+language has no voice, the page says how many voices the public catalog
+has for it, with their names; with none, answers stay shown and not
+spoken.
+
+Add a voice offers three ways:
+
+- For everyone on this computer: the voices of basalt-voice's manifest
+  not yet installed, with Download. This is the consented system download
+  of the speech models (`models.download`, basalt-models, the gate's
+  `model.download` where the gate decides models): `english-voice`,
+  `portuguese-voice`, or a voice by name.
+- A voice of your choice, for you only: the public Piper catalog
+  (rhasspy/piper-voices). basalt-voice ships a snapshot of it at a pinned
+  revision (`/usr/share/basalt-voice/catalog`: `voices.json`, pinned by
+  SHA-256, and every voice's model card, checked against the index), so
+  the languages, voices, sizes and licenses are listed with no network and
+  no address is typed. Choose opens a sheet: the license as published, in
+  plain words when it restricts use ("The publisher says: not for
+  commercial use", "It was fine-tuned from the ryan voice, whose data is
+  CC BY-NC-SA", "The data's license asks for attribution"), the dataset
+  and training notes, the size and host, where it is saved. Download for
+  me is the person's consent (`voices.add`; where the gate decides models,
+  the gate's `model.download` with the kind `personal-voice` and that
+  preview, approved on the shell's sheet). basalt-voice-get then
+  downloads the model and its settings file into
+  `~/.local/share/basalt/voices` (`$XDG_DATA_HOME/basalt/voices`), checks
+  each file's size and MD5 against the pinned index (a file that does not
+  match is deleted), and writes `NAME.source.json` (the catalog key and
+  revision, the model card's license). Progress and Cancel show under
+  the voices; a broken connection waits for the network and resumes the
+  partial file by itself; offline, the row says so.
+- A voice file you have: the path of a `.onnx` with its `.onnx.json` next
+  to it. The daemon checks the settings file (a phoneme map, a sample
+  rate, a language), the size and that the file is an ONNX model, and
+  copies both into the voices directory under a name that starts with the
+  voice's language. Basalt does not know such a file's license; the page
+  says so.
+
+A person's voice is never placed in `/usr` or `/var`, never offered to
+other people on the computer, and never redistributed. The administrator
+decides: `BASALT_VOICE_PERSONAL_VOICES=no` in `/etc/basalt/voice.conf`
+turns people's own voices off, `BASALT_VOICE_ALLOWED_MODELS` and
+`BASALT_VOICE_MAX_MODEL_MB` apply to them as to every voice, and
+`/etc/basalt/models.conf` applies to catalog downloads (with `downloads
+= nobody`, or `administrators` for a person who is not one, only a file
+can be added). A voice installed for everyone with the same name comes
+first.
+
+A model file is data for the synthesizer, but not harmless: onnxruntime
+parses it, and a hostile file could aim at a parser bug. Nothing in it is
+run by Basalt, and Piper runs in its own SELinux domain
+(`basalt_voice_tts_t`): it reads voice files and the phoneme data and
+writes the WAV files in the voice service's runtime directory, with no
+socket of any kind (no network, no PipeWire), no other home file, and no
+program to run. The voice service only lists the voices directory; the
+daemon reads the settings file's language, quality and dataset fields.
+
+Agents cannot list the catalog, add, import, remove, test or choose a
+voice, or start a download; `voice.status` tells them only whether
+answers are spoken now (`spoken_answers`). Adding, importing and removing
+are refused right after agent input, and the activity records (`voices`)
+reach agents in a coarse form.
+
 ## Pieces
 
 ```
@@ -224,6 +315,7 @@ For administrators).
 
 | Piece | What |
 |---|---|
+| `basalt-voice-get` | downloads one catalog voice the person confirmed into their voices directory (HTTPS to huggingface.co and its storage hosts only, no proxy, the address from the pinned catalog; resume, size and MD5 check; exit codes like basalt-voice-fetch). Its own SELinux domain, `basalt_voice_get_t`. |
 | `basalt-voiced` | the voice service (user unit `basalt-voice.service`, enabled for every person by the user preset `80-basalt-shell.preset` and started with the session; push to talk starts it when its socket is missing). Socket `$XDG_RUNTIME_DIR/basalt-voice/voice.sock`, open only to the shell daemon (SELinux context of the peer). `listen` opens a PipeWire capture stream named "Basalt voice"; `stop` closes it, runs whisper.cpp (`whisper-cli`, Silero VAD) on the utterance and returns the text; `speak` synthesizes sentence by sentence with a warm Piper process (started by the first `speak`) and plays them; `hush` stops speaking; `unload` also ends the Piper process (spoken answers turned off); `status` says, while listening, whether speech was heard and how long it has been quiet. A hold is cut at 30 s. |
 | skills engine (in the daemon) | `internal/skills`: routes a request by fixed rules, plans the search from the request (the model adds synonyms and kinds; the time range comes from fixed rules), checks the grants, runs a worker, summarizes with the model, filters the model's output, composes the answer and the spoken text. |
 | `basalt-skill-index` | builds the file index of the granted folders: metadata, text of PDFs (poppler), Office and OpenDocument files, HTML (visible and hidden text), plain text, with the guard's findings per file. No symlinks, no hidden files, never `~/.ssh`, `~/.gnupg`, keyrings, browser profiles. |
@@ -380,7 +472,9 @@ service itself never downloads anything: it has no network.
 
 - `/etc/basalt/voice.conf`: speech to text and text to speech programs and
   models, threads, hold limit, and the policy for the person's choices
-  (Languages above).
+  (Languages above), `BASALT_VOICE_PERSONAL_VOICES` (Voices above).
+- `~/.local/share/basalt/voices`: the voices the person added (each
+  `NAME.onnx`, `NAME.onnx.json` and Basalt's `NAME.source.json`).
 - `/etc/basalt/models.conf` (basalt-models): who may download models from
   the desktop: `downloads = everyone` (the default: any person in an
   active local session), `administrators` (members of `admin_group`,
@@ -480,6 +574,15 @@ goes down, and the card shows it while the person speaks:
 
 - a text field has focus: dictation into it (as an input method, never
   synthetic key presses), previewed in the field and typed after Insert;
+  the card names the app the way the dock does (its desktop entry's
+  name, found by the window's id, the entry's StartupWMClass or the
+  process's unit; then the app part of the window's title; the raw id
+  only when nothing else names it), says that this is dictation and not
+  a question, and offers Ask the assistant instead (Super+Shift+A, the
+  `voice.ask` call of the shell UI): the waiting dictation is dropped and
+  the same words become a request. With `focused_field = assistant`
+  (Settings, Voice) the words go to the assistant even with a field
+  focused, and the card says why;
 - no text field, the command bar is open, or the words start with
   "assistant": a request to the assistant;
 - a password or PIN field: no dictation; the words go to the assistant.
@@ -499,6 +602,49 @@ prompt (it writes in the style of its prompt), and only its own tags
 parenthesized aside the person said stays. How a long line wraps after
 Insert is the app's own setting (Mousepad's word wrap, for example).
 
+Names the recognizer does not know come out as common words: dictating
+"teste de voz do Basalt" gave "Teste de voz do Amazon." on a
+laptop in daily use, and "Bassalte" in the lab. Every utterance therefore starts the
+recognizer's prompt with a short vocabulary, before the names of the
+person's contacts: Basalt's own names (Basalt, Basalt OS, cotty), the
+person's words (Settings, Voice, Words to expect: up to 20, letters,
+digits, spaces, apostrophes, hyphens and periods), then the names of the
+installed applications (a name that is just its generic name, such as
+"Calculator", is left out), shortest first, within 160 bytes. It stays
+local, like the rest: the prompt goes only to whisper.cpp on this
+computer. A long prompt makes recognition worse, hence the limits;
+whisper.cpp keeps at most 224 tokens of it anyway.
+
+Measured in the lab (`lab/voice/vocabulary/`) with the recognizer of
+the basalt-voice package (whisper.cpp 1.9.4, `ggml-base-q5_1`, Silero
+VAD, dictation, 4 threads): twelve sentences, six in Brazilian
+Portuguese and six in English, each naming Basalt, Basalt OS, cotty or
+Slack, spoken by Piper voices (pt_BR-faber-medium, en_US-lessac-medium)
+at two speaking rates, each at its normal level and again 24 dB lower
+with a faint noise floor: 48 samples, each transcribed with the earlier
+prompt and with the vocabulary "Basalt, Basalt OS, cotty, Slack,
+Element, Firefox.":
+
+| Language | Level | Prompt | Target words right | Word error rate |
+|---|---|---|---|---|
+| pt-BR | normal | before | 2/16 | 37.4% |
+| pt-BR | normal | with the vocabulary | 8/16 | 23.6% |
+| pt-BR | 24 dB lower | before | 2/16 | 49.9% |
+| pt-BR | 24 dB lower | with the vocabulary | 8/16 | 31.3% |
+| English | normal | before | 5/16 | 21.2% |
+| English | normal | with the vocabulary | 12/16 | 10.7% |
+| English | 24 dB lower | before | 5/16 | 23.3% |
+| English | 24 dB lower | with the vocabulary | 11/16 | 14.3% |
+
+"Teste de voz do Basalt." now comes out right at both rates (before:
+"Bassalte", "basalte"). What still fails: "cotty" in Portuguese (the
+Portuguese voice says it the Portuguese way and the recognizer writes
+"cot", "coach"), and "Basalt OS" run together at the faster rate
+("Aprobazalt OS"). The samples are synthetic, from one voice per
+language; a real voice and a real microphone were not measured, so the
+gain there may be smaller. Lowering the level changed little: whisper.cpp
+normalizes the audio, and the faint noise floor is far below speech.
+
 Only one input method can be bound on a seat; with another one running
 (IBus, Fcitx) dictation is off and every utterance goes to the assistant.
 
@@ -511,6 +657,8 @@ defaults or for machines without a desktop session.
 systemctl --user restart basalt-voice      # in a person's session, after editing /etc/basalt/voice.conf
 sudoedit /etc/basalt/models.conf           # downloads = everyone | administrators | nobody
 sudo basalt-voice-fetch multilingual       # download speech models without the desktop
+sudo basalt-voice-fetch english-voice      # spoken answers in English (en_US-ljspeech-medium)
+sudo basalt-voice-fetch portuguese-voice   # spoken answers in Brazilian Portuguese (pt_BR-cadu-medium)
 sudo basalt-llm-fetch recommended          # the assistant's local model without the desktop
 ```
 

@@ -1,0 +1,8 @@
+// Managed by basalt-shell (Settings, Keyboard, Shortcuts): rewritten when they change.
+// Your own bindings go in local.kdl.
+binds {
+    Print repeat=false { spawn "basalt-shell-ui" "ipc" "call" "screenshot" "take" "region"; }
+    Shift+Print repeat=false { spawn "basalt-shell-ui" "ipc" "call" "screenshot" "take" "display"; }
+    Alt+Print repeat=false { spawn "basalt-shell-ui" "ipc" "call" "screenshot" "take" "window"; }
+    Alt+Sys_Req repeat=false { spawn "basalt-shell-ui" "ipc" "call" "screenshot" "take" "window"; }
+}

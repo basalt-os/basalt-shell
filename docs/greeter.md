@@ -113,10 +113,51 @@ user.
 
 ### Several monitors
 
-The login card, the people and the top bar's controls are on one monitor:
-the one the person last moved the pointer onto, the first one until then
-(and again when that monitor is unplugged). The keyboard goes with the
-card. The other monitors show the wallpaper and the clock.
+The layout an administrator kept. When a person who administers the
+computer keeps a display layout in Settings, Displays, the shell copies
+it for the login screen (`/var/lib/basalt-greeter/displays.json`, written
+by a small root helper through pkexec; who may write it and how it is
+checked: [design.md, Displays](design.md#displays)). When the greeter
+starts, and whenever monitors are connected or unplugged, it applies the
+layout kept for exactly the monitors connected: their arrangement, modes,
+scales and orientation, as after login.
+
+The login card, the people and the top bar's controls are on one monitor,
+the main display: the one the person chose in Settings, Displays (the
+copy names it), else the laptop's built-in panel when it is in use, else
+the largest display in use. A built-in panel behind a closed lid is
+never chosen while another display is in use (the greeter reads
+`/proc/acpi/button/lid` when it starts, when monitors change, and every
+few seconds), and a panel the layout turns off is not in use. The
+pointer and the keyboard start there. Moving the pointer onto another
+monitor takes the card along. The other monitors show the wallpaper and
+the clock.
+
+Scale without a kept layout: the greeter's sway starts every monitor at
+scale 1, which is tiny on a high density laptop panel. The greeter reads
+each monitor's physical size from its EDID and gives every monitor at
+scale 1 the shell's readable default scale (a 16-inch 2560x1600 panel gets
+150%; the rule is in [design.md, Displays](design.md#displays)).
+
+### The disk password before it (known issue)
+
+On a laptop with two GPUs (Intel for the panel, NVIDIA on nouveau for the
+HDMI port), the boot splash's passphrase card can end up in a corner of a
+display, smaller than the screen. What happens: Plymouth starts on
+simpledrm, the firmware's framebuffer, about two seconds before the real
+display drivers load; when i915 takes the panel over, and when nouveau
+brings up the external monitor, the displays change size and a display
+is added. The Basalt theme (plymouth-theme-basalt, `basalt.script`) reads
+`Window.GetWidth()` and `Window.GetHeight()` once, when it loads, and
+places everything with those numbers, so after the switch it keeps
+drawing for the firmware's size, and it draws every display with the
+first display's layout (the ultrawide monitor gets a layout made for the
+panel). The fix belongs in the theme, in the Basalt OS repository: lay the
+scene out again when the size reported changes (checked in the refresh
+callback), and per display (`Window.GetWidth(index)`). Starting Plymouth
+only once a real driver is there (`plymouth.use-simpledrm=0`) would avoid
+the switch, at the cost of a later splash. This repository's greeter is
+not involved: it starts after the disk is unlocked.
 
 ### When it cannot run
 
@@ -165,8 +206,22 @@ assistant to store a `desktop.fallback` proposal (`basalt fallback gnome
 change (an administrator's password, or the approval gate). The
 assistant's executor switches the units; the change takes effect at the
 next restart and nothing happens to the running sessions. "Use the Basalt
-login screen again" (or `basalt fallback basalt` in a terminal) goes back.
-The shell never enables or disables a unit itself.
+login screen again" (or `sudo basalt fallback basalt --apply` in a
+terminal) goes back. The shell never enables or disables a unit itself.
+
+A switch made in a terminal is easy to forget until the next morning's
+start. While a Basalt session runs, the shell daemon reads where
+`display-manager.service` points (a readlink, about once a minute, no
+privilege) and, when the login screen of the next start is not Basalt's
+(GDM, or any display manager other than greetd), tells it once in a
+notification ("Next start: GNOME's login screen") that opens Settings,
+About. There, at the top of the section, a card says the same for as
+long as it is true, what it means (Basalt is still in that login
+screen's session list; nothing changes before a restart) and how to go
+back: the button above, which goes through the same confirmation, or the
+command `sudo basalt fallback basalt --apply`. Switching back clears the
+reminder, so a later switch is told again. Not in headless or nested
+sessions.
 
 ## Security
 

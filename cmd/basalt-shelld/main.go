@@ -35,6 +35,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/skills"
 	"github.com/basalt-os/basalt-shell/internal/theme"
 	"github.com/basalt-os/basalt-shell/internal/voice"
+	"github.com/basalt-os/basalt-shell/internal/voices"
 )
 
 var version = "0.2.0-dev"
@@ -46,6 +47,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "version" {
 		os.Stdout.WriteString("basalt-shelld " + version + "\n")
 		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "display-alive" {
+		os.Exit(displayAlive())
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
@@ -117,6 +121,15 @@ func run(ctx context.Context) error {
 		core.Models = models.New()
 		core.WireModels()
 	}
+	// The person's own voices (Settings, Voice): catalog downloads into
+	// their data directory, by basalt-voice-get after their confirmation.
+	if os.Getenv("BASALT_SHELL_VOICE") != "0" {
+		// Labs and tests may point at another catalog snapshot.
+		if d := os.Getenv("BASALT_VOICE_CATALOG_DIR"); d != "" {
+			voices.CatalogDir = d
+		}
+		core.WireVoices()
+	}
 	// The audit trail the shell cannot rewrite (ADR 0010), when installed.
 	if os.Getenv("BASALT_SHELL_LEDGER") != "0" {
 		core.Ledger = ledger.New(os.Getenv("BASALT_LEDGER_SOCKET"))
@@ -127,18 +140,65 @@ func run(ctx context.Context) error {
 	}
 	log.Printf("compositor %s %s; hardware weak=%v %v; translator=%v; assistant=%v; ui check=%s %s; agent io=%v",
 		comp.Name(), comp.Version(ctx), rep.Weak, rep.Reasons, core.Translator != nil, core.Assistant != nil, ui.Mode, ui.Reason, core.AgentIO())
-	_, _ = lg.Append("start", "daemon", "basalt-shell "+version+" on "+comp.Name(),
+	core.RecordStart("basalt-shell "+version+" on "+comp.Name(),
 		map[string]any{"hardware": rep, "ui_check": ui, "agent_io": core.AgentIO()})
 	core.Refresh(ctx)
 	core.ApplyTheme(ctx)
 	// The person's keyboard (Settings, Keyboard) over the system's.
 	core.ApplyKeyboard(ctx)
+	// The person's mouse and touchpad (Settings, Mouse and touchpad); a
+	// touchpad turned off stays on when no mouse is connected.
+	core.ApplyPointer(ctx)
+	// The person's key shortcuts (Settings, Keyboard, Shortcuts), and no
+	// frozen screen left from a daemon that stopped during a screenshot.
+	core.ApplyShortcuts(ctx)
+	core.CleanShots()
+	// No window grid key mode left from a daemon that stopped (a restart,
+	// a crash) during a sequence: sway would keep every other key binding
+	// off until Super or Escape is pressed again.
+	core.EndStaleGridKeys(ctx)
+	// The person's displays (Settings, Displays), or readable default
+	// scales for monitors never configured; an administrator's kept
+	// layouts are also copied for the login screen.
+	core.GreeterCopy = os.Getenv("BASALT_SHELL_GREETER_COPY") != "0"
+	core.VocabularyApps = true
+	core.ApplyDisplays(ctx)
 	go core.Watch(ctx)
 	go core.WatchVoice(ctx)
+	if os.Getenv("BASALT_SHELL_NETWORK") != "0" {
+		// NetworkManager's state for the panel and Settings, Network;
+		// in a session with a person, also the secret agent that asks
+		// for VPN and Wi-Fi passwords in the shell.
+		go core.WatchNetwork(ctx, os.Getenv("BASALT_HEADLESS") != "1")
+	}
+	if os.Getenv("BASALT_SHELL_BLUETOOTH") != "0" {
+		// BlueZ's state for the panel and Settings, Bluetooth; in a
+		// session with a person, also the pairing agent that asks every
+		// pairing question in the shell.
+		// A headless session has no person to ask; the lab's headless
+		// session asks for the agent (BASALT_SHELL_BLUETOOTH_AGENT=1).
+		go core.WatchBluetooth(ctx, os.Getenv("BASALT_HEADLESS") != "1" || os.Getenv("BASALT_SHELL_BLUETOOTH_AGENT") == "1")
+	}
+	go core.WatchUpdate(ctx)
 	if os.Getenv("BASALT_HEADLESS") != "1" {
 		// Additional drivers: tell the person when the NVIDIA driver fell
 		// back to nouveau, or a kernel waits for its module.
 		go core.WatchDrivers(ctx)
+	}
+	if os.Getenv("BASALT_HEADLESS") != "1" && os.Getenv("BASALT_NESTED") != "1" {
+		// The login screen of the next start, when it is not Basalt's
+		// (basalt fallback gnome): told once, and in Settings, About.
+		go core.WatchFallback(ctx)
+	}
+	// The assistant's pending list for the Activity list and Settings:
+	// watched when the assistant publishes it, else looked at rarely.
+	go core.WatchAssistant(ctx)
+	// Problem reports: crashes of the desktop's parts since the last look
+	// (the previous session's compositor crash included), one notice per
+	// problem. Not in a headless session (nobody to ask) unless the lab
+	// asks for it (BASALT_SHELL_CRASH_NOTICE=1).
+	if v := os.Getenv("BASALT_SHELL_CRASH_NOTICE"); v == "1" || (v != "0" && os.Getenv("BASALT_HEADLESS") != "1") {
+		go core.WatchCrashes(ctx)
 	}
 	if core.Voice != nil && os.Getenv("BASALT_SHELL_DICTATION") != "0" && os.Getenv("WAYLAND_DISPLAY") != "" {
 		// Dictation: the shell is the session's input method.
@@ -163,6 +223,32 @@ func run(ctx context.Context) error {
 	}
 	log.Printf("listening on %s", srv.Path)
 	return srv.Listen(ctx)
+}
+
+// displayAlive is the user units' ExecCondition (basalt-shelld.service,
+// basalt-shell-ui.service, the wlroots portal's drop-in): 0 when the
+// session's Wayland display accepts a connection, 1 when there is none.
+// After a compositor crash its socket file stays behind with nobody
+// listening; the units are then skipped, not failed, so they do not
+// restart in a loop against a dead display (each failed start of the UI
+// dumped core).
+func displayAlive() int {
+	d := os.Getenv("WAYLAND_DISPLAY")
+	if d == "" {
+		log.Print("display-alive: WAYLAND_DISPLAY is not set")
+		return 1
+	}
+	p := d
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), d)
+	}
+	c, err := net.DialTimeout("unix", p, 2*time.Second)
+	if err != nil {
+		log.Printf("display-alive: %s does not answer: the session's compositor is gone", d)
+		return 1
+	}
+	c.Close()
+	return 0
 }
 
 // exitWithCompositor stops the daemon when its compositor is gone (a

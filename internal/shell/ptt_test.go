@@ -118,7 +118,7 @@ func backdate(c *Core, d time.Duration) {
 
 func voiceKeyCalls(fk *fake.Adapter) string {
 	var out []string
-	for _, call := range fk.Calls {
+	for _, call := range fk.CallLog() {
 		if strings.HasPrefix(call, "voicekeys") {
 			out = append(out, call)
 		}

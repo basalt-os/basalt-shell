@@ -2,32 +2,77 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
-// Network state from NetworkManager (nmcli), for wired and wireless
-// devices alike. Quickshell's Networking module covers Wi-Fi details.
+// The network, as the daemon reports it (the "network" event and
+// network.state): NetworkManager's devices, the Wi-Fi networks in range,
+// the saved connections and the VPNs, airplane mode. The daemon talks to
+// NetworkManager over D-Bus; nothing here runs nmcli. It also holds the
+// secret requests waiting for the person (the "network-secrets" event:
+// a VPN or Wi-Fi password, a one time code), shown by SecretDialog.qml.
 Singleton {
     id: net
-    property string kind: "none"      // ethernet, wifi, none
-    property string name: ""          // connection name
-    property bool online: kind !== "none"
 
-    Process {
-        id: proc
-        command: ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let k = "none", n = "";
-                for (const line of text.split("\n")) {
-                    const f = line.split(":");
-                    if (f.length < 3 || f[1] !== "connected") continue;
-                    if (f[0] === "wifi" || (f[0] === "ethernet" && k !== "wifi")) { k = f[0]; n = f.slice(2).join(":"); }
-                }
-                net.kind = k; net.name = n;
-            }
-        }
+    property var state: null
+    // The secret requests waiting, oldest first.
+    property var prompts: []
+
+    readonly property bool available: state !== null && state.available === true
+    readonly property var wired: state ? (state.wired || []) : []
+    readonly property var wifi: state ? state.wifi : null
+    readonly property var vpns: state ? (state.vpn || []) : []
+    readonly property var connections: state ? (state.connections || []) : []
+    readonly property int vpnActive: state ? (state.vpn_active || 0) : 0
+    readonly property bool vpnConnecting: vpns.some(v => v.state === "connecting")
+    readonly property bool airplane: state !== null && state.airplane === true
+    // kind: wired, wifi, vpn, wireguard, other, none (offline); name: the
+    // connection that carries the traffic.
+    readonly property string kind: {
+        if (!state) return "none";
+        if (state.primary) return state.primary === "wireguard" ? "vpn" : state.primary;
+        if (wired.some(w => w.state === "connected")) return "wired";
+        if (wifi && wifi.state === "connected") return "wifi";
+        return "none";
     }
-    // refresh reads the state again now (after joining a network).
-    function refresh() { if (!proc.running) proc.running = true; }
-    Timer { interval: 8000; running: true; repeat: true; triggeredOnStart: true; onTriggered: proc.running = true }
+    readonly property string name: {
+        if (!state) return "";
+        if (state.primary_id) return state.primary_id;
+        const w = wired.find(x => x.state === "connected");
+        if (w) return w.connection;
+        return wifi && wifi.active ? wifi.active : "";
+    }
+    readonly property bool online: kind !== "none"
+    // The signal of the Wi-Fi network in use (0 to 100), -1 when none.
+    readonly property int wifiSignal: {
+        if (!wifi || !wifi.active) return -1;
+        const n = (wifi.networks || []).find(x => x.active);
+        return n ? n.signal : -1;
+    }
+
+    // refresh reads the state again now.
+    function refresh() {
+        Bus.call("network.state", {}, (ok, res) => {
+            if (!ok) return;
+            net.state = res.state;
+            net.prompts = res.prompts || [];
+        });
+    }
+    // Every change asks the daemon; the state comes back with the answer
+    // and with the next event. cb(ok, result).
+    function act(op, args, cb) {
+        Bus.call(op, args || {}, (ok, res) => {
+            if (ok && res && res.available !== undefined) net.state = res;
+            if (cb) cb(ok, res);
+        });
+    }
+
+    Connections {
+        target: Bus
+        function onEvent(name, data) {
+            if (name === "network") net.state = data;
+            else if (name === "network-secrets") net.prompts = net.prompts.filter(p => p.id !== data.id).concat([data]);
+            else if (name === "network-secrets-done") net.prompts = net.prompts.filter(p => p.id !== data.id);
+        }
+        function onReadyChanged() { if (Bus.ready) net.refresh(); }
+    }
+    Component.onCompleted: if (Bus.ready) net.refresh()
 }

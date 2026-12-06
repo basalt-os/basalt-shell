@@ -82,6 +82,9 @@ func readArgs(args []string) error {
 	if args[0] == "fallback" {
 		return fallbackArgs(args[1:])
 	}
+	if args[0] == "snapshots" {
+		return snapshotsArgs(args[1:])
+	}
 	for _, a := range args {
 		if !reWord.MatchString(a) && !strings.HasPrefix(a, "--") {
 			return fmt.Errorf("invalid argument %q", a)
@@ -91,7 +94,7 @@ func readArgs(args []string) error {
 		return driversArgs(args[1:])
 	}
 	switch args[0] {
-	case "status", "disk", "pending", "snapshots", "audit":
+	case "status", "disk", "pending", "audit":
 	case "why", "show":
 		if len(args) < 2 {
 			return fmt.Errorf("%s needs an argument", args[0])
@@ -187,9 +190,11 @@ func securityArgs(rest []string) error {
 }
 
 // driversArgs validates `basalt drivers` requests (Additional drivers):
-// the report, the license, and storing the install or rollback proposal.
-// Storing a proposal changes nothing: applying it still goes through
-// Apply (pkexec, the person authenticates, the confirmation code).
+// the report, the license, the step of a driver change being applied, and
+// storing the install (with the SHA-256 of the license the person
+// accepted), remove, rollback or module CA enrollment proposal. Storing a
+// proposal changes nothing: applying it still goes through Apply (pkexec,
+// the person authenticates, the confirmation code) or the approval gate.
 //
 // Every request that reads the report carries --cached: the report is the
 // one the assistant's root unit basalt-drivers-refresh.service wrote, so
@@ -203,18 +208,35 @@ func driversArgs(rest []string) error {
 		return nil
 	case len(rest) == 3 && rest[0] == "rollback" && rest[1] == "--json" && rest[2] == "--cached":
 		return nil
+	case len(rest) == 4 && rest[0] == "remove" && rest[1] == "nvidia" && rest[2] == "--json" && rest[3] == "--cached":
+		return nil
+	case len(rest) == 3 && rest[0] == "mok" && rest[1] == "--json" && rest[2] == "--cached":
+		return nil
+	case len(rest) == 2 && rest[0] == "progress" && rest[1] == "--json":
+		return nil
 	case len(rest) >= 4 && rest[0] == "install" && rest[1] == "nvidia" && rest[len(rest)-2] == "--json" && rest[len(rest)-1] == "--cached":
-		switch len(rest) {
-		case 4:
+		// Always with the license the page showed (the system records who
+		// sent it; the person accepts it by approving the install), and
+		// with the consent to preview builds when the page asked for it.
+		mid := rest[2 : len(rest)-2]
+		if len(mid) > 0 && (mid[0] == "display" || mid[0] == "compute") {
+			mid = mid[1:]
+		}
+		switch {
+		case len(mid) == 2 && mid[0] == "--license" && reSHA256.MatchString(mid[1]):
 			return nil
-		case 5:
-			if rest[2] == "display" || rest[2] == "compute" {
-				return nil
-			}
+		case len(mid) == 4 && mid[0] == "--license" && reSHA256.MatchString(mid[1]) && mid[2] == "--consent" && ReConsent.MatchString(mid[3]):
+			return nil
 		}
 	}
 	return bad
 }
+
+// ReConsent is a consent token of the system assistant (the consent to
+// preview builds of the drivers: preview-builds-1).
+var ReConsent = regexp.MustCompile(`^preview-builds-[0-9]{1,3}$`)
+
+var reSHA256 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // ErrDriversUnsupported: the installed assistant is older than `basalt
 // drivers` (before 0.10.0). The Additional drivers page then says that
@@ -251,13 +273,103 @@ func (b *Bridge) Drivers(ctx context.Context) (json.RawMessage, error) {
 // DriversPropose stores the driver.install proposal (as root, through the
 // read helper) and returns it with its report and confirmation code, for
 // the confirmation sheet. variant: "" (the recommendation), display or
-// compute.
-func (b *Bridge) DriversPropose(ctx context.Context, variant string) (Proposal, error) {
+// compute. license: the SHA-256 of the NVIDIA Driver License Agreement the
+// person read and accepted on the page; the assistant refuses any other
+// text and records it in the proposal.
+//
+// consent: the person's consent to preview builds of the driver, given on
+// the page for this install when the report asks for it
+// (page.install_consent); "" otherwise. A system before that field never
+// asks, and the page sends none.
+func (b *Bridge) DriversPropose(ctx context.Context, variant, license, consent string) (Proposal, error) {
+	if !reSHA256.MatchString(license) {
+		return Proposal{}, errors.New("the install needs the SHA-256 of the license the person accepted")
+	}
+	if consent != "" && !ReConsent.MatchString(consent) {
+		return Proposal{}, errors.New("not a consent of the system assistant")
+	}
 	args := []string{"drivers", "install", "nvidia"}
 	if variant != "" {
 		args = append(args, variant)
 	}
+	args = append(args, "--license", license)
+	if consent != "" {
+		args = append(args, "--consent", consent)
+	}
 	return b.stored(ctx, append(args, "--json", "--cached"))
+}
+
+// DriversRemove stores the driver.remove proposal.
+func (b *Bridge) DriversRemove(ctx context.Context) (Proposal, error) {
+	return b.stored(ctx, []string{"drivers", "remove", "nvidia", "--json", "--cached"})
+}
+
+// DriversMOK stores the mok.enroll proposal (the Basalt kernel module CA)
+// and returns it with the one-time password the assistant made for it and
+// its check code. The password is in this answer only: the assistant
+// keeps its hash, the shell shows it to the person and keeps it nowhere.
+// The check code (the first hex digits of the SHA-256 of that hash, since
+// basalt-os PR #33) is shown next to the password and kept with the
+// proposal id: before applying, the shell refuses a stored proposal whose
+// mok.enroll action carries another code. An older assistant gives none.
+func (b *Bridge) DriversMOK(ctx context.Context) (p Proposal, otp, check string, err error) {
+	p, err = b.storedWith(ctx, []string{"drivers", "mok", "--json", "--cached"}, func(raw []byte) {
+		var x struct {
+			OTP   string `json:"one_time_password"`
+			Check string `json:"check"`
+		}
+		if json.Unmarshal(raw, &x) == nil && reOTP.MatchString(x.OTP) {
+			otp = x.OTP
+			if ReMOKCheck.MatchString(x.Check) {
+				check = x.Check
+			}
+		}
+	})
+	if err == nil && otp == "" {
+		return Proposal{}, "", "", errors.New("the system assistant did not give a one-time password")
+	}
+	return p, otp, check, err
+}
+
+// ReMOKCheck is a mok.enroll check code.
+var ReMOKCheck = regexp.MustCompile(`^[0-9a-f]{6,64}$`)
+
+// MOKChecks are the check codes of the mok.enroll actions of a stored
+// proposal (none: not an enrollment). A code that is missing reads "".
+func (p Proposal) MOKChecks() (codes []string, enroll bool) {
+	for _, raw := range p.Actions {
+		var a struct {
+			Kind   string            `json:"kind"`
+			Params map[string]string `json:"params"`
+		}
+		if json.Unmarshal(raw, &a) != nil || a.Kind != "mok.enroll" {
+			continue
+		}
+		enroll = true
+		codes = append(codes, a.Params["check"])
+	}
+	return codes, enroll
+}
+
+// HasAction reports whether the stored proposal has an action of kind.
+func (p Proposal) HasAction(kind string) bool {
+	for _, raw := range p.Actions {
+		var a struct {
+			Kind string `json:"kind"`
+		}
+		if json.Unmarshal(raw, &a) == nil && a.Kind == kind {
+			return true
+		}
+	}
+	return false
+}
+
+var reOTP = regexp.MustCompile(`^[0-9]{6,16}$`)
+
+// DriversProgress is `basalt drivers progress --json`: the step of a
+// driver change being applied (the snapshot, each command, the checks).
+func (b *Bridge) DriversProgress(ctx context.Context) (json.RawMessage, error) {
+	return b.readJSON(ctx, 30*time.Second, []string{"drivers", "progress", "--json"})
 }
 
 // DriversRollback stores the proposal that returns the system to the
@@ -267,15 +379,28 @@ func (b *Bridge) DriversRollback(ctx context.Context) (Proposal, error) {
 }
 
 func (b *Bridge) stored(ctx context.Context, args []string) (Proposal, error) {
+	return b.storedWith(ctx, args, nil)
+}
+
+// storedWith is stored; also hands the raw answer to more (the one-time
+// password of a module CA enrollment).
+func (b *Bridge) storedWith(ctx context.Context, args []string, more func([]byte)) (Proposal, error) {
 	out, err := b.Read(ctx, args)
 	if err != nil {
 		return Proposal{}, fmt.Errorf("%s", strings.TrimSpace(strings.TrimPrefix(out, "basalt: ")))
+	}
+	if more != nil {
+		more([]byte(out))
 	}
 	var ref struct {
 		ID     string `json:"id"`
 		Stored bool   `json:"stored"`
 	}
 	if err := json.Unmarshal([]byte(out), &ref); err != nil || !reID.MatchString(ref.ID) {
+		if more != nil {
+			// The answer may hold a one-time password: never repeat it.
+			return Proposal{}, errors.New("unexpected answer from basalt")
+		}
 		return Proposal{}, fmt.Errorf("unexpected answer from basalt: %s", strings.TrimSpace(out))
 	}
 	if !ref.Stored {
@@ -308,6 +433,15 @@ type Proposal struct {
 	// ReportOnly: nothing to apply, a report to read ("Nothing will be
 	// changed"). The desktop does not count it as waiting for a decision.
 	ReportOnly bool `json:"report_only"`
+	// Created and LastSeen: when the assistant found the problem and when
+	// it saw it last (its daemon sees a problem again on each check).
+	Created  time.Time `json:"created,omitempty"`
+	LastSeen time.Time `json:"last_seen,omitempty"`
+	// Stale: set by the shell (not the assistant) for a proposal the
+	// assistant has not seen again for a while: the problem may have been
+	// fixed by hand. Shown as "may no longer apply", not counted as
+	// waiting for a decision (internal/shell, dismissed.go).
+	Stale bool `json:"stale,omitempty"`
 	// Result is the outcome of an apply: the checks that ran after it.
 	Result *ProposalResult `json:"result,omitempty"`
 	// ChecksLocal and ChecksOutputLocal are result.checks[].what and
@@ -630,6 +764,11 @@ func Understood(out string) []string {
 	}
 	// The keyboard: storing keyboard.system starts from Settings, Keyboard.
 	if args[0] == "keyboard" && (len(args) < 2 || args[1] == "set") {
+		return nil
+	}
+	// Snapshots: only the list. Storing a rollback, a delete, a cleanup
+	// or a snapshot by hand starts from Settings, Snapshots.
+	if args[0] == "snapshots" && len(args) > 1 && args[1] != "--json" {
 		return nil
 	}
 	// The fallback's login screen: storing desktop.fallback starts from

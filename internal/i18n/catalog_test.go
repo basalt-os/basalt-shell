@@ -39,7 +39,7 @@ func msgids(t *testing.T, root string) (single map[string]string, plural map[str
 				if !ok {
 					return true
 				}
-				// i18n.G and i18n.N, or G and N inside this package.
+				// i18n.G, i18n.UI and i18n.N, or G, UI and N inside this package.
 				var fn string
 				switch f := c.Fun.(type) {
 				case *ast.SelectorExpr:
@@ -47,11 +47,14 @@ func msgids(t *testing.T, root string) (single map[string]string, plural map[str
 						fn = f.Sel.Name
 					}
 				case *ast.Ident:
-					if f.Name == "G" || f.Name == "N" {
+					if f.Name == "G" || f.Name == "N" || f.Name == "UI" {
 						if filepath.Base(filepath.Dir(p)) == "i18n" {
 							fn = f.Name
 						}
 					}
+				}
+				if fn == "UI" {
+					fn = "G" // the same catalog, in the desktop's language
 				}
 				if (fn != "G" && fn != "N") || len(c.Args) == 0 {
 					return true

@@ -13,7 +13,17 @@ qml=/tmp/stage/usr/share/basalt-shell/qml
 pass=0
 fail=0
 
-ui() { qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null; }
+# The shell's IPC; Settings is a program of its own, so what its pages
+# hold (the focused control, the drivers page's view) is asked there
+# first: a shell surface clicked last may still name its own control
+# while Settings has the keyboard.
+ui() {
+  local r=""
+  case $1 in focused | focusedRect | driversView) r=$(basalt-settings ipc call settings "$1" 2>/dev/null) ;; esac
+  [ -z "$r" ] && r=$(qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null)
+  [ -n "$r" ] && printf '%s\n' "$r"
+  return 0
+}
 # A keyboard that stays for the whole run: each wtype adds a virtual
 # keyboard of its own and removes it when it ends; with one that stays,
 # the seat's keymap and the focused surface do not change between keys.
@@ -101,7 +111,10 @@ k shift+Tab
 expect "settings-accent-c0392b" "Shift+Tab returns to the swatch focused last (roving stop)"
 k Escape
 expect settings-nav-appearance "Escape in the page returns to the sidebar"
-for _ in 1 2 3 4 5 6; do k Down; done
+# The sidebar: Appearance, Design tokens, Motion, Windows, Dock, Displays,
+# Keyboard, Mouse and touchpad, Network, Bluetooth, Assistant and AI,
+# Voice and assistant, Updates and channels, Additional drivers, About.
+for _ in $(seq 11); do k Down; done
 expect settings-nav-voice "Down to Voice and assistant"
 sleep 1
 k Tab
@@ -119,9 +132,12 @@ shot 07-settings-drivers
 # The pages added after the keyboard round: Keyboard here; Updates and
 # channels in settings.sh (it needs the stand-in assistant: without one
 # the page has no controls, only the reason).
+# Snapshots sits between Additional drivers and Updates and channels.
+k Up
+expect settings-nav-snapshots "Up to Snapshots"
 k Up
 expect settings-nav-updates "Up to Updates and channels"
-k Up Up Up
+k Up Up Up Up Up Up
 expect settings-nav-keyboard "Up to Keyboard"
 sleep 1
 k Tab

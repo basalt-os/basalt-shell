@@ -26,6 +26,9 @@ BuildRequires:  selinux-policy-devel
 # The agent family's base module (its interface file).
 BuildRequires:  basalt-agent-selinux
 BuildRequires:  bzip2
+# %%check validates the AppStream metadata and the desktop entries.
+BuildRequires:  appstream
+BuildRequires:  desktop-file-utils
 
 Requires:       quickshell
 Requires:       sway
@@ -57,6 +60,9 @@ Requires:       poppler-utils
 Requires:       pipewire-utils
 Recommends:     chromium
 Recommends:     basalt-voice
+# Spoken answers: the Piper text-to-speech program (GPL-3.0-or-later, a
+# separate program the voice service runs).
+Recommends:     basalt-voice-piper
 Recommends:     xdg-desktop-portal-wlr
 Recommends:     xdg-desktop-portal-gnome
 Recommends:     adw-gtk3-theme
@@ -70,7 +76,12 @@ Recommends:     swayidle
 Requires:       swaylock
 # Brightness keys and the quick settings slider (basalt-brightness).
 Requires:       brightnessctl
-Recommends:     wl-clipboard
+# Bluetooth (the panel, quick settings, Settings, the pairing agent):
+# BlueZ on the system bus. Without it the shell says the service is not
+# there and the rest works.
+Recommends:     bluez
+# The screenshot tool copies to the clipboard (Enter, its default).
+Requires:       wl-clipboard
 Recommends:     cliphist
 Recommends:     slurp
 Recommends:     foot
@@ -269,8 +280,18 @@ make build VERSION=%{version}
 make selinux
 
 %install
-make install DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} LIBEXECDIR=%{_libexecdir}
+make install VERSION=%{version} DESTDIR=%{buildroot} PREFIX=%{_prefix} SYSCONFDIR=%{_sysconfdir} LIBEXECDIR=%{_libexecdir}
+# AppStream metadata for software centers (basalt-os docs/appstream.md):
+# this version, dated by the newest changelog entry (SOURCE_DATE_EPOCH),
+# and the icon the catalog shows.
+appstream_date=$(date -u -d "@${SOURCE_DATE_EPOCH:-$(date +%%s)}" +%%Y-%%m-%%d)
+install -d %{buildroot}%{_metainfodir}
+sed -e "s/@VERSION@/%{version}/" -e "s/@DATE@/$appstream_date/" config/metainfo/org.basalt_os.Shell.metainfo.xml.in \
+    >%{buildroot}%{_metainfodir}/org.basalt_os.Shell.metainfo.xml
+install -Dpm 0644 config/icons/org.basalt_os.Shell.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/org.basalt_os.Shell.svg
 install -Dpm 0644 config/desktop/greetd.toml %{buildroot}%{_sysconfdir}/basalt/greetd.toml
+# The login screen's copy of display layouts (basalt-greeter-displays).
+install -dm 0755 %{buildroot}%{_sharedstatedir}/basalt-greeter
 install -Dpm 0644 config/desktop/greetd-basalt.conf %{buildroot}%{_unitdir}/greetd.service.d/50-basalt.conf
 install -Dpm 0644 config/desktop/80-basalt-desktop.preset %{buildroot}%{_presetdir}/80-basalt-desktop.preset
 # Launcher overrides of the Basalt session (bin/basalt-session puts this
@@ -292,6 +313,16 @@ done
 %check
 # The four skill programs: four files, four labels (see the top).
 scripts/check-skill-files.sh %{buildroot}%{_libexecdir}/basalt-shell
+appstreamcli validate --no-net %{buildroot}%{_metainfodir}/org.basalt_os.Shell.metainfo.xml
+# The entries name the Basalt desktop in OnlyShowIn, a name the desktop
+# entry specification does not register (it wants X-Basalt); that one
+# message is expected until the session's desktop name changes, any other
+# finding fails the build.
+for f in %{buildroot}%{_datadir}/applications/org.basalt.*.desktop; do
+    out=$(desktop-file-validate "$f" 2>&1) || true
+    rest=$(printf '%%s\n' "$out" | grep -v 'key "OnlyShowIn" in group "Desktop Entry" contains an unregistered value "Basalt"' | grep . || true)
+    if [ -n "$rest" ]; then printf '%%s\n' "$rest" >&2; exit 1; fi
+done
 
 %post
 # The voice service starts with every person's session (user preset).
@@ -360,11 +391,12 @@ fi
 
 %files
 %license LICENSE LICENSE-artwork NOTICE
-%doc README.md docs/design.md docs/voice.md
+%doc README.md docs/design.md docs/voice.md docs/crash-reports.md
 %{_bindir}/basalt-shell
 %{_bindir}/basalt-shelld
 %{_bindir}/basalt-voiced
 %{_bindir}/basalt-shell-ui
+%{_bindir}/basalt-settings
 %{_bindir}/basalt-session
 %{_bindir}/basalt-lock
 %{_bindir}/basalt-brightness
@@ -373,9 +405,16 @@ fi
 %exclude %{_datadir}/basalt-shell/niri/
 %{_datadir}/wayland-sessions/basalt-sway.desktop
 %{_datadir}/applications/org.basalt.Settings.desktop
+%{_datadir}/applications/org.basalt.Screenshot.desktop
+%{_metainfodir}/org.basalt_os.Shell.metainfo.xml
+%{_datadir}/icons/hicolor/scalable/apps/org.basalt_os.Shell.svg
 %config(noreplace) %{_sysconfdir}/xdg/xdg-desktop-portal/sway-portals.conf
 %{_userunitdir}/basalt-session.target
 %{_userunitdir}/basalt-headless.service
+%{_userunitdir}/basalt-shelld.service
+%{_userunitdir}/basalt-shell-ui.service
+%dir %{_userunitdir}/xdg-desktop-portal-wlr.service.d
+%{_userunitdir}/xdg-desktop-portal-wlr.service.d/basalt-shell.conf
 %{_userunitdir}/basalt-voice.service
 %{_userpresetdir}/80-basalt-shell.preset
 %dir %{_sysconfdir}/basalt
@@ -413,9 +452,11 @@ fi
 %{_libexecdir}/basalt-greeter/greeter-session
 %{_libexecdir}/basalt-greeter/basalt-greeter
 %{_libexecdir}/basalt-greeter/greeter-ui
+%{_libexecdir}/basalt-greeter/nvidia-nodes
 %dir %{_sysconfdir}/basalt
 %config(noreplace) %{_sysconfdir}/basalt/greeter.conf
 %{_tmpfilesdir}/basalt-greeter.conf
+%attr(0755,root,root) %dir %{_sharedstatedir}/basalt-greeter
 
 %files -n basalt-greeter-selinux
 %{_datadir}/selinux/packages/%{selinuxtype}/basalt_greeter.pp.bz2
@@ -426,6 +467,57 @@ fi
 %{_datadir}/selinux/devel/include/distributed/basalt_shell.if
 
 %changelog
+* Sun Dec 06 2026 Basalt OS developers - 0.11.0-1
+- Settings is a program of its own (basalt-settings), in the SELinux
+  domain basalt_settings_t, running only while its window is open. New
+  pages: Displays, Dock, Network, Bluetooth, Mouse and touchpad and
+  Snapshots; the Keyboard page also changes shortcuts.
+- Displays: scale (with a readable default), resolution, refresh rate,
+  orientation and arrangement, the main display, with keep or revert; a
+  kept layout comes back with the same monitors and, when an
+  administrator keeps it, on the login screen.
+- A dock for pinned and running applications; the panel on every display
+  or on a chosen one, displays named the same way everywhere.
+- Network and VPN in the panel and in Settings; the shell asks for VPN
+  passwords and one time codes as NetworkManager's secret agent.
+- Bluetooth and the touchpad in quick settings. Bluetooth needs bluez,
+  recommended by this package.
+- Screenshot tool: an area across displays, a window or a display, arrows,
+  shapes, text, numbered steps that can point, blur; copied or saved.
+- Window grid on Super and the keypad, and the window menu at the pointer.
+  The keys without a keypad (Super+Ctrl and letters) are off until turned
+  on in Settings, Windows.
+- Additional drivers: the NVIDIA driver from the screen, with the license,
+  the consent to preview builds and the Secure Boot key enrollment.
+- Snapshots: see, take, compare, delete and clean up the system's
+  snapshots, and roll back to one, each change confirmed.
+- Everyday questions ("what time is it") answered in the command bar and
+  by voice through the system assistant (basalt-assistant 0.14.0). The
+  dictation card says it is dictation and can ask the assistant instead.
+- Voices for spoken answers in Settings, Voice, also a person's own; Piper
+  (basalt-voice-piper) runs in an SELinux domain of its own.
+- Notifications: a click opens the application, the sender's real name and
+  icon, no empty buttons.
+- The daemon and the UI run as user units: a crash brings them back, an
+  update under a running session asks for a restart of the shell, and
+  `basalt-shell-ui restart` does it with the windows open.
+- A crash of SwayFX while the theme was applied no longer happens; a
+  crash of a part of the desktop shows a notice, and a report is sent only
+  when the person opens it in the browser (docs/crash-reports.md).
+- A line of ~/.config/basalt-shell/sway.d that sway cannot read shows as a
+  notification instead of sway's red bar; a binding there replaces the
+  shell's quietly.
+- Agents: plans of several steps confirmed once, window references, and
+  hardening of input, of what agents read and of the daemon's socket.
+- Lock screen: the shell's lock comes back after a restart of the UI, the
+  card on the main display. Login screen: the card on the main display,
+  and SELinux rules for the NVIDIA driver (not tested on that hardware
+  with this login screen yet).
+- SELinux: basalt_shell 0.7.0 (basalt_settings_t, basalt_voice_tts_t,
+  basalt_voice_get_t) and basalt_greeter 0.3.0 (basalt_greeter_nvidia_t,
+  basalt_greeter_displays_t).
+- AppStream metadata, so software centers list the shell.
+
 * Mon Nov 16 2026 Basalt OS developers - 0.10.6-1
 - Agent control sessions: input is refused while a terminal or a system
   tool has the keyboard focus or lies under the pointer target, and when

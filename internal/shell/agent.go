@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/basalt-os/basalt-shell/internal/agentio"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
@@ -40,7 +41,29 @@ import (
 //     agent types too, so the person can see what was typed).
 
 // InputQuiet is how long after synthetic input a confirmation is refused.
+// A run of input counts as recent for its whole length (typing a long
+// text takes longer than InputQuiet), and InputQuiet more after it.
 const InputQuiet = 1500 * time.Millisecond
+
+// InputHold is how long agent input is refused after the shell or
+// Settings puts something new on screen that takes the keyboard:
+// Settings launched or connected, a dialog of the shell UI opened, a
+// window of the shell, a terminal or a system tool mapped. Long enough for
+// the new surface to map and take the focus, so keys meant for an app
+// never drive its controls.
+const InputHold = 2 * time.Second
+
+// typeChunk is how many characters are typed before the focused window
+// is checked again. Line breaks and tabs, which may move the focus, are
+// typed on their own and checked after.
+const typeChunk = 16
+
+// sheetSettle bounds how long input waits for the shell UI to report its
+// confirmation sheet closed, after the person decided: the decision
+// reaches the agent before the UI has taken the sheet down (and while it
+// still holds the keyboard), so the first key of a new control session
+// would otherwise be refused or land on the closing sheet.
+var sheetSettle = 1500 * time.Millisecond
 
 // MaxControlMinutes bounds a control session.
 const MaxControlMinutes = 15
@@ -99,7 +122,7 @@ func (c *Core) startControl(m Meta, minutes int, input, screen bool, reason stri
 			log.Printf("virtual input: %v (falling back to the compositor)", err)
 		}
 	}
-	_, _ = c.Audit.Append("control", m.Actor, fmt.Sprintf("control session started (%d min, input %v, screen %v)", minutes, input, screen),
+	_, _ = c.Audit.Append(actControl, "control", m.Actor, fmt.Sprintf("control session started (%d min, input %v, screen %v)", minutes, input, screen),
 		map[string]any{"control": ct.ID, "pid": m.PID, "domain": m.Domain, "reason": reason, "expires": ct.Expires})
 	c.broadcastControl()
 	go func() {
@@ -128,7 +151,7 @@ func (c *Core) endControl(ct *Control, typ, by, why string) bool {
 	if !c.VirtualInputAlways {
 		c.closeVirtual()
 	}
-	_, _ = c.Audit.Append(typ, by, why, map[string]any{"control": ct.ID, "actor": ct.Actor, "inputs": ct.Inputs, "captures": ct.Captures})
+	_, _ = c.Audit.Append(actControl, typ, by, why, map[string]any{"control": ct.ID, "actor": ct.Actor, "inputs": ct.Inputs, "captures": ct.Captures})
 	c.broadcastControl()
 	return true
 }
@@ -245,11 +268,147 @@ func (c *Core) pointer() (compositor.Pointer, bool) {
 }
 
 // SetUIModal records whether the shell UI shows a modal dialog
-// (authentication, confirmation, choice).
+// (authentication, confirmation, choice), without telling which (a UI
+// of an older version).
 func (c *Core) SetUIModal(on bool) {
+	c.SetUIState(UIState{Modal: on})
+}
+
+// UIState is what the shell UI reports of its dialogs (ui.state).
+type UIState struct {
+	// Modal: any modal surface is up (the screenshot tool's rule).
+	Modal bool `json:"modal"`
+	// Split: the UI tells its confirmation sheet (Sheet) apart from its
+	// other dialogs (Dialog: authentication, a choice, a network or
+	// Bluetooth secret). Agent input waits a moment for a sheet that is
+	// closing after a decision; any other dialog refuses it.
+	Split  bool `json:"-"`
+	Sheet  bool `json:"sheet"`
+	Dialog bool `json:"dialog"`
+	// Surface: a panel, popover or menu of the shell holds the keyboard
+	// (the launcher, the command bar, quick settings, the notification
+	// center, the panel or the dock in keyboard mode). The compositor
+	// still reports the app window as focused then, so the daemon cannot
+	// see it otherwise; agent input is refused while it is set.
+	Surface bool `json:"surface"`
+}
+
+// SetUIState records the shell UI's dialogs. A dialog that opens holds
+// agent input back for InputHold, as it takes the keyboard.
+func (c *Core) SetUIState(st UIState) {
 	c.mu.Lock()
-	c.uiModal = on
+	if c.uiSheet && !st.Sheet {
+		c.sheetClosed = time.Now()
+	}
+	opened := (st.Modal && !c.uiModal) || (st.Split && st.Dialog && !c.uiDialog)
+	surfaced := st.Surface && !c.uiSurface
+	c.uiSurface = st.Surface
+	c.uiModal = st.Modal
+	c.uiSplit = st.Split
+	c.uiDialog = st.Dialog
+	c.uiSheet = st.Sheet
+	if c.uiChanged != nil {
+		close(c.uiChanged)
+	}
+	c.uiChanged = make(chan struct{})
 	c.mu.Unlock()
+	if opened || surfaced {
+		// Whatever opened takes the keyboard: a piece being typed stops.
+		c.modalOpened()
+	}
+	if opened && (!st.Split || st.Dialog) {
+		c.holdInput("a dialog of the shell opened")
+	}
+	if surfaced {
+		c.holdInput("a panel or menu of the shell opened")
+	}
+}
+
+// modalOpened wakes typing runs: a sheet, a dialog, a choice or a shell
+// panel just opened and may take the keyboard (a key of the agent's text
+// must not press its buttons).
+func (c *Core) modalOpened() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.modalCh != nil {
+		close(c.modalCh)
+	}
+	c.modalCh = make(chan struct{})
+}
+
+// modalChanged returns a channel closed at the next modalOpened.
+func (c *Core) modalChanged() <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.modalCh == nil {
+		c.modalCh = make(chan struct{})
+	}
+	return c.modalCh
+}
+
+// holdInput refuses agent input for InputHold from now (see InputHold).
+func (c *Core) holdInput(why string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	until := time.Now().Add(InputHold)
+	if until.After(c.inputHold) {
+		c.inputHold, c.inputHoldWhy = until, why
+	}
+}
+
+// inputHeld says why agent input is held back now, or "".
+func (c *Core) inputHeld() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if time.Now().Before(c.inputHold) {
+		return c.inputHoldWhy
+	}
+	return ""
+}
+
+// focusChanged returns a channel closed at the next change of the focused
+// window that Refresh sees (the compositor's events), and the focused
+// window's id now as Refresh last saw it.
+func (c *Core) focusChanged() <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.focusCh == nil {
+		c.focusCh = make(chan struct{})
+	}
+	return c.focusCh
+}
+
+// noteFocus records the focused window and the windows of a refresh
+// (c.mu held): a change of focus wakes typing runs (focusChanged), and a
+// new window of the shell, a terminal or a system tool holds agent input
+// back (InputHold). It returns why input should be held, or "".
+func (c *Core) noteFocus(wins []compositor.Window) string {
+	focused := ""
+	for _, w := range wins {
+		if w.Focused {
+			focused = w.ID
+		}
+	}
+	if focused != c.focusID {
+		c.focusID = focused
+		if c.focusCh != nil {
+			close(c.focusCh)
+		}
+		c.focusCh = make(chan struct{})
+	}
+	why := ""
+	if c.desktop.Compositor != "" {
+		seen := map[string]bool{}
+		for _, w := range c.desktop.Windows {
+			seen[w.ID] = true
+		}
+		for _, w := range wins {
+			if !seen[w.ID] && inputBlockedApp(w.AppID) != "" {
+				why = "a window of the shell or a system tool opened"
+			}
+		}
+	}
+	return why
 }
 
 // SetUILocked records whether the shell UI's lock screen holds the
@@ -271,16 +430,25 @@ func (c *Core) Locked() bool {
 	return ui || (c.ScreenLocked != nil && c.ScreenLocked())
 }
 
+// sheetOpen is modalOpen's answer when the only thing open is the shell
+// UI's confirmation sheet, with nothing left to confirm on it: it is
+// closing after the person's decision.
+const sheetOpen = "the confirmation sheet is open"
+
 // modalOpen reports whether the person has something to answer, or the
 // screen is locked (nobody can see what an agent does then).
 func (c *Core) modalOpen() string {
 	if c.Locked() {
 		return "the screen is locked"
 	}
+	pendingSettings := c.settingsConfirmPending()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.uiModal {
+	if (!c.uiSplit && c.uiModal) || (c.uiSplit && c.uiDialog) {
 		return "a dialog is open"
+	}
+	if c.uiSurface {
+		return "a panel or menu of the shell has the keyboard"
 	}
 	if len(c.choices) > 0 {
 		return "a choice is waiting for the person"
@@ -290,21 +458,115 @@ func (c *Core) modalOpen() string {
 			return "a request is waiting for the person's confirmation"
 		}
 	}
+	if pendingSettings {
+		return "a change asked for in Settings is waiting for the person's confirmation"
+	}
+	if c.uiSplit && c.uiSheet {
+		return sheetOpen
+	}
 	return ""
 }
 
-// recentInput reports whether synthetic input ran less than InputQuiet ago.
+// modalSettled is modalOpen after waiting, up to sheetSettle, for a
+// confirmation sheet that has nothing left to confirm to close.
+func (c *Core) modalSettled(ctx context.Context) string {
+	deadline := time.NewTimer(sheetSettle)
+	defer deadline.Stop()
+	for {
+		c.mu.Lock()
+		ch := c.uiChanged
+		c.mu.Unlock()
+		why := c.modalOpen()
+		if why != sheetOpen || ch == nil {
+			return why
+		}
+		select {
+		case <-ch:
+		case <-deadline.C:
+			return why
+		case <-ctx.Done():
+			return why
+		}
+	}
+}
+
+// recentInput reports whether synthetic input is running or ran less than
+// InputQuiet ago.
 func (c *Core) recentInput() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return !c.lastInput.IsZero() && time.Since(c.lastInput) < InputQuiet
+	return c.inputRuns > 0 || (!c.lastInput.IsZero() && time.Since(c.lastInput) < InputQuiet)
 }
 
-// controlFor returns the session of the agent process pid.
-func (c *Core) controlFor(pid int) *Control {
+// inputStart marks a run of synthetic input (recentInput is true until
+// InputQuiet after the returned function is called).
+func (c *Core) inputStart() func() {
+	c.mu.Lock()
+	c.inputRuns++
+	c.lastInput = time.Now()
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		c.inputRuns--
+		c.lastInput = time.Now()
+		c.mu.Unlock()
+	}
+}
+
+// inputBlocked says why the next input step of the session ct may not run
+// now, or "": the session ended, the person has something to answer, the
+// shell just put something on screen, or the target is refused. It waits
+// a moment for a confirmation sheet that is closing, and for the focus
+// to come back to a window after it closed (the first step of a session).
+func (c *Core) inputBlocked(ctx context.Context, m Meta, ct *Control, in InputRequest) (string, bool) {
+	if c.controlFor(m) != ct {
+		return "the control session ended", false
+	}
+	if why := c.modalSettled(ctx); why != "" {
+		return why, false
+	}
+	if why := c.inputHeld(); why != "" {
+		return why + "; try again in a moment", false
+	}
+	why := c.inputTargetRefused(ctx, in)
+	if why == noFocus {
+		// The compositor gives the keyboard back to the window a moment
+		// after the sheet that held it closed: wait for it, as long as
+		// the sheet closed less than sheetSettle ago.
+		c.mu.Lock()
+		until := c.sheetClosed.Add(sheetSettle)
+		c.mu.Unlock()
+		for why == noFocus && time.Now().Before(until) && ctx.Err() == nil {
+			time.Sleep(50 * time.Millisecond)
+			why = c.inputTargetRefused(ctx, in)
+		}
+	}
+	if why != "" {
+		return why, true
+	}
+	return "", false
+}
+
+// refuseAfterInput refuses one of the shell UI's own operations right
+// after agent input (InputQuiet): an agent in a control session can press
+// the keys the compositor forwards to the shell UI, and what they start
+// would be recorded as the person's. The refusal is audited.
+func (c *Core) refuseAfterInput(op string) error {
+	if !c.recentInput() {
+		return nil
+	}
+	_, _ = c.Audit.Append(actAfterInput, "refuse", "ui", op+" refused right after agent input", map[string]any{"op": op})
+	return errors.New("a change right after agent input is not accepted; choose again")
+}
+
+// controlFor returns the session of the agent m: the same process id and
+// the same actor, whose identity part is the process's start time and
+// boot (identity.go), so a later process that is given the same id does
+// not inherit the session.
+func (c *Core) controlFor(m Meta) *Control {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.control != nil && c.control.PID == pid && time.Now().Before(c.control.Expires) {
+	if c.control != nil && c.control.PID == m.PID && c.control.Actor == m.Actor && time.Now().Before(c.control.Expires) {
 		return c.control
 	}
 	return nil
@@ -389,10 +651,10 @@ type CaptureResult struct {
 // confirms (waiting up to wait).
 func (c *Core) Capture(ctx context.Context, m Meta, args map[string]any, wait time.Duration) (CaptureResult, error) {
 	if c.Locked() {
-		_, _ = c.Audit.Append("refuse", m.Actor, "screenshot refused: the screen is locked", map[string]any{"pid": m.PID})
+		_, _ = c.Audit.Append(actCapture, "refuse", m.Actor, "screenshot refused: the screen is locked", map[string]any{"pid": m.PID})
 		return CaptureResult{}, errors.New("screenshot refused: the screen is locked; try again after the person unlocks it")
 	}
-	if ct := c.controlFor(m.PID); ct != nil && ct.Screen {
+	if ct := c.controlFor(m); ct != nil && ct.Screen {
 		p := c.planner(ctx)
 		p.meta = m
 		spec, summary, err := p.planCapture(args)
@@ -401,7 +663,7 @@ func (c *Core) Capture(ctx context.Context, m Meta, args map[string]any, wait ti
 		}
 		cp, err := c.screenshot(ctx, spec)
 		if err != nil {
-			_, _ = c.Audit.Append("fail", m.Actor, summary, map[string]any{"error": err.Error(), "control": ct.ID})
+			_, _ = c.Audit.Append(actCapture, "fail", m.Actor, summary, map[string]any{"error": err.Error(), "control": ct.ID})
 			return CaptureResult{}, err
 		}
 		c.mu.Lock()
@@ -409,7 +671,7 @@ func (c *Core) Capture(ctx context.Context, m Meta, args map[string]any, wait ti
 			ct.Captures++
 		}
 		c.mu.Unlock()
-		_, _ = c.Audit.Append("capture", m.Actor, summary+" (control session)", map[string]any{"control": ct.ID, "width": cp.Width, "height": cp.Height, "method": cp.Method})
+		_, _ = c.Audit.Append(actCapture, "capture", m.Actor, summary+" (control session)", map[string]any{"control": ct.ID, "width": cp.Width, "height": cp.Height, "method": cp.Method})
 		c.Broadcast("agent-activity", map[string]any{"kind": "capture", "actor": m.Actor, "target": cp.Target})
 		return CaptureResult{Capture: cp, PNG: cp.PNG, Status: StatusApplied}, nil
 	}
@@ -459,22 +721,21 @@ type InputRequest struct {
 // Input runs one synthetic input step for the agent process that holds
 // the control session.
 func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]any, error) {
-	ct := c.controlFor(m.PID)
+	ct := c.controlFor(m)
 	if ct == nil {
 		err := errors.New("no control session for this agent: ask with agent_control_request first; the person must confirm it")
-		_, _ = c.Audit.Append("refuse", m.Actor, "input without a control session", map[string]any{"kind": in.Kind, "pid": m.PID})
+		_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input without a control session", map[string]any{"kind": in.Kind, "pid": m.PID})
 		return nil, err
 	}
 	if !ct.Input {
 		return nil, errors.New("the control session does not include input")
 	}
-	if why := c.modalOpen(); why != "" {
-		_, _ = c.Audit.Append("refuse", m.Actor, "input refused: "+why, map[string]any{"kind": in.Kind, "control": ct.ID})
+	if why, target := c.inputBlocked(ctx, m, ct, in); why != "" {
+		_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: "+why, map[string]any{"kind": in.Kind, "control": ct.ID})
+		if target {
+			return nil, fmt.Errorf("input refused: %s; agents may not type or click in terminals or system tools, ask the person to do this step", why)
+		}
 		return nil, fmt.Errorf("input refused: %s; wait until the person answers it", why)
-	}
-	if why := c.inputTargetRefused(ctx, in); why != "" {
-		_, _ = c.Audit.Append("refuse", m.Actor, "input refused: "+why, map[string]any{"kind": in.Kind, "control": ct.ID})
-		return nil, fmt.Errorf("input refused: %s; agents may not type or click in terminals or system tools, ask the person to do this step", why)
 	}
 	var summary string
 	var run func(ctx context.Context) error
@@ -487,29 +748,42 @@ func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]a
 	}
 	switch in.Kind {
 	case "type":
+		// Control characters (escape, backspace, delete, vertical tab and
+		// the rest) are keys, not text: refused, as in a control reason.
+		// Line breaks and tabs stay (each is typed on its own, checked).
+		for _, r := range in.Text {
+			if unicode.IsControl(r) && r != '\n' && r != '\t' {
+				_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: a control character in the text", map[string]any{"kind": in.Kind, "control": ct.ID})
+				return nil, fmt.Errorf("input refused: the text holds the control character %U; send keys with input_key", r)
+			}
+		}
 		summary = fmt.Sprintf("Type %q", truncate(in.Text, 200))
 		typeText := c.Tools.TypeText
 		if c.TypeText != nil {
 			typeText = c.TypeText
 		}
-		// Line by line: a line break may move the focus to another
-		// window, which is checked again before the next line.
+		// In short pieces: the focus is checked again every typeChunk
+		// characters and after every line break or tab (which may move
+		// it), and a change of the focused window the compositor reports
+		// while a piece is typed cuts it at once.
 		run = func(ctx context.Context) error {
-			for i, seg := range typeSegments(in.Text) {
-				if i > 0 {
-					if why := c.inputTargetRefused(ctx, in); why != "" {
-						return fmt.Errorf("typing stopped after %d line(s): %s", i, why)
-					}
-				}
-				if err := typeText(ctx, seg); err != nil {
-					return err
-				}
-			}
-			return nil
+			return c.typeChecked(ctx, m, ct, in, typeText)
 		}
 	case "key":
 		if _, _, err := agentio.ParseCombo(in.Keys); err != nil {
 			return nil, err
+		}
+		if c.shotKey(in.Keys) {
+			// The person's screenshot tool is theirs alone: an agent sees
+			// the screen only through screen.capture, confirmed.
+			_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: the screenshot keys", map[string]any{"keys": in.Keys, "control": ct.ID})
+			return nil, errors.New("input refused: agents may not press the screenshot keys; ask for a screenshot with screen_capture")
+		}
+		if what := shellKey(in.Keys); what != "" {
+			// The microphone, the command bar, the dictation, the lock and
+			// the power menu are the person's: their keys too.
+			_, _ = c.Audit.Append(actInput, "refuse", m.Actor, "input refused: "+what, map[string]any{"keys": in.Keys, "control": ct.ID})
+			return nil, fmt.Errorf("input refused: agents may not press %s (%s)", what, in.Keys)
 		}
 		summary = "Press " + in.Keys
 		run = func(ctx context.Context) error { return c.Tools.Key(ctx, in.Keys) }
@@ -574,12 +848,10 @@ func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]a
 	default:
 		return nil, fmt.Errorf("unknown input kind %q (type, key, move, click, scroll)", in.Kind)
 	}
-	c.mu.Lock()
-	c.lastInput = time.Now()
-	c.mu.Unlock()
+	done := c.inputStart()
 	err := run(ctx)
+	done()
 	c.mu.Lock()
-	c.lastInput = time.Now()
 	if c.control == ct {
 		ct.Inputs++
 	}
@@ -590,12 +862,91 @@ func (c *Core) Input(ctx context.Context, m Meta, in InputRequest) (map[string]a
 	}
 	if err != nil {
 		data["error"] = err.Error()
-		_, _ = c.Audit.Append("fail", m.Actor, summary, data)
+		_, _ = c.Audit.Append(actInput, "fail", m.Actor, summary, data)
 		return nil, err
 	}
-	_, _ = c.Audit.Append("input", m.Actor, summary, data)
+	_, _ = c.Audit.Append(actInput, "input", m.Actor, summary, data)
 	c.Broadcast("agent-activity", map[string]any{"kind": "input", "actor": m.Actor, "summary": summary})
 	return map[string]any{"ok": true, "done": summary}, nil
+}
+
+// typeChecked types in.Text piece by piece (typeSegments), checking
+// before each piece that the session still runs, nothing waits for the
+// person, nothing new was put on screen and the focused window may still
+// receive the text; and that the focus did not move during a piece that
+// holds no line break or tab. A piece is cut as soon as the compositor
+// reports another focused window.
+func (c *Core) typeChecked(ctx context.Context, m Meta, ct *Control, in InputRequest, typeText func(context.Context, string) error) error {
+	segs := typeSegments(in.Text)
+	typed := 0
+	stopped := func(why string) error {
+		return fmt.Errorf("typing stopped after %d of %d characters: %s", typed, utf8.RuneCountInString(in.Text), why)
+	}
+	for i, seg := range segs {
+		if i > 0 {
+			if why, _ := c.inputBlocked(ctx, m, ct, in); why != "" {
+				return stopped(why)
+			}
+		}
+		moved := c.focusChanged()
+		opened := c.modalChanged()
+		mover := strings.ContainsAny(seg, "\n\r\t")
+		pctx, cancel := context.WithCancel(ctx)
+		cut := make(chan struct{})
+		sheet := make(chan struct{})
+		var focusCh <-chan struct{}
+		if !mover {
+			focusCh = moved
+		}
+		go func() {
+			select {
+			case <-focusCh:
+				close(cut)
+				cancel()
+			case <-opened:
+				// Something of the shell opened: its buttons must not get
+				// the rest of this piece (a space or Return).
+				close(sheet)
+				cancel()
+			case <-pctx.Done():
+			}
+		}()
+		err := typeText(pctx, seg)
+		cancel()
+		select {
+		case <-sheet:
+			c.holdInput("a dialog of the shell opened")
+			return stopped("a dialog of the shell opened")
+		default:
+		}
+		if mover && err == nil && i < len(segs)-1 {
+			// Let the focus settle (Return may open or focus a window) and
+			// look at it before the next piece is checked and typed.
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(60 * time.Millisecond):
+			}
+			c.Refresh(ctx)
+		}
+		select {
+		case <-cut:
+			return stopped("the focus moved to another window")
+		default:
+		}
+		if err != nil {
+			return err
+		}
+		typed += utf8.RuneCountInString(seg)
+		if !mover {
+			select {
+			case <-moved:
+				return stopped("the focus moved to another window")
+			default:
+			}
+		}
+	}
+	return nil
 }
 
 func truncate(s string, n int) string {
@@ -672,7 +1023,7 @@ var agentActions = []*ActionDef{
 		Params: []Param{
 			{Name: "target", Type: "string", Enum: []string{"output", "window"}, Description: "output (a whole screen, default) or window"},
 			{Name: "output", Type: "string", Description: "output name from desktop_state (default: the focused one)"},
-			{Name: "window", Type: "string", Description: "window id, app id, title fragment or \"focused\" (target window)"},
+			{Name: "window", Type: "string", Description: "window id, app id, the desktop id the app was launched with, title fragment or \"focused\" (target window)"},
 			{Name: "max_width", Type: "integer", Description: "scale the image down to at most this width (default 1600)"},
 		},
 		plan: func(ctx context.Context, p *planner, a map[string]any) (step, error) {

@@ -1,4 +1,4 @@
-policy_module(basalt_shell, 0.6.1)
+policy_module(basalt_shell, 0.7.0)
 
 ########################################
 #
@@ -10,6 +10,11 @@ policy_module(basalt_shell, 0.6.1)
 #   basalt_shell_ui_t   the shell UI (Quickshell), entered only through
 #                       basalt-shell-ui-launch. The one domain the daemon
 #                       lets confirm (basalt_agent_confirmer).
+#   basalt_settings_t   Settings (Quickshell), entered only through
+#                       basalt-settings-launch: the daemon's settings role
+#                       (the person's own settings changes, never a
+#                       confirmation). It runs only while its window is
+#                       open.
 #   basalt_agent_mcp_t  the shell's MCP server and command line
 #                       (basalt-shell): an agent domain. It may read and
 #                       request through the daemon's socket, nothing else
@@ -43,6 +48,10 @@ type basalt_shell_ui_t;
 type basalt_shell_ui_exec_t;
 application_domain(basalt_shell_ui_t, basalt_shell_ui_exec_t)
 
+type basalt_settings_t;
+type basalt_settings_exec_t;
+application_domain(basalt_settings_t, basalt_settings_exec_t)
+
 type basalt_agent_mcp_t;
 type basalt_agent_mcp_exec_t;
 application_domain(basalt_agent_mcp_t, basalt_agent_mcp_exec_t)
@@ -55,10 +64,13 @@ userdom_user_tmp_file(basalt_shell_runtime_t)
 optional_policy(`
 	unconfined_domain(basalt_shell_t)
 	unconfined_domain(basalt_shell_ui_t)
+	unconfined_domain(basalt_settings_t)
 	# The session (unconfined_t) starts the daemon, the UI and clients
-	# in their domains.
+	# in their domains; Settings is started by the user manager (a
+	# transient service, as every application the shell starts).
 	unconfined_run_to(basalt_shell_t, basalt_shell_exec_t)
 	unconfined_run_to(basalt_shell_ui_t, basalt_shell_ui_exec_t)
+	unconfined_run_to(basalt_settings_t, basalt_settings_exec_t)
 	unconfined_run_to(basalt_agent_mcp_t, basalt_agent_mcp_exec_t)
 ')
 
@@ -76,6 +88,7 @@ userdom_user_tmp_filetrans(basalt_shell_t, basalt_shell_runtime_t, dir, "basalt-
 # basalt-shell (the client) in the agent domain too: the UI domain never
 # leaks into a command line.
 domtrans_pattern(basalt_shell_ui_t, basalt_agent_mcp_exec_t, basalt_agent_mcp_t)
+domtrans_pattern(basalt_settings_t, basalt_agent_mcp_exec_t, basalt_agent_mcp_t)
 domtrans_pattern(basalt_shell_t, basalt_agent_mcp_exec_t, basalt_agent_mcp_t)
 
 ########################################
@@ -136,6 +149,22 @@ optional_policy(`
 
 ########################################
 #
+# Bluetooth (docs/design.md, "Bluetooth"): the daemon follows bluetoothd
+# on the system bus, makes the person's changes there (power, scanning,
+# pairing, connecting) and exports BlueZ's pairing agent
+# (org.bluez.Agent1), which bluetoothd calls. The daemon is unconfined
+# today; this states the one peer it needs and keeps working once it is
+# confined. Only the daemon: the UI, Settings and the agent domains talk
+# to the daemon, never to bluetoothd. Without the bluetooth module
+# (no bluez policy) the block is left out.
+#
+
+optional_policy(`
+	bluetooth_dbus_chat(basalt_shell_t)
+')
+
+########################################
+#
 # Invariants: no agent domain may become, trace or talk to the shell UI
 # (the only domain the daemon lets confirm), or touch the daemon beyond
 # its request socket.
@@ -145,6 +174,11 @@ neverallow basalt_agent_domain basalt_shell_ui_t:process { transition dyntransit
 neverallow basalt_agent_domain basalt_shell_ui_t:unix_stream_socket connectto;
 neverallow basalt_agent_domain basalt_shell_ui_exec_t:file { entrypoint execute };
 neverallow basalt_agent_domain { basalt_shell_t basalt_shell_ui_t }:process { transition dyntransition ptrace };
+# Settings makes the person's settings changes without a confirmation:
+# no agent domain may become it, trace it, talk to it or run its launcher.
+neverallow basalt_agent_domain basalt_settings_t:process { transition dyntransition ptrace };
+neverallow basalt_agent_domain basalt_settings_t:unix_stream_socket connectto;
+neverallow basalt_agent_domain basalt_settings_exec_t:file { entrypoint execute };
 
 ########################################
 #
@@ -228,7 +262,8 @@ domtrans_pattern(basalt_shell_t, basalt_skill_files_exec_t, basalt_skill_files_t
 # etc_t, usr_t). Instead the few programs they need get types of their
 # own, which every other domain may still run as before.
 #
-#   basalt_voice_tool_exec_t  whisper-cli, Piper, pw-cat (pw-record, pw-play)
+#   basalt_voice_tool_exec_t  whisper-cli, pw-cat (pw-record, pw-play); Piper
+#                             has a domain of its own (basalt_voice_tts_t)
 #   basalt_pdf_tool_exec_t    pdftotext, pdfinfo
 #   basalt_browser_exec_t     Chromium and its crash handler
 #
@@ -248,7 +283,7 @@ typeattribute basalt_skill_send_t basalt_skill_family;
 typeattribute basalt_skill_files_t basalt_skill_family;
 
 # Everyone else keeps running these programs as when they were bin_t.
-can_exec({ domain -basalt_voice_t -basalt_skill_t -basalt_skill_index_t -basalt_skill_send_t -basalt_skill_files_t }, { basalt_voice_tool_exec_t basalt_pdf_tool_exec_t basalt_browser_exec_t })
+can_exec({ domain -basalt_voice_t -basalt_voice_tts_t -basalt_voice_get_t -basalt_skill_t -basalt_skill_index_t -basalt_skill_send_t -basalt_skill_files_t }, { basalt_voice_tool_exec_t basalt_pdf_tool_exec_t basalt_browser_exec_t })
 
 # The agent family's baseline for the two skill domains that read or send
 # content (basalt_agent_domain: the family's neverallow rules apply), as
@@ -599,6 +634,149 @@ optional_policy(`
 
 ########################################
 #
+# The person's voices (Settings, Voice, "Add a voice").
+#
+#   basalt_user_voice_t      ~/.local/share/basalt/voices: voices a person
+#                            added for themselves (a catalog voice, or a
+#                            voice file they had), each with its settings
+#                            file and Basalt's note of where it came from.
+#   basalt_voice_tts_t       Piper, run by the voice service to speak. A
+#                            voice is a model file parsed by onnxruntime;
+#                            one a person added is data Basalt did not
+#                            vet, so the program that parses it gets the
+#                            least: read voice files and the phoneme data,
+#                            write the WAV files in the voice service's
+#                            runtime directory. No network, no PipeWire,
+#                            no other home file, no program to run.
+#   basalt_voice_get_t       basalt-voice-get: downloads one catalog voice
+#                            the person confirmed. HTTPS and name
+#                            resolution, the catalog snapshot in /usr, the
+#                            voices directory; no other home file and no
+#                            program to run.
+#
+
+type basalt_user_voice_t;
+userdom_user_home_content(basalt_user_voice_t)
+
+type basalt_voice_tts_t;
+type basalt_voice_tts_exec_t;
+application_domain(basalt_voice_tts_t, basalt_voice_tts_exec_t)
+corecmd_executable_file(basalt_voice_tts_exec_t)
+typeattribute basalt_voice_tts_t basalt_skill_family;
+
+type basalt_voice_get_t;
+type basalt_voice_get_exec_t;
+application_domain(basalt_voice_get_t, basalt_voice_get_exec_t)
+typeattribute basalt_voice_get_t basalt_skill_family;
+
+optional_policy(`
+	gen_require(`
+		role unconfined_r;
+	')
+	role unconfined_r types { basalt_voice_tts_t basalt_voice_get_t };
+')
+
+gen_require(`
+	type gconf_home_t, data_home_t, null_device_t;
+')
+
+# The daemon creates the voices directory with its type (in
+# ~/.local/share/basalt) and runs the downloader; the voice service runs
+# Piper. The service has no_new_privs (its unit and its own call): the
+# move into the more restricted domain is allowed explicitly.
+filetrans_pattern(basalt_shell_t, data_home_t, basalt_user_voice_t, dir, "voices")
+domtrans_pattern(basalt_shell_t, basalt_voice_get_exec_t, basalt_voice_get_t)
+domtrans_pattern(basalt_voice_t, basalt_voice_tts_exec_t, basalt_voice_tts_t)
+allow basalt_voice_t basalt_voice_tts_t:process2 { nnp_transition nosuid_transition };
+allow basalt_voice_t basalt_voice_tts_t:process { signal sigkill };
+
+# The voice service finds and lists the person's voices (names and sizes;
+# it never opens them: the synthesizer reads them).
+allow basalt_voice_t gconf_home_t:dir search_dir_perms;
+allow basalt_voice_t data_home_t:dir search_dir_perms;
+list_dirs_pattern(basalt_voice_t, basalt_user_voice_t, basalt_user_voice_t)
+getattr_files_pattern(basalt_voice_t, basalt_user_voice_t, basalt_user_voice_t)
+
+# ---- basalt_voice_tts_t (Piper)
+
+allow basalt_voice_tts_t self:process { getsched setsched signal sigchld };
+allow basalt_voice_tts_t self:fifo_file rw_fifo_file_perms;
+allow basalt_voice_tts_t basalt_voice_tts_exec_t:file { map read execute getattr entrypoint };
+# Its standard input and output: the voice service's pipes.
+allow basalt_voice_tts_t basalt_voice_t:fd use;
+allow basalt_voice_tts_t basalt_voice_t:fifo_file { read write getattr ioctl };
+allow basalt_voice_tts_t null_device_t:chr_file { read write open getattr ioctl };
+libs_use_ld_so(basalt_voice_tts_t)
+libs_use_shared_libs(basalt_voice_tts_t)
+miscfiles_read_localization(basalt_voice_tts_t)
+# The phoneme data (/usr/share/espeak-ng-data, through the link next to
+# the program) and the voices installed for everyone.
+files_read_usr_files(basalt_voice_tts_t)
+files_search_var_lib(basalt_voice_tts_t)
+files_read_var_lib_files(basalt_voice_tts_t)
+# onnxruntime reads the CPU's description.
+kernel_read_system_state(basalt_voice_tts_t)
+dev_read_sysfs(basalt_voice_tts_t)
+# The person's voices: read only.
+userdom_search_user_home_dirs(basalt_voice_tts_t)
+allow basalt_voice_tts_t gconf_home_t:dir search_dir_perms;
+allow basalt_voice_tts_t data_home_t:dir search_dir_perms;
+list_dirs_pattern(basalt_voice_tts_t, basalt_user_voice_t, basalt_user_voice_t)
+read_files_pattern(basalt_voice_tts_t, basalt_user_voice_t, basalt_user_voice_t)
+allow basalt_voice_tts_t basalt_user_voice_t:file map;
+# The WAV file of each sentence, in the voice service's runtime directory
+# (the service plays and removes it).
+userdom_search_user_tmp_dirs(basalt_voice_tts_t)
+allow basalt_voice_tts_t basalt_voice_runtime_t:dir { search getattr add_name write };
+allow basalt_voice_tts_t basalt_voice_runtime_t:file { create open write getattr };
+# Not needed: the home directory listing (the program checks its working
+# directory, the runtime directory).
+gen_require(`
+	type user_home_dir_t;
+')
+dontaudit basalt_voice_tts_t user_home_dir_t:dir { read open getattr };
+
+# ---- basalt_voice_get_t (the downloader)
+
+allow basalt_voice_get_t self:process { getsched setsched signal sigchld };
+allow basalt_voice_get_t self:fifo_file rw_fifo_file_perms;
+allow basalt_voice_get_t basalt_voice_get_exec_t:file { map read execute getattr entrypoint };
+allow basalt_voice_get_t self:tcp_socket create_stream_socket_perms;
+allow basalt_voice_get_t self:udp_socket create_socket_perms;
+allow basalt_voice_get_t self:unix_dgram_socket create_socket_perms;
+# Its progress goes to the daemon through a pipe.
+allow basalt_voice_get_t basalt_shell_t:fd use;
+allow basalt_voice_get_t basalt_shell_t:fifo_file { read write getattr ioctl };
+allow basalt_voice_get_t null_device_t:chr_file { read write open getattr ioctl };
+libs_use_ld_so(basalt_voice_get_t)
+libs_use_shared_libs(basalt_voice_get_t)
+miscfiles_read_localization(basalt_voice_get_t)
+# The Go runtime: its cgroup CPU limit, the kernel's limits.
+kernel_read_system_state(basalt_voice_get_t)
+kernel_read_kernel_sysctls(basalt_voice_get_t)
+kernel_read_net_sysctls(basalt_voice_get_t)
+fs_search_cgroup_dirs(basalt_voice_get_t)
+fs_read_cgroup_files(basalt_voice_get_t)
+dev_read_sysfs(basalt_voice_get_t)
+dev_read_urand(basalt_voice_get_t)
+# HTTPS (huggingface.co and its storage: the program refuses any other
+# host) and name resolution; the system's certificates.
+corenet_tcp_connect_http_port(basalt_voice_get_t)
+sysnet_dns_name_resolve(basalt_voice_get_t)
+miscfiles_read_generic_certs(basalt_voice_get_t)
+files_read_etc_files(basalt_voice_get_t)
+# The catalog snapshot (/usr/share/basalt-voice/catalog).
+files_read_usr_files(basalt_voice_get_t)
+# The voices directory: its files only (the daemon made the directory).
+userdom_search_user_home_dirs(basalt_voice_get_t)
+allow basalt_voice_get_t gconf_home_t:dir search_dir_perms;
+allow basalt_voice_get_t data_home_t:dir search_dir_perms;
+rw_dirs_pattern(basalt_voice_get_t, basalt_user_voice_t, basalt_user_voice_t)
+manage_files_pattern(basalt_voice_get_t, basalt_user_voice_t, basalt_user_voice_t)
+dontaudit basalt_voice_get_t user_home_dir_t:dir { read open getattr };
+
+########################################
+#
 # Invariants of the voice and skill domains.
 #
 
@@ -608,7 +786,7 @@ gen_require(`
 	type usr_t, etc_t, lib_t, ld_so_t, textrel_shlib_t, user_home_t, tmpfs_t;
 	type basalt_agent_tmp_t, basalt_agent_tmpfs_t;
 ')
-neverallow basalt_skill_family basalt_shell_ui_t:process { transition dyntransition ptrace };
+neverallow basalt_skill_family { basalt_shell_ui_t basalt_settings_t }:process { transition dyntransition ptrace };
 # No shell, no general program, no setuid helper (sudo, su, pkexec and
 # newgrp are bin_t, passwd, chfn, chsh, gpasswd, mount, fusermount), no
 # interpreter: only the programs labeled for them above.
@@ -617,11 +795,20 @@ neverallow basalt_skill_family { bin_t shell_exec_t sudo_exec_t su_exec_t chkpwd
 # (ld.so FILE would run any readable program).
 neverallow basalt_skill_family { lib_t ld_so_t textrel_shlib_t }:file { execute_no_trans entrypoint };
 # Nothing they write can be run: home files, temporary files, memory files.
-neverallow basalt_skill_family { user_home_t user_tmp_t tmpfs_t basalt_agent_tmp_t basalt_agent_tmpfs_t basalt_voice_runtime_t basalt_skill_data_t }:file { execute execute_no_trans };
+neverallow basalt_skill_family { user_home_t user_tmp_t tmpfs_t basalt_agent_tmp_t basalt_agent_tmpfs_t basalt_voice_runtime_t basalt_skill_data_t basalt_user_voice_t }:file { execute execute_no_trans };
 # The person's voice and assistant settings are never changed by an
 # agent or by the voice and skill domains (see below).
 neverallow { basalt_agent_domain basalt_skill_family } basalt_user_conf_t:file { write append create setattr unlink rename link };
 neverallow { basalt_agent_domain basalt_skill_family } basalt_user_conf_t:dir { write add_name remove_name create setattr rmdir };
+# The synthesizer has no network and no other socket (no PipeWire, no
+# session), never changes a voice, and runs no program; the downloader
+# writes only the voices directory and reads no other home file.
+neverallow basalt_voice_tts_t self:{ tcp_socket udp_socket rawip_socket unix_stream_socket unix_dgram_socket } create;
+neverallow basalt_voice_tts_t basalt_user_voice_t:file { write append create unlink rename setattr };
+neverallow basalt_voice_tts_t basalt_voice_tool_exec_t:file { execute execute_no_trans };
+neverallow basalt_voice_get_t { user_home_t basalt_user_conf_t basalt_skill_data_t }:file { open read write };
+neverallow basalt_voice_get_t { basalt_voice_tool_exec_t basalt_voice_tts_exec_t }:file { execute execute_no_trans };
+neverallow { basalt_agent_domain basalt_voice_t basalt_skill_t basalt_skill_index_t basalt_skill_send_t basalt_skill_files_t basalt_voice_tts_t } basalt_user_voice_t:file { write append create unlink rename };
 # The mover never reads or writes a file's content and never deletes.
 neverallow basalt_skill_files_t user_home_t:file { open unlink };
 neverallow basalt_skill_files_t self:{ tcp_socket udp_socket rawip_socket } create;

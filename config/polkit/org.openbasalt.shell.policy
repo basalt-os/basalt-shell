@@ -14,4 +14,14 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/basalt-shell/assistant-read</annotate>
   </action>
+  <action id="org.openbasalt.shell.greeter-displays">
+    <description>Set the display layout of the login screen</description>
+    <message>Authentication is required to set the display layout of the login screen</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/basalt-shell/basalt-greeter-displays</annotate>
+  </action>
 </policyconfig>

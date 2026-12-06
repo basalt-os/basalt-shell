@@ -22,6 +22,12 @@ ColumnLayout {
     property bool statusError: false
 
     readonly property bool gdmActive: info !== null && info.display_manager === "gdm"
+    // The login screen of the next start is not Basalt's (GDM after
+    // basalt fallback gnome, or another display manager): said at the top
+    // of the section, with the way back. The daemon also tells it once in
+    // a notification that opens this page.
+    readonly property string backCommand: "sudo basalt fallback basalt --apply"
+    readonly property bool otherLogin: info !== null && (info.display_manager || "") !== "" && info.display_manager !== "greetd"
 
     function load() {
         Bus.call("fallback.state", {}, (ok, res) => { if (ok) fb.info = res; });
@@ -61,9 +67,51 @@ ColumnLayout {
     }
     Component.onCompleted: load()
 
-    visible: info !== null && info.gnome
+    visible: info !== null && (info.gnome || otherLogin)
 
-    Txt { text: Tr.t("GNOME as a fallback"); role: "large"; font.weight: Font.DemiBold; topPadding: Theme.s2 }
+    Txt { text: fb.info !== null && fb.info.gnome ? Tr.t("GNOME as a fallback") : Tr.t("Login screen"); role: "large"; font.weight: Font.DemiBold; topPadding: Theme.s2 }
+
+    // Next start: not the Basalt login screen.
+    Rectangle {
+        visible: fb.otherLogin
+        objectName: "e2e:fallback-next-start"
+        Layout.fillWidth: true
+        implicitHeight: nextCol.implicitHeight + Theme.s3 * 2
+        radius: Theme.radiusMd
+        color: Theme.alpha(Theme.warning, 0.10)
+        border.width: 1
+        border.color: Theme.alpha(Theme.warning, 0.55)
+        ColumnLayout {
+            id: nextCol
+            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+            anchors.margins: Theme.s3
+            spacing: Theme.s2
+            RowLayout {
+                spacing: Theme.s2
+                Icon { name: "warning"; color: Theme.warning; size: Theme.fontSize * 1.4 }
+                Txt {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; font.weight: Font.DemiBold
+                    text: fb.gdmActive ? Tr.t("At the next start, GNOME's login screen opens, not Basalt's.")
+                                       : Tr.t("At the next start, the login screen of %1 opens, not Basalt's.").arg(fb.info ? fb.info.display_manager : "")
+                }
+            }
+            Txt {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
+                text: fb.gdmActive ? Tr.t("It was switched with basalt fallback gnome (or on this page) so that GNOME can lock its screen. Basalt still starts from there: choose Basalt in that screen's session list. Nothing changes until the computer restarts.")
+                                   : Tr.t("Basalt may still start from there if that screen lists its sessions. Nothing changes until the computer restarts.")
+            }
+            Txt {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: fb.gdmActive ? Tr.t("To go back: Use the Basalt login screen again, below (it asks for an administrator's password), or in a terminal:")
+                                   : Tr.t("To go back, in a terminal:")
+            }
+            Txt {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "mono"
+                // A command, the same in every language.
+                text: fb.backCommand
+            }
+        }
+    }
     Txt {
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
         text: Tr.t("GNOME is installed next to Basalt. It cannot lock the screen when the Basalt login screen starts it: while you use GNOME, let GNOME's login screen (GDM) start instead. The change takes effect at the next restart, and you can switch back the same way.")

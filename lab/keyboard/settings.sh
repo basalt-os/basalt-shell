@@ -24,7 +24,17 @@ fail=0
 keeper=""
 
 swaysock() { find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'sway-ipc.*.sock' 2>/dev/null | head -1; }
-ui() { qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null; }
+# The shell's IPC; Settings is a program of its own, so what its pages
+# hold (the focused control, the drivers page's view) is asked there
+# first: a shell surface clicked last may still name its own control
+# while Settings has the keyboard.
+ui() {
+  local r=""
+  case $1 in focused | focusedRect | driversView) r=$(basalt-settings ipc call settings "$1" 2>/dev/null) ;; esac
+  [ -z "$r" ] && r=$(qs -p "$qml" ipc --any-display call shell "$@" 2>/dev/null)
+  [ -n "$r" ] && printf '%s\n' "$r"
+  return 0
+}
 start_keeper() {
   wtype -k XF86WakeUp -s 900000 -k XF86WakeUp &
   keeper=$!
@@ -149,10 +159,14 @@ k Right Return; sleep 1
 check 'has "$conf" "caps_lock = ctrl"' "keyboard.conf: caps_lock = ctrl"
 check 'has "$swayconf" "grp:alt_shift_toggle,ctrl:nocaps"' "sway's start-up file: both options"
 shot 07-keys
-ind=$(basalt-shell ctl keyboard.indicator 2>/dev/null | tr -d ' \n')
-check '[[ $ind == *"\"labels\":[\"BR\",\"US\"]"* ]]' "the panel's indicator: BR, US ($ind)"
-check 'basalt-shell ctl activity "{\"n\":30}" 2>/dev/null | grep -q "keyboard settings"' "the changes are in the activity log"
-check '! basalt-shell ctl activity "{\"n\":30}" 2>/dev/null | grep -q "keyboard settings saved, not applied"' "sway took every change"
+# The indicator as the panel has it (an agent's connection, as
+# basalt-shell ctl is, gets only a coarse view without the labels).
+ind() { ui keyboardIndicator | tr -d ' \n'; }
+check '[[ $(ind) == *"\"labels\":[\"BR\",\"US\"]"* ]]' "the panel's indicator: BR, US ($(ind))"
+# The person's activity log as written (agents read a coarse view).
+log="${BASALT_SHELL_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/basalt-shell-headless}/audit.jsonl"
+check 'tail -n 30 "$log" | grep -q "keyboard settings"' "the changes are in the activity log"
+check '! tail -n 30 "$log" | grep -q "keyboard settings saved, not applied"' "sway took every change"
 k ctrl+w; sleep 0.5
 
 echo "== A new session: the settings come back"
@@ -208,10 +222,8 @@ start_keeper
 # keyboard here: the start-up file is there and the shipped config
 # includes it before the person's own additions.
 check 'has "$swayconf" "xkb_layout \"br,us\"" && grep -qx "include ~/.config/basalt-shell/keyboard/\*.conf" "$BASALT_SHELL_DATA/sway/config"' "the next session's sway reads the person's layouts (start-up file included)"
-ind=$(basalt-shell ctl keyboard.indicator 2>/dev/null | tr -d ' \n')
-check '[[ $ind == *"\"labels\":[\"BR\",\"US\"]"* ]]' "the indicator after the restart: BR, US"
-state=$(basalt-shell ctl keyboard.state 2>/dev/null | tr -d ' \n')
-check '[[ $state == *"\"own\":true"* && $state == *"\"switch\":\"alt+shift\""* && $state == *"\"caps_lock\":\"ctrl\""* ]]' "keyboard.state after the restart: own layouts, alt+shift, ctrl"
+check '[[ $(ind) == *"\"labels\":[\"BR\",\"US\"]"* ]]' "the indicator after the restart: BR, US ($(ind))"
+check 'has "$conf" "caps_lock = ctrl" && has "$swayconf" "grp:alt_shift_toggle,ctrl:nocaps"' "the person's keyboard after the restart: own layouts, alt+shift, ctrl (keyboard.conf and sway's start-up file)"
 shot 08-panel-indicator
 
 echo "== Use my layouts there too: the proposal, on Not now"

@@ -471,7 +471,7 @@ func rulesClause(c string, ctx Context, work theme.Tokens, mode *string, switche
 	}
 	if has(c, "settings", "configuraç", "preferences", "preferências", "ajustes") {
 		page := "appearance"
-		for _, p := range []string{"tokens", "motion", "panel", "windows", "apps", "ai", "voice", "about"} {
+		for _, p := range []string{"tokens", "motion", "panel", "windows", "dock", "displays", "keyboard", "network", "apps", "ai", "voice", "drivers", "about"} {
 			if strings.Contains(c, p) {
 				page = p
 			}

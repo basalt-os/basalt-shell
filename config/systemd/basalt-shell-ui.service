@@ -1,0 +1,29 @@
+[Unit]
+Description=Basalt shell UI (panel, dock, launcher, settings, confirmations)
+Documentation=https://github.com/basalt-os/basalt-shell/blob/main/docs/design.md
+# Started with the session by `basalt-shell-ui start`, after the daemon
+# (it connects again until the daemon's socket is there); stopped with the
+# session. Applications started from the shell run in their own units, so
+# a restart or a crash of the UI leaves every window open.
+PartOf=graphical-session.target
+Wants=basalt-shelld.service
+After=basalt-shelld.service
+# A UI that crashes (Quickshell segfaults happen) comes back after a
+# second, at most 5 times a minute; then it stays down until
+# `basalt-shell-ui restart`.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+EnvironmentFile=%t/basalt-session/shell.env
+# Only while the session's compositor answers: after it crashed (its
+# socket file stays behind), a restart is skipped instead of failing
+# again and again until the start limit.
+ExecCondition=/usr/bin/basalt-shelld display-alive
+# The launcher enters the shell UI's SELinux domain (basalt_shell_ui_t).
+ExecStart=/usr/libexec/basalt-shell/basalt-shell-ui-launch
+Restart=on-failure
+RestartSec=1
+# 3: another UI already runs on this display (not a crash).
+RestartPreventExitStatus=3

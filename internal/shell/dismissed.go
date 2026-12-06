@@ -141,11 +141,31 @@ func (c *Core) AssistantPending(ctx context.Context) ([]assistant.Proposal, erro
 	if c.Assistant == nil || !c.Assistant.Available() {
 		return []assistant.Proposal{}, nil
 	}
-	ps, err := c.Assistant.Pending(ctx)
+	ps, err := c.rawPending(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return withoutDismissed(ps, c.dismissed.has), nil
+	return markStale(withoutDismissed(ps, c.dismissed.has), time.Now()), nil
+}
+
+// AssistantStaleAfter: a proposal the system assistant has not seen again
+// for this long may no longer apply (the person fixed it by hand, the
+// problem went away). The assistant closes the proposals it can check
+// again (a unit running again, a disk with room again); for the others
+// the shell says how old they are and stops counting them as waiting.
+var AssistantStaleAfter = 72 * time.Hour
+
+// markStale marks the proposals with changes that were last seen (or
+// found) more than AssistantStaleAfter before now.
+func markStale(ps []assistant.Proposal, now time.Time) []assistant.Proposal {
+	for i := range ps {
+		seen := ps[i].LastSeen
+		if seen.IsZero() {
+			seen = ps[i].Created
+		}
+		ps[i].Stale = !ps[i].ReportOnly && !seen.IsZero() && now.Sub(seen) > AssistantStaleAfter
+	}
+	return ps
 }
 
 // AssistantDismiss hides a report (nothing to apply) from this person's
@@ -177,7 +197,7 @@ func (c *Core) dismissIn(ps []assistant.Proposal, id string) error {
 		if err := c.dismissed.add(id); err != nil {
 			return err
 		}
-		_, _ = c.Audit.Append("decline", "ui", "dismissed report "+id+" from the Activity list", map[string]any{"assistant_proposal": id, "title": p.Title})
+		_, _ = c.Audit.Append(actAssistant, "decline", "ui", "dismissed report "+id+" from the Activity list", map[string]any{"assistant_proposal": id, "title": p.Title})
 		return nil
 	}
 	// Already gone from the assistant's list: nothing to hide.

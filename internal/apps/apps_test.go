@@ -67,6 +67,32 @@ Type=Application
 Categories=Network;WebBrowser;
 Keywords=web;browser;internet;
 `
+	// Firefox's actions as Fedora ships them (another name, so the
+	// ranking tests do not see a second browser); a group the
+	// Actions key does not list is ignored.
+	firefoxActions = `[Desktop Entry]
+Name=Nightly
+Exec=firefox %u
+Icon=firefox
+Type=Application
+Categories=Network;
+StartupWMClass=firefox
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=Open a New Window
+Name[pt_BR]=Abrir nova janela
+Exec=firefox --new-window %u
+
+[Desktop Action new-private-window]
+Name=Open a New Private Window
+Name[pt_BR]=Abrir nova janela privativa
+Exec=firefox --private-window %u
+
+[Desktop Action profile-manager-window]
+Name=Open the Profile Manager
+Exec=firefox --ProfileManager
+`
 	feather = `[Desktop Entry]
 Name=FeatherPad
 GenericName=Plain Text Editor
@@ -87,7 +113,7 @@ func entries(t *testing.T, lang string) []App {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{"Alacritty": alacritty, "org.xfce.mousepad": mousepad, "foot": foot,
-		"firefox": firefox, "featherpad": feather} {
+		"firefox": firefox, "featherpad": feather, "firefox-actions": firefoxActions} {
 		if err := os.WriteFile(filepath.Join(apps, name+".desktop"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -125,6 +151,32 @@ func TestLocalizedNamesAndKinds(t *testing.T) {
 	}
 	if len(m.Kinds) == 0 {
 		t.Fatal("no kinds for TextEditor")
+	}
+}
+
+func TestWMClassAndActions(t *testing.T) {
+	l := entries(t, "pt_BR.UTF-8")
+	by := map[string]App{}
+	for _, a := range l {
+		by[a.ID] = a
+	}
+	if by["Alacritty"].WMClass != "Alacritty" || by["foot"].WMClass != "" {
+		t.Fatalf("StartupWMClass: %q %q", by["Alacritty"].WMClass, by["foot"].WMClass)
+	}
+	ff := by["firefox-actions"]
+	if len(ff.Actions) != 2 || ff.Actions[0].ID != "new-window" || ff.Actions[1].Name != "Abrir nova janela privativa" {
+		t.Fatalf("actions: %+v", ff.Actions)
+	}
+	argv, err := ff.ActionArgv("new-private-window")
+	if err != nil || len(argv) != 2 || argv[1] != "--private-window" {
+		t.Fatalf("action argv %v %v", argv, err)
+	}
+	if _, err := ff.ActionArgv("profile-manager-window"); err == nil {
+		t.Fatal("an action the Actions key does not list was kept")
+	}
+	// A terminal action keeps the entry's Terminal key.
+	if a := by["Alacritty"]; len(a.Actions) != 1 || a.Actions[0].Name != "New Terminal" {
+		t.Fatalf("alacritty actions %+v", a.Actions)
 	}
 }
 

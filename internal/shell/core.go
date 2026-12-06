@@ -25,6 +25,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/audit"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
 	"github.com/basalt-os/basalt-shell/internal/decor"
+	"github.com/basalt-os/basalt-shell/internal/display"
 	"github.com/basalt-os/basalt-shell/internal/hw"
 	"github.com/basalt-os/basalt-shell/internal/intent"
 	"github.com/basalt-os/basalt-shell/internal/ledger"
@@ -32,6 +33,8 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/skills"
 	"github.com/basalt-os/basalt-shell/internal/theme"
 	"github.com/basalt-os/basalt-shell/internal/voice"
+	"github.com/basalt-os/basalt-shell/internal/voices"
+	"github.com/basalt-os/basalt-shell/internal/wingrid"
 	"github.com/basalt-os/basalt-shell/internal/wlime"
 	"github.com/basalt-os/basalt-shell/internal/wlvirt"
 )
@@ -51,6 +54,9 @@ const (
 	StatusFailed   = "failed"
 	StatusStale    = "stale"
 	StatusRefused  = "refused" // the approval gate refused it (a rule, a hard limit)
+	// StatusRunning: confirmed and running (a plan, an agent's launch that
+	// waits for its window); the sheet is gone, the decision is final.
+	StatusRunning = "running"
 )
 
 // Proposal is a set of actions waiting for the person's decision.
@@ -87,7 +93,23 @@ type Proposal struct {
 	// GateMode: "enforce" (the gate decides), "observe" (the shell decides
 	// and tells the gate) or "" (no gate).
 	GateMode string `json:"gate_mode,omitempty"`
+	// Plan: several steps confirmed at once (plan.go); PlanHash binds the
+	// approval to them; PlanResults says what became of each step.
+	Plan        bool             `json:"plan,omitempty"`
+	PlanHash    string           `json:"plan_hash,omitempty"`
+	PlanResults []PlanStepResult `json:"plan_results,omitempty"`
+	// PlanAt: the step a running plan is at (from 1).
+	PlanAt int `json:"plan_at,omitempty"`
+	// StepInfo: per step, an agent's own words the sheet quotes apart
+	// from the step and whether the step closes something (steptext.go).
+	StepInfo []StepInfo `json:"step_info,omitempty"`
 
+	plan *planState
+	// conn ends with the connection of the agent that asked (plans).
+	conn context.Context
+	// slow: running may take a while (a launch waiting for its window):
+	// the proposal shows as running, off the sheet, until it ends.
+	slow bool
 	base theme.Settings
 	next *theme.Settings
 	runs []func(context.Context) (any, error)
@@ -105,12 +127,20 @@ type Core struct {
 	ConfigDir string
 	// ApplyApps pushes tokens to GTK/Qt/portals (off in tests).
 	ApplyApps bool
+	// VocabularyApps adds the installed applications' names to the speech
+	// recognizer's vocabulary (vocabulary.go; off in tests).
+	VocabularyApps bool
 	// ProposalTTL is how long a proposal waits for a decision.
 	ProposalTTL time.Duration
 	// Translator is the optional language model of the command bar.
 	Translator *intent.Model
 	// Assistant is the system assistant bridge (nil when not installed).
 	Assistant *assistant.Bridge
+	// Crashes: the problem reports (crashes.go; nil until WatchCrashes
+	// runs, and in sessions without a person).
+	Crashes *crashWatch
+	// pendingCache: the assistant helper's last answer (assistantwatch.go).
+	pendingCache pendingCache
 	// Tools are the screen capture and virtual keyboard programs.
 	Tools agentio.Tools
 	// Hooks replacing Tools (tests).
@@ -140,6 +170,9 @@ type Core struct {
 	// available); StartVoice starts the voice service (tests replace it).
 	Models     *models.Manager
 	StartVoice func(context.Context) error
+	// VoiceDownloads runs the person's catalog voice downloads (voices.go;
+	// nil: not available).
+	VoiceDownloads *voices.Downloads
 	// PTTTick is how often a "press to start and stop" utterance checks
 	// the hold limit and the silence (0: every 200 ms; tests shorten it).
 	PTTTick time.Duration
@@ -168,6 +201,26 @@ type Core struct {
 	uiModal   bool
 	uiLocked  bool
 	lastInput time.Time
+	// The shell UI's dialogs as it reports them (agent.go, SetUIState):
+	// uiSplit when it tells the confirmation sheet (uiSheet) from its
+	// other dialogs (uiDialog); uiChanged is closed at each report.
+	uiSplit, uiDialog, uiSheet bool
+	uiChanged                  chan struct{}
+	// sheetClosed: when the UI last reported its sheet closed. uiSurface:
+	// a panel or menu of the shell holds the keyboard. modalCh is closed
+	// when something of the shell opens (typing runs stop).
+	sheetClosed time.Time
+	uiSurface   bool
+	modalCh     chan struct{}
+	// inputRuns counts input steps running now (recentInput); inputHold
+	// holds agent input back until then (InputHold), for inputHoldWhy.
+	inputRuns    int
+	inputHold    time.Time
+	inputHoldWhy string
+	// focusID is the focused window Refresh last saw; focusCh is closed
+	// when it changes (a typing run is cut then).
+	focusID string
+	focusCh chan struct{}
 	// voice is the push-to-talk state shown by the UI.
 	voice        VoiceState
 	voicePress   time.Time
@@ -183,22 +236,63 @@ type Core struct {
 	voiceLangNoticed map[string]bool // answer languages told "shown, not spoken" this session
 	// prefs are the person's voice and assistant settings (voiceprefs.go).
 	prefs prefsState
+	// voicesSt caches the Piper voice catalog snapshot (voices.go).
+	voicesSt voicesState
+	// everyday remembers that the system assistant has no everyday
+	// answers (everyday.go).
+	everyday everydayState
+	// voiceDict is the dictation waiting on the voice card, for "Ask the
+	// assistant instead" (dictation.go).
+	voiceDict *waitingDictation
 	// kbd is the person's keyboard (keyboard.go).
 	kbd kbdState
+	// ptr is the mouse and touchpad (pointer.go).
+	ptr ptrState
+	// disp is Settings, Displays (displays.go). DisplaysKeep replaces
+	// DisplaysKeepTimeout and DisplayPhysicalSize the EDID (tests).
+	disp                dispState
+	DisplaysKeep        time.Duration
+	DisplayPhysicalSize func(connector string) (int, int)
 	// im is the seat's input method (dictation); nil when not held.
 	im *wlime.IM
 	// appAsks are apps' questions waiting for the command bar (appask.go).
 	appAsks map[string]*appAsk
 	// dismissed are the assistant reports the person dismissed (dismissed.go).
 	dismissed dismissedStore
+	// GreeterCopy: kept display layouts are copied for the login screen
+	// (greeterlayout.go; off in tests).
+	GreeterCopy bool
+	// net is the network: NetworkManager's state and the secret
+	// requests waiting for the person (network.go).
+	net netState
+	// bt is Bluetooth (bluetooth.go).
+	bt btState
 	// placed remembers windows the shell maximized or snapped: their
 	// geometry before (to restore) and the placement given.
 	placed map[string]placement
+	// dock is the dock's settings, pins and window history (dock.go).
+	dock dockState
+	// shot is the screenshot tool and the key shortcuts (screenshot.go);
+	// ShotDirOverride replaces its frames' directory (tests).
+	shot            shotState
+	ShotDirOverride string
+	// grid is the window grid's key sequence (grid.go).
+	grid gridState
+	// panel is where the panel shows (panel.go); update notices a shell
+	// that was upgraded under the running session (update.go).
+	panel  panelState
+	update updateState
+	// sapp is the Settings program (settingsapp.go).
+	sapp *settingsApp
+	// planRun is the plan running now (plan.go).
+	planRun *planRunning
+	// launchWith replaces the user manager's launch in tests (the unit).
+	launchWith func(ctx context.Context, id string, argv []string) (string, error)
 }
 
 // placement is a window the shell maximized or snapped.
 type placement struct {
-	State  string          // maximized, left, right
+	State  string          // maximized, left, right, grid
 	Before compositor.Rect // geometry to restore
 	At     compositor.Rect // geometry given
 	Since  time.Time       // when; a window is given a moment to get there
@@ -206,6 +300,8 @@ type placement struct {
 	// while the window is maximized; they come back on restore, or when
 	// the window leaves the placement (dragged or resized by the person).
 	Unframed bool
+	// Cells: the grid cells of a grid placement.
+	Cells wingrid.Span
 }
 
 // Event goes to UI subscribers.
@@ -256,16 +352,26 @@ func (c *Core) Subscribe() (chan Event, func()) {
 	}
 }
 
+// hasSubscribers reports whether a client (the shell UI) listens to the
+// daemon's events.
+func (c *Core) hasSubscribers() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.subs) > 0
+}
+
 // Broadcast sends an event to every subscriber (dropped for slow ones).
 func (c *Core) Broadcast(name string, data any) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	for ch := range c.subs {
 		select {
 		case ch <- Event{Event: name, Data: data}:
 		default:
 		}
 	}
+	c.mu.Unlock()
+	// The Settings program gets what its pages show (settingsapp.go).
+	c.broadcastSettings(name, data)
 }
 
 // Apps returns the desktop entries (cached for 10 s).
@@ -287,11 +393,17 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 	d.Windows, _ = c.Comp.Windows(ctx)
 	d.Workspaces, _ = c.Comp.Workspaces(ctx)
 	d.Outputs, _ = c.Comp.Outputs(ctx)
+	display.LabelOutputs(d.Outputs)
+	c.numberOutputs(d.Outputs)
 	c.mu.Lock()
 	reframe := c.markPlaced(d.Windows)
 	changed := !reflect.DeepEqual(c.desktop, d)
+	hold := c.noteFocus(d.Windows)
 	c.desktop = d
 	c.mu.Unlock()
+	if hold != "" {
+		c.holdInput(hold)
+	}
 	// A maximized window the person dragged or resized out of its place
 	// gets its title bar and frame back.
 	if f, ok := c.Comp.(compositor.Framer); ok {
@@ -303,6 +415,8 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 	}
 	if changed {
 		c.Broadcast("desktop", d)
+		c.dockObserve(d)
+		c.panelPublish(d)
 	}
 	return d
 }
@@ -369,6 +483,9 @@ func (c *Core) Watch(ctx context.Context) {
 		timer := time.NewTimer(time.Hour)
 		timer.Stop()
 		pending := false
+		// outputs: a monitor may have come or gone (sway's output events;
+		// niri reports workspaces moving between outputs).
+		outputs := false
 	loop:
 		for {
 			select {
@@ -383,6 +500,19 @@ func (c *Core) Watch(ctx context.Context) {
 					go c.keyboardChanged(ctx)
 					continue
 				}
+				if ev.Kind == "mode" {
+					// The window grid's watchdog (grid.go).
+					c.gridModeChanged(ev.Mode)
+					continue
+				}
+				if ev.Kind == "pointer" {
+					// A touchpad or a mouse came or went (pointer.go).
+					c.pointerChanged(ctx)
+					continue
+				}
+				if ev.Kind == "outputs" || ev.Kind == "workspaces" {
+					outputs = true
+				}
 				if !pending {
 					pending = true
 					timer.Reset(40 * time.Millisecond)
@@ -390,6 +520,10 @@ func (c *Core) Watch(ctx context.Context) {
 			case <-timer.C:
 				pending = false
 				c.Refresh(ctx)
+				if outputs {
+					outputs = false
+					go c.displaysCheck(ctx)
+				}
 			}
 		}
 		select {
@@ -472,6 +606,13 @@ func (c *Core) ApplyTheme(ctx context.Context) {
 	style.Accent = t.Str("color.accent")
 	if err := c.Comp.ApplyStyle(ctx, style); err != nil && !errors.Is(err, compositor.ErrNoCompositor) {
 		log.Printf("compositor style: %v", err)
+	}
+	// The window grid's keys without a keypad (Super+Ctrl and letters):
+	// only when turned on (grid.go).
+	if gl, ok := c.Comp.(compositor.GridLetterKeys); ok {
+		if err := gl.SetGridLetterKeys(ctx, t.Bool("window.grid") && t.Bool("window.gridLetterKeys")); err != nil {
+			log.Printf("grid letter keys: %v", err)
+		}
 	}
 	if c.ApplyApps {
 		go func() {
@@ -596,8 +737,16 @@ func (c *Core) plan(ctx context.Context, calls []Call, m Meta) (*Proposal, error
 	}
 	p := c.planner(ctx)
 	p.meta = m
+	if agentOrigin(m.Origin) {
+		// An agent's launch waits for its window (and keeps it where the
+		// person is): app.launch.
+		p.launchWait = launchWindowWait / 2
+	}
 	pr := &Proposal{Calls: calls, base: p.settings.Clone()}
 	for _, call := range calls {
+		if call.Action == "app.launch" && p.launchWait > 0 {
+			pr.slow = true
+		}
 		def, ok := ActionByName(call.Action)
 		if !ok {
 			return nil, fmt.Errorf("unknown action %q", call.Action)
@@ -639,6 +788,7 @@ func (c *Core) plan(ctx context.Context, calls []Call, m Meta) (*Proposal, error
 			return nil, fmt.Errorf("%s: %w", def.Name, err)
 		}
 		pr.Steps = append(pr.Steps, st.Summary)
+		pr.StepInfo = append(pr.StepInfo, StepInfo{Quote: st.Quote, Detail: st.Detail, Destructive: st.Destructive})
 		if st.Preview != nil {
 			pr.Previews = append(pr.Previews, st.Preview)
 		}
@@ -677,16 +827,28 @@ type Meta struct {
 	Domain string
 	// Client is the name the client gave itself in hello (a label only).
 	Client string
+	// conn ends with the requesting connection (a plan stops then).
+	conn context.Context
 }
+
+// agentOrigin reports a request of an agent connection (MCP, IPC).
+func agentOrigin(origin string) bool { return origin == "mcp" || origin == "ipc" }
 
 // Propose stores a proposal for the person to confirm in the shell UI.
 func (c *Core) Propose(ctx context.Context, m Meta, calls []Call) (*Proposal, error) {
-	origin, actor, request := m.Origin, m.Actor, m.Request
 	pr, err := c.plan(ctx, calls, m)
 	if err != nil {
-		_, _ = c.Audit.Append("refuse", actor, "invalid request: "+err.Error(), map[string]any{"calls": calls, "request": request, "domain": m.Domain})
+		_, _ = c.Audit.Append(actProposal, "refuse", m.Actor, "invalid request: "+err.Error(), map[string]any{"calls": calls, "request": m.Request, "domain": m.Domain})
 		return nil, err
 	}
+	return c.store(ctx, m, pr)
+}
+
+// store gives a planned proposal its identity, records it and puts it
+// before the person (or the approval gate).
+func (c *Core) store(ctx context.Context, m Meta, pr *Proposal) (*Proposal, error) {
+	origin, actor, request := m.Origin, m.Actor, m.Request
+	calls := pr.Calls
 	pr.ID, pr.Origin, pr.Actor, pr.Request = newID(), origin, actor, request
 	pr.From, pr.FromKind = c.requester(m)
 	pr.Explain, pr.Backend, pr.meta = m.Explain, m.Backend, m
@@ -704,7 +866,11 @@ func (c *Core) Propose(ctx context.Context, m Meta, calls []Call) (*Proposal, er
 	}
 	pr.GateMode = c.gateMode(gatePath(calls))
 	c.mu.Unlock()
-	_, _ = c.Audit.Append("request", actor, pr.summary(), map[string]any{"proposal": pr.ID, "origin": origin, "calls": calls, "diff": pr.Diff, "request": request, "pid": m.PID, "domain": m.Domain, "previews": pr.Previews, "gate_mode": pr.GateMode})
+	data := map[string]any{"proposal": pr.ID, "origin": origin, "calls": calls, "diff": pr.Diff, "request": request, "pid": m.PID, "domain": m.Domain, "previews": pr.Previews, "gate_mode": pr.GateMode}
+	if pr.Plan {
+		data["plan"], data["plan_hash"], data["steps"] = true, pr.PlanHash, pr.Steps
+	}
+	_, _ = c.Audit.Append(actProposal, "request", actor, pr.summary(), data)
 	var gateErr error
 	if pr.GateMode == gateEnforce {
 		// The gate decides: a rule may allow or refuse it at once; else the
@@ -712,6 +878,11 @@ func (c *Core) Propose(ctx context.Context, m Meta, calls []Call) (*Proposal, er
 		gateErr = c.gateSubmit(pr)
 	}
 	c.Broadcast("proposal", pr.public())
+	if !personOrigin(origin) {
+		// The sheet opens over whatever an agent types into: a piece
+		// being typed stops (and input waits while it is pending).
+		c.modalOpened()
+	}
 	switch {
 	case gateErr != nil:
 		c.finish(pr, StatusRefused, "gate", gateErr.Error())
@@ -735,19 +906,24 @@ func (pr *Proposal) summary() string {
 	if len(pr.Steps) == 1 {
 		return pr.Steps[0]
 	}
+	if pr.Plan {
+		return fmt.Sprintf("a plan of %d steps: %s (+%d more)", len(pr.Steps), pr.Steps[0], len(pr.Steps)-1)
+	}
 	return fmt.Sprintf("%s (+%d more)", pr.Steps[0], len(pr.Steps)-1)
 }
 
 // public returns a copy safe to send.
 func (pr *Proposal) public() Proposal {
 	cp := *pr
-	cp.runs, cp.next, cp.done, cp.ends = nil, nil, nil, nil
+	cp.runs, cp.next, cp.done, cp.ends, cp.plan, cp.conn = nil, nil, nil, nil, nil, nil
 	return cp
 }
 
 func (c *Core) finish(pr *Proposal, status, by, msg string) bool {
 	c.mu.Lock()
-	if pr.Status != StatusPending {
+	// A pending proposal ends any way; a running one only by its result
+	// (it does not expire while it runs).
+	if pr.Status != StatusPending && !(pr.Status == StatusRunning && status != StatusExpired) {
 		c.mu.Unlock()
 		return false
 	}
@@ -773,7 +949,11 @@ func (c *Core) finish(pr *Proposal, status, by, msg string) bool {
 		}
 	}
 	typ := map[string]string{StatusDeclined: "decline", StatusExpired: "expire", StatusStale: "refuse", StatusFailed: "fail", StatusApplied: "apply"}[status]
-	_, _ = c.Audit.Append(typ, by, pr.summary(), map[string]any{"proposal": pr.ID, "origin": pr.Origin, "actor": pr.Actor, "error": msg})
+	data := map[string]any{"proposal": pr.ID, "origin": pr.Origin, "actor": pr.Actor, "error": msg}
+	if pr.Plan {
+		data["plan_hash"] = pr.PlanHash
+	}
+	_, _ = c.Audit.Append(actProposal, typ, by, pr.summary(), data)
 	c.Broadcast("proposal", pr.public())
 	return true
 }
@@ -811,11 +991,27 @@ func (c *Core) Decide(ctx context.Context, id string, approve bool, by string) (
 // parameters (the text of an e-mail draft): the action is planned again
 // with them, the new preview is recorded, and that is what runs.
 func (c *Core) DecideEdited(ctx context.Context, id string, approve bool, by string, edits map[string]any) (Proposal, error) {
+	return c.decide(ctx, id, approve, by, edits, "")
+}
+
+// DecidePlan is Decide for the shell UI's sheet, with the hash of the
+// plan it showed: a plan is approved only with its own hash.
+func (c *Core) DecidePlan(ctx context.Context, id string, approve bool, by string, edits map[string]any, hash string) (Proposal, error) {
+	return c.decide(ctx, id, approve, by, edits, hash)
+}
+
+func (c *Core) decide(ctx context.Context, id string, approve bool, by string, edits map[string]any, hash string) (Proposal, error) {
 	c.mu.Lock()
 	pr, ok := c.proposals[id]
 	c.mu.Unlock()
 	if !ok {
 		return Proposal{}, fmt.Errorf("no proposal %s", id)
+	}
+	if approve && pr.Plan && hash != pr.PlanHash {
+		// What the person approved is not this plan (another version, or
+		// a decision that did not say which).
+		_, _ = c.Audit.Append(actProposal, "refuse", by, "plan approval refused: it names another plan", map[string]any{"proposal": pr.ID, "actor": pr.Actor, "plan_hash": pr.PlanHash, "approved_hash": hash})
+		return pr.public(), errors.New("this approval is for another version of the plan; look at it again")
 	}
 	if pr.GateMode == gateEnforce {
 		return pr.public(), errGateDecides
@@ -847,7 +1043,7 @@ func (c *Core) DecideEdited(ctx context.Context, id string, approve bool, by str
 	// clicked by an agent, not by the person. Refuse it (the proposal
 	// stays pending, the person can confirm again).
 	if c.recentInput() {
-		_, _ = c.Audit.Append("refuse", by, "confirmation right after synthetic input ignored", map[string]any{"proposal": pr.ID})
+		_, _ = c.Audit.Append(actProposal, "refuse", by, "confirmation right after synthetic input ignored", map[string]any{"proposal": pr.ID, "actor": pr.Actor})
 		return pr.public(), errors.New("a confirmation right after agent input is not accepted; confirm again")
 	}
 	return c.execute(ctx, pr, by)
@@ -863,8 +1059,34 @@ func (c *Core) execute(ctx context.Context, pr *Proposal, by string) (Proposal, 
 		c.finish(pr, StatusStale, by, "the theme changed since this was proposed; ask again")
 		return pr.public(), errors.New(pr.Error)
 	}
-	res, err := c.run(ctx, pr.runs, pr.next)
+	if pr.slow {
+		// Off the sheet now: the decision is made, the steps may take a
+		// while (a launch waits for its window).
+		c.mu.Lock()
+		running := pr.Status == StatusPending
+		if running {
+			pr.Status = StatusRunning
+		}
+		c.mu.Unlock()
+		if !running {
+			return pr.public(), fmt.Errorf("proposal %s is %s", pr.ID, pr.Status)
+		}
+		c.Broadcast("proposal", pr.public())
+	}
+	var res []any
+	var err error
+	if pr.plan != nil {
+		var results []PlanStepResult
+		results, err = c.runPlan(ctx, pr)
+		c.mu.Lock()
+		pr.PlanResults = results
+		c.mu.Unlock()
+	} else {
+		res, err = c.run(ctx, pr.runs, pr.next)
+	}
+	c.mu.Lock()
 	pr.Result = res
+	c.mu.Unlock()
 	if err != nil {
 		c.finish(pr, StatusFailed, by, err.Error())
 		return pr.public(), err
@@ -873,7 +1095,7 @@ func (c *Core) execute(ctx context.Context, pr *Proposal, by string) (Proposal, 
 	if len(pr.Previews) > 0 {
 		// What was done, as it was shown: the activity timeline and the
 		// ledger keep the exact preview of every acting step.
-		_, _ = c.Audit.Append("done", by, pr.summary(), map[string]any{"proposal": pr.ID, "previews": pr.Previews, "result": pr.Result})
+		_, _ = c.Audit.Append(actProposal, "done", by, pr.summary(), map[string]any{"proposal": pr.ID, "actor": pr.Actor, "previews": pr.Previews, "result": pr.Result})
 	}
 	return pr.public(), nil
 }
@@ -952,7 +1174,7 @@ func (c *Core) applyEdits(ctx context.Context, pr *Proposal, edits map[string]an
 	}
 	np, err := c.plan(ctx, []Call{call}, m)
 	if err != nil {
-		_, _ = c.Audit.Append("refuse", by, "edit refused: "+err.Error(), map[string]any{"proposal": pr.ID})
+		_, _ = c.Audit.Append(actProposal, "refuse", by, "edit refused: "+err.Error(), map[string]any{"proposal": pr.ID, "actor": pr.Actor})
 		return err
 	}
 	c.mu.Lock()
@@ -960,7 +1182,7 @@ func (c *Core) applyEdits(ctx context.Context, pr *Proposal, edits map[string]an
 	// the new plan's too (they undo what is on screen).
 	pr.Calls, pr.Steps, pr.Previews, pr.runs, pr.ends, pr.Edited = []Call{call}, np.Steps, np.Previews, np.runs, np.ends, true
 	c.mu.Unlock()
-	_, _ = c.Audit.Append("edit", by, pr.summary(), map[string]any{"proposal": pr.ID, "changed": changed, "previews": pr.Previews})
+	_, _ = c.Audit.Append(actProposal, "edit", by, pr.summary(), map[string]any{"proposal": pr.ID, "actor": pr.Actor, "changed": changed, "previews": pr.Previews})
 	return nil
 }
 
@@ -1024,11 +1246,11 @@ func (c *Core) Execute(ctx context.Context, actor string, calls []Call) (*Propos
 	data := map[string]any{"calls": calls, "diff": pr.Diff}
 	if err != nil {
 		data["error"] = err.Error()
-		_, _ = c.Audit.Append("fail", actor, pr.summary(), data)
+		_, _ = c.Audit.Append(actExecute, "fail", actor, pr.summary(), data)
 		return pr, err
 	}
 	// Theme slider moves would flood the log; keep them but compact.
-	_, _ = c.Audit.Append("apply", actor, pr.summary(), data)
+	_, _ = c.Audit.Append(actExecute, "apply", actor, pr.summary(), data)
 	return pr, nil
 }
 
@@ -1074,16 +1296,17 @@ func (c *Core) Choose(ctx context.Context, actor, title, body string, opts []Opt
 		c.Broadcast("choice-done", map[string]any{"id": id})
 	}()
 	c.Broadcast("choose", map[string]any{"id": id, "title": title, "body": body, "options": opts, "actor": actor})
+	c.modalOpened()
 	select {
 	case v := <-ch:
 		typ := "confirm"
 		if v == "" {
 			typ = "decline"
 		}
-		_, _ = c.Audit.Append(typ, "ui", title+": "+orNone(v), map[string]any{"choice": id, "asked_by": actor, "options": opts})
+		_, _ = c.Audit.Append(actChoice, typ, "ui", title+": "+orNone(v), map[string]any{"choice": id, "asked_by": actor, "options": opts})
 		return v, nil
 	case <-ctx.Done():
-		_, _ = c.Audit.Append("expire", actor, title+": no answer", map[string]any{"choice": id})
+		_, _ = c.Audit.Append(actChoice, "expire", actor, title+": no answer", map[string]any{"choice": id})
 		return "", ctx.Err()
 	}
 }

@@ -10,6 +10,7 @@
 //	model = ggml-base-q5_1      # an installed speech model; empty: the system's default
 //	push_to_talk = hold         # hold (hold the key while speaking) or toggle (press to start, press again to stop)
 //	auto_stop_silence = 2s      # toggle only: stop after this much quiet once speech was heard; 0: never
+//	focused_field = dictate     # with a text field focused: dictate into it (the default) or ask the assistant
 //
 //	[answers]
 //	language = pt-BR            # empty: the speech language, then the session's language
@@ -47,6 +48,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/intent"
@@ -75,12 +78,64 @@ type Prefs struct {
 	// once speech was heard: a duration such as "2s" or "1.5s", "0" for
 	// never, "" for the default (DefaultAutoStop).
 	AutoStopSilence string `json:"auto_stop_silence"`
+	// FocusedField is where the words go while a text field has focus:
+	// "dictate" (into the field, confirmed on the card: the default),
+	// "assistant" (a request, as with no field), or "" (the default).
+	FocusedField string `json:"focused_field"`
+	// Words are the person's own words for the speech recognizer: names
+	// and products it should expect ("Basalt", a colleague's name). Kept
+	// short (MaxWords, MaxWordLen): they go into the recognizer's prompt.
+	Words []string `json:"words"`
+}
+
+// Limits of the person's word list: the recognizer's prompt is short (a
+// long one makes recognition worse), so the list is too.
+const (
+	MaxWords   = 20
+	MaxWordLen = 32
+)
+
+// SplitWords reads a comma separated word list (the file's form, and
+// what Settings sends), trimming spaces and dropping empty and repeated
+// entries.
+func SplitWords(v string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, w := range strings.Split(v, ",") {
+		w = strings.Join(strings.Fields(w), " ")
+		if w == "" || seen[strings.ToLower(w)] {
+			continue
+		}
+		seen[strings.ToLower(w)] = true
+		out = append(out, w)
+	}
+	return out
+}
+
+// validWord: letters, digits, spaces, apostrophes, hyphens and periods,
+// at most MaxWordLen characters.
+func validWord(w string) bool {
+	if w == "" || utf8.RuneCountInString(w) > MaxWordLen {
+		return false
+	}
+	for _, r := range w {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != ' ' && r != '\'' && r != '-' && r != '.' {
+			return false
+		}
+	}
+	return true
 }
 
 // Push-to-talk modes.
 const (
 	PushHold   = "hold"
 	PushToggle = "toggle"
+)
+
+// Where the words go while a text field has focus.
+const (
+	FieldDictate   = "dictate"
+	FieldAssistant = "assistant"
 )
 
 // DefaultAutoStop is the silence that ends "press to start and stop"
@@ -154,9 +209,22 @@ func (p Prefs) Validate() error {
 	if _, err := ParseSilence(p.AutoStopSilence); err != nil {
 		return err
 	}
+	switch p.FocusedField {
+	case "", FieldDictate, FieldAssistant:
+	default:
+		return fmt.Errorf("focused_field must be dictate or assistant")
+	}
 	for l, v := range p.Voices {
 		if i18n.Base(l) == "" || !reName.MatchString(v) {
 			return fmt.Errorf("bad voice %q for %q", v, l)
+		}
+	}
+	if len(p.Words) > MaxWords {
+		return errors.New(i18n.UI("Up to %d words, please: a long list makes recognition worse.", MaxWords))
+	}
+	for _, w := range p.Words {
+		if !validWord(w) {
+			return errors.New(i18n.UI("%q: use letters, digits, spaces, apostrophes, hyphens or periods, at most %d characters.", w, MaxWordLen))
 		}
 	}
 	return nil
@@ -215,6 +283,10 @@ func Load(path, home string) (Prefs, error) {
 			p.PushToTalk = strings.ToLower(v)
 		case "speech.auto_stop_silence":
 			p.AutoStopSilence = v
+		case "speech.focused_field":
+			p.FocusedField = strings.ToLower(v)
+		case "speech.words":
+			p.Words = SplitWords(v)
 		case "answers.language":
 			p.AnswerLang = v
 		case "answers.spoken":
@@ -258,7 +330,9 @@ func Save(path string, p Prefs) error {
 	b.WriteString("# use the system's defaults; the administrator's policy always applies.\n\n")
 	fmt.Fprintf(&b, "[speech]\n# auto, or a language tag such as pt-BR or en-US\nlanguage = %s\nmodel = %s\n", p.SpeechLang, p.SpeechModel)
 	fmt.Fprintf(&b, "# hold: hold Super+V while you speak; toggle: press it to start and again to stop\npush_to_talk = %s\n", p.PushToTalk)
-	fmt.Fprintf(&b, "# toggle only: stop by itself after this much quiet (empty: 2s; 0: never)\nauto_stop_silence = %s\n\n", p.AutoStopSilence)
+	fmt.Fprintf(&b, "# toggle only: stop by itself after this much quiet (empty: 2s; 0: never)\nauto_stop_silence = %s\n", p.AutoStopSilence)
+	fmt.Fprintf(&b, "# with a text field focused: dictate (into the field, the default) or assistant\nfocused_field = %s\n", p.FocusedField)
+	fmt.Fprintf(&b, "# words to expect, comma separated: names, products (at most %d)\nwords = %s\n\n", MaxWords, strings.Join(p.Words, ", "))
 	fmt.Fprintf(&b, "[answers]\n# empty: the speech language, then the session's language\nlanguage = %s\nspoken = %s\n\n", p.AnswerLang, p.Spoken)
 	b.WriteString("[voices]\n")
 	langs := make([]string, 0, len(p.Voices))
@@ -309,6 +383,8 @@ type Effective struct {
 	// toggle utterance (0: never).
 	PushToTalk string `json:"push_to_talk"`
 	AutoStopMS int64  `json:"auto_stop_ms"`
+	// FocusedField is dictate or assistant (see Prefs.FocusedField).
+	FocusedField string `json:"focused_field"`
 }
 
 // Resolve applies the precedence: the person's value, else the system's
@@ -356,6 +432,10 @@ func Resolve(p Prefs, systemLang, sessionTag string) Effective {
 		e.AutoStopMS = d.Milliseconds()
 	} else {
 		e.AutoStopMS = DefaultAutoStop.Milliseconds()
+	}
+	e.FocusedField = FieldDictate
+	if p.FocusedField == FieldAssistant {
+		e.FocusedField = FieldAssistant
 	}
 	return e
 }
@@ -441,19 +521,19 @@ func (pol Policy) Check(p Prefs) error {
 	}
 	switch {
 	case found == nil:
-		return errors.New(i18n.G("The model %s is not one your administrator offers.", p.Model))
+		return errors.New(i18n.UI("The model %s is not one your administrator offers.", p.Model))
 	case !pol.AllowRemote:
-		return errors.New(i18n.G("Your administrator does not allow remote models on this computer."))
+		return errors.New(i18n.UI("Your administrator does not allow remote models on this computer."))
 	case !p.AllowRemote:
-		return errors.New(i18n.G("A remote model needs your own permission: turn on \"Allow a remote model\" first."))
+		return errors.New(i18n.UI("A remote model needs your own permission: turn on \"Allow a remote model\" first."))
 	}
 	if p.APIKeyFile != "" {
 		st, err := os.Stat(p.APIKeyFile)
 		if err != nil || !st.Mode().IsRegular() {
-			return errors.New(i18n.G("The key file %s cannot be read.", p.APIKeyFile))
+			return errors.New(i18n.UI("The key file %s cannot be read.", p.APIKeyFile))
 		}
 		if st.Mode().Perm()&0o077 != 0 {
-			return errors.New(i18n.G("The key file %s must be private (mode 0600).", p.APIKeyFile))
+			return errors.New(i18n.UI("The key file %s must be private (mode 0600).", p.APIKeyFile))
 		}
 	}
 	return nil

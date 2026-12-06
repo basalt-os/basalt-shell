@@ -30,6 +30,8 @@ import (
 //	BASALT_VOICE_MAX_MODEL_MB    the largest speech model a person may choose (0: no limit)
 //	BASALT_VOICE_MODEL_DIRS      more directories with models (colon separated)
 //	BASALT_VOICE_MAX_HOLD        seconds the microphone may stay open (default 30)
+//	BASALT_VOICE_PERSONAL_VOICES yes (default) or no: whether voices a person added
+//	                             for themselves (their own voices directory) may speak
 type System struct {
 	STTModel      string // path of the default speech model
 	VADModel      string // path of the voice activity detector (Silero)
@@ -41,6 +43,13 @@ type System struct {
 	ModelDirs     []string
 	// MaxHold is how long the microphone may stay open (BASALT_VOICE_MAX_HOLD).
 	MaxHold time.Duration
+	// PersonalVoices: voices a person added for themselves may be used
+	// (BASALT_VOICE_PERSONAL_VOICES, default yes). PersonalDir is that
+	// person's voices directory (set by the voice service and the daemon
+	// from the session's environment, never from voice.conf). The same
+	// policy (allowed names, size) applies to those voices.
+	PersonalVoices bool
+	PersonalDir    string
 }
 
 // Error codes of the voice service, so the shell can say them in the
@@ -89,6 +98,7 @@ func SystemFromEnv(get func(string) string) System {
 	}
 	s.AllowedModels = strings.Fields(get("BASALT_VOICE_ALLOWED_MODELS"))
 	s.MaxModelMB, _ = strconv.Atoi(strings.TrimSpace(get("BASALT_VOICE_MAX_MODEL_MB")))
+	s.PersonalVoices = !strings.EqualFold(strings.TrimSpace(get("BASALT_VOICE_PERSONAL_VOICES")), "no")
 	s.MaxHold = 30 * time.Second
 	if n, err := strconv.Atoi(strings.TrimSpace(get("BASALT_VOICE_MAX_HOLD"))); err == nil && n > 0 {
 		s.MaxHold = time.Duration(n) * time.Second
@@ -189,6 +199,9 @@ type ModelInfo struct {
 	Allowed      bool   `json:"allowed"`
 	Reason       string `json:"reason,omitempty"` // why it may not be chosen
 	Default      bool   `json:"default,omitempty"`
+	// Personal: a voice the person added for themselves (their own
+	// voices directory), not one installed for everyone.
+	Personal bool `json:"personal,omitempty"`
 }
 
 // Models is what the voice service reports to the settings.
@@ -199,6 +212,8 @@ type Models struct {
 	DefaultSTT   string      `json:"default_stt"`
 	DefaultVoice string      `json:"default_voice"`
 	TTS          bool        `json:"tts"` // a speech synthesizer is installed
+	// PersonalVoices: the administrator lets people add voices of their own.
+	PersonalVoices bool `json:"personal_voices"`
 }
 
 // Allowed checks a model against the policy (size in bytes).
@@ -236,7 +251,7 @@ func (s System) Find(name, kind string) (string, error) {
 	if kind == "tts" {
 		ext = ".onnx"
 	}
-	for _, d := range s.ModelDirs {
+	for _, d := range s.dirs(kind) {
 		p := filepath.Join(d, name+ext)
 		st, err := os.Stat(p)
 		if err != nil || !st.Mode().IsRegular() {
@@ -250,14 +265,25 @@ func (s System) Find(name, kind string) (string, error) {
 	return "", &CodedError{CodeNoModel, fmt.Sprintf("the model %s is not installed", name)}
 }
 
+// dirs are the directories searched for models of kind: the system's,
+// then for voices the person's own (when the policy allows it). A
+// system voice of the same name comes first.
+func (s System) dirs(kind string) []string {
+	if kind == "tts" && s.PersonalVoices && filepath.IsAbs(s.PersonalDir) {
+		return append(append([]string{}, s.ModelDirs...), s.PersonalDir)
+	}
+	return s.ModelDirs
+}
+
 // List reports the installed speech models and voices.
 func (s System) List() Models {
-	m := Models{Language: s.Language, DefaultSTT: ModelName(s.STTModel), DefaultVoice: ModelName(s.TTSModel)}
+	m := Models{Language: s.Language, DefaultSTT: ModelName(s.STTModel), DefaultVoice: ModelName(s.TTSModel), PersonalVoices: s.PersonalVoices}
 	if st, err := os.Stat(s.TTSBin); err == nil && st.Mode().IsRegular() {
 		m.TTS = true
 	}
 	seen := map[string]bool{}
-	for _, d := range s.ModelDirs {
+	for _, d := range s.dirs("tts") {
+		personal := d == s.PersonalDir && !contains(s.ModelDirs, d)
 		ents, _ := os.ReadDir(d)
 		for _, e := range ents {
 			n := e.Name()
@@ -267,6 +293,8 @@ func (s System) List() Models {
 			}
 			var mi ModelInfo
 			switch {
+			case personal && !strings.HasSuffix(n, ".onnx"):
+				continue // a person's directory holds voices only
 			case strings.HasPrefix(n, "ggml-") && strings.HasSuffix(n, ".bin") && !strings.Contains(n, "silero"):
 				mi = ModelInfo{Name: ModelName(n), Kind: "stt", Multilingual: !EnglishOnly(n)}
 				if !mi.Multilingual {
@@ -276,7 +304,7 @@ func (s System) List() Models {
 				if _, err := os.Stat(filepath.Join(d, n+".json")); err != nil {
 					continue // a voice needs its settings file
 				}
-				mi = ModelInfo{Name: ModelName(n), Kind: "tts", Lang: VoiceLanguage(n)}
+				mi = ModelInfo{Name: ModelName(n), Kind: "tts", Lang: VoiceLanguage(n), Personal: personal}
 			default:
 				continue
 			}
@@ -301,4 +329,13 @@ func (s System) List() Models {
 	sort.Slice(m.STT, func(i, j int) bool { return m.STT[i].SizeMB < m.STT[j].SizeMB })
 	sort.Slice(m.Voices, func(i, j int) bool { return m.Voices[i].Name < m.Voices[j].Name })
 	return m
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
 }

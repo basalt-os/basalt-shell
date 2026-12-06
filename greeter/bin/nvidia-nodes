@@ -1,0 +1,52 @@
+#!/bin/sh
+# The NVIDIA device files, before the login screen starts. Run as root by
+# greetd.service (ExecStartPre in greetd.service.d/50-basalt.conf).
+#
+# The NVIDIA kernel module does not create /dev/nvidiactl, /dev/nvidiaN,
+# /dev/nvidia-modeset, /dev/nvidia-uvm or /dev/nvidia-caps/* itself: the
+# first program that needs them runs the setuid nvidia-modprobe, which
+# creates them. At boot greetd starts while nothing has done that yet, so
+# the login screen (its sway, in the basalt_greeter_t SELinux domain) was
+# the first and tried to run nvidia-modprobe, which its policy refuses
+# (on Fedora the program is labelled xserver_exec_t, and running it means
+# a transition to xserver_t, an unconfined domain: not something the
+# login screen should be able to start). Creating them here, as root and
+# before the greeter, leaves the greeter nothing to create.
+#
+# Nothing to do when the NVIDIA module is not loaded (nouveau, or a
+# computer without an NVIDIA GPU), and never a failure: greetd starts
+# whatever happens here.
+set -u
+modprobe=${BASALT_NVIDIA_MODPROBE:-/usr/bin/nvidia-modprobe}
+proc=${BASALT_NVIDIA_PROC:-/proc/driver/nvidia}
+
+[ -r "$proc/version" ] || exit 0
+[ -x "$modprobe" ] || exit 0
+
+log() {
+  command -v logger >/dev/null 2>&1 && logger -t basalt-greeter -- "$*" 2>/dev/null
+  return 0
+}
+
+# One device file per GPU, by the minor number the driver reports.
+minors=""
+for f in "$proc"/gpus/*/information; do
+  [ -r "$f" ] || continue
+  n=$(sed -n 's/^Device Minor:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$f")
+  [ -n "$n" ] && minors="$minors -c $n"
+done
+[ -n "$minors" ] || minors="-c 0"
+
+# /dev/nvidiactl and /dev/nvidiaN.
+# shellcheck disable=SC2086
+"$modprobe" $minors || log "nvidia-modprobe $minors failed"
+# /dev/nvidia-modeset.
+"$modprobe" -m || log "nvidia-modprobe -m failed"
+# /dev/nvidia-uvm and /dev/nvidia-uvm-tools (loads nvidia-uvm).
+"$modprobe" -u -c 0 || log "nvidia-modprobe -u -c 0 failed"
+# /dev/nvidia-caps/*, for the capabilities the driver offers.
+for c in "$proc"/capabilities/mig/config "$proc"/capabilities/mig/monitor; do
+  [ -e "$c" ] || continue
+  "$modprobe" -f "$c" || log "nvidia-modprobe -f $c failed"
+done
+exit 0

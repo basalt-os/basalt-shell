@@ -1,6 +1,7 @@
 [Desktop Entry]
-# The shell's Settings window, listed in the launcher like an app. Only in
-# the Basalt session: it talks to the running Basalt shell.
+# Settings, a program of its own (basalt-settings): it runs only while its
+# window is open. Only in the Basalt session: it talks to the running
+# Basalt shell.
 Type=Application
 Name=Settings
 Name[pt_BR]=Configurações
@@ -9,7 +10,11 @@ Comment[pt_BR]=Aparência, teclado, atualizações, drivers, assistente e IA
 Keywords=preferences;settings;control;theme;keyboard;updates;
 Keywords[pt_BR]=preferências;configurações;controle;tema;teclado;atualizações;
 Icon=preferences-system
-Exec=basalt-shell-ui ipc call shell settingsPage appearance
+Exec=basalt-settings
 Categories=Settings;
+# Quickshell names its windows org.quickshell, and Settings is the only
+# regular window drawn with it: the dock finds this entry for it.
+StartupWMClass=org.quickshell
+SingleMainWindow=true
 OnlyShowIn=Basalt;
 NoDisplay=false

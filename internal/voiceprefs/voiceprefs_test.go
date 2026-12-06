@@ -3,6 +3,7 @@ package voiceprefs
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -180,5 +181,33 @@ func TestPushToTalkSettings(t *testing.T) {
 	b, _ := os.ReadFile(path)
 	if !strings.Contains(string(b), "push_to_talk = toggle") {
 		t.Errorf("file:\n%s", b)
+	}
+}
+
+// The person's words: kept in order, checked, and read back from the
+// comma separated line.
+func TestWords(t *testing.T) {
+	dir := t.TempDir()
+	path := Path(dir)
+	p := Prefs{Words: []string{"Basalt", "Ana Lima", "OpenBasalt 2", "D'Ávila"}}
+	if err := Save(path, p); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path, dir)
+	if err != nil || strings.Join(got.Words, "|") != "Basalt|Ana Lima|OpenBasalt 2|D'Ávila" {
+		t.Errorf("round trip: %q %v", got.Words, err)
+	}
+	if w := SplitWords(" cotty ,, Cotty, Basalt  OS "); strings.Join(w, "|") != "cotty|Basalt OS" {
+		t.Errorf("split: %q", w)
+	}
+	long := strings.Repeat("a", MaxWordLen+1)
+	many := make([]string, MaxWords+1)
+	for i := range many {
+		many[i] = "w" + strconv.Itoa(i)
+	}
+	for _, bad := range [][]string{{"semi;colon"}, {"new\nline"}, {long}, many} {
+		if err := Save(path, Prefs{Words: bad}); err == nil {
+			t.Errorf("saved words %q", bad)
+		}
 	}
 }
