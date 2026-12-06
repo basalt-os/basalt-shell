@@ -30,6 +30,9 @@ type Adapter struct {
 	Outs   []compositor.Output
 	Style  compositor.Style
 	Calls  []string
+	// Told is what the applications were told about being maximized
+	// ("ID true").
+	Told   []string
 	nextID int
 	// Kbd is the keyboard last set; KbdIndex its active layout.
 	Kbd      compositor.KeyboardConfig
@@ -84,6 +87,27 @@ func (a *Adapter) CallLog() []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return append([]string(nil), a.Calls...)
+}
+
+// SetMaximized records what an application was told.
+func (a *Adapter) SetMaximized(_ context.Context, id string, on bool) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.Told = append(a.Told, id+" "+strconv.FormatBool(on))
+	return nil
+}
+
+// ToldLog is a copy of Told.
+func (a *Adapter) ToldLog() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]string(nil), a.Told...)
+}
+
+// MoveResizeMaximized records both.
+func (a *Adapter) MoveResizeMaximized(ctx context.Context, id string, r compositor.Rect, on bool) error {
+	_ = a.SetMaximized(ctx, id, on)
+	return a.MoveResize(ctx, id, r)
 }
 
 // EndGridKeys records the end of the window grid's key mode.

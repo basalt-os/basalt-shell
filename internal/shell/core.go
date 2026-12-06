@@ -270,6 +270,9 @@ type Core struct {
 	// placed remembers windows the shell maximized or snapped: their
 	// geometry before (to restore) and the placement given.
 	placed map[string]placement
+	// asked are the recent requests of applications for their own
+	// windows (winrequest.go).
+	asked map[string][]time.Time
 	// dock is the dock's settings, pins and window history (dock.go).
 	dock dockState
 	// shot is the screenshot tool and the key shortcuts (screenshot.go);
@@ -396,7 +399,7 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 	display.LabelOutputs(d.Outputs)
 	c.numberOutputs(d.Outputs)
 	c.mu.Lock()
-	reframe := c.markPlaced(d.Windows)
+	reframe, unmax := c.markPlaced(d.Windows)
 	changed := !reflect.DeepEqual(c.desktop, d)
 	hold := c.noteFocus(d.Windows)
 	c.desktop = d
@@ -413,6 +416,10 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 			}
 		}
 	}
+	// Its application learns that it is not maximized anymore.
+	for _, id := range unmax {
+		c.setMaximized(ctx, id, false)
+	}
 	if changed {
 		c.Broadcast("desktop", d)
 		c.dockObserve(d)
@@ -424,8 +431,8 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 // markPlaced sets the state of windows the shell maximized or snapped,
 // and forgets those that were closed or moved since (c.mu held). It
 // returns the windows that left a placement without their frame, which
-// get it back.
-func (c *Core) markPlaced(wins []compositor.Window) (reframe []string) {
+// get it back, and those that left the maximized state.
+func (c *Core) markPlaced(wins []compositor.Window) (reframe, unmax []string) {
 	seen := map[string]bool{}
 	for i := range wins {
 		w := &wins[i]
@@ -443,6 +450,9 @@ func (c *Core) markPlaced(wins []compositor.Window) (reframe []string) {
 			if p.Unframed {
 				reframe = append(reframe, w.ID)
 			}
+			if p.State == "maximized" {
+				unmax = append(unmax, w.ID)
+			}
 		}
 	}
 	for id := range c.placed {
@@ -450,7 +460,12 @@ func (c *Core) markPlaced(wins []compositor.Window) (reframe []string) {
 			delete(c.placed, id)
 		}
 	}
-	return reframe
+	for id := range c.asked {
+		if !seen[id] {
+			delete(c.asked, id)
+		}
+	}
+	return reframe, unmax
 }
 
 // near: two rectangles equal within a few pixels (compositors round
@@ -503,6 +518,12 @@ func (c *Core) Watch(ctx context.Context) {
 				if ev.Kind == "mode" {
 					// The window grid's watchdog (grid.go).
 					c.gridModeChanged(ev.Mode)
+					continue
+				}
+				if ev.Kind == "request" {
+					// An application's own title bar (winrequest.go). In
+					// order: maximize, then restore.
+					c.windowRequest(ctx, ev)
 					continue
 				}
 				if ev.Kind == "pointer" {
@@ -829,6 +850,8 @@ type Meta struct {
 	Client string
 	// conn ends with the requesting connection (a plan stops then).
 	conn context.Context
+	// own: an application asked it for its own window (winrequest.go).
+	own bool
 }
 
 // agentOrigin reports a request of an agent connection (MCP, IPC).
@@ -1237,7 +1260,13 @@ func (c *Core) Execute(ctx context.Context, actor string, calls []Call) (*Propos
 			return nil, fmt.Errorf("%s is requested by agents, not run from the UI", call.Action)
 		}
 	}
-	pr, err := c.plan(ctx, calls, Meta{Origin: "ui", Actor: actor})
+	return c.executeNow(ctx, Meta{Origin: "ui", Actor: actor}, calls)
+}
+
+// executeNow plans, runs and audits calls that need no confirmation.
+func (c *Core) executeNow(ctx context.Context, m Meta, calls []Call) (*Proposal, error) {
+	actor := m.Actor
+	pr, err := c.plan(ctx, calls, m)
 	if err != nil {
 		return nil, err
 	}

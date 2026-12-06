@@ -115,16 +115,18 @@ PanelWindow {
     }
 
     readonly property string st: target ? (target.state || "") : ""
+    // A dialog keeps its size: no maximize, snap or grid.
+    readonly property bool dialog: target !== null && (target.parent || "") !== ""
     // The window grid of the menu's display (the Windows settings).
-    readonly property bool gridOn: Theme.bool("window.grid", true) && (Bus.desktop.caps || {}).move_resize === true
+    readonly property bool gridOn: !dialog && Theme.bool("window.grid", true) && (Bus.desktop.caps || {}).move_resize === true
     readonly property bool wide: output !== null && output.rect.height > 0 && output.rect.width / output.rect.height >= 2
     readonly property int gridCols: Math.max(1, Math.min(8, Math.round(Theme.num(wide ? "window.gridWideColumns" : "window.gridColumns", 3))))
     readonly property int gridRows: Math.max(1, Math.min(4, Math.round(Theme.num("window.gridRows", 3))))
     readonly property var entries: [
         { op: "minimize", label: Tr.t("Minimize"), key: "Super+H", show: (Bus.desktop.caps || {}).minimize === true },
-        { op: "maximize", label: st === "maximized" ? Tr.t("Restore size") : Tr.t("Maximize"), key: "Super+Up", show: true },
-        { op: "left", label: st === "left" ? Tr.t("Restore size") : Tr.t("Snap left"), key: "Super+Left", show: true },
-        { op: "right", label: st === "right" ? Tr.t("Restore size") : Tr.t("Snap right"), key: "Super+Right", show: true },
+        { op: "maximize", label: st === "maximized" ? Tr.t("Restore size") : Tr.t("Maximize"), key: "Super+Up", show: !dialog },
+        { op: "left", label: st === "left" ? Tr.t("Restore size") : Tr.t("Snap left"), key: "Super+Left", show: !dialog },
+        { op: "right", label: st === "right" ? Tr.t("Restore size") : Tr.t("Snap right"), key: "Super+Right", show: !dialog },
         { op: "float", label: target && target.floating ? Tr.t("Tile") : Tr.t("Float"), key: "Super+T", show: true },
     ]
 

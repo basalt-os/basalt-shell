@@ -372,6 +372,7 @@ Singleton {
             case "notify": bus.notify(m.data); break;
             case "assistant-pending": if (Array.isArray(m.data)) bus.assistantPending = m.data; break;
             case "crash": if (m.data) bus.crash = m.data; break;
+            case "window-menu": if (m.data && !App.settings) Ui.openWindowMenu(m.data.window, m.data.x, m.data.y); break;
             case "ui": bus.openRequested(m.data.open || "", m.data.page || ""); break;
             case "ask":
                 // An app asks: open the command bar with its question (no
