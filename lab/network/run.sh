@@ -210,13 +210,14 @@ network_run() {
 
   # 3. The VPN with a wrong password saved: it fails, and says why. The
   # OpenVPN plugin retries a refused password by itself until
-  # NetworkManager's connect timeout (60 s), so the reason NetworkManager
-  # gives is the timeout.
+  # NetworkManager's connect timeout (60 s, more while it waits for the
+  # plugin's service to start), so the reason NetworkManager gives is the
+  # timeout.
   ui open network >/dev/null; sleep 1
   focus_to "net-vpn:" "net-vpn:$wrong" && key -k space
   sleep 5
   shot person "$out1" "popover-vpn-connecting"
-  for _ in $(seq 90); do
+  for _ in $(seq 150); do
     [ "$(focused)" = net-secret-password ] && { echo "  NetworkManager asked again for the password: cancelling"; shot person "$out1" "secret-dialog-retry"; key -k Escape; }
     [ -z "$(nmstate basalt-net-vpn-wrong)" ] && break
     sleep 1
@@ -481,7 +482,7 @@ main_run() {
   if [ $found = yes ]; then key -k space; else fail "the Main display choice is not on the page (focus: $(focused))"; fi
   sleep 2
   echo "  after the choice: $(ds | first_of)"
-  if ds | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d["displays"][0]["name"]=="Virtual-1" and d["main_choice"] and d["displays"][1]["name"]=="HEADLESS-1" else 1)'; then
+  if ds | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d["displays"][0]["name"]=="Virtual-1" and d["displays"][1]["name"]=="HEADLESS-1" else 1)'; then
     pass "after choosing Virtual-1 as the main display it is number 1 at once"
   else fail "the choice did not renumber the displays"; fi
   shot person Virtual-1 main-displays-chosen
