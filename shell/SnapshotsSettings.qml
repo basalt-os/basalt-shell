@@ -451,7 +451,7 @@ ColumnLayout {
         accent: Theme.danger
         property string e2e: "snapshots-delete-card"
         readonly property var nums: { sp.selectedCount; return S.selectionNumbers(sp.info, sp.selected); }
-        Txt { text: Tr.n("Delete %1 snapshot", "Delete %1 snapshots", nums.length); font.weight: Font.DemiBold }
+        Txt { text: Tr.n("Delete %1 snapshot", "Delete %1 snapshots", deleteCard.nums.length); font.weight: Font.DemiBold }
         Para {
             readonly property real bytes: { sp.selectedCount; return S.selectionBytes(sp.info, sp.selected); }
             text: bytes >= 0 ? Tr.t("Frees at least %1. Deleted snapshots cannot be brought back, and the system can no longer go back to them.").arg(sp.size(bytes))

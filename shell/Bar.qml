@@ -273,6 +273,9 @@ PanelWindow {
                                 navKey: "task-" + modelData.id
                                 readonly property bool min: modelData.state === "minimized"
                                 readonly property var entry: DesktopEntries.heuristicLookup(modelData.app_id || "")
+                                // Quickshell names its windows org.quickshell, and
+                                // Settings is the only regular one drawn with it.
+                                readonly property string iconName: modelData.app_id === "org.quickshell" ? "preferences-system" : (entry ? entry.icon : "")
                                 accessibleName: (modelData.title || (entry ? entry.name : modelData.app_id)) + (min ? ", " + Tr.t("minimized") : "")
                                 checkable: true
                                 checked: modelData.focused
@@ -331,7 +334,7 @@ PanelWindow {
                                     IconImage {
                                         anchors.verticalCenter: parent.verticalCenter
                                         implicitSize: task.iconSize
-                                        source: Quickshell.iconPath(task.entry ? task.entry.icon : "", "application-x-executable")
+                                        source: Quickshell.iconPath(task.iconName, "application-x-executable")
                                         opacity: task.min ? 0.55 : 1
                                     }
                                     Txt {
