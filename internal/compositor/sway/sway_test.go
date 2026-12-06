@@ -18,6 +18,8 @@ import (
 type fakeSway struct {
 	mu   sync.Mutex
 	cmds []string
+	// plain: without the commands of Basalt OS's SwayFX.
+	plain bool
 }
 
 func (f *fakeSway) serve(t *testing.T, l net.Listener) {
@@ -43,7 +45,8 @@ func (f *fakeSway) serve(t *testing.T, l net.Listener) {
 					f.mu.Lock()
 					f.cmds = append(f.cmds, string(body))
 					f.mu.Unlock()
-					if strings.HasPrefix(string(body), "corner_radius") {
+					if strings.HasPrefix(string(body), "corner_radius") ||
+						f.plain && strings.HasPrefix(string(body), "client_window_requests") {
 						reply = `[{"success":false,"error":"Unknown/invalid command"}]`
 					} else {
 						reply = `[{"success":true}]`
@@ -241,6 +244,70 @@ func TestLayerEffects(t *testing.T) {
 		if strings.Contains(c, "reset") || strings.Contains(c, "blur_ignore_transparent disable") ||
 			strings.Contains(c, "shadows") || strings.Contains(c, "corner_radius") || strings.Contains(c, "basalt-drawer") {
 			t.Errorf("unsafe or unwanted layer effect: %s", c)
+		}
+	}
+}
+
+// The clients' requests that Basalt OS's SwayFX hands over.
+func TestWindowRequestEvents(t *testing.T) {
+	a, _ := newFakeAdapter(t)
+	for change, want := range map[string]compositor.Event{
+		"request_maximize":   {Kind: "request", Window: "13", Request: compositor.RequestMaximize},
+		"request_unmaximize": {Kind: "request", Window: "13", Request: compositor.RequestUnmaximize},
+		"request_minimize":   {Kind: "request", Window: "13", Request: compositor.RequestMinimize},
+		"request_unminimize": {Kind: "request", Window: "13", Request: compositor.RequestUnminimize},
+	} {
+		got, ok := a.windowEvent([]byte(`{"change":"` + change + `","container":{"id":13}}`))
+		if !ok || got != want {
+			t.Errorf("%s: %+v, %v", change, got, ok)
+		}
+	}
+	got, ok := a.windowEvent([]byte(`{"change":"request_menu","container":{"id":13},"position":{"x":40,"y":-5}}`))
+	if !ok || got != (compositor.Event{Kind: "request", Window: "13", Request: compositor.RequestMenu, X: 40, Y: -5}) {
+		t.Errorf("request_menu: %+v, %v", got, ok)
+	}
+	if _, ok := a.windowEvent([]byte(`{"change":"title","container":{"id":13}}`)); ok {
+		t.Error("a title change is not a request")
+	}
+}
+
+// With a sway that has them, the requests are turned on, the buttons of
+// client-side title bars are offered and the application is told its
+// state; plain sway gets none of it.
+func TestEnableRequests(t *testing.T) {
+	a, f := newFakeAdapter(t)
+	if c := a.Caps(); !c.ClientMaximize || !c.ClientMinimize {
+		t.Errorf("caps %+v", c)
+	}
+	if err := a.SetMaximized(context.Background(), "13", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.MoveResizeMaximized(context.Background(), "13", compositor.Rect{X: 1, Y: 2, W: 300, H: 200}, true); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	cmds := strings.Join(f.cmds, "\n")
+	f.mu.Unlock()
+	// The size and the state in one command: one configure.
+	for _, want := range []string{"resize set width 300 px height 200 px, move absolute position 1 px 2 px, maximized enable", "client_window_requests enable", "floating_resize_margin 8", "[con_id=13] maximized enable"} {
+		if !strings.Contains(cmds, want) {
+			t.Errorf("no %q in\n%s", want, cmds)
+		}
+	}
+
+	plain, fp := newFakeAdapter(t)
+	fp.plain = true
+	if c := plain.Caps(); c.ClientMaximize || c.ClientMinimize {
+		t.Errorf("plain sway: caps %+v", c)
+	}
+	if err := plain.SetMaximized(context.Background(), "13", true); err != nil {
+		t.Errorf("plain sway: %v", err)
+	}
+	fp.mu.Lock()
+	defer fp.mu.Unlock()
+	for _, c := range fp.cmds {
+		if strings.Contains(c, "maximized") || strings.Contains(c, "floating_resize_margin") {
+			t.Errorf("plain sway got %q", c)
 		}
 	}
 }

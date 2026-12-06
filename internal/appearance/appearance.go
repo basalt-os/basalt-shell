@@ -161,9 +161,9 @@ func Apply(ctx context.Context, t, lightT, darkT theme.Tokens, configDir string,
 // button: sway's own title bars cannot hold buttons, and a terminal
 // without a visible way to close it was a regression of 0.10.0, fixed
 // in 0.10.1. The bar matches the libadwaita headers next to it (flat buttons on
-// the title bar color, glyphs in the text color; minimize and maximize
-// take the bar's color, so only close shows, the one button sway
-// honors). foot takes colors as AARRGGBB. resize-by-cells is off so that
+// the title bar color, glyphs in the text color; foot itself shows only
+// the buttons the compositor says it honors: all three with Basalt OS's
+// SwayFX, close with plain sway). foot takes colors as AARRGGBB. resize-by-cells is off so that
 // a maximized or snapped foot fills the exact rectangle the shell gives
 // it, not the nearest whole number of character cells.
 func FootINI(t theme.Tokens) string {

@@ -31,6 +31,18 @@ func TestFitRect(t *testing.T) {
 	}
 }
 
+// sway's workspace is inset by the gap: a window that covers the work
+// area (an app that opens at the size it had maximized) is not outside.
+func TestFitCountsTheGap(t *testing.T) {
+	ws := compositor.Rect{X: 46, Y: 46, W: 1654, H: 1014} // 1706x1066, a 40 px panel and dock, gap 6
+	if _, out := fitRect(compositor.Rect{X: 40, Y: 40, W: 1666, H: 1026}, grow(ws, 6)); out {
+		t.Error("a window on the whole work area counts as outside")
+	}
+	if _, out := fitRect(compositor.Rect{X: 20, Y: 20, W: 1666, H: 1026}, grow(ws, 6)); !out {
+		t.Error("a window under the panel counts as inside")
+	}
+}
+
 func TestFloatingPlace(t *testing.T) {
 	a, _ := newFakeAdapter(t)
 	win, area, ok := a.floatingPlace(11)

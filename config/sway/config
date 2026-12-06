@@ -32,7 +32,7 @@ include $XDG_RUNTIME_DIR/basalt-session/background.conf
 for_window [app_id=".*"] floating enable
 for_window [class=".*"] floating enable
 floating_modifier $mod normal
-floating_minimum_size 240 x 160
+floating_minimum_size 75 x 50
 focus_follows_mouse no
 
 # Window decorations. Apps that draw their own title bar with buttons
@@ -132,10 +132,11 @@ bindsym $mod+f fullscreen toggle
 bindsym $mod+t floating toggle
 bindsym $mod+l exec basalt-lock
 # Window states (the shell remembers the size to restore): maximize,
-# snap to a half, restore or minimize, and the window menu. sway ignores
-# the maximize and minimize requests of apps (it only advertises
-# fullscreen), so these go through the shell; minimized windows wait in
-# the panel's window list.
+# snap to a half, restore or minimize, and the window menu. sway has no
+# such states, so these go through the shell, and so do the buttons of
+# apps that draw their own title bar (Basalt OS's SwayFX hands their
+# requests to the daemon; plain sway ignores them). Minimized windows wait
+# in the panel's window list.
 bindsym $mod+Up exec $ui window maximize
 bindsym $mod+Down exec $ui window restore
 bindsym $mod+Left exec $ui window left

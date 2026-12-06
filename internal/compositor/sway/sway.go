@@ -49,8 +49,12 @@ type Adapter struct {
 	// it would return to, so the adapter remembers them (to never force
 	// a server-side border on them when the style changes).
 	csd map[int64]bool
-	// border is the frame width of the last applied style.
-	border int
+	// border is the frame width of the last applied style, gaps its gap
+	// between windows.
+	border, gaps int
+	// requests: this sway hands the clients' window requests to the shell
+	// (nil: not probed yet; enableRequests).
+	requests *bool
 	// unframed are windows the shell took the frame from (maximized):
 	// a style change must not give it back.
 	unframed map[int64]bool
@@ -169,9 +173,71 @@ func (a *Adapter) Caps() compositor.Caps {
 		Pointer:         true,
 		ToplevelCapture: a.hasForeignIDs(),
 		Minimize:        true,
-		ClientMaximize:  false,
+		ClientMaximize:  a.hasRequests(),
+		ClientMinimize:  a.hasRequests(),
 		TitleBars:       true,
 	}
+}
+
+// resizeMargin is how far outside a floating window's edges the pointer
+// resizes it (px). sway alone offers only the frame, one pixel wide, and
+// SwayFX cuts off the margin where GTK and Qt windows have their own
+// handles.
+const resizeMargin = 8
+
+// enableRequests has sway hand the clients' window requests (maximize,
+// minimize, the window menu) to the shell and resize floating windows
+// from outside their edges: commands of Basalt OS's SwayFX, unknown to
+// other builds. It reports whether the requests come. sway forgets both
+// when its config is reloaded.
+func (a *Adapter) enableRequests() bool {
+	ok, _ := a.command("client_window_requests enable")
+	a.mu.Lock()
+	a.requests = &ok
+	a.mu.Unlock()
+	if ok {
+		_, _ = a.command(fmt.Sprintf("floating_resize_margin %d", resizeMargin))
+	}
+	return ok
+}
+
+func (a *Adapter) hasRequests() bool {
+	a.mu.Lock()
+	r := a.requests
+	a.mu.Unlock()
+	if r != nil {
+		return *r
+	}
+	return a.enableRequests()
+}
+
+// SetMaximized tells the application of window id that it is maximized,
+// or not.
+func (a *Adapter) SetMaximized(_ context.Context, id string, on bool) error {
+	c, err := conID(id)
+	if err != nil {
+		return err
+	}
+	if !a.hasRequests() {
+		return nil
+	}
+	if on {
+		return a.run(c + "maximized enable")
+	}
+	return a.run(c + "maximized disable")
+}
+
+// MoveResizeMaximized places window id and tells its application, in one
+// command: sway then sends it both in one configure.
+func (a *Adapter) MoveResizeMaximized(_ context.Context, id string, r compositor.Rect, on bool) error {
+	a.markPlaced(id)
+	if !a.hasRequests() {
+		return a.moveResize(id, r, "")
+	}
+	if on {
+		return a.moveResize(id, r, ", maximized enable")
+	}
+	return a.moveResize(id, r, ", maximized disable")
 }
 
 // command runs a sway command and reports whether every part succeeded.
@@ -215,6 +281,7 @@ type node struct {
 	FloatingNodes    []node          `json:"floating_nodes"`
 	ForeignID        string          `json:"foreign_toplevel_identifier"`
 	FullscreenMode   int             `json:"fullscreen_mode"`
+	TransientFor     *int64          `json:"transient_for"`
 	Marks            json.RawMessage `json:"marks"`
 }
 
@@ -278,6 +345,9 @@ func (a *Adapter) Windows(context.Context) ([]compositor.Window, error) {
 			}
 			if hidden {
 				w.State = "minimized"
+			}
+			if n.TransientFor != nil {
+				w.Parent = strconv.FormatInt(*n.TransientFor, 10)
 			}
 			if n.AppID != nil {
 				w.AppID = *n.AppID
@@ -414,23 +484,28 @@ func (a *Adapter) SetFloating(_ context.Context, id string, on bool) error {
 
 // MoveResize floats a window and places it.
 func (a *Adapter) MoveResize(_ context.Context, id string, r compositor.Rect) error {
+	a.markPlaced(id)
+	return a.moveResize(id, r, "")
+}
+
+// markPlaced remembers that the shell placed window id.
+func (a *Adapter) markPlaced(id string) {
 	if n, err := strconv.ParseInt(id, 10, 64); err == nil {
 		a.mu.Lock()
 		a.placed[n] = true
 		a.mu.Unlock()
 	}
-	return a.moveResize(id, r)
 }
 
 // moveResize places a floating window (the shell's MoveResize and the
-// fit check).
-func (a *Adapter) moveResize(id string, r compositor.Rect) error {
+// fit check); more is what the same command does after that.
+func (a *Adapter) moveResize(id string, r compositor.Rect, more string) error {
 	c, err := conID(id)
 	if err != nil {
 		return err
 	}
-	return a.run(fmt.Sprintf("%sfloating enable, resize set width %d px height %d px, move absolute position %d px %d px",
-		c, r.W, r.H, r.X, r.Y))
+	return a.run(fmt.Sprintf("%sfloating enable, resize set width %d px height %d px, move absolute position %d px %d px%s",
+		c, r.W, r.H, r.X, r.Y, more))
 }
 
 func wsRef(ws compositor.Workspace) string {
@@ -598,7 +673,7 @@ func (a *Adapter) ApplyStyle(ctx context.Context, s compositor.Style) error {
 	// Existing windows with a compositor frame follow the new width.
 	a.mu.Lock()
 	changed := a.border != bw
-	a.border = bw
+	a.border, a.gaps = bw, s.Gaps
 	a.mu.Unlock()
 	if changed {
 		wins, _ := a.Windows(ctx)
@@ -893,6 +968,7 @@ func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error
 	if err != nil {
 		return nil, err
 	}
+	a.enableRequests()
 	if err := c.write(msgSubscribe, []byte(`["window","workspace","output","input","mode"]`)); err != nil {
 		_ = c.close()
 		return nil, err
@@ -918,8 +994,22 @@ func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error
 			if err != nil {
 				return
 			}
-			if typ&^0x80000000 == 3 {
-				a.windowEvent(body)
+			switch typ &^ 0x80000000 {
+			case 0:
+				if reloaded(body) {
+					// Off the event reader, which must keep reading.
+					go a.enableRequests()
+				}
+			case 3:
+				if ev, ok := a.windowEvent(body); ok {
+					// Never dropped: nothing else says it again.
+					select {
+					case ch <- ev:
+					case <-ctx.Done():
+						return
+					}
+					continue
+				}
 			}
 			var kind, mode string
 			switch typ &^ 0x80000000 {
@@ -974,15 +1064,41 @@ func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error
 	return ch, nil
 }
 
-// windowEvent handles the window events the adapter acts on itself: the
-// decoration rule for new windows and forgetting closed ones.
-func (a *Adapter) windowEvent(body []byte) {
+// reloaded reports a workspace event that says sway read its config again.
+func reloaded(body []byte) bool {
+	var ev struct {
+		Change string `json:"change"`
+	}
+	return json.Unmarshal(body, &ev) == nil && ev.Change == "reload"
+}
+
+// requestOf maps the window events of enableRequests to the requests.
+var requestOf = map[string]string{
+	"request_maximize":   compositor.RequestMaximize,
+	"request_unmaximize": compositor.RequestUnmaximize,
+	"request_minimize":   compositor.RequestMinimize,
+	"request_unminimize": compositor.RequestUnminimize,
+	"request_menu":       compositor.RequestMenu,
+}
+
+// windowEvent handles the window events the adapter acts on itself (the
+// decoration rule for new windows and forgetting closed ones) and returns
+// the clients' requests.
+func (a *Adapter) windowEvent(body []byte) (compositor.Event, bool) {
 	var ev struct {
 		Change    string `json:"change"`
 		Container node   `json:"container"`
+		Position  struct {
+			X int `json:"x"`
+			Y int `json:"y"`
+		} `json:"position"`
 	}
 	if json.Unmarshal(body, &ev) != nil {
-		return
+		return compositor.Event{}, false
+	}
+	if r, ok := requestOf[ev.Change]; ok {
+		return compositor.Event{Kind: "request", Window: strconv.FormatInt(ev.Container.ID, 10), Request: r,
+			X: ev.Position.X, Y: ev.Position.Y}, true
 	}
 	switch ev.Change {
 	case "new":
@@ -997,6 +1113,7 @@ func (a *Adapter) windowEvent(body []byte) {
 		delete(a.placed, ev.Container.ID)
 		a.mu.Unlock()
 	}
+	return compositor.Event{}, false
 }
 
 // fitDelays are when a new floating window is checked against the
@@ -1028,11 +1145,20 @@ func (a *Adapter) keepInside(id int64) {
 		if !ok {
 			return
 		}
+		a.mu.Lock()
+		gap := a.gaps
+		a.mu.Unlock()
+		// sway insets the workspace by the gap between windows, but a
+		// window may reach the panel and the screen edges: an app that
+		// opens at the size it had maximized keeps it.
+		if _, out := fitRect(win, grow(area, gap)); !out {
+			continue
+		}
 		r, changed := fitRect(win, area)
 		if !changed {
 			continue
 		}
-		_ = a.moveResize(strconv.FormatInt(id, 10), r)
+		_ = a.moveResize(strconv.FormatInt(id, 10), r, "")
 	}
 }
 
@@ -1075,6 +1201,11 @@ func (a *Adapter) floatingPlace(id int64) (win, area compositor.Rect, ok bool) {
 	}
 	find(&root, nil)
 	return win, area, ok
+}
+
+// grow is r with d more pixels on every side.
+func grow(r compositor.Rect, d int) compositor.Rect {
+	return compositor.Rect{X: r.X - d, Y: r.Y - d, W: r.W + 2*d, H: r.H + 2*d}
 }
 
 // fitRect moves a window frame into area, shrinking it first when it is

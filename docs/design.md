@@ -1623,13 +1623,28 @@ the theme's colors:
 
 So every app Basalt installs (Files, Text Editor, Firefox) and
 every GTK, libadwaita, Qt or Chromium app draws its own title
-bar with buttons. Apps show only the buttons the compositor honors
+bar with buttons. Apps show only the buttons that work
 (xdg_toplevel wm_capabilities, and GTK's button layout
 `org.gnome.desktop.wm.preferences button-layout`, which the daemon sets
-to match): sway 1.11 advertises only fullscreen and ignores maximize and
-minimize requests, so close (`appmenu:close`); niri maximizes (to the
-screen's edges, as a tiled column; the button again puts the window
-back where it floated), so maximize and close (`appmenu:maximize,close`).
+to match): minimize, maximize and close with Basalt OS's SwayFX
+(`appmenu:minimize,maximize,close`, below); only close with plain sway,
+which advertises only fullscreen and ignores the rest (`appmenu:close`);
+niri maximizes (to the screen's edges, as a tiled column; the button
+again puts the window back where it floated), so maximize and close
+(`appmenu:maximize,close`).
+
+The buttons of those title bars, and a double click on them, ask the
+compositor (xdg_toplevel set_maximized, set_minimized, show_window_menu;
+the X11 equivalents). sway has no such states, the shell does: Basalt
+OS's SwayFX (0.6-3 and later) sends the request to the daemon as a window
+event over IPC (`client_window_requests`, turned on by the adapter), the
+daemon applies it as from its own keys (`internal/shell/winrequest.go`),
+and it tells the app when the shell holds its window maximized (the
+`maximized` command, through the adapter's `Maximizer`), so the app draws
+the right button. An app acts only on its own window and never takes the
+keyboard that way; a window menu is accepted only right after a click;
+at most ten requests per window in ten seconds go through. Each one is in
+the activity log.
 
 - sway draws a title bar for the rest: X11 apps, and tiled windows
   (sway grants client-side decorations only while a window floats, which
@@ -1735,11 +1750,27 @@ understands "minimize firefox", "maximize", "snap terminal to the left",
 "restore text editor".
 
 Mouse: drag a title bar or headerbar to move, Super+drag anywhere,
-Super+right-drag to resize. sway: compositor title bars and frames
-resize from their frame edge; client-decorated windows cannot be resized
-from their edges (sway does not route the pointer outside a window's
-geometry) and a double click on a headerbar does nothing. niri: edges
-resize client-decorated windows and a double click maximizes.
+Super+right-drag to resize. Basalt OS's SwayFX: every floating window
+resizes from a zone of 8 pixels outside its edges
+(`floating_resize_margin`), and a double click on a headerbar maximizes.
+Plain sway: compositor title bars and frames resize from their frame
+edge, one pixel wide; client-decorated windows cannot be resized from
+their edges (sway does not route the pointer outside a window's geometry)
+and a double click on a headerbar does nothing. niri: edges resize
+client-decorated windows and a double click maximizes.
+
+Dialogs (a window with a parent: the compositor's `transient_for`, from
+Basalt OS's SwayFX) keep the size their app gives them: the shell does
+not maximize, snap or grid them, and arranging a workspace leaves them
+out, unless the app itself asks with its maximize button. SwayFX opens
+them centered over their window and keeps them above it.
+
+What is drawn under the pointer is what the app gets: SwayFX 0.6 drew
+every window stretched to its container's size while input was not, so a
+window whose app keeps a size of its own, or has its title bar on a
+subsurface (foot), got its clicks away from where it showed them; the
+packaged build draws it at its own size. `lab/windows` measures it for
+every kind of window, state and display.
 
 Floating by default: sway `for_window [app_id=".*"] floating enable` (and
 for X11 classes); niri `window-rule { open-floating true }`. Tiling stays

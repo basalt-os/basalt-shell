@@ -47,6 +47,9 @@ type Window struct {
 	// it was fixed earlier (a plan's steps keep the words the person
 	// approved); set by the daemon, never by a compositor.
 	Shown string `json:"-"`
+	// Parent is the window this one is a dialog of, when the compositor
+	// reports it.
+	Parent string `json:"parent,omitempty"`
 	// Decoration is who draws the title bar: "client" (the app's own
 	// headerbar), "server" (the compositor's themed title bar) or "".
 	Decoration string `json:"decoration,omitempty"`
@@ -105,13 +108,14 @@ type Caps struct {
 	Pointer         bool `json:"pointer"`          // absolute pointer moves and clicks (Pointer interface)
 	ToplevelCapture bool `json:"toplevel_capture"` // windows carry a foreign-toplevel identifier
 	Minimize        bool `json:"minimize"`         // windows can be minimized and restored (Minimizer)
-	// ClientMaximize: the compositor honors the maximize and minimize
-	// buttons of client-side decorations (xdg-shell requests). sway does
-	// not (it advertises only fullscreen), so the shell offers those
-	// through the panel, the window menu and keys instead, and asks GTK
-	// to show only the close button.
+	// ClientMaximize: the maximize button of client-side decorations
+	// works (xdg-shell requests): the compositor honors it, or hands it
+	// to the shell (Basalt OS's SwayFX). Plain sway does neither (it
+	// advertises only fullscreen): there the shell offers maximize and
+	// minimize through the panel, the window menu and keys only, and asks
+	// GTK to show only the close button.
 	ClientMaximize bool `json:"client_maximize"`
-	// ClientMinimize: the compositor honors the minimize button.
+	// ClientMinimize: the minimize button works.
 	ClientMinimize bool `json:"client_minimize"`
 	// TitleBars: the compositor draws title bars for windows that do not
 	// draw their own.
@@ -167,12 +171,42 @@ type TitleStyle struct {
 
 // Event is a change notification. Kind is "windows", "workspaces",
 // "outputs", "keyboard" (the layouts or the active layout changed),
-// "pointer" (a touchpad or a mouse came, went or changed its settings) or
-// "mode" (the compositor's key binding mode changed to Mode: sway);
-// consumers refetch what they need.
+// "pointer" (a touchpad or a mouse came, went or changed its settings),
+// "mode" (the compositor's key binding mode changed to Mode: sway) or
+// "request" (an application asked something for its own window: Window
+// and Request); consumers refetch what they need.
 type Event struct {
 	Kind string `json:"kind"`
 	Mode string `json:"mode,omitempty"`
+	// Window asked for Request: one of the Request constants below.
+	Window  string `json:"window,omitempty"`
+	Request string `json:"request,omitempty"`
+	// X and Y are where RequestMenu wants the menu, in the layout.
+	X int `json:"x,omitempty"`
+	Y int `json:"y,omitempty"`
+}
+
+// What an application asks for its own window, with the buttons or the
+// menu of the title bar it draws.
+const (
+	RequestMaximize   = "maximize"
+	RequestUnmaximize = "unmaximize"
+	RequestMinimize   = "minimize"
+	RequestUnminimize = "unminimize"
+	RequestMenu       = "menu"
+)
+
+// Maximizer is implemented by backends that can tell an application that
+// the shell holds its window maximized, or no longer does: it then draws
+// its title bar's buttons and its edges accordingly.
+type Maximizer interface {
+	// SetMaximized tells it without changing the window's size.
+	SetMaximized(ctx context.Context, id string, on bool) error
+	// MoveResizeMaximized is MoveResize that tells it at the same time.
+	// Two steps would not do: an application drops or grows the shadow
+	// around its window as soon as it is told, and the compositor takes
+	// that change, still at the old size, for the size it wants.
+	MoveResizeMaximized(ctx context.Context, id string, r Rect, on bool) error
 }
 
 // Adapter is one compositor backend.

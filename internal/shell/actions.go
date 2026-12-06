@@ -822,7 +822,8 @@ func planArrange(ctx context.Context, p *planner, a map[string]any) (step, error
 		}
 	} else {
 		for _, w := range p.windows {
-			if w.Workspace == ws.ID {
+			// Dialogs stay over the window they belong to.
+			if w.Workspace == ws.ID && w.Parent == "" {
 				wins = append(wins, w)
 			}
 		}
@@ -923,7 +924,9 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 	if err != nil {
 		return step{}, err
 	}
-	plan := p.plan
+	// A plan's placement, and one an application asks for its own window,
+	// leave the keyboard where it is.
+	plan := p.plan || p.meta.own
 	state := argStr(a, "state")
 	if !oneOf(state, windowStates...) {
 		return step{}, fmt.Errorf("state must be one of %s", strings.Join(windowStates, ", "))
@@ -969,7 +972,7 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 					return nil, err
 				}
 			}
-			if err := p.c.Comp.MoveResize(ctx, w.ID, pl.Before); err != nil {
+			if err := p.c.place(ctx, w.ID, pl.Before, pl.State == "maximized", false); err != nil {
 				return nil, err
 			}
 			if plan {
@@ -982,6 +985,11 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 	// area.
 	if !p.c.Comp.Caps().MoveResize {
 		return step{}, fmt.Errorf("%s cannot place windows", p.c.Comp.Name())
+	}
+	// A dialog keeps the size its application gave it, unless the
+	// application itself asks (the maximize button of its title bar).
+	if w.Parent != "" && !p.meta.own {
+		return step{}, fmt.Errorf("%s is a dialog: it keeps its size", label(w))
 	}
 	area, err := p.windowArea(w)
 	if err != nil {
@@ -1058,7 +1066,7 @@ func planSetState(ctx context.Context, p *planner, a map[string]any) (step, erro
 				return nil, err
 			}
 		}
-		if err := p.c.Comp.MoveResize(ctx, w.ID, r); err != nil {
+		if err := p.c.place(ctx, w.ID, r, had && old.State == "maximized", state == "maximized"); err != nil {
 			return nil, err
 		}
 		if plan {
