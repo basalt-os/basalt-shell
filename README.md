@@ -1,6 +1,6 @@
 # basalt-shell
 
-> Pre-release prototype (0.9.3). Expect breaking changes. Part of
+> Pre-release prototype (0.11.0). Expect breaking changes. Part of
 > [Basalt OS](https://basalt-os.org), a Linux distribution built as a
 > Fedora remix; not affiliated with or endorsed by the Fedora Project or
 > Red Hat.
@@ -67,6 +67,16 @@ WireGuard files and opens the network editor for the rest. Agents only
 read whether the computer is online
 ([docs/design.md](docs/design.md#network)).
 
+Settings, Bluetooth pairs, connects and forgets devices; Settings, Mouse
+and touchpad sets speed, scrolling and tapping, and the touchpad turns on
+and off from quick settings or its key
+([docs/design.md](docs/design.md#bluetooth)).
+
+Settings, Snapshots lists the system's snapshots with what made each one,
+takes one, deletes old ones, and rolls the system back to one, each change
+through the system assistant's confirmation
+([docs/design.md](docs/design.md#snapshots)).
+
 A dock keeps your pinned applications and the running ones at the
 bottom of the screen (or a side): a click opens an app or goes to its
 window, middle click opens a new one, right click pins, unpins and shows
@@ -123,9 +133,10 @@ More screenshots and short recordings are in [media/](media/).
 A working prototype, not yet a release: everything below runs on sway and
 niri on Fedora 44, in a lab VM and in the container described under "Try
 it". Before 1.0 it still needs more typed actions, an independent review
-of the confirmation boundary, and translations. The
-packages are not yet in a public repository; until they are, build them
-from source (below) or try the shell in a container.
+of the confirmation boundary, and more translations (today English and
+Brazilian Portuguese). The packages are in Basalt OS's opt-in
+basalt-testing repository; elsewhere, build them from source (below) or
+try the shell in a container.
 
 ## Pieces
 
@@ -144,7 +155,11 @@ How it works and why: [docs/design.md](docs/design.md). The
 confirmation boundary: [docs/selinux.md](docs/selinux.md). A desktop for
 agents without a display: [docs/headless.md](docs/headless.md). The
 command bar's local model: [docs/command-bar.md](docs/command-bar.md).
-What the 0.1.0 prototype measured (SwayFX against niri):
+Voice, dictation and the skills: [docs/voice.md](docs/voice.md). The
+screenshot tool: [docs/screenshots.md](docs/screenshots.md). The login
+screen: [docs/greeter.md](docs/greeter.md). Problem reports:
+[docs/crash-reports.md](docs/crash-reports.md). Memory:
+[docs/performance.md](docs/performance.md). What the 0.1.0 prototype measured (SwayFX against niri):
 [docs/prototype-report.md](docs/prototype-report.md).
 
 ## Try it
@@ -176,11 +191,15 @@ Pick one.
 3. Headless, for an agent: `systemctl --user start basalt-headless`
    ([docs/headless.md](docs/headless.md)).
 
-4. On Basalt OS: `sudo dnf install basalt-shell` from the Basalt OS
-   repository (<https://obpkg.org/basalt>) once a release that includes it
-   is published. The installer's desktop profile
-   (`basalt.profile=desktop`, see `lab/`) installs it with greetd and
-   the Basalt login screen.
+4. On Basalt OS, from the opt-in testing repository:
+
+   ```sh
+   sudo dnf config-manager setopt basalt-testing.enabled=1
+   sudo dnf install basalt-desktop
+   ```
+
+   `basalt-desktop` brings the session, the login screen and the default
+   apps; the installer's desktop edition installs the same set.
 
 Keys: Super+Space launcher, Super+A command bar, Super+S quick settings,
 Super+N notifications, Super+Comma settings, Super+Return terminal,
@@ -204,7 +223,7 @@ Things to type in the command bar: "make it darker with rounder corners",
 "light mode", "use the lichen theme", "accent green", "bigger text",
 "arrange windows side by side", "open text editor", "move firefox to
 workspace 2", "reduce motion", and with the Basalt OS system assistant
-installed: "why nginx", "disk", "snapshots".
+installed: "what time is it", "why nginx", "disk", "snapshots".
 
 ## Let a model drive it
 
@@ -218,8 +237,9 @@ Read tools: `desktop_state`, `toplevels_list`, `theme_get`, `apps_list`,
 `window_focus`, `window_close`, `window_move`, `window_set_floating`,
 `window_set_state`, `window_to_workspace`, `windows_arrange`, `workspace_switch`,
 `app_launch`, `theme_set_tokens`, `theme_switch`, `theme_reset`,
-`motion_set`, `notification_show`, `settings_open`, `shell_open`. A write
-tool returns after the person confirms or declines.
+`motion_set`, `notification_show`, `settings_open`, `shell_open`, and
+`desktop_plan` for several of them confirmed once. A write tool returns
+after the person confirms or declines.
 
 Last resort, for apps without a typed action: `screen_capture` (a PNG of
 a screen or window, confirmed per screenshot) and
@@ -264,6 +284,7 @@ make rpm                      # basalt-shell and basalt-shell-selinux RPMs in a 
 cmd/basalt-shelld/      the daemon
 cmd/basalt-shell/       MCP server, ctl (the agent side)
 cmd/basalt-shell-ui-launch/  entry point of the UI's SELinux domain
+cmd/basalt-settings-launch/  entry point of Settings' SELinux domain
 internal/compositor/    adapter interface; sway (i3 IPC), niri, fake (tests)
 internal/agentio/       screen capture (grim) and virtual keyboard (wtype)
 internal/wlvirt/        the daemon's own Wayland virtual keyboard and pointer

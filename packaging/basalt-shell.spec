@@ -467,6 +467,57 @@ fi
 %{_datadir}/selinux/devel/include/distributed/basalt_shell.if
 
 %changelog
+* Sun Dec 06 2026 Basalt OS developers - 0.11.0-1
+- Settings is a program of its own (basalt-settings), in the SELinux
+  domain basalt_settings_t, running only while its window is open. New
+  pages: Displays, Dock, Network, Bluetooth, Mouse and touchpad and
+  Snapshots; the Keyboard page also changes shortcuts.
+- Displays: scale (with a readable default), resolution, refresh rate,
+  orientation and arrangement, the main display, with keep or revert; a
+  kept layout comes back with the same monitors and, when an
+  administrator keeps it, on the login screen.
+- A dock for pinned and running applications; the panel on every display
+  or on a chosen one, displays named the same way everywhere.
+- Network and VPN in the panel and in Settings; the shell asks for VPN
+  passwords and one time codes as NetworkManager's secret agent.
+- Bluetooth and the touchpad in quick settings. Bluetooth needs bluez,
+  recommended by this package.
+- Screenshot tool: an area across displays, a window or a display, arrows,
+  shapes, text, numbered steps that can point, blur; copied or saved.
+- Window grid on Super and the keypad, and the window menu at the pointer.
+  The keys without a keypad (Super+Ctrl and letters) are off until turned
+  on in Settings, Windows.
+- Additional drivers: the NVIDIA driver from the screen, with the license,
+  the consent to preview builds and the Secure Boot key enrollment.
+- Snapshots: see, take, compare, delete and clean up the system's
+  snapshots, and roll back to one, each change confirmed.
+- Everyday questions ("what time is it") answered in the command bar and
+  by voice through the system assistant (basalt-assistant 0.14.0). The
+  dictation card says it is dictation and can ask the assistant instead.
+- Voices for spoken answers in Settings, Voice, also a person's own; Piper
+  (basalt-voice-piper) runs in an SELinux domain of its own.
+- Notifications: a click opens the application, the sender's real name and
+  icon, no empty buttons.
+- The daemon and the UI run as user units: a crash brings them back, an
+  update under a running session asks for a restart of the shell, and
+  `basalt-shell-ui restart` does it with the windows open.
+- A crash of SwayFX while the theme was applied no longer happens; a
+  crash of a part of the desktop shows a notice, and a report is sent only
+  when the person opens it in the browser (docs/crash-reports.md).
+- A line of ~/.config/basalt-shell/sway.d that sway cannot read shows as a
+  notification instead of sway's red bar; a binding there replaces the
+  shell's quietly.
+- Agents: plans of several steps confirmed once, window references, and
+  hardening of input, of what agents read and of the daemon's socket.
+- Lock screen: the shell's lock comes back after a restart of the UI, the
+  card on the main display. Login screen: the card on the main display,
+  and SELinux rules for the NVIDIA driver (not tested on that hardware
+  with this login screen yet).
+- SELinux: basalt_shell 0.7.0 (basalt_settings_t, basalt_voice_tts_t,
+  basalt_voice_get_t) and basalt_greeter 0.3.0 (basalt_greeter_nvidia_t,
+  basalt_greeter_displays_t).
+- AppStream metadata, so software centers list the shell.
+
 * Mon Nov 16 2026 Basalt OS developers - 0.10.6-1
 - Agent control sessions: input is refused while a terminal or a system
   tool has the keyboard focus or lies under the pointer target, and when
