@@ -114,7 +114,11 @@ BuildArch:      noarch
 Requires:       %{name} = %{version}-%{release}
 Requires:       (%{name}-selinux = %{version}-%{release} if selinux-policy-%{selinuxtype})
 # The session's compositor: SwayFX (Provides sway) from the Basalt repository.
-Requires:       swayfx
+# 0.6-3 and later: the pointer lands where windows are drawn, and the
+# windows' own maximize and minimize buttons reach the shell. basalt-shell
+# itself runs on an older one too, without those, so only the desktop asks
+# for it and an upgrade brings both.
+Requires:       swayfx >= 0.6-3
 Requires:       greetd
 # The login screen (tuigreet comes with it, as the text fallback).
 Requires:       basalt-greeter = %{version}-%{release}
@@ -467,6 +471,17 @@ fi
 %{_datadir}/selinux/devel/include/distributed/basalt_shell.if
 
 %changelog
+* Sun Dec 06 2026 Basalt OS developers - 0.11.1-1
+- Windows, with SwayFX 0.6-3, which basalt-desktop now requires: the
+  pointer lands on what a window shows, a maximized window fits the space
+  it has, the maximize, minimize and menu buttons of applications that
+  draw their own title bar work, floating windows resize from 8 pixels
+  outside their edges, and dialogs open over their window. On an older
+  SwayFX and on sway those buttons stay as they were.
+- Dialogs keep the size their application gives them (no maximize, snap,
+  grid or arrange) and can be as small as 75x50.
+- A new window that covers the whole work area keeps its size.
+
 * Sun Dec 06 2026 Basalt OS developers - 0.11.0-1
 - Settings is a program of its own (basalt-settings), in the SELinux
   domain basalt_settings_t, running only while its window is open. New
