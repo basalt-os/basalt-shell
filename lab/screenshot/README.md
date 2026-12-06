@@ -12,9 +12,7 @@ no VM, no GPU, no network. Nothing here is installed by a package.
 | `png.py` | the size of a PNG, the deviation of luminance in an area, pixels of a color (in an area, or at given points) |
 
 Result of the run for this change: sway 33 checks passed, niri 13 passed.
-Numbered steps that point (2026-12-04): sway 15 new checks passed. The
-Settings shortcut recording and the lock checks after it (8) fail on the
-base branch as well, unrelated to the tool.
+Numbered steps that point (2026-12-04): sway 15 new checks passed.
 
 ![The tool across a 150% and a 100% display](../../media/screenshot/01-annotate-across-displays.webp)
 

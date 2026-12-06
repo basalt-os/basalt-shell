@@ -32,6 +32,8 @@ trap '[ -n "$keeper" ] && kill $keeper 2>/dev/null' EXIT
 
 ui() { qs -p "$qml" ipc --any-display call "$@" 2>/dev/null; }
 st() { ui screenshot state | jq -r "$1"; }
+# The control with the keyboard in Settings (a program of its own).
+sf() { basalt-settings ipc call settings focused 2>/dev/null; }
 check() {
   local i
   for i in $(seq 1 24); do
@@ -335,15 +337,15 @@ echo "== Settings, Keyboard, Shortcuts: record Ctrl+Print"
 ui shell settingsPage keyboard >/dev/null
 sleep 1.5
 for _ in $(seq 1 60); do
-  [ "$(ui shell focused)" = shortcut-keys-screenshot.region ] && break
+  [ "$(sf)" = shortcut-keys-screenshot.region ] && break
   k Tab
 done
-check '[ "$(ui shell focused)" = shortcut-keys-screenshot.region ]' "Tab reaches the area shortcut's keys"
+check '[ "$(sf)" = shortcut-keys-screenshot.region ]' "Tab reaches the area shortcut's keys"
 k Return
 grab -o HEADLESS-1 /out/shot-08-shortcut-recording.png
 k ctrl+Print
-check 'grep -qx "screenshot.region = Ctrl+Print" ~/.config/basalt/shortcuts.conf' "Ctrl+Print saved"
-check 'grep -q "^bindsym --no-warn Ctrl+Print exec basalt-shell-ui ipc call screenshot take region" ~/.config/basalt-shell/shortcuts/sway.conf' "sway's include rewritten"
+check 'grep -sqx "screenshot.region = Ctrl+Print" ~/.config/basalt/shortcuts.conf' "Ctrl+Print saved"
+check 'grep -sq "^bindsym --no-warn Ctrl+Print exec basalt-shell-ui ipc call screenshot take region" ~/.config/basalt-shell/shortcuts/sway.conf' "sway's include rewritten"
 grab -o HEADLESS-1 /out/shot-09-shortcuts.png
 ui shell close >/dev/null
 k ctrl+w
@@ -357,11 +359,11 @@ check '[ "$(st .phase)" = idle ]' "Print alone no longer does"
 ui shell settingsPage keyboard >/dev/null
 sleep 1.5
 for _ in $(seq 1 60); do
-  [ "$(ui shell focused)" = shortcut-default-screenshot.region ] && break
+  [ "$(sf)" = shortcut-default-screenshot.region ] && break
   k Tab
 done
 k Return
-check 'grep -qx "screenshot.region = Print" ~/.config/basalt/shortcuts.conf' "Default puts Print back"
+check 'grep -sqx "screenshot.region = Print" ~/.config/basalt/shortcuts.conf' "Default puts Print back"
 k ctrl+w
 sleep 0.5
 
