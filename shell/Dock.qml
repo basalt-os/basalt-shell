@@ -159,6 +159,7 @@ PanelWindow {
     function iconOf(it) {
         if (it.icon && Quickshell.iconPath(it.icon, true) !== "") return Quickshell.iconPath(it.icon, true);
         if (!it.entry) {
+            DesktopEntries.applications.values; // read in the background
             const e = DesktopEntries.heuristicLookup(String(it.id).replace(/^window:/, ""));
             if (e && e.icon) return Quickshell.iconPath(e.icon, "application-x-executable");
         }

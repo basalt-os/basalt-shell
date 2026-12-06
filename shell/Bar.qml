@@ -272,7 +272,10 @@ PanelWindow {
                                 e2e: "task"
                                 navKey: "task-" + modelData.id
                                 readonly property bool min: modelData.state === "minimized"
-                                readonly property var entry: DesktopEntries.heuristicLookup(modelData.app_id || "")
+                                // Quickshell reads the desktop entries in the
+                                // background: look again when they change, or a
+                                // restart with windows open keeps generic icons.
+                                readonly property var entry: { DesktopEntries.applications.values; return DesktopEntries.heuristicLookup(modelData.app_id || ""); }
                                 // Quickshell names its windows org.quickshell, and
                                 // Settings is the only regular one drawn with it.
                                 readonly property string iconName: modelData.app_id === "org.quickshell" ? "preferences-system" : (entry ? entry.icon : "")
@@ -523,7 +526,7 @@ PanelWindow {
                             // found there.
                             readonly property bool missing: themeName !== "" && !themeName.startsWith("/")
                                 && String(modelData.icon).indexOf("path=") < 0 && Quickshell.iconPath(themeName, true) === ""
-                            readonly property var entry: missing ? DesktopEntries.heuristicLookup(modelData.id || themeName) : null
+                            readonly property var entry: { DesktopEntries.applications.values; return missing ? DesktopEntries.heuristicLookup(modelData.id || themeName) : null; }
                             readonly property bool symbolic: !missing && themeName.endsWith("-symbolic")
                             IconImage {
                                 anchors.centerIn: parent
