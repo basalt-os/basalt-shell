@@ -384,7 +384,9 @@ PanelWindow {
                 }
             }
 
-            // Center: clock (opens the notifications).
+            // Center: the clock. It opens the calendar (CalendarPopover.qml),
+            // whose "Date and time settings" opens Settings on that page;
+            // the notifications have the bell on the right.
             Pressable {
                 id: clockBox
                 anchors.centerIn: parent
@@ -392,10 +394,20 @@ PanelWindow {
                 height: Theme.panelHeight - Theme.s2
                 radius: Theme.radiusSm
                 e2e: "panel-clock"
-                accessibleName: Tr.t("%1, notifications").arg(loc.toString(clock.date, Locale.LongFormat))
-                color: hovered ? Theme.hover : "transparent"
-                onClicked: bar.openSurface("notifications", e2e)
-                SystemClock { id: clock; precision: SystemClock.Minutes }
+                accessibleName: Tr.t("%1, calendar").arg(loc.toString(now, Locale.LongFormat))
+                color: hovered || Ui.calendar ? Theme.hover : "transparent"
+                active: Ui.calendar
+                onClicked: bar.openSurface("calendar", e2e)
+                SystemClock { id: clock; precision: SystemClock.Minutes; onDateChanged: clockBox.now = date }
+                // The time shown: the clock's minute, or right away after the
+                // person changed the date, the time or the time zone (the
+                // daemon's "datetime" event; the clock alone would wait for
+                // its next minute).
+                property date now: new Date()
+                Connections {
+                    target: Bus
+                    function onEvent(name, data) { if (name === "datetime") clockBox.now = new Date(); }
+                }
                 // The session's locale: day and month names in its language,
                 // the day before or after the month as its short date has
                 // it, and its clock (24 h or AM/PM).
@@ -407,7 +419,7 @@ PanelWindow {
                 Txt {
                     id: clockText
                     anchors.centerIn: parent
-                    text: clockBox.loc.toString(clock.date, clockBox.dayFirst) + "  " + clockBox.loc.toString(clock.date, clockBox.loc.timeFormat(Locale.ShortFormat))
+                    text: clockBox.loc.toString(clockBox.now, clockBox.dayFirst) + "  " + clockBox.loc.toString(clockBox.now, clockBox.loc.timeFormat(Locale.ShortFormat))
                     font.weight: Font.Medium
                 }
             }

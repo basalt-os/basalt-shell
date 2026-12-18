@@ -400,6 +400,27 @@ kernel's virtual Bluetooth controller (`hci_vhci`, BlueZ's `btvirt`)
 under a real bluetoothd, the daemon in `basalt_shell_t`; the AVC denials
 of the run are listed in the pull request.
 
+## Date and time
+
+Settings, Date and time adds one peer on the system bus and no new
+domain. The daemon (`basalt_shell_t`) reads systemd-timedated
+(`systemd_timedated_t`) and asks it for the person's changes;
+`basalt_shell.te` states it with the reference policy's interface in an
+optional block, `systemd_dbus_chat_timedated(basalt_shell_t)`. The daemon
+is an unconfined domain today, so the rule states the intent and keeps
+working once it is confined. The shell UI, Settings and the agent domains
+never talk to timedated: they talk to the daemon.
+
+What keeps agents from changing the system's time:
+
+- timedated checks every change with polkit, which asks for an
+  administrator's password on the shell UI's dialog; `basalt_agent_mcp_t`
+  and the rest of the agent family have no system bus access of their
+  own, so they cannot call timedated.
+- On the daemon's socket every `datetime.*` operation is the shell UI's
+  and Settings'; agents get none of them, and a change right after agent
+  input is refused before timedated is asked.
+
 ## Who reads the activity log
 
 The activity log (`$XDG_STATE_HOME/basalt-shell/audit.jsonl`) is the

@@ -37,6 +37,8 @@ ShellRoot {
     // show: the always-on shell holds neither (docs/performance.md).
     LazyLoader { active: Ui.bluetooth; BluetoothPopover {} }
     LazyLoader { active: Bt.questions.length > 0; BluetoothPrompt {} }
+    // The panel clock's calendar, built only while open.
+    LazyLoader { active: Ui.calendar; CalendarPopover {} }
     // A problem report, built only while one is reviewed.
     LazyLoader { active: Ui.crashId !== ""; CrashSheet {} }
     WindowMenu {}

@@ -64,6 +64,7 @@ FloatingWindow {
         { id: "pointer", label: Tr.t("Mouse and touchpad"), icon: "mouse" },
         { id: "network", label: Tr.t("Network"), icon: "network" },
         { id: "bluetooth", label: Tr.t("Bluetooth"), icon: "bluetooth" },
+        { id: "datetime", label: Tr.t("Date and time"), icon: "clock" },
         { id: "ai", label: Tr.t("Assistant and AI"), icon: "spark" },
         { id: "voice", label: Tr.t("Voice and assistant"), icon: "mic" },
         { id: "updates", label: Tr.t("Updates and channels"), icon: "download" },
@@ -544,6 +545,13 @@ FloatingWindow {
                 // pairing, connecting, forgetting. Scans only while shown.
                 BluetoothSettings {
                     visible: Ui.settingsPage === "bluetooth" && Ui.settings
+                    Layout.fillWidth: true
+                }
+
+                // Date and time: automatic time, the time zone, the time by
+                // hand, the hardware clock's mode (shown only).
+                DateTimeSettings {
+                    visible: Ui.settingsPage === "datetime" && Ui.settings
                     Layout.fillWidth: true
                 }
 

@@ -43,6 +43,14 @@ test("the approval gate's own actions are named for the dialog to translate", ()
   assert.equal(P.describe({ actionId: "org.basalt-os.gate.unlock", message: "x" }, []).kind, "gate-unlock");
 });
 
+test("the date and time actions are named for the dialog to translate", () => {
+  assert.equal(P.describe({ actionId: "org.freedesktop.timedate1.set-time", message: "Authentication is required to set the system time." }, []).kind, "time-set");
+  assert.equal(P.describe({ actionId: "org.freedesktop.timedate1.set-timezone", message: "x" }, []).kind, "time-zone");
+  assert.equal(P.describe({ actionId: "org.freedesktop.timedate1.set-ntp", message: "x" }, []).kind, "time-ntp");
+  // Never the hardware clock's mode: the shell does not ask for it.
+  assert.equal(P.describe({ actionId: "org.freedesktop.timedate1.set-local-rtc", message: "x" }, []).kind, "other");
+});
+
 test("anything else is shown as polkit words it", () => {
   const other = { actionId: "org.freedesktop.login1.reboot", message: "Authentication is required to reboot the system." };
   assert.equal(P.describe(other, []).kind, "other");

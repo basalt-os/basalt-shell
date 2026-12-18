@@ -77,23 +77,34 @@ click_clock() {
   S /tmp/vclick $(layout) $((x + w / 2)) 18 "$1"
   sleep 2
 }
+# click_bell BUTTON [OUTPUT]: the panel's bell, third from the right end
+# (power, quick settings, notifications). The clock now opens the
+# calendar and the bell the notification center; the older shell's clock
+# opened the center (crash_old below).
+click_bell() {
+  local x w
+  read -r x _ w _ <<<"$(out_rect "${2:-HEADLESS-1}")"
+  # shellcheck disable=SC2046 # "W H"
+  S /tmp/vclick $(layout) $((x + w - 97)) 18 "$1"
+  sleep 2
+}
 
 # The same steps as the crash, with this change: the UI keeps running.
 crash_fixed() {
   local uip
-  echo "== The reported crash, fixed: notifications their app closed, then the clock"
+  echo "== The reported crash, fixed: notifications their app closed, then the bell"
   check 'active basalt-shell-ui.service' "the UI runs as a unit" 80
   uip=$(mainpid basalt-shell-ui.service)
   for r in 1 2 3 4 5; do
     notify_closed || say "      (no notification id)"
     click_clock right
     [ "$(mainpid basalt-shell-ui.service)" = "$uip" ] || break
-    click_clock left
+    click_bell left
     [[ $(ui surfaces) == *notifications* ]] || say "      round $r: the notification center did not open ($(ui surfaces))"
     [ $r = 1 ] && shot 02b-notification-center-closed-entry
     ui close >/dev/null; sleep 1
   done
-  check '[ "$(mainpid basalt-shell-ui.service)" = "$uip" ] && ui surfaces >/dev/null' "five rounds of a closed notification, a right click and a click on the clock: the UI runs (pid $uip)"
+  check '[ "$(mainpid basalt-shell-ui.service)" = "$uip" ] && ui surfaces >/dev/null' "five rounds of a closed notification, a right click on the clock and a click on the bell: the UI runs (pid $uip)"
   check '[ "$(uctl show -p NRestarts --value basalt-shell-ui.service)" = 0 ]' "and it never restarted"
 }
 
@@ -319,9 +330,9 @@ sw -q '[app_id=foot]' move container to output HEADLESS-2
 sw -q '[app_id=foot]' focus
 check '[[ $(ui panels) == *"focused=HEADLESS-2"* ]]' "a window on HEADLESS-2 has the focus"
 # The panel's items on HEADLESS-1, from its right end: power, quick
-# settings, notifications; the clock in the middle; the launcher button at
-# the left end; Ask before the status icons.
-for item in "quicksettings -61" "drawer 800" "power -25" "launcher 24" "commandbar -225"; do
+# settings, notifications; the clock in the middle (the calendar); the
+# launcher button at the left end; Ask before the status icons.
+for item in "quicksettings -61" "drawer -97" "calendar 800" "power -25" "launcher 24" "commandbar -225"; do
   read -r surf dx <<<"$item"
   click_at HEADLESS-1 "$dx" 18
   check "on HEADLESS-1 $surf" "a click on HEADLESS-1's panel opens $surf on HEADLESS-1: $(ui surfaceAt "$surf")" 12
@@ -435,12 +446,12 @@ shot_all 08-dock-page-names
 ui settingsPage displays >/dev/null; sleep 2
 shot_all 09-displays-page-names
 ui close >/dev/null
-echo "== Two displays, the panel on HEADLESS-2: a closed notification, then its clock"
+echo "== Two displays, the panel on HEADLESS-2: a closed notification, then its bell"
 uip=$(mainpid basalt-shell-ui.service)
 check 'notify_closed' "another closed notification"
 click_clock right HEADLESS-2
-click_clock left HEADLESS-2
-check '[[ $(ui surfaces) == *notifications* ]] && [ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "the notification center opens from HEADLESS-2's clock, the UI runs"
+click_bell left HEADLESS-2
+check '[[ $(ui surfaces) == *notifications* ]] && [ "$(mainpid basalt-shell-ui.service)" = "$uip" ]' "the notification center opens from HEADLESS-2's bell, the UI runs"
 ui close >/dev/null
 echo "== The chosen display is removed"
 sw -q output HEADLESS-2 unplug

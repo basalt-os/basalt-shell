@@ -1,6 +1,8 @@
 package shell
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +10,7 @@ import (
 
 	"github.com/basalt-os/basalt-shell/internal/display"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
+	"github.com/basalt-os/basalt-shell/internal/timedate"
 )
 
 // TestMain keeps the package's tests away from the machine they run on.
@@ -52,5 +55,10 @@ func runIsolated(m *testing.M) int {
 	_ = os.Setenv("XDG_CONFIG_HOME", sub("home/.config"))
 	_ = os.Setenv("XDG_RUNTIME_DIR", sub("run"))
 	i18n.Load("en")
+	// Never the machine's own timedated: a test that needs one sets a
+	// fake (datetime_test.go).
+	timedateBus = func(context.Context) (timedate.Bus, func(), error) {
+		return nil, nil, errors.New("no system bus in the tests")
+	}
 	return m.Run()
 }

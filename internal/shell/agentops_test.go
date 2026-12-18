@@ -136,6 +136,9 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		"bluetooth.scan": {map[string]any{"on": true}}, "bluetooth.pair": {map[string]any{"device": "dev_AA_BB_CC_DD_EE_FF"}},
 		"bluetooth.connect": none, "bluetooth.disconnect": none, "bluetooth.forget": none, "bluetooth.trust": none,
 		"bluetooth.untrust": none, "bluetooth.cancel": none, "bluetooth.answer": {map[string]any{"id": "bt-1", "accept": true, "value": "0000"}},
+		// The system's date and time: the person's alone, read or changed.
+		"datetime.state": none, "datetime.zones": none, "datetime.ntp": {map[string]any{"on": false}},
+		"datetime.timezone": {map[string]any{"zone": "UTC"}}, "datetime.time": {map[string]any{"date": "2027-01-02", "time": "10:00"}},
 		"network.connect": none, "network.disconnect": none, "network.forget": none, "network.autoconnect": none,
 		"network.wifi.connect": none, "network.wifi.radio": none, "network.wifi.scan": none, "network.airplane": none,
 		"network.import": none, "network.settings": none, "network.secrets.answer": none, "network.secrets.cancel": none,

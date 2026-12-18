@@ -57,7 +57,8 @@ var settingsWriteOps = map[string]string{
 	"bluetooth.power":   "refused", "bluetooth.discoverable": "refused", "bluetooth.pair": "refused",
 	"bluetooth.connect": "refused", "bluetooth.disconnect": "refused", "bluetooth.forget": "refused",
 	"bluetooth.trust": "refused", "bluetooth.untrust": "refused", "bluetooth.cancel": "refused",
-	"bluetooth.scan":   "a scan changes nothing",
+	"bluetooth.scan": "a scan changes nothing",
+	"datetime.ntp":   "refused", "datetime.timezone": "refused", "datetime.time": "refused",
 	"settings.confirm": "asks the person on the shell's sheet, whose decision is refused right after agent input",
 	"settings.relay":   "tells the shell UI the page, the shortcut recorder (key bindings then do nothing) or opens the restart countdown (the restart is refused right after agent input)",
 	"settings.focus":   "brings Settings' own window to the front",
@@ -90,7 +91,8 @@ func TestSettingsWritesAfterAgentInput(t *testing.T) {
 		"ask.open": true, "assistant.pending": true, "assistant.show": true, "drivers.progress": true, "updates.progress": true,
 		"keyboard.layouts": true, "keyboard.indicator": true, "toplevels": true, "capture": true, "input": true, "control": true,
 		"control.stop": true, "voice.settings": true, "grants": true, "audit.verify": true, "gate": true, "models": true,
-		"models.list": true, "voices": true, "voices.list": true, "voices.catalog": true, "update.state": true, "grid.state": true, "crash.list": true, "crash.preview": true}
+		"models.list": true, "voices": true, "voices.list": true, "voices.catalog": true, "update.state": true, "grid.state": true, "crash.list": true, "crash.preview": true,
+		"datetime.zones": true}
 	for _, op := range dispatchedOps(t) {
 		if _, ok := settingsWriteOps[op]; ok || others[op] || strings.HasSuffix(op, ".state") || strings.HasSuffix(op, ".status") {
 			continue

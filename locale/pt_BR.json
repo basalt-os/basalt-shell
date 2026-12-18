@@ -145,6 +145,13 @@
   "%1 passo, feito nesta ordem quando você confirmar. Para no primeiro passo que falhar.",
   "%1 passos, feitos nesta ordem quando você confirmar. Para no primeiro passo que falhar."
  ],
+ "%1 time zone": [
+  "%1 fuso horário",
+  "%1 fusos horários"
+ ],
+ "%1 time zones, the first %2 shown: type to narrow the list.": [
+  "%1 fusos horários, os %2 primeiros na lista: digite para filtrar."
+ ],
  "%1 to %2": [
   "%1 para %2"
  ],
@@ -199,11 +206,14 @@
  "%1, VPN on": [
   "%1, VPN ligada"
  ],
+ "%1, calendar": [
+  "%1, calendário"
+ ],
  "%1, from %2": [
   "%1, de %2"
  ],
- "%1, notifications": [
-  "%1, notificações"
+ "%1, today": [
+  "%1, hoje"
  ],
  "%1: %2": [
   "%1: %2"
@@ -746,6 +756,9 @@
  "Arrow keys": [
   "Setas do teclado"
  ],
+ "Arrows move by day and week, Page Up and Page Down by month.": [
+  "As setas andam por dia e por semana, Page Up e Page Down por mês."
+ ],
  "As %1": [
   "Como %1"
  ],
@@ -838,6 +851,15 @@
  ],
  "Automatic for my language (%1)": [
   "Automático para o meu idioma (%1)"
+ ],
+ "Automatic time is off. You can set the date and time below.": [
+  "A hora automática está desligada. Você pode acertar a data e a hora abaixo."
+ ],
+ "Automatic time is on.": [
+  "A hora automática está ligada."
+ ],
+ "Automatic time is on. Turn it off to set the time by hand.": [
+  "A hora automática está ligada. Desligue para acertar a hora à mão."
  ],
  "Available actions": [
   "Ações disponíveis"
@@ -962,6 +984,9 @@
  "Cable unplugged": [
   "Cabo desconectado"
  ],
+ "Calendar": [
+  "Calendário"
+ ],
  "Cancel": [
   "Cancelar"
  ],
@@ -983,11 +1008,20 @@
  "Center": [
   "Centralizar"
  ],
+ "Change": [
+  "Alterar"
+ ],
  "Change %1": [
   "Alterar %1"
  ],
  "Change applied by the system assistant": [
   "Mudança aplicada pelo assistente do sistema"
+ ],
+ "Change the computer's time zone. It needs an administrator's password.": [
+  "Alterar o fuso horário do computador. Isso pede a senha de administrador."
+ ],
+ "Change the time zone": [
+  "Alterar o fuso horário"
  ],
  "Change theme tokens": [
   "Mudar tokens do tema"
@@ -1061,6 +1095,9 @@
  ],
  "Choose a row's keys, then press the new ones. Backspace turns a shortcut off, Escape keeps it.": [
   "Escolha as teclas de uma linha e pressione as novas. Backspace desliga o atalho, Esc mantém o atual."
+ ],
+ "Choose a year from %d to %d.": [
+  "Escolha um ano de %d a %d."
  ],
  "Choose an OpenVPN file (.ovpn) or a WireGuard file (.conf).": [
   "Escolha um arquivo do OpenVPN (.ovpn) ou do WireGuard (.conf)."
@@ -1258,6 +1295,9 @@
  "Could not open the network settings: %s": [
   "Não foi possível abrir as configurações de rede: %s"
  ],
+ "Could not read the list of time zones.": [
+  "Não foi possível ler a lista de fusos horários."
+ ],
  "Could not turn Wi-Fi off: %s": [
   "Não foi possível desligar o Wi-Fi: %s"
  ],
@@ -1299,6 +1339,15 @@
  ],
  "Dataset: %1": [
   "Dados de treino: %1"
+ ],
+ "Date and time": [
+  "Data e hora"
+ ],
+ "Date and time settings": [
+  "Configurações de data e hora"
+ ],
+ "Day": [
+  "Dia"
  ],
  "December": [
   "dezembro"
@@ -1773,6 +1822,9 @@
  ],
  "Hardware can animate smoothly": [
   "O hardware dá conta de animar com fluidez"
+ ],
+ "Hardware clock": [
+  "Relógio de hardware"
  ],
  "Hash-chained log: basalt-shell audit verify": [
   "Registro encadeado por hash: basalt-shell audit verify"
@@ -2282,6 +2334,9 @@
  "Local model on this computer": [
   "Modelo local neste computador"
  ],
+ "Local time is normal on computers that also start Windows.": [
+  "Hora local é o normal em computadores que também iniciam o Windows."
+ ],
  "Lock screen": [
   "Bloquear a tela"
  ],
@@ -2323,6 +2378,9 @@
  ],
  "Looking for what is installed.": [
   "Vendo o que está instalado."
+ ],
+ "MMMM yyyy": [
+  "MMMM 'de' yyyy"
  ],
  "Mail": [
   "E-mail"
@@ -2420,6 +2478,9 @@
  ],
  "Monospace font": [
   "Fonte monoespaçada"
+ ],
+ "Month": [
+  "Mês"
  ],
  "More": [
   "Mais"
@@ -2573,6 +2634,9 @@
  "New window": [
   "Nova janela"
  ],
+ "Next month": [
+  "Próximo mês"
+ ],
  "Next start": [
   "Próxima inicialização"
  ],
@@ -2596,6 +2660,9 @@
  ],
  "No VPN connections. Import one in Settings, Network.": [
   "Nenhuma VPN. Importe uma em Configurações, Rede."
+ ],
+ "No answer from the date and time service: nothing was changed.": [
+  "O serviço de data e hora não respondeu: nada foi alterado."
  ],
  "No application matches \"%1\".": [
   "Nenhum aplicativo corresponde a \"%1\"."
@@ -2690,6 +2757,12 @@
  "No speech synthesizer is installed on this computer yet, so answers are shown, not spoken.": [
   "Ainda não há sintetizador de fala neste computador, então as respostas aparecem na tela e não são faladas."
  ],
+ "No time synchronization service is installed.": [
+  "Nenhum serviço de sincronização de hora está instalado."
+ ],
+ "No time zone matches.": [
+  "Nenhum fuso horário corresponde."
+ ],
  "No voice %s in the catalog.": [
   "Não há voz %s no catálogo."
  ],
@@ -2716,6 +2789,9 @@
  ],
  "Not applied.": [
   "Não aplicado."
+ ],
+ "Not authorized: nothing was changed.": [
+  "Não autorizado: nada foi alterado."
  ],
  "Not available yet: a package this needs is not published.": [
   "Ainda não disponível: um pacote necessário não foi publicado."
@@ -2761,6 +2837,9 @@
  ],
  "Not sent: %s": [
   "Não enviado: %s"
+ ],
+ "Not set": [
+  "Não definido"
  ],
  "Not understood: %1": [
   "Não entendi: %1"
@@ -2845,6 +2924,9 @@
  "Off: airplane mode. Turning Bluetooth on leaves airplane mode for Bluetooth only.": [
   "Desligado: modo avião. Ligar o Bluetooth sai do modo avião só para o Bluetooth."
  ],
+ "Off: the clock keeps the time you set.": [
+  "Desligada: o relógio mantém a hora que você acertou."
+ ],
  "Offer to report a problem when the desktop stops unexpectedly": [
   "Oferecer relatar um problema quando a área de trabalho parar inesperadamente"
  ],
@@ -2859,6 +2941,12 @@
  ],
  "On, nothing connected": [
   "Ligado, nada conectado"
+ ],
+ "On: not synchronized yet. It needs the network.": [
+  "Ligada: ainda não sincronizada. Precisa da rede."
+ ],
+ "On: synchronized with a time server over the network.": [
+  "Ligada: sincronizada com um servidor de hora pela rede."
  ],
  "One above the other": [
   "Uma acima da outra"
@@ -3168,6 +3256,9 @@
  ],
  "Preview builds of the drivers are on. The page checked the driver again.": [
   "As versões de teste dos drivers estão ligadas. A página verificou o driver de novo."
+ ],
+ "Previous month": [
+  "Mês anterior"
  ],
  "Private key": [
   "Chave privada"
@@ -3550,6 +3641,9 @@
  "Scrolling": [
   "Rolagem"
  ],
+ "Search a city or region, like Sao Paulo or UTC-3": [
+  "Procure uma cidade ou região, como Sao Paulo ou UTC-3"
+ ],
  "Search again": [
   "Procurar de novo"
  ],
@@ -3561,6 +3655,9 @@
  ],
  "Search layouts, like Portuguese or ABNT2": [
   "Procure layouts, como Português ou ABNT2"
+ ],
+ "Search time zones": [
+  "Procurar fusos horários"
  ],
  "Searching": [
   "Procurando"
@@ -3634,6 +3731,9 @@
  "September": [
   "setembro"
  ],
+ "Set": [
+  "Acertar"
+ ],
  "Set %s": [
   "Definir %s"
  ],
@@ -3642,6 +3742,15 @@
  ],
  "Set one or more design tokens (see theme_get for keys, ranges and current values). Color tokens apply to the current mode unless mode is given.": [
   "Define um ou mais tokens de design (veja theme_get para as chaves, faixas e valores atuais). Os tokens de cor valem para o modo atual, a menos que mode seja informado."
+ ],
+ "Set the computer's date and time. It needs an administrator's password.": [
+  "Acertar a data e a hora do computador. Isso pede a senha de administrador."
+ ],
+ "Set the date and time": [
+  "Acertar a data e a hora"
+ ],
+ "Set the time automatically": [
+  "Acertar a hora automaticamente"
  ],
  "Settings": [
   "Configurações"
@@ -4045,6 +4154,9 @@
  "That connection or device is not there any more.": [
   "Essa conexão ou esse dispositivo não existe mais."
  ],
+ "That date or time is not valid.": [
+  "Essa data ou hora não é válida."
+ ],
  "That device does not support this.": [
   "Esse dispositivo não suporta isso."
  ],
@@ -4192,6 +4304,9 @@
  "The chosen display is not connected: the panel shows on every display until it is back.": [
   "A tela escolhida não está conectada: o painel aparece em todas as telas até ela voltar."
  ],
+ "The clock shows 24 hours or AM and PM as your language and region write it.": [
+  "O relógio mostra 24 horas ou AM e PM conforme o seu idioma e a sua região escrevem."
+ ],
  "The compositor did not take every setting: %1": [
   "O compositor não aceitou todas as opções: %1"
  ],
@@ -4222,8 +4337,17 @@
  "The computer uses the open driver (nouveau) now, so the screen keeps working.": [
   "O computador usa agora o driver aberto (nouveau), então a tela continua funcionando."
  ],
+ "The computer's clock and time zone, for everyone who uses it. Changing them needs an administrator's password.": [
+  "O relógio e o fuso horário do computador, para todos que o usam. Alterá-los pede a senha de administrador."
+ ],
  "The computer's firmware is asked to trust Basalt OS's key for kernel modules. Nothing changes until you confirm it on the blue screen at the next start, with the number on this page.": [
   "O firmware do computador recebe o pedido de confiar na chave do Basalt OS para módulos do kernel. Nada muda até você confirmar na tela azul na próxima inicialização, com o número desta página."
+ ],
+ "The computer's hardware clock keeps UTC.": [
+  "O relógio de hardware do computador guarda o horário UTC."
+ ],
+ "The computer's hardware clock keeps local time.": [
+  "O relógio de hardware do computador guarda a hora local."
  ],
  "The connection's settings could not be applied.": [
   "Não foi possível aplicar as configurações da conexão."
@@ -4239,6 +4363,12 @@
  ],
  "The data's license is share-alike: what is made from it keeps the same license.": [
   "A licença dos dados é compartilhada pela mesma licença: o que é feito com eles mantém a mesma licença."
+ ],
+ "The date and time service (systemd-timedated) is not available.": [
+  "O serviço de data e hora (systemd-timedated) não está disponível."
+ ],
+ "The date and time were set.": [
+  "A data e a hora foram acertadas."
  ],
  "The desktop draws this window's title bar, and it has no buttons: right-click the title bar for this menu, middle-click it to close.": [
   "A barra de título desta janela é desenhada pela área de trabalho e não tem botões: clique com o botão direito nela para abrir este menu, ou com o botão do meio para fechar."
@@ -4607,6 +4737,9 @@
  "The text is too long for a link: the issue page gets its beginning, and the full text goes to your clipboard to paste there.": [
   "O texto é longo demais para um link: a página da issue recebe o começo, e o texto completo vai para a área de transferência para você colar lá."
  ],
+ "The time zone is now %1.": [
+  "O fuso horário agora é %1."
+ ],
  "The touchpad is off": [
   "O touchpad está desligado"
  ],
@@ -4845,6 +4978,24 @@
  "Tile %s": [
   "Encaixar %s"
  ],
+ "Time (24 hours)": [
+  "Hora (24 horas)"
+ ],
+ "Time now: %1": [
+  "Hora agora: %1"
+ ],
+ "Time zone": [
+  "Fuso horário"
+ ],
+ "Time zone: %1 (%2)": [
+  "Fuso horário: %1 (%2)"
+ ],
+ "Time zones": [
+  "Fusos horários"
+ ],
+ "Time, 24 hours, like 14:30": [
+  "Hora, em 24 horas, como 14:30"
+ ],
  "To": [
   "Para"
  ],
@@ -4878,6 +5029,9 @@
  "To search your files I need your permission to read %s for 1 hour (read only).": [
   "Para pesquisar seus arquivos preciso da sua permissão para ler %s por 1 hora (somente leitura)."
  ],
+ "Today": [
+  "Hoje"
+ ],
  "Token changes (%1)": [
   "Mudanças de tokens (%1)"
  ],
@@ -4910,6 +5064,12 @@
  ],
  "Try typing": [
   "Experimente digitar"
+ ],
+ "Turn automatic time off to set the date and time by hand.": [
+  "Desligue a hora automática para acertar a data e a hora à mão."
+ ],
+ "Turn automatic time on or off for this computer. It needs an administrator's password.": [
+  "Ligar ou desligar a hora automática deste computador. Isso pede a senha de administrador."
  ],
  "Turn off": [
   "Desligar"
@@ -5052,6 +5212,9 @@
  ],
  "Undoing the update": [
   "Desfazendo a atualização"
+ ],
+ "Unknown time zone.": [
+  "Fuso horário desconhecido."
  ],
  "Unlock": [
   "Desbloquear"
@@ -5203,6 +5366,9 @@
  "Waiting for authentication": [
   "Esperando a autenticação"
  ],
+ "Waiting for the administrator's password.": [
+  "Aguardando a senha de administrador."
+ ],
  "Waiting for the approval to download": [
   "Aguardando a aprovação para baixar"
  ],
@@ -5328,6 +5494,9 @@
  ],
  "Write it down or take a picture of it: you type it after the restart, without the space. It is not saved anywhere and is gone once the computer restarts.": [
   "Anote ou tire uma foto: você digita depois de reiniciar, sem o espaço. Ele não fica salvo em lugar nenhum e some quando o computador reinicia."
+ ],
+ "Year": [
+  "Ano"
  ],
  "Yellow": [
   "Amarelo"
@@ -5496,6 +5665,9 @@
  ],
  "contacts and messages": [
   "contatos e mensagens"
+ ],
+ "current": [
+  "atual"
  ],
  "dark mode": [
   "modo escuro"
