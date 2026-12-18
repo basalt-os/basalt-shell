@@ -426,10 +426,14 @@ def part_f(daemon, ptr):
               f"restore: minimized ({daemon.window(a.id).get('state')!r})")
         # The second output moves on to another workspace and the focus
         # goes to the first output.
+        # A new name each run: a rerun must not find it shown already.
+        elsewhere = f"lab-elsewhere-{os.getpid()}"
         cmd(f"focus output {second['name']}")
-        cmd("workspace lab-elsewhere")
+        cmd(f"workspace {elsewhere}")
         cmd(f"focus output {first['name']}")
         time.sleep(0.5)
+        shown = next((w["name"] for w in msg("-t", "get_workspaces") if w["output"] == second["name"] and w["visible"]), "")
+        check(shown == elsewhere and shown != ws, f"restore: {second['name']} shows {elsewhere} (shows {shown}, the window is on {ws})")
         if daemon.ui:
             # A click on the window's entry in the panel's window list.
             spot = None
