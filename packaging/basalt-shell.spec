@@ -471,6 +471,23 @@ fi
 %{_datadir}/selinux/devel/include/distributed/basalt_shell.if
 
 %changelog
+* Fri Dec 18 2026 Basalt OS developers - 0.11.2-1
+- The panel's clock opens a calendar of the month. Settings has a Date
+  and time page: automatic time, the time zone, the date and time by hand
+  while automatic time is off, and how the hardware clock keeps time.
+  Changes go through systemd-timedated and ask for the administrator's
+  password in the shell's own dialog; the SELinux module lets the daemon
+  talk to timedated.
+- The pointer stays where the person put it: the session sets sway's
+  mouse_warping to none, so a click on the dock or a notification that
+  focuses a window on another display, or a window closing, leaves the
+  pointer in place.
+- A minimized window restored from the panel comes back to the display
+  and workspace it was minimized from, at its place, while that display
+  is still there.
+- Settings, Date and time: the message after a change is shown under the
+  setting it is about.
+
 * Sun Dec 06 2026 Basalt OS developers - 0.11.1-1
 - Windows, with SwayFX 0.6-3, which basalt-desktop now requires: the
   pointer lands on what a window shows, a maximized window fits the space
