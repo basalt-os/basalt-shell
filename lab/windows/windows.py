@@ -19,8 +19,12 @@ SwayFX with two outputs, the daemon, and the shell UI when there is one.
      (a click on the dock or a notification) and that window closing leave
      the pointer where it is (the shipped config's mouse_warping none;
      lab/pointer has the whole shell's clicks).
+  f. Restored where it was: a window minimized on the second output, while
+     that output shows another workspace and the focus is on the first,
+     comes back from the panel's window list (a click on its entry when
+     the shell UI runs) to its own workspace and output, at its place.
 
-  windows.py [PART...]      (default: a b c d e)
+  windows.py [PART...]      (default: a b c d e f)
   QUICK=1 windows.py ...    fewer kinds of window, states and dialogs
 
 Exit status 1 when a check fails."""
@@ -390,8 +394,71 @@ def part_e(daemon, ptr):
             a.close()
 
 
+def ui_call(*argv):
+    return subprocess.run(["basalt-shell-ui", "ipc", "call", "shell", *argv], capture_output=True, text=True).stdout.strip()
+
+
+def part_f(daemon, ptr):
+    first, second = sorted(outputs().values(), key=lambda o: o["rect"]["x"])[:2]
+    apps = []
+
+    def opened(app_id):
+        a = App([PROBE, "-kind", "server", "-app-id", app_id])
+        apps.append(a)
+        w = wait(lambda: find(app_id=app_id), 10)
+        if not w:
+            raise SystemExit("the test window did not open")
+        time.sleep(0.8)
+        a.id = w["id"]
+        return a
+    try:
+        a = opened("lab-home-a")
+        to_output(a, second["name"])
+        # A second window keeps the workspace open while a is minimized.
+        b = opened("lab-home-b")
+        to_output(b, second["name"])
+        cmd(f"[con_id={b.id}] move position {second['rect']['x'] + 600} {second['rect']['y'] + 300}")
+        time.sleep(0.5)
+        home = get(a.id)
+        before, ws = frame(home), home["ws"]
+        check(home["output"] == second["name"], f"restore: the window opened on {second['name']} ({home['output']})")
+        check(daemon.state(a.id, "minimized") and wait(lambda: daemon.window(a.id).get("state") == "minimized"),
+              f"restore: minimized ({daemon.window(a.id).get('state')!r})")
+        # The second output moves on to another workspace and the focus
+        # goes to the first output.
+        cmd(f"focus output {second['name']}")
+        cmd("workspace lab-elsewhere")
+        cmd(f"focus output {first['name']}")
+        time.sleep(0.5)
+        if daemon.ui:
+            # A click on the window's entry in the panel's window list.
+            spot = None
+            for line in ui_call("panelTasks").splitlines():
+                f = line.split()
+                if len(f) == 4 and f[1] == str(a.id):
+                    spot = (int(float(f[2])), int(float(f[3])))
+                    if f[0] == first["name"]:
+                        break
+            if not check(spot is not None, f"restore: the panel lists the minimized window ({ui_call('panelTasks')!r})"):
+                return
+            ptr.click(*spot)
+            time.sleep(1)
+        else:
+            daemon.state(a.id, "normal")
+        check(wait(lambda: daemon.window(a.id).get("state", "") == ""), f"restore: restored ({daemon.window(a.id).get('state') or 'normal'})")
+        w = get(a.id) or {}
+        check(w.get("output") == second["name"] and w.get("ws") == ws,
+              f"restore: back on {second['name']}, workspace {ws} (on {w.get('output')}, workspace {w.get('ws')})")
+        after = frame(w) if w else None
+        check(after == before, f"restore: at its place {before} (at {after})")
+        check(bool(w.get("focused")), "restore: focused")
+    finally:
+        for a in apps:
+            a.close()
+
+
 def main():
-    parts = sys.argv[1:] or list("abcde")
+    parts = sys.argv[1:] or list("abcdef")
     daemon, ptr = Daemon(), Pointer(os.environ.get("VINPUT", "/tmp/vinput"))
     fx = patched()
     try:
@@ -405,6 +472,8 @@ def main():
             part_d(daemon, ptr, fx)
         if "e" in parts:
             part_e(daemon, ptr)
+        if "f" in parts:
+            part_f(daemon, ptr)
     finally:
         ptr.close()
     print(f"{passed} passed, {failed} failed, {skipped} skipped")

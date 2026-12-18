@@ -3,7 +3,8 @@
 # Fedora's sway, headless on the CPU, two outputs at 150 % and 100 %, with
 # this checkout's daemon and no shell UI. The pointer, the places, the
 # dialogs' sizes and the pointer staying when the focus goes to the other
-# output (windows.py a b d e); the applications' requests need Basalt OS's
+# output, and a minimized window restored to its own output and workspace
+# (windows.py a b d e f); the applications' requests need Basalt OS's
 # SwayFX (vm.sh).
 #
 #   lab/windows/ci.sh             a few kinds of window and states, about a minute
@@ -78,7 +79,7 @@ for _ in $(seq 1 100); do [[ -S "$BASALT_SHELL_SOCKET" ]] && break; sleep 0.1; d
 [[ -S "$BASALT_SHELL_SOCKET" ]] || { echo "the daemon did not start" >&2; logs; exit 1; }
 status=0
 QUICK=$([[ -n "${FULL:-}" ]] || echo 1) WLPROBE=$tmp/wlprobe VINPUT=$tmp/vinput WHERE=$tmp/where \
-  timeout -k 5 "${LIMIT:-300}" python3 lab/windows/windows.py a b d e >"$tmp/out" 2>&1 || status=$?
+  timeout -k 5 "${LIMIT:-300}" python3 lab/windows/windows.py a b d e f >"$tmp/out" 2>&1 || status=$?
 if ((status)); then
   cat "$tmp/out" >&2
   ((status != 124 && status != 137)) || echo "the checks did not end in ${LIMIT:-300} s" >&2
