@@ -32,6 +32,12 @@ The checks:
   (what a click on the dock or a notification does) and that window
   closing leave the pointer where it was (`lab/pointer/where` reads it;
   `lab/pointer/run.sh` covers the whole shell's clicks).
+- f, restored where it was: a window minimized on the second output, while
+  that output has moved on to another workspace and the focus is on the
+  first output, comes back to its own workspace and output, at its place
+  and focused. With the shell UI (`vm.sh`) the restore is a click on its
+  entry in the panel's window list; headless, the daemon's
+  window.set_state.
 
 ```sh
 lab/windows/ci.sh                     # a headless sway, about a minute

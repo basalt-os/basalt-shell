@@ -63,6 +63,9 @@ type Adapter struct {
 	// placement reaches the work area's edges, outside sway's workspace
 	// rectangle inset by the gaps.
 	placed map[int64]bool
+	// homes are where minimized windows were (minimize.go), so a restore
+	// brings them back to their own output and workspace.
+	homes map[int64]home
 	// WantCSD decides whether a new window should be asked to draw its
 	// own decorations (default: decor.WantClientSide).
 	WantCSD func(pid int) (bool, string)
@@ -70,7 +73,7 @@ type Adapter struct {
 
 // New returns an adapter for the socket at path.
 func New(path string) *Adapter {
-	return &Adapter{path: path, csd: map[int64]bool{}, unframed: map[int64]bool{}, placed: map[int64]bool{}, border: -1,
+	return &Adapter{path: path, csd: map[int64]bool{}, unframed: map[int64]bool{}, placed: map[int64]bool{}, homes: map[int64]home{}, border: -1,
 		WantCSD: func(pid int) (bool, string) { return decor.WantClientSide("/", pid) }}
 }
 
@@ -865,25 +868,6 @@ func (a *Adapter) RefreshPointer(_ context.Context) error {
 	return a.run("seat - cursor move 0 0")
 }
 
-// Minimize hides a window in sway's scratchpad.
-func (a *Adapter) Minimize(_ context.Context, id string) error {
-	c, err := conID(id)
-	if err != nil {
-		return err
-	}
-	return a.run(c + "move scratchpad")
-}
-
-// Unminimize shows a minimized window on the current workspace (at its
-// old position when it fits) and focuses it.
-func (a *Adapter) Unminimize(_ context.Context, id string) error {
-	c, err := conID(id)
-	if err != nil {
-		return err
-	}
-	return a.run(c + "scratchpad show")
-}
-
 // decorate applies the decoration rule to a new window: a toolkit that
 // draws good client-side decorations but asks for server-side ones (Qt
 // with the Adwaita plugin) is switched to client-side.
@@ -1111,6 +1095,7 @@ func (a *Adapter) windowEvent(body []byte) (compositor.Event, bool) {
 		delete(a.csd, ev.Container.ID)
 		delete(a.unframed, ev.Container.ID)
 		delete(a.placed, ev.Container.ID)
+		delete(a.homes, ev.Container.ID)
 		a.mu.Unlock()
 	}
 	return compositor.Event{}, false
