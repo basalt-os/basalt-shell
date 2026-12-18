@@ -87,7 +87,7 @@ fi
 
 step "ShellCheck: CI scripts"
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck -x -S warning scripts/ci/*.sh lab/windows/*.sh || fail=1
+  shellcheck -x -S warning scripts/ci/*.sh lab/windows/*.sh lab/pointer/*.sh || fail=1
 else
   echo "shellcheck not found: skipped" >&2
 fi

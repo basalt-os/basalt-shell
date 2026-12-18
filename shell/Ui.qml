@@ -480,6 +480,16 @@ Singleton {
             }
             return out.join("\n");
         }
+        // For the lab: one line per window list entry of every shown
+        // panel, "SCREEN WINDOW-ID X Y", its center in the global layout.
+        function panelTasks(): string {
+            const out = [];
+            for (const k of Object.keys(ui.barWindows).sort()) {
+                const b = ui.barWindows[k];
+                if (b && b.visible) for (const l of b.taskCenters()) out.push(k + " " + l);
+            }
+            return out.join("\n");
+        }
         // For the lab (lab/notifications): one line per notification of
         // the notification center, newest first: "KEY app=ID name=NAME
         // icon=yes|no buttons=N empty=N default=yes|no live=yes|no

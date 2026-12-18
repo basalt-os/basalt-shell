@@ -27,6 +27,7 @@ make --no-print-directory -s build >/dev/null
 make --no-print-directory -s install DESTDIR="$tmp/stage" PREFIX=/usr SYSCONFDIR=/etc >/dev/null
 go build -o "$tmp/wlprobe" ./lab/windows/wlprobe
 go build -o "$tmp/vinput" ./lab/screenshot/input
+go build -o "$tmp/where" ./lab/pointer/where
 share=$tmp/stage/usr/share/basalt-shell
 cat >"$tmp/sway.conf" <<CONF
 include $share/sway/config
@@ -52,4 +53,4 @@ pid=${SWAYSOCK%.sock}
 pid=${pid##*.}
 export SWAYSOCK
 sleep 3
-WLPROBE=$tmp/wlprobe VINPUT=$tmp/vinput python3 lab/windows/windows.py "$@"
+WLPROBE=$tmp/wlprobe VINPUT=$tmp/vinput WHERE=$tmp/where python3 lab/windows/windows.py "$@"

@@ -26,7 +26,7 @@ swaysock() { echo "$rt/sway-ipc.$uid.$(pgrep -u basalt -x sway | head -1).sock";
 P() { runuser -u basalt -- env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 SWAYSOCK="$(swaysock)" DBUS_SESSION_BUS_ADDRESS="unix:path=$rt/bus" HOME=/home/basalt LANG=en_US.UTF-8 "$@"; }
 ui() { P timeout 5 basalt-shell-ui ipc call shell "$@" 2>/dev/null; }
 st() { P timeout 5 basalt-settings ipc call settings "$@" 2>/dev/null; }
-wait_for() { local i; for i in $(seq 1 60); do eval "$1" && return 0; sleep 0.25; done; return 1; }
+wait_for() { for _ in $(seq 1 60); do eval "$1" && return 0; sleep 0.25; done; return 1; }
 shot() { sleep 0.8; P grim "/tmp/pointer-$1.png" && cp "/tmp/pointer-$1.png" "$out/"; }
 # What sway says the lab touchpad does: enabled, disabled, ...
 pad_events() { P swaymsg -t get_inputs -r | jq -r '.[] | select(.name == "Basalt Lab Touchpad") | .libinput.send_events' | head -1; }
@@ -118,7 +118,7 @@ check 'grep -q "only the shell UI" /tmp/ptr-set.out' "a process of the person th
 check '[ "$(pad_prop tap)" = enabled ]' "tap to click is on (the shipped config)"
 st open pointer >/dev/null
 for key in Tab Tab Tab; do P wtype -k "$key"; sleep 0.3; done
-reach() { local i; for i in $(seq 1 40); do [ "$(st focused)" = "$1" ] && return 0; P wtype -k Tab; sleep 0.3; done; return 1; }
+reach() { for _ in $(seq 1 40); do [ "$(st focused)" = "$1" ] && return 0; P wtype -k Tab; sleep 0.3; done; return 1; }
 check 'reach pointer-tap' "Tap to click is reached with Tab"
 P wtype -k space
 check 'wait_for "[ \"\$(pad_prop tap)\" = disabled ]"' "Space turns tap to click off (sway: $(pad_prop tap))"

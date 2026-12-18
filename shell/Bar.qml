@@ -73,6 +73,18 @@ PanelWindow {
         }
         return out;
     }
+    // For the lab: "WINDOW-ID X Y" per window list entry, its center in the global layout.
+    function taskCenters() {
+        const o = (Bus.desktop.outputs || []).find(o => o.name === bar.screen.name);
+        const out = [];
+        for (let i = 0; i < taskRepeater.count; i++) {
+            const it = taskRepeater.itemAt(i);
+            if (!it || !o) continue;
+            const p = it.mapToItem(null, it.width / 2, it.height / 2);
+            out.push([it.modelData.id, Math.round(o.rect.x + p.x), Math.round(o.rect.y + (bar.top ? p.y : o.rect.height - bar.height + p.y))].join(" "));
+        }
+        return out;
+    }
     Component.onCompleted: {
         const m = Object.assign({}, Ui.barWindows);
         m[screen.name] = bar;

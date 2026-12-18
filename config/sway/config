@@ -34,6 +34,15 @@ for_window [class=".*"] floating enable
 floating_modifier $mod normal
 floating_minimum_size 75 x 50
 focus_follows_mouse no
+# The pointer stays where the person put it. sway's default (output)
+# moves it to the middle of the focused window whenever the focus goes to
+# a window on another display: a click on the dock or a notification on
+# one display that focuses a window on the other, a window closing, a new
+# window, the shell's own focus commands. Keyboard focus moves are not
+# told apart from these, so none warps; with the focus not following the
+# mouse, the pointer's place never changes which window gets the keys.
+# A person who wants it back sets mouse_warping in sway.d (included last).
+mouse_warping none
 
 # Window decorations. Apps that draw their own title bar with buttons
 # (GTK 4 / libadwaita, GTK 3, Firefox, Chromium) keep it: sway honors
