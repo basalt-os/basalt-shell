@@ -2352,6 +2352,38 @@ with Tab and follows the roving tab stop of the WAI-ARIA patterns.
   when the focused button disappears (it hid after being pressed) the
   card keeps the keyboard and Escape and Tab still work.
 
+### The pointer stays where the person put it
+
+The focus moving never moves the pointer. sway's default
+(`mouse_warping output`) puts the pointer in the middle of the focused
+window whenever the focus goes to a window on another display, and the
+shell's sway config turns that off (`mouse_warping none`). With it on,
+on a laptop with a monitor (daily use, 2026-12): a click on the dock's
+icon of an app whose window was on the other display focused the window
+and took the pointer there; so did any focus the shell asks for over IPC
+(the dock, a notification, the window list's restore, a window menu's
+choice), a window closing or opening on the other display, and an
+application asking to be activated. These cannot be told apart from a
+focus move made with the keyboard (Super+Alt+arrows, Alt+Tab, the
+launcher), so none warps: the focus does not follow the mouse, so where
+the pointer rests never changes which window gets the keys. A person who
+wants the old behavior sets `mouse_warping output` in
+`~/.config/basalt-shell/sway.d/` (included last). niri does not warp
+unless its config asks (`warp-mouse-to-focus`), and the shipped one does
+not.
+
+`lab/pointer/run.sh` checks it on two headless outputs laid out like the
+laptop and monitor where it was seen (150 % and 100 %, side by side, a
+window ending exactly at the boundary): clicks on the dock, the panel's
+window list, title bars (left, at the boundary, right with the window
+menu, middle, a drag), an application's own maximize, restore and
+minimize, shell surfaces closed with Escape and by a click outside, and a
+window on the other display closing by itself. After each, a lab client
+(`lab/pointer/where`, a transparent overlay that sway reports the pointer
+to) reads where the pointer is; any change the click did not make fails
+the run. `MOUSE_WARPING=output lab/pointer/run.sh` shows what it catches
+with sway's default.
+
 ### The focus ring
 
 - 2 px wide, 2 px away from the control's edge, following its corners.

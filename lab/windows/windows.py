@@ -15,8 +15,12 @@ SwayFX with two outputs, the daemon, and the shell UI when there is one.
   d. Dialogs: they keep the size they ask for, open over their window, are
      never placed by the shell, stay above their window, and can be resized
      from outside their edges (the last three as c).
+  e. The pointer stays: the shell focusing a window on the other output
+     (a click on the dock or a notification) and that window closing leave
+     the pointer where it is (the shipped config's mouse_warping none;
+     lab/pointer has the whole shell's clicks).
 
-  windows.py [PART...]      (default: a b c d)
+  windows.py [PART...]      (default: a b c d e)
   QUICK=1 windows.py ...    fewer kinds of window, states and dialogs
 
 Exit status 1 when a check fails."""
@@ -328,8 +332,66 @@ def part_d(daemon, ptr, fx):
     app.close()
 
 
+def where():
+    """Where the pointer is in the layout, (x, y), from lab/pointer/where."""
+    r = subprocess.run([os.environ.get("WHERE", "/tmp/where")], capture_output=True, text=True)
+    f = r.stdout.split()
+    if r.returncode or len(f) != 3:
+        return None
+    o = outputs()[f[0]]["rect"]
+    return o["x"] + float(f[1]), o["y"] + float(f[2])
+
+
+def part_e(daemon, ptr):
+    first, second = sorted(outputs().values(), key=lambda o: o["rect"]["x"])[:2]
+    apps = []
+
+    def opened(app_id):
+        a = App([PROBE, "-kind", "server", "-app-id", app_id])
+        apps.append(a)
+        w = wait(lambda: find(app_id=app_id), 10)
+        if not w:
+            raise SystemExit("the test window did not open")
+        time.sleep(0.8)
+        a.id = w["id"]
+        return a
+    try:
+        a = opened("lab-stay-a")
+        to_output(a, first["name"])
+        b = opened("lab-stay-b")
+        to_output(b, second["name"])
+        cmd(f"[con_id={a.id}] focus")
+        r = first["rect"]
+        x, y = r["x"] + 40, r["y"] + r["height"] - 160
+        ptr.move(x, y)
+
+        def stays(what):
+            p = wait(where, 3)
+            check(p is not None and abs(p[0] - x) <= 1 and abs(p[1] - y) <= 1,
+                  f"{what}: the pointer stays at {x},{y} (now {p})")
+        stays("the probe reads it")
+        # What a click on the dock's icon or a notification does: the
+        # daemon's window.focus (with the shell UI running, the lab is not
+        # the UI, so the command the daemon sends for it).
+        if daemon.ui:
+            cmd(f"[con_id={b.id}] focus")
+        else:
+            daemon.call("execute", {"calls": [{"action": "window.focus", "args": {"window": str(b.id)}}]})
+        time.sleep(0.7)
+        check(bool(wait(lambda: (get(b.id) or {}).get("focused"), 3)), f"the shell focused the window on {second['name']}")
+        stays("the shell focused a window on the other output")
+        b.close()
+        apps.remove(b)
+        wait(lambda: get(b.id) is None, 5)
+        time.sleep(0.5)
+        stays("the focused window on the other output closed")
+    finally:
+        for a in apps:
+            a.close()
+
+
 def main():
-    parts = sys.argv[1:] or list("abcd")
+    parts = sys.argv[1:] or list("abcde")
     daemon, ptr = Daemon(), Pointer(os.environ.get("VINPUT", "/tmp/vinput"))
     fx = patched()
     try:
@@ -341,6 +403,8 @@ def main():
             if not fx:
                 skip("where dialogs open and how they resize: this compositor has no client_window_requests")
             part_d(daemon, ptr, fx)
+        if "e" in parts:
+            part_e(daemon, ptr)
     finally:
         ptr.close()
     print(f"{passed} passed, {failed} failed, {skipped} skipped")

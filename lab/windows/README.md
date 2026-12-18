@@ -28,6 +28,10 @@ The checks:
   configure, no leaked state), can resize themselves, and with that SwayFX
   open over their window, are not placed by the shell, stay above their
   window and resize from outside their edges.
+- e, the pointer stays: the shell focusing a window on the other output
+  (what a click on the dock or a notification does) and that window
+  closing leave the pointer where it was (`lab/pointer/where` reads it;
+  `lab/pointer/run.sh` covers the whole shell's clicks).
 
 ```sh
 lab/windows/ci.sh                     # a headless sway, about a minute
