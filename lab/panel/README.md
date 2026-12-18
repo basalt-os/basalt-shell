@@ -25,7 +25,8 @@ What it checks:
   it twice by hand gives two UIs, and an upgrade under it makes it load
   the new QML by itself; `basalt-shell-ui restart` then moves the session
   to the user units, with the session's environment;
-- the same notification steps with this change: the UI keeps running;
+- the same notification steps with this change, the center opened from
+  the bell (the clock now opens the calendar): the UI keeps running;
 - an upgrade to 0.10.7 under the running session: no reload, the update
   notice, the restart from it (new daemon and UI, the windows open);
 - SIGSEGV to the UI: it comes back; a crash loop stops after five;
@@ -33,7 +34,7 @@ What it checks:
   session of the same user starts its own UI;
 - two outputs: a click on a panel item of the output without the focused
   window opens the surface on that output (quick settings, notifications,
-  power menu, launcher, command bar), a key binding opens it on the
+  the calendar, power menu, launcher, command bar), a key binding opens it on the
   focused output; the panel on one chosen output, popovers under it, the
   command bar on the focused output without a panel's gap; the chosen
   output removed: the panel moves, the choice is kept;

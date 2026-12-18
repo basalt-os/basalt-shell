@@ -267,6 +267,8 @@ type Core struct {
 	net netState
 	// bt is Bluetooth (bluetooth.go).
 	bt btState
+	// The system's time zone names (datetime.go).
+	zones zoneCache
 	// placed remembers windows the shell maximized or snapped: their
 	// geometry before (to restore) and the placement given.
 	placed map[string]placement

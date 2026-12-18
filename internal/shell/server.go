@@ -605,6 +605,49 @@ func (ss *session) handleBluetooth(ctx context.Context, req Request) (any, error
 	return c.BluetoothDevice(ctx, strings.TrimPrefix(req.Op, "bluetooth."), a.Device)
 }
 
+// handleDateTime runs the system's date and time (datetime.go): the
+// shell UI and Settings read it and make the changes, never right after
+// agent input, each one audited; timedated then asks polkit for an
+// administrator's password on the shell UI's dialog. Agents get nothing.
+func (ss *session) handleDateTime(ctx context.Context, req Request) (any, error) {
+	c := ss.s.Core
+	if err := ss.requirePerson(); err != nil {
+		_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "date and time refused: not the shell UI or Settings", map[string]any{"pid": ss.pid, "op": req.Op})
+		return nil, err
+	}
+	switch req.Op {
+	case "datetime.state":
+		return c.DateTimeState(ctx), nil
+	case "datetime.zones":
+		z, err := c.DateTimeZones(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"zones": z}, nil
+	}
+	if err := c.refuseAfterInput(req.Op); err != nil {
+		return nil, err
+	}
+	var a struct {
+		On   bool   `json:"on"`
+		Zone string `json:"zone"`
+		Date string `json:"date"`
+		Time string `json:"time"`
+	}
+	if err := decode(req.Args, &a); err != nil {
+		return nil, err
+	}
+	switch req.Op {
+	case "datetime.ntp":
+		return c.SetDateTimeNTP(ctx, ss.actor(), a.On)
+	case "datetime.timezone":
+		return c.SetDateTimeZone(ctx, ss.actor(), a.Zone)
+	case "datetime.time":
+		return c.SetDateTimeClock(ctx, ss.actor(), a.Date, a.Time)
+	}
+	return nil, errors.New("unknown date and time operation")
+}
+
 func (ss *session) requireUI() error {
 	if ss.role != RoleUI {
 		return errors.New("only the shell UI may do this (agents propose, the person confirms)")
@@ -1314,6 +1357,8 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		"bluetooth.pair", "bluetooth.connect", "bluetooth.disconnect", "bluetooth.forget", "bluetooth.trust",
 		"bluetooth.untrust", "bluetooth.cancel", "bluetooth.answer":
 		return ss.handleBluetooth(ctx, req)
+	case "datetime.state", "datetime.zones", "datetime.ntp", "datetime.timezone", "datetime.time":
+		return ss.handleDateTime(ctx, req)
 	case "crash.list", "crash.preview", "crash.report", "crash.save", "crash.later", "crash.never", "crash.link", "crash.settings":
 		// Problem reports (crashes.go): the person's alone. Agents neither
 		// read a report nor send one, and an answer right after agent

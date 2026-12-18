@@ -24,6 +24,8 @@ const reGateExecUnit = /(?:^|[^\w@.-])basalt-gate-exec@(g-[0-9a-f]{12})\.service
 // - "gate-decide", "gate-decide-admin", "gate-unlock": the approval
 //   gate's own actions (approve a request, approve a system change,
 //   unlock a protected action once);
+// - "time-set", "time-zone", "time-ntp": systemd-timedated's changes
+//   (Settings, Date and time: the time, the time zone, automatic time);
 // - "other": anything else, shown as polkit words it (message, actionId).
 function describe(flow, pending) {
     if (!flow) return { kind: "none", id: "", title: "", message: "", actionId: "" };
@@ -45,5 +47,10 @@ function describe(flow, pending) {
     const gate = { "org.basalt-os.gate.decide": "gate-decide", "org.basalt-os.gate.decide-admin": "gate-decide-admin",
                    "org.basalt-os.gate.unlock": "gate-unlock" }[action];
     if (gate) return { kind: gate, id: "", title: "", message: msg, actionId: action };
+    // systemd's date and time actions: polkit words them in the daemon's
+    // language, which may not be the session's; the dialog says them.
+    const time = { "org.freedesktop.timedate1.set-time": "time-set", "org.freedesktop.timedate1.set-timezone": "time-zone",
+                   "org.freedesktop.timedate1.set-ntp": "time-ntp" }[action];
+    if (time) return { kind: time, id: "", title: "", message: msg, actionId: action };
     return { kind: "other", id: "", title: "", message: msg, actionId: action };
 }

@@ -29,6 +29,12 @@ Scope {
             return Tr.t("Approve this change to the system. It needs an administrator's password.");
         if (d.kind === "gate-unlock")
             return Tr.t("Unlock this protected action once. It needs an administrator's password.");
+        if (d.kind === "time-set")
+            return Tr.t("Set the computer's date and time. It needs an administrator's password.");
+        if (d.kind === "time-zone")
+            return Tr.t("Change the computer's time zone. It needs an administrator's password.");
+        if (d.kind === "time-ntp")
+            return Tr.t("Turn automatic time on or off for this computer. It needs an administrator's password.");
         return d.message;
     }
     Binding { target: Ui; property: "polkitActive"; value: agent.isActive && agent.flow !== null }

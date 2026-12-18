@@ -165,6 +165,21 @@ optional_policy(`
 
 ########################################
 #
+# Date and time (docs/design.md, "Date and time"): the daemon reads
+# systemd-timedated on the system bus and asks it for the person's
+# changes (automatic time, the time zone, the time); timedated checks
+# each one with polkit, whose password prompt is the shell UI's. The
+# daemon is unconfined today; this states the one peer it needs and keeps
+# working once it is confined. Only the daemon: the UI, Settings and the
+# agent domains talk to the daemon, never to timedated.
+#
+
+optional_policy(`
+	systemd_dbus_chat_timedated(basalt_shell_t)
+')
+
+########################################
+#
 # Invariants: no agent domain may become, trace or talk to the shell UI
 # (the only domain the daemon lets confirm), or touch the daemon beyond
 # its request socket.

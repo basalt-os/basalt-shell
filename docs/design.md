@@ -1333,6 +1333,61 @@ pairing with no answer, hostile callers and arguments) and for
 `lab/bluetooth` in the dev container; in a lab VM, the kernel's virtual
 controller drives a real bluetoothd (`lab/bluetooth/vm.sh`).
 
+## Date and time
+
+A click on the panel's clock (or Return on it from the panel's keyboard
+mode) opens the calendar under it (CalendarPopover.qml, built only while
+open): today's date and the time zone, then a month in the session's
+locale, its first day of the week, its day and month names, with today
+filled in the accent and the chosen day ringed. The arrows of the header
+and Page Up and Page Down (anywhere in the card; with Shift, a year) move
+the month; Today comes back. The month is one Tab stop holding the
+chosen day: the arrows move a day or a week, Home and End to the week's
+ends; screen readers hear the chosen day's full date. Escape or a click
+outside closes it, back to the clock when it was opened from the
+keyboard. It shows the calendar only: no events, no accounts. Its last
+button, Date and time settings, opens Settings on that page. The
+notification center keeps its own ways in: the bell and Super+N.
+
+Settings, Date and time (pt-BR "Data e hora"): the time and date now;
+automatic time (NTP) on or off, with whether the clock is synchronized;
+the time zone, with a search over the system's zones (by city, region or
+offset, "UTC-3"), each with its offset now; the date and the time by hand
+while automatic time is off (day, month and year in the order of the
+locale's short date, the time in 24 hours); and the hardware clock's mode,
+local time or UTC, shown and never changed, with the note that local time
+is normal on computers that also start Windows. The clock's format (24
+hours or AM and PM) follows the session's language and region: the shell
+has no separate setting for it.
+
+How. The daemon asks systemd-timedated (`org.freedesktop.timedate1`) over
+the system bus with the shell's own D-Bus client (`internal/timedate`):
+its properties for the state, `ListTimezones` for the zones (else the tz
+database's `tzdata.zi`, as timedated reads it), and `SetNTP`,
+`SetTimezone` and `SetTime` for the changes, each with interactive
+authorization allowed. timedated checks each change with polkit
+(`org.freedesktop.timedate1.set-ntp`, `set-timezone`, `set-time`: an
+administrator's password, kept for a few minutes; systemd's policy makes
+the time's password also cover the time zone and automatic time), and
+polkit asks on the shell UI's own dialog (PolkitDialog.qml), never in
+Settings; the dialog names these three changes in the session's language
+(polkit words them in the daemon's). A zone must
+be one of the system's list; a time is read as the wall clock of the
+system's zone, refused when it does not exist there (skipped by a daylight
+saving change) or falls outside 2000 to 2199, and refused while automatic
+time is on. Nothing runs timedatectl, date or hwclock, and `SetLocalRTC`
+is never called.
+
+Who may do what. The person, from the shell UI and Settings
+(`datetime.state`, `datetime.zones`, `datetime.ntp`, `datetime.timezone`,
+`datetime.time`): each change never right after agent input (an agent in
+a control session can click in Settings), audited (kind `datetime`, with
+the operation and whether it worked), and still behind polkit's password.
+Agents get nothing: no typed action, no MCP tool, and every `datetime.*`
+operation refuses their connections; they read the activity record coarse
+("the system's date, time or time zone changed"). Without timedated the
+page says the service is not available.
+
 ## Dock
 
 The dock is a strip of application icons, in the spirit of GNOME's Dash
@@ -1497,7 +1552,8 @@ translucent (`panel.opacity`) only where SwayFX blurs behind it,
 otherwise opaque. Panel targets are 32 px; workspace chips are
 neutral (the current one a text-colored fill), the focused window's
 entry carries a 2 px underline in the accent used as a foreground; the
-clock follows the session's locale. The bell carries the one count of
+clock follows the session's locale and opens the calendar (see Date and
+time); the notifications are the bell's. The bell carries the one count of
 requests waiting for the person's decision (shell and assistant
 proposals; a report with nothing to apply is not counted) and, with
 something waiting, opens the drawer on Activity, where they are; with
@@ -2325,6 +2381,8 @@ with Tab and follows the roving tab stop of the WAI-ARIA patterns.
 - Settings opens on the current page's entry in the sidebar; Up and Down
   move along the sidebar and the page follows; Right, Return or Tab go
   into the page.
+- The calendar opens on today in its month (the month is one stop; the
+  arrows move the chosen day).
 - Quick settings opens on its first tile, the power menu and the window
   menu on their first entry, the launcher and the command bar in their
   text field, the drawer on its tab.
@@ -2408,7 +2466,7 @@ variants with plain QObject pointers, and an object deleted while it is
 there crashes the UI when a delegate is created. Keep the object apart,
 by an id, and drop it when it goes. The notification center did this:
 an app closed a notification with buttons, Quickshell deleted its action
-objects, and opening the center (a click on the panel's clock) wrapped
+objects, and opening the center (then a click on the panel's clock, now the bell's job) wrapped
 the dangling pointer (SIGSEGV in QV4::QObjectWrapper::wrap). Notifs.qml
 now keeps the live notifications by key and gives the models text only.
 

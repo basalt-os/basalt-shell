@@ -17,6 +17,7 @@ Singleton {
     // The panel's network popover (NetworkPopover.qml).
     property bool network: false
     property bool bluetooth: false       // the panel's Bluetooth popover
+    property bool calendar: false        // the panel clock's calendar
     property bool drawer: false          // notifications and activity
     property string drawerTab: "notifications"
     // Settings is open: in the shell UI, the Settings program runs (the
@@ -212,7 +213,7 @@ Singleton {
     // as focused). The screenshot tool too.
     readonly property bool keyboardSurface: surfaceOpen || shotActive
     readonly property bool surfaceOpen: launcher || commandBar || quickSettings || drawer || powerMenu || windowMenu !== null || panelFocus
-                                        || dockFocus || dockMenu !== null || network || bluetooth
+                                        || dockFocus || dockMenu !== null || network || bluetooth || calendar
 
     // Opens a problem report's sheet (the notice's Review button).
     function openCrash(id) {
@@ -224,7 +225,7 @@ Singleton {
     function closeAll() {
         launcher = false; commandBar = false; quickSettings = false; drawer = false; windowMenu = null; powerMenu = false;
         panelFocus = false; dockFocus = false; dockMenu = null;
-        network = false; bluetooth = false;
+        network = false; bluetooth = false; calendar = false;
     }
 
     // The panel takes the keyboard (on the screen with the focused
@@ -294,7 +295,7 @@ Singleton {
     function isOpen(surface) {
         return ({ launcher: launcher, commandbar: commandBar, quicksettings: quickSettings,
                   activity: drawer && drawerTab === "activity", notifications: drawer && drawerTab === "notifications",
-                  settings: settings, power: powerMenu, network: network, bluetooth: bluetooth })[surface] === true;
+                  settings: settings, power: powerMenu, network: network, bluetooth: bluetooth, calendar: calendar })[surface] === true;
     }
     // A surface opened from a control of another one: Escape comes back to
     // that control (from: "panel", "quicksettings"; key: its e2e name).
@@ -384,6 +385,7 @@ Singleton {
         case "power": powerMenu = true; break;
         case "network": network = true; break;
         case "bluetooth": bluetooth = true; break;
+        case "calendar": calendar = true; break;
         }
     }
     function toggle(surface) {
@@ -546,7 +548,7 @@ Singleton {
         // For the lab: the output whose grid hint surface is mapped, or "".
         function gridOverlay(): string { return ui.gridOverlayOn; }
         function surfaces(): string {
-            return ["launcher", "commandbar", "quicksettings", "activity", "notifications", "settings", "power", "network", "bluetooth"]
+            return ["launcher", "commandbar", "quicksettings", "activity", "notifications", "settings", "power", "network", "bluetooth", "calendar"]
                 .filter(s => ui.isOpen(s)).concat(ui.windowMenu ? ["windowmenu"] : []).concat(ui.panelFocus ? ["panel"] : [])
                 .concat(ui.dockFocus ? ["dock"] : []).concat(ui.dockMenu ? ["dockmenu"] : [])
                 .concat(ui.settings ? ["page:" + ui.settingsPage] : []).join(" ");

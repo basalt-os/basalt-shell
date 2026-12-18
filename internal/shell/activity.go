@@ -114,6 +114,9 @@ const (
 	actBtAdapter audit.Kind = "bluetooth.adapter"
 	actBtDevice  audit.Kind = "bluetooth.device"
 	actBtPairing audit.Kind = "bluetooth.pairing"
+	// The system's date and time (datetime.go): automatic time, the time
+	// zone, the time set by hand.
+	actDateTime audit.Kind = "datetime"
 	// The person's screenshot tool.
 	actScreenshot audit.Kind = "screenshot"
 	// Grants of the assistant's skills and the gate rules behind them.
@@ -196,6 +199,7 @@ var activityRules = map[audit.Kind]activityRule{
 	// Hidden, as the network's password requests: the time of an answer
 	// says when the person compared or typed a code.
 	actBtPairing:  {Coarse: "a Bluetooth pairing question", Hidden: true},
+	actDateTime:   {Coarse: "the system's date, time or time zone changed", Keep: []string{"op", "ok"}},
 	actScreenshot: {Coarse: "a screenshot the person took"},
 	actGrant:      {Coarse: "assistant skill grants changed"},
 	actModels:     {Coarse: "a model download or removal"},
