@@ -19,6 +19,9 @@ ColumnLayout {
     property bool busy: false
     property string status: ""
     property bool statusError: false
+    // Which section the status line is shown under: "ntp", "zone" or
+    // "hand", the one whose change it is about.
+    property string statusAt: ""
     property bool picking: false
     property string query: ""
     property var zones: []
@@ -43,9 +46,10 @@ ColumnLayout {
         Bus.call("datetime.state", {}, (ok, res) => { if (ok) dt.st = res; });
     }
     // One change: the password prompt may take a while, so the page says
-    // what it waits for.
+    // what it waits for, under the control that made the change.
     function run(op, args, good, after) {
         dt.busy = true;
+        dt.statusAt = op === "datetime.ntp" ? "ntp" : (op === "datetime.timezone" ? "zone" : "hand");
         dt.status = Tr.t("Waiting for the administrator's password.");
         dt.statusError = false;
         Bus.call(op, args, (ok, res) => {
@@ -65,7 +69,7 @@ ColumnLayout {
         if (dt.zones.length === 0)
             Bus.call("datetime.zones", {}, (ok, res) => {
                 if (ok) dt.zones = res.zones || [];
-                else { dt.status = String(res); dt.statusError = true; }
+                else { dt.status = String(res); dt.statusError = true; dt.statusAt = "zone"; }
             });
         Qt.callLater(() => search.focusInput());
     }
@@ -93,6 +97,7 @@ ColumnLayout {
         if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d) || t === "" || m < 1 || m > 12 || d < 1 || d > 31) {
             dt.status = Tr.t("That date or time is not valid.");
             dt.statusError = true;
+            dt.statusAt = "hand";
             return;
         }
         const n = Cal.dayNum(y, m - 1, d);
@@ -100,6 +105,7 @@ ColumnLayout {
         if (p.y !== y || p.m !== m - 1 || p.d !== d) {
             dt.status = Tr.t("That date or time is not valid.");
             dt.statusError = true;
+            dt.statusAt = "hand";
             return;
         }
         dt.run("datetime.time", { date: Cal.isoDate(n), time: t }, Tr.t("The date and time were set."));
@@ -184,6 +190,7 @@ ColumnLayout {
             }
         }
     }
+    Status { at: "ntp" }
 
     // ---- Time zone -----------------------------------------------------
     Section { title: Tr.t("Time zone"); visible: dt.ok }
@@ -272,6 +279,7 @@ ColumnLayout {
             }
         }
     }
+    Status { at: "zone" }
 
     // ---- By hand -------------------------------------------------------
     Section { title: Tr.t("Set the date and time"); visible: dt.ok }
@@ -325,6 +333,7 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
     }
+    Status { at: "hand" }
     // ---- Hardware clock ------------------------------------------------
     Section { title: Tr.t("Hardware clock"); visible: dt.ok }
     Txt {
@@ -338,11 +347,13 @@ ColumnLayout {
         text: Tr.t("Local time is normal on computers that also start Windows.")
     }
 
-    Txt {
-        visible: dt.status !== ""
+    // The status line, shown under the section its change is about.
+    component Status: Txt {
+        property string at
+        visible: dt.status !== "" && dt.statusAt === at
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
         color: dt.statusError ? Theme.warning : Theme.textMuted
-        text: dt.status
+        text: visible ? dt.status : ""
         Accessible.role: Accessible.StaticText
         Accessible.name: text
     }
