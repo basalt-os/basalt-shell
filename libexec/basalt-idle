@@ -1,0 +1,104 @@
+#!/bin/bash
+# The session's idle process: swayidle with the screen lock times of
+# Settings, Screen lock. Run by the user unit basalt-idle.service, which
+# basalt-session-init starts in a desktop session (never in a nested or
+# headless one) and basalt-shelld restarts after a change.
+#
+#   basalt-idle             exec swayidle with the effective times
+#   basalt-idle print       print the effective times (lock, screen_off, policy)
+#   basalt-idle screen-off  turn every output off (swayidle's timeout)
+#   basalt-idle screen-on   turn every output on (resume, after sleep, and
+#                           the unit's ExecStopPost: never left dark when
+#                           swayidle stops or dies while they are off)
+#
+# The times: the person's ~/.config/basalt/screen-lock.conf (written by
+# the daemon), capped by the machine policy /etc/basalt/screen-lock.conf
+# when there is one. The rules are internal/idlelock's (Clamp), and a Go
+# test runs this script's "print" against them. The lock before sleep and
+# on logind's lock request (loginctl lock-session) are always on.
+set -u
+self=$(readlink -f "$0")
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/basalt/screen-lock.conf
+policy=${BASALT_IDLE_POLICY:-/etc/basalt/screen-lock.conf}
+default_lock=15
+max_minutes=1440
+
+# get FILE KEY: the last value of "KEY = VALUE" in FILE (comments cut).
+get() {
+  [ -r "$1" ] || return 0
+  sed -n -e 's/#.*//' -e "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*\([^[:space:]]*\)[[:space:]]*\$/\1/Ip" "$1" | tail -n 1
+}
+# minutes VALUE DEFAULT: never (0) or 1 to 1440; anything else is DEFAULT.
+minutes() {
+  local v=${1,,}
+  if [ "$v" = never ]; then echo 0; return; fi
+  if [[ $v =~ ^[0-9]+$ ]] && [ "$((10#$v))" -ge 1 ] && [ "$((10#$v))" -le $max_minutes ]; then
+    echo "$((10#$v))"; return
+  fi
+  echo "$2"
+}
+
+effective() {
+  lock=$(minutes "$(get "$conf" lock_minutes)" $default_lock)
+  off=$(minutes "$(get "$conf" screen_off_minutes)" 0)
+  max=0 never=yes pol=none
+  if [ -e "$policy" ]; then
+    pol=present
+    if [ ! -r "$policy" ]; then
+      # Present but unreadable: the strictest reading.
+      max=$default_lock never=no
+    else
+      local m n
+      m=$(get "$policy" max_lock_minutes)
+      if [[ $m =~ ^[0-9]+$ ]] && [ "$((10#$m))" -ge 1 ] && [ "$((10#$m))" -le $max_minutes ]; then
+        max=$((10#$m)); never=no
+      fi
+      n=$(get "$policy" allow_never)
+      case ${n,,} in
+        ''|yes|true|1) ;;
+        *) never=no ;;
+      esac
+    fi
+  fi
+  if [ "$lock" = 0 ] && [ "$never" = no ]; then
+    if [ "$max" -gt 0 ]; then lock=$max; else lock=$default_lock; fi
+  elif [ "$max" -gt 0 ] && [ "$lock" -gt "$max" ]; then
+    lock=$max
+  fi
+}
+
+outputs() {
+  # $1: on or off.
+  if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg >/dev/null; then
+    swaymsg "output * power $1" >/dev/null || return
+    [ "$1" = on ] || return 0
+    # The compositor may drop the first "power on" after a "power off"
+    # (seen on virtio-gpu): ask again until no output reports power off.
+    for _ in 1 2 3 4 5; do
+      swaymsg -t get_outputs 2>/dev/null | grep -q '"power": false' || return 0
+      sleep 0.2
+      swaymsg "output * power on" >/dev/null
+    done
+  elif [ -n "${NIRI_SOCKET:-}" ] && command -v niri >/dev/null; then
+    niri msg action "power-$1-monitors" >/dev/null
+  fi
+}
+
+case ${1:-run} in
+  print)
+    effective
+    echo "lock=$lock screen_off=$off policy=$pol max=$max never=$never" ;;
+  screen-off) outputs off ;;
+  screen-on) outputs on ;;
+  run)
+    effective
+    # Outputs left off by an earlier swayidle come back on first.
+    outputs on
+    args=(-w)
+    [ "$lock" -gt 0 ] && args+=(timeout $((lock * 60)) basalt-lock)
+    [ "$off" -gt 0 ] && args+=(timeout $((off * 60)) "$self screen-off" resume "$self screen-on")
+    args+=(before-sleep basalt-lock after-resume "$self screen-on" lock basalt-lock)
+    echo "basalt-idle: lock=$lock screen_off=$off policy=$pol (minutes, 0 is never)"
+    exec swayidle "${args[@]}" ;;
+  *) echo "usage: basalt-idle [print|screen-off|screen-on]" >&2; exit 2 ;;
+esac

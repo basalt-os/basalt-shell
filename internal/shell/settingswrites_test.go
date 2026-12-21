@@ -59,6 +59,7 @@ var settingsWriteOps = map[string]string{
 	"bluetooth.trust": "refused", "bluetooth.untrust": "refused", "bluetooth.cancel": "refused",
 	"bluetooth.scan": "a scan changes nothing",
 	"datetime.ntp":   "refused", "datetime.timezone": "refused", "datetime.time": "refused",
+	"idle.set":         "refused",
 	"settings.confirm": "asks the person on the shell's sheet, whose decision is refused right after agent input",
 	"settings.relay":   "tells the shell UI the page, the shortcut recorder (key bindings then do nothing) or opens the restart countdown (the restart is refused right after agent input)",
 	"settings.focus":   "brings Settings' own window to the front",

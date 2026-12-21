@@ -117,6 +117,9 @@ const (
 	// The system's date and time (datetime.go): automatic time, the time
 	// zone, the time set by hand.
 	actDateTime audit.Kind = "datetime"
+	// The screen lock times (idle.go): changed by the person, or limited
+	// by the computer's policy.
+	actScreenLock audit.Kind = "screen-lock"
 	// The person's screenshot tool.
 	actScreenshot audit.Kind = "screenshot"
 	// Grants of the assistant's skills and the gate rules behind them.
@@ -200,6 +203,7 @@ var activityRules = map[audit.Kind]activityRule{
 	// says when the person compared or typed a code.
 	actBtPairing:  {Coarse: "a Bluetooth pairing question", Hidden: true},
 	actDateTime:   {Coarse: "the system's date, time or time zone changed", Keep: []string{"op", "ok"}},
+	actScreenLock: {Coarse: "the screen lock times changed", Keep: []string{"op", "ok", "lock_minutes", "screen_off_minutes"}},
 	actScreenshot: {Coarse: "a screenshot the person took"},
 	actGrant:      {Coarse: "assistant skill grants changed"},
 	actModels:     {Coarse: "a model download or removal"},

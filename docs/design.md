@@ -1388,6 +1388,116 @@ operation refuses their connections; they read the activity record coarse
 ("the system's date, time or time zone changed"). Without timedated the
 page says the service is not available.
 
+## Screen lock
+
+Settings, Screen lock (pt-BR "Bloqueio de tela"): how long the computer
+waits, unused, before it locks the screen (1, 2, 3, 5, 10, 15 or 30
+minutes, or Never; 15 by default) and before it turns the screens off
+(the same times, or Never, the default). Moving the pointer or pressing a
+key turns the screens back on. The lock before sleep (and on logind's
+lock request, `loginctl lock-session`) is always on: the page shows it as
+a line that cannot be changed. Its last section says what the session's
+idle process uses right now, read from the running process, not only
+what was saved; and whether a computer policy applies.
+
+How. The person's times live in `~/.config/basalt/screen-lock.conf`
+(`internal/idlelock`, written only by the daemon). The idle process is
+swayidle, run by the user unit `basalt-idle.service`: its script
+(`libexec/basalt-idle`) reads the person's file and the computer's
+policy, applies the same rules as the daemon (a Go test runs the script
+against them), turns the outputs on, and becomes swayidle:
+
+    swayidle -w timeout LOCK*60 basalt-lock
+                timeout OFF*60 'basalt-idle screen-off' resume 'basalt-idle screen-on'
+                before-sleep basalt-lock after-resume 'basalt-idle screen-on'
+                lock basalt-lock
+
+(each timeout only when it is not Never). The outputs go off and on with
+`swaymsg "output * power off|on"` (niri: `niri msg action
+power-off-monitors`, `power-on-monitors`). systemd restarts the unit when
+swayidle dies, and its `ExecStopPost` turns every output on, so the
+screens never stay dark when swayidle stops or dies while they are off.
+`basalt-session-init` starts the unit in a desktop session only (a nested
+or a headless session has no idle lock, as before); without the unit it
+runs the same script itself. After a change the daemon saves the file and
+restarts the unit by name (`systemctl --user restart`: systemd stops the
+unit's own process), then reads the new swayidle's command line back
+(`/proc/PID/cmdline` of the unit's main process) and reports those times.
+Nothing finds or stops a process by its name.
+
+The daemon also keeps the unit running. systemd gives up on a unit that
+failed too often (its start limit), does not restart one its start
+condition skipped, nor one stopped by hand; so in a desktop session the
+daemon looks at the unit when it starts and every 30 seconds, and when no
+swayidle runs in it, clears the failure and starts it again (at most once
+every 30 seconds). The outage is audited once when it starts and once
+when it ends, and while it lasts the page, `idle.state` and `basalt-shell
+idle` say the idle lock is not running. `basalt-session-init` checks that
+the unit is active after starting it and runs the script itself when it
+is not.
+
+A swayidle of the session that does not run in the unit (one an older
+`basalt-session-init` started before an update to this version, or the
+start-up script's fallback) is found by the person's processes on the same
+display and read, never stopped. Each timeout of every idle process fires
+on its own, so what the page and the record show as in effect is all of
+them together: the earliest lock and screen-off times, locking before
+sleep when any does. A line names the other process and asks the person to
+log out and in to end it, and "in effect" is no for the saved times.
+
+After an update installed under a running session, the daemon and the
+shell UI that run are the older ones until the shell is restarted (the
+update notice) or the person logs out: the idle lock keeps the times the
+session started with, Settings' Screen lock page shows only the restart
+message, and `basalt-shell idle` says the running shell is older. After a
+restart of the shell the new daemon starts the unit with the saved times;
+the older swayidle keeps running beside it, shown as above, until the next
+login.
+
+The computer's policy. An optional file, `/etc/basalt/screen-lock.conf`,
+owned by root, caps the lock time for every person on the computer:
+
+    # The longest lock time allowed, in minutes (1 to 1440). With a
+    # maximum, Never is not allowed either.
+    max_lock_minutes = 10
+    # Whether the lock may be turned off: yes (default) or no.
+    allow_never = no
+
+One `key = value` per line, `#` starts a comment; a value that is not
+understood is ignored and reported (an `allow_never` that is not yes or
+no reads as no; a file that exists but cannot be read is the strictest
+policy: 15 minutes at most, no Never). Without the file there is no cap.
+With it, Settings shows the longer choices (and Never) as not available,
+"limited by this computer's policy", the daemon refuses them, and times
+saved before the policy came are brought within it when the daemon reads
+them (at its start and on each read of the state): the file is rewritten,
+the change audited, and the running swayidle restarted on the new times.
+The unit's script applies the policy too, so a session started before the
+daemon is up is already within it. The screen-off time is not capped.
+
+The record. `basalt-shell idle` prints the times in effect, as plain
+text; `basalt-shell idle --json` as JSON (also `basalt-shell ctl
+idle.state`, the daemon's full answer). The command runs confined as the
+agents' client, which writes to the terminal or a pipe but not to a file
+in the home folder: keep a copy with `basalt-shell idle | tee
+screen-lock.txt`.
+
+    Screen lock (host, user basalt, 2026-12-21T10:00:00-03:00)
+      Idle process:         running (swayidle, pid 2345)
+      Lock after idle:      5 min
+      Screen off after:     10 min
+      Lock before sleep:    yes
+      Lock on request:      yes (loginctl lock-session)
+      Saved setting:        lock 5 min, screen off 10 min (in effect: yes)
+      Computer policy:      /etc/basalt/screen-lock.conf (maximum lock time 10 min, never allowed: no)
+
+Who may do what. Anyone in the session reads the times (`idle.state`:
+agents and `basalt-shell idle` included). Only the person changes them
+(`idle.set`, from the shell UI and Settings), never right after agent
+input, each change audited (kind `screen-lock`, with the times before and
+after); no typed action or MCP tool changes them, so an agent cannot
+lengthen or turn off the lock. The policy file is root's.
+
 ## Dock
 
 The dock is a strip of application icons, in the spirit of GNOME's Dash
@@ -1962,7 +2072,7 @@ clicks and Alt+Tab move the focus.
 | Tray | StatusNotifierItem host in the panel |
 | Notifications | org.freedesktop.Notifications served by the shell; sandboxed apps (Flatpak) through the notification portal, whose GTK backend hands them to the shell (below, Notifications) |
 | Clipboard | wl-clipboard, cliphist history |
-| Idle and lock | swayidle runs basalt-lock after 15 minutes, before sleep and on logind's lock request; the shell's own lock screen (ext-session-lock-v1, PAM), swaylock in the theme's colors only as the fallback (below, Lock screen) |
+| Idle and lock | swayidle (basalt-idle.service) runs basalt-lock after the time of Settings, Screen lock (15 minutes by default, capped by the computer's policy), before sleep and on logind's lock request, and can turn the screens off; the shell's own lock screen (ext-session-lock-v1, PAM), swaylock in the theme's colors only as the fallback (below, Lock screen) |
 | Autostart | basalt-session.target wants xdg-desktop-autostart.target |
 | Flatpak apps | the session adds the Flatpak export directories to XDG_DATA_DIRS (login shells do it through profile.d; greetd starts no login shell), so the launcher and the panel find their launchers and icons, and those of RPMs whose scripts put icons there (Google Chrome) |
 | Keyboard layouts | the session starts with the system's layouts (XKB_DEFAULT_* from /etc/X11/xorg.conf.d/00-keyboard.conf, as the login screen does), then the person's own from Settings, Keyboard (below); Super+Shift+Space switches to the next one |

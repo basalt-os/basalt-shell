@@ -259,6 +259,10 @@ type Core struct {
 	appAsks map[string]*appAsk
 	// dismissed are the assistant reports the person dismissed (dismissed.go).
 	dismissed dismissedStore
+	// IdleLock: this session has an idle lock (a desktop session, not a
+	// nested or headless one): the daemon restarts basalt-idle.service
+	// after a change of the screen lock times (idle.go).
+	IdleLock bool
 	// GreeterCopy: kept display layouts are copied for the login screen
 	// (greeterlayout.go; off in tests).
 	GreeterCopy bool
@@ -269,6 +273,8 @@ type Core struct {
 	bt btState
 	// The system's time zone names (datetime.go).
 	zones zoneCache
+	// The screen lock's changes (idle.go).
+	idle idleState
 	// placed remembers windows the shell maximized or snapped: their
 	// geometry before (to restore) and the placement given.
 	placed map[string]placement
