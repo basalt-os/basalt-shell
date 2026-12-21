@@ -123,12 +123,16 @@ install:
 	sed 's|=/usr/|=$(PREFIX)/|' config/systemd/xdg-desktop-portal-wlr.service.d/basalt-shell.conf >$(BUILD)/xdpw-basalt-shell.conf
 	install -Dm644 $(BUILD)/xdpw-basalt-shell.conf $(DESTDIR)$(PREFIX)/lib/systemd/user/xdg-desktop-portal-wlr.service.d/basalt-shell.conf
 	# The daemon and the UI of a desktop session (basalt-shell-ui start,
-	# restart), with the programs of this prefix.
-	for u in basalt-shelld basalt-shell-ui; do \
+	# restart), and its idle lock (basalt-session-init starts it, the
+	# daemon restarts it after a change of Settings, Screen lock), with the
+	# programs of this prefix.
+	for u in basalt-shelld basalt-shell-ui basalt-idle; do \
 		sed 's|=/usr/|=$(PREFIX)/|' config/systemd/$$u.service >$(BUILD)/$$u.service && \
 		install -Dm644 $(BUILD)/$$u.service $(DESTDIR)$(PREFIX)/lib/systemd/user/$$u.service || exit 1; \
 	done
 	install -Dm755 libexec/assistant-read $(DESTDIR)$(LIBEXECDIR)/basalt-shell/assistant-read
+	# The idle lock's script (basalt-idle.service runs it from this prefix).
+	install -Dm755 libexec/basalt-idle $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-idle
 	# The login screen's copy of a kept display layout (pkexec, polkit
 	# action org.openbasalt.shell.greeter-displays).
 	install -Dm755 $(BUILD)/basalt-greeter-displays $(DESTDIR)$(LIBEXECDIR)/basalt-shell/basalt-greeter-displays
@@ -149,12 +153,13 @@ install-greeter:
 
 uninstall:
 	rm -rf $(DESTDIR)$(PREFIX)/share/basalt-shell $(DESTDIR)$(LIBEXECDIR)/basalt-shell
-	rm -f $(DESTDIR)$(PREFIX)/bin/basalt-shell $(DESTDIR)$(PREFIX)/bin/basalt-shelld $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-shell-ui-launch $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-settings-launch $(DESTDIR)$(PREFIX)/bin/basalt-settings $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-vm-cursor $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-greetd-cancel $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-greetd-ipc $(DESTDIR)$(PREFIX)/bin/basalt-shell-ui $(DESTDIR)$(PREFIX)/bin/basalt-session $(DESTDIR)$(PREFIX)/bin/basalt-lock $(DESTDIR)$(PREFIX)/bin/basalt-brightness $(DESTDIR)$(PREFIX)/bin/basalt-session-init
+	rm -f $(DESTDIR)$(PREFIX)/bin/basalt-shell $(DESTDIR)$(PREFIX)/bin/basalt-shelld $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-shell-ui-launch $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-settings-launch $(DESTDIR)$(PREFIX)/bin/basalt-settings $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-vm-cursor $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-greetd-cancel $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-greetd-ipc $(DESTDIR)$(PREFIX)/bin/basalt-shell-ui $(DESTDIR)$(PREFIX)/bin/basalt-session $(DESTDIR)$(PREFIX)/bin/basalt-lock $(DESTDIR)$(PREFIX)/bin/basalt-brightness $(DESTDIR)$(PREFIX)/bin/basalt-session-init $(DESTDIR)$(PREFIX)/libexec/basalt-shell/basalt-idle
 	rm -f $(DESTDIR)$(PREFIX)/share/applications/org.basalt.Settings.desktop
 	rm -f $(DESTDIR)$(PREFIX)/share/applications/org.basalt.Screenshot.desktop
 	rm -f $(DESTDIR)$(PREFIX)/share/wayland-sessions/basalt-sway.desktop $(DESTDIR)$(PREFIX)/share/wayland-sessions/basalt-niri.desktop
 	rm -f $(DESTDIR)$(SYSCONFDIR)/xdg/xdg-desktop-portal/sway-portals.conf $(DESTDIR)$(SYSCONFDIR)/xdg/xdg-desktop-portal/niri-portals.conf
 	rm -f $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-session.target $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-headless.service
+	rm -f $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-idle.service
 	rm -f $(DESTDIR)$(PREFIX)/lib/systemd/user/xdg-desktop-portal-wlr.service.d/basalt-shell.conf
 	rm -f $(DESTDIR)$(PREFIX)/lib/systemd/user/basalt-voice.service $(DESTDIR)$(PREFIX)/lib/systemd/user-preset/80-basalt-shell.preset
 	rm -f $(DESTDIR)$(POLKITDIR)/actions/org.openbasalt.shell.policy $(DESTDIR)$(POLKITDIR)/rules.d/50-basalt-shell.rules

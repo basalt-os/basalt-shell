@@ -86,6 +86,10 @@
   "falta %1 min",
   "faltam %1 min"
  ],
+ "%1 minute": [
+  "%1 minuto",
+  "%1 minutos"
+ ],
  "%1 more step below: scroll to see it before you confirm": [
   "Mais %1 passo abaixo: role para vê-lo antes de confirmar",
   "Mais %1 passos abaixo: role para vê-los antes de confirmar"
@@ -915,6 +919,9 @@
  "Battery %1%": [
   "Bateria %1%"
  ],
+ "Before sleep": [
+  "Antes de suspender"
+ ],
  "Best regards,": [
   "Atenciosamente,"
  ],
@@ -1095,6 +1102,9 @@
  ],
  "Choose a row's keys, then press the new ones. Backspace turns a shortcut off, Escape keeps it.": [
   "Escolha as teclas de uma linha e pressione as novas. Backspace desliga o atalho, Esc mantém o atual."
+ ],
+ "Choose a time from 1 to 1440 minutes, or Never.": [
+  "Escolha um tempo de 1 a 1440 minutos, ou Nunca."
  ],
  "Choose a year from %d to %d.": [
   "Escolha um ano de %d a %d."
@@ -2007,6 +2017,12 @@
  "Imported.": [
   "Importada."
  ],
+ "In effect": [
+  "Em vigor"
+ ],
+ "In effect now: the session %1, %2, and %3.": [
+  "Em vigor agora: a sessão %1, %2 e %3."
+ ],
  "In range": [
   "Ao alcance"
  ],
@@ -2343,6 +2359,12 @@
  "Lock the screen": [
   "Bloquear a tela"
  ],
+ "Lock the screen after": [
+  "Bloquear a tela após"
+ ],
+ "Lock the screen before the computer sleeps": [
+  "Bloquear a tela antes de o computador suspender"
+ ],
  "Lock the screen, log out of the session, suspend, restart or power off the computer. Only from the person's own request or the shell's power menu.": [
   "Bloqueia a tela, sai da sessão, suspende, reinicia ou desliga o computador. Só a pedido da própria pessoa ou pelo menu de energia do shell."
  ],
@@ -2369,6 +2391,9 @@
  ],
  "Login screen now: GNOME's (GDM).": [
   "Tela de login agora: a do GNOME (GDM)."
+ ],
+ "Longer times and Never are limited by this computer's policy (at most %1).": [
+  "Tempos maiores e Nunca são limitados pela política deste computador (no máximo %1)."
  ],
  "Looking at the hardware.": [
   "Olhando o hardware."
@@ -2568,6 +2593,9 @@
  "Move up": [
   "Mover para cima"
  ],
+ "Moving the mouse or pressing a key turns it back on.": [
+  "Mover o mouse ou apertar uma tecla liga a tela de novo."
+ ],
  "Mute": [
   "Sem som"
  ],
@@ -2628,6 +2656,9 @@
  "Never for this problem": [
   "Nunca para este problema"
  ],
+ "Never is limited by this computer's policy.": [
+  "Nunca é limitado pela política deste computador."
+ ],
  "New folder: %1": [
   "Pasta nova: %1"
  ],
@@ -2666,6 +2697,9 @@
  ],
  "No application matches \"%1\".": [
   "Nenhum aplicativo corresponde a \"%1\"."
+ ],
+ "No computer policy applies.": [
+  "Nenhuma política do computador se aplica."
  ],
  "No devices found. Put the device in pairing mode and search again.": [
   "Nenhum dispositivo encontrado. Coloque o dispositivo em modo de pareamento e procure de novo."
@@ -3581,6 +3615,9 @@
  "Saved, but the compositor did not take them: %s": [
   "Salvo, mas o compositor não aceitou: %s"
  ],
+ "Saved, but the idle lock could not be restarted: %s": [
+  "Salvo, mas o bloqueio por inatividade não pôde ser reiniciado: %s"
+ ],
  "Saved. %1 works at once.": [
   "Salvo. %1 já funciona."
  ],
@@ -3607,6 +3644,9 @@
  ],
  "Scheduled snapshot": [
   "Snapshot agendado"
+ ],
+ "Screen lock": [
+  "Bloqueio de tela"
  ],
  "Screenshot": [
   "Captura de tela"
@@ -4202,6 +4242,9 @@
  "That snapshot has another SELinux policy: the data volumes are relabeled at the next start, which can make it slower.": [
   "Esse snapshot tem outra política do SELinux: os volumes de dados são reetiquetados na próxima inicialização, o que pode deixá-la mais lenta."
  ],
+ "That time is limited by this computer's policy.": [
+  "Esse tempo é limitado pela política deste computador."
+ ],
  "That value cannot be used.": [
   "Esse valor não pode ser usado."
  ],
@@ -4472,6 +4515,12 @@
  "The gap between cells is the window gap. On wide displays (21:9) the keypad reaches the first, middle and last columns.": [
   "O espaço entre as células é o espaço entre janelas. Em telas largas (21:9) o teclado numérico alcança a primeira, as do meio e a última coluna."
  ],
+ "The idle lock does not use the saved times yet.": [
+  "O bloqueio por inatividade ainda não usa os tempos salvos."
+ ],
+ "The idle lock is not running right now.": [
+  "O bloqueio por inatividade não está rodando agora."
+ ],
  "The issue page opened in your browser. The full text is also on your clipboard and saved in %1.": [
   "A página da issue abriu no navegador. O texto completo também está na área de transferência e foi salvo em %1."
  ],
@@ -4625,6 +4674,18 @@
  ],
  "The screen is locked. Unlock it to talk.": [
   "A tela está bloqueada. Desbloqueie para falar."
+ ],
+ "The screen no longer locks on idle. It still locks before sleep.": [
+  "A tela não é mais bloqueada por inatividade. Ela continua sendo bloqueada antes de suspender."
+ ],
+ "The screen no longer turns off on idle.": [
+  "A tela não é mais desligada por inatividade."
+ ],
+ "The screen now locks after %1.": [
+  "A tela agora é bloqueada após %1."
+ ],
+ "The screen now turns off after %1.": [
+  "A tela agora é desligada após %1."
  ],
  "The screenshot could not be copied:": [
   "Não foi possível copiar a captura de tela:"
@@ -4864,6 +4925,9 @@
  "This NVIDIA GPU is supported only by an old NVIDIA driver that no longer gets updates. nouveau drives it.": [
   "Esta GPU NVIDIA só tem suporte de um driver NVIDIA antigo que não recebe mais atualizações. O nouveau cuida dela."
  ],
+ "This cannot be turned off.": [
+  "Isso não pode ser desativado."
+ ],
  "This change needs an administrator's password.": [
   "Esta mudança pede a senha de um administrador."
  ],
@@ -4893,6 +4957,9 @@
  ],
  "This computer has nothing to connect to on that device (no audio or input service for it).": [
   "Este computador não tem a que se conectar nesse dispositivo (nenhum serviço de áudio ou de entrada para ele)."
+ ],
+ "This computer's policy applies (%1).": [
+  "A política deste computador se aplica (%1)."
  ],
  "This computer's system assistant is older than this page, so the driver cannot be installed from here yet.": [
   "O assistente do sistema deste computador é mais antigo que esta página, então o driver ainda não pode ser instalado por aqui."
@@ -4932,6 +4999,9 @@
  ],
  "This screenshot is no longer open.": [
   "Esta captura de tela não está mais aberta."
+ ],
+ "This session has no idle lock (a nested or headless session). The times apply to your desktop sessions.": [
+  "Esta sessão não tem bloqueio por inatividade (uma sessão aninhada ou sem tela). Os tempos valem para as suas sessões de desktop."
  ],
  "This start is the driver's trial. Its check runs a little after the login screen; the result appears here.": [
   "Esta inicialização é o teste do driver. A verificação roda um pouco depois da tela de login; o resultado aparece aqui."
@@ -5097,6 +5167,9 @@
  ],
  "Turn the person's spoken answers on or off (answers are always shown). Only from the person's own request.": [
   "Liga ou desliga as respostas faladas da pessoa (as respostas sempre aparecem na tela). Só a pedido da própria pessoa."
+ ],
+ "Turn the screen off after": [
+  "Desligar a tela após"
  ],
  "Turn the touchpad off while a mouse is connected": [
   "Desligar o touchpad enquanto um mouse estiver conectado"
@@ -5408,6 +5481,9 @@
  "When a text field is focused": [
   "Quando um campo de texto está em foco"
  ],
+ "When the computer is not used for a while, the screen locks and your password is needed to come back.": [
+  "Quando o computador fica um tempo sem uso, a tela é bloqueada e sua senha é pedida para voltar."
+ ],
  "When the computer starts again, GNOME's login screen (GDM) opens instead of Basalt's. Settings, About explains it and switches back.": [
   "Quando o computador iniciar de novo, abre a tela de login do GNOME (GDM) no lugar da do Basalt. Configurações, Sobre explica e permite voltar."
  ],
@@ -5687,6 +5763,15 @@
  "did not finish": [
   "não terminou"
  ],
+ "does not lock before sleep": [
+  "não bloqueia antes de suspender"
+ ],
+ "does not lock on idle": [
+  "não bloqueia por inatividade"
+ ],
+ "does not turn the screen off": [
+  "não desliga a tela"
+ ],
  "done": [
   "feito"
  ],
@@ -5771,11 +5856,20 @@
  "lighter: switch to light mode": [
   "mais claro: mudar para o modo claro"
  ],
+ "limited by this computer's policy": [
+  "limitado pela política deste computador"
+ ],
  "links or images that would send data out": [
   "links ou imagens que enviariam dados para fora"
  ],
  "local model unavailable (%s)": [
   "modelo local indisponível (%s)"
+ ],
+ "locks after %1": [
+  "bloqueia após %1"
+ ],
+ "locks before sleep": [
+  "bloqueia antes de suspender"
  ],
  "look-alike letters": [
   "letras parecidas de outros alfabetos"
@@ -5984,6 +6078,9 @@
  ],
  "trained on public-domain data": [
   "treinada com dados de domínio público"
+ ],
+ "turns the screen off after %1": [
+  "desliga a tela após %1"
  ],
  "understood by the fixed phrases": [
   "entendido pelas frases fixas"

@@ -60,5 +60,9 @@ func runIsolated(m *testing.M) int {
 	timedateBus = func(context.Context) (timedate.Bus, func(), error) {
 		return nil, nil, errors.New("no system bus in the tests")
 	}
+	// Never the session's own idle unit or the machine's policy: a test
+	// that needs them sets fakes (idle_test.go).
+	idleUnit = fakeIdleUnit{}
+	idlePolicyPath = filepath.Join(sub("etc"), "screen-lock.conf")
 	return m.Run()
 }

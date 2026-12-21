@@ -12,6 +12,7 @@
 //	                               ask for a screenshot (confirmed by the person); PNG on stdout by default
 //	basalt-shell choose-output     ask the person which screen to share (portal chooser)
 //	basalt-shell audit verify      check the activity log's hash chain
+//	basalt-shell idle [--json]     the screen lock times in effect (plain text, or JSON)
 //	basalt-shell version
 package main
 
@@ -35,7 +36,7 @@ import (
 var version = "0.2.0-dev"
 
 func usage() {
-	fmt.Fprint(os.Stderr, `usage: basalt-shell mcp | ctl OP [JSON] | propose ACTION [JSON] [--wait N] | screenshot [--window REF|--output NAME] FILE.png | choose-output | audit verify | version
+	fmt.Fprint(os.Stderr, `usage: basalt-shell mcp | ctl OP [JSON] | propose ACTION [JSON] [--wait N] | screenshot [--window REF|--output NAME] FILE.png | choose-output | audit verify | idle [--json] | version
 (the daemon is basalt-shelld)
 `)
 	os.Exit(2)
@@ -96,6 +97,8 @@ func main() {
 		chooseOutput(ctx)
 	case "audit":
 		auditVerify(ctx)
+	case "idle":
+		idleReport(ctx, len(os.Args) > 2 && os.Args[2] == "--json")
 	case "screenshot":
 		screenshot(ctx, os.Args[2:])
 	case "version":
@@ -239,4 +242,27 @@ func screenshot(ctx context.Context, argv []string) {
 		log.Fatal(err)
 	}
 	fmt.Fprintf(os.Stderr, "screenshot %dx%d (%s)\n", res.Capture.Width, res.Capture.Height, res.Capture.Method)
+}
+
+// idleReport prints the screen lock times the session's idle process
+// uses (idle.state), as plain text or JSON: what runs, not only what was
+// saved.
+func idleReport(ctx context.Context, asJSON bool) {
+	cl, err := mcp.Dial(shell.DefaultSocket(), shell.RoleAgent, "ctl")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer cl.Close()
+	var v shell.IdleView
+	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if err := cl.Call(cctx, "idle.state", nil, &v); err != nil {
+		log.Fatal(err)
+	}
+	if asJSON {
+		b, _ := json.MarshalIndent(shell.IdleReport(v, time.Now()), "", "  ")
+		fmt.Println(string(b))
+		return
+	}
+	fmt.Print(shell.IdleReportText(shell.IdleReport(v, time.Now())))
 }

@@ -149,6 +149,11 @@ func run(ctx context.Context) error {
 	// The person's mouse and touchpad (Settings, Mouse and touchpad); a
 	// touchpad turned off stays on when no mouse is connected.
 	core.ApplyPointer(ctx)
+	// The screen lock times (Settings, Screen lock) within the computer's
+	// policy, and the session's idle lock (basalt-idle.service) on them.
+	// A nested or headless session has no idle lock.
+	core.IdleLock = os.Getenv("BASALT_HEADLESS") != "1" && os.Getenv("BASALT_NESTED") != "1"
+	core.ApplyIdle(ctx)
 	// The person's key shortcuts (Settings, Keyboard, Shortcuts), and no
 	// frozen screen left from a daemon that stopped during a screenshot.
 	core.ApplyShortcuts(ctx)

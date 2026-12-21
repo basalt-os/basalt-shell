@@ -139,6 +139,8 @@ func agentOpCalls(personID, otherID string) map[string][]any {
 		// The system's date and time: the person's alone, read or changed.
 		"datetime.state": none, "datetime.zones": none, "datetime.ntp": {map[string]any{"on": false}},
 		"datetime.timezone": {map[string]any{"zone": "UTC"}}, "datetime.time": {map[string]any{"date": "2027-01-02", "time": "10:00"}},
+		// The screen lock times: anyone reads them; only the person changes them.
+		"idle.state": none, "idle.set": {map[string]any{"lock_minutes": 0}},
 		"network.connect": none, "network.disconnect": none, "network.forget": none, "network.autoconnect": none,
 		"network.wifi.connect": none, "network.wifi.radio": none, "network.wifi.scan": none, "network.airplane": none,
 		"network.import": none, "network.settings": none, "network.secrets.answer": none, "network.secrets.cancel": none,

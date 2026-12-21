@@ -648,6 +648,28 @@ func (ss *session) handleDateTime(ctx context.Context, req Request) (any, error)
 	return nil, errors.New("unknown date and time operation")
 }
 
+// handleIdle runs the screen lock times (idle.go): anyone in the session
+// reads them (`basalt-shell idle`, agents included); only the person
+// changes them, never right after agent input, each change audited.
+func (ss *session) handleIdle(ctx context.Context, req Request) (any, error) {
+	c := ss.s.Core
+	if req.Op == "idle.state" {
+		return c.IdleState(ctx), nil
+	}
+	if err := ss.requirePerson(); err != nil {
+		_, _ = c.Audit.Append(actNotUI, "refuse", ss.actor(), "screen lock change refused: not the shell UI or Settings", map[string]any{"pid": ss.pid, "op": req.Op})
+		return nil, err
+	}
+	if err := c.refuseAfterInput(req.Op); err != nil {
+		return nil, err
+	}
+	var a IdleChange
+	if err := decode(req.Args, &a); err != nil {
+		return nil, err
+	}
+	return c.SetIdle(ctx, ss.actor(), a)
+}
+
 func (ss *session) requireUI() error {
 	if ss.role != RoleUI {
 		return errors.New("only the shell UI may do this (agents propose, the person confirms)")
@@ -1359,6 +1381,8 @@ func (ss *session) handle(ctx context.Context, req Request) (any, error) {
 		return ss.handleBluetooth(ctx, req)
 	case "datetime.state", "datetime.zones", "datetime.ntp", "datetime.timezone", "datetime.time":
 		return ss.handleDateTime(ctx, req)
+	case "idle.state", "idle.set":
+		return ss.handleIdle(ctx, req)
 	case "crash.list", "crash.preview", "crash.report", "crash.save", "crash.later", "crash.never", "crash.link", "crash.settings":
 		// Problem reports (crashes.go): the person's alone. Agents neither
 		// read a report nor send one, and an answer right after agent
