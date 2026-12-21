@@ -38,11 +38,13 @@ as root in a lab VM with SELinux enforcing and this checkout's packages
 (see below), with a desktop session of the person on sway. It checks the
 user unit `basalt-idle.service` and `basalt-shell idle` against the
 running swayidle, an agent's `idle.set` refused, a lock after one minute
-and not before, Never (no idle lock, the lock before sleep kept), the
+and not before, the unit stopped with systemctl and then driven into the
+failed state (swayidle killed by the unit's main PID until the start
+limit) coming back by itself through the daemon and locking again, Never (no idle lock, the lock before sleep kept), the
 screen turned off after one minute and turned on again when swayidle is
 stopped while it is off, the machine policy (`/etc/basalt/screen-lock.conf`)
 bringing a saved time down and the unit's script applying it, and no AVC
-denial. It waits for the person to unlock once. Steps for the person:
+denial. It waits for the person to unlock three times. Steps for the person:
 in Settings, Screen lock, each choice applies at once (the "In effect"
 line and `basalt-shell idle` follow); with a policy the longer choices
 cannot be chosen; and `systemctl suspend` locks first even with Never
