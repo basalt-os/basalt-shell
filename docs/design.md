@@ -1425,6 +1425,35 @@ unit's own process), then reads the new swayidle's command line back
 (`/proc/PID/cmdline` of the unit's main process) and reports those times.
 Nothing finds or stops a process by its name.
 
+The daemon also keeps the unit running. systemd gives up on a unit that
+failed too often (its start limit), does not restart one its start
+condition skipped, nor one stopped by hand; so in a desktop session the
+daemon looks at the unit when it starts and every 30 seconds, and when no
+swayidle runs in it, clears the failure and starts it again (at most once
+every 30 seconds). The outage is audited once when it starts and once
+when it ends, and while it lasts the page, `idle.state` and `basalt-shell
+idle` say the idle lock is not running. `basalt-session-init` checks that
+the unit is active after starting it and runs the script itself when it
+is not.
+
+A swayidle of the session that does not run in the unit (one an older
+`basalt-session-init` started before an update to this version, or the
+start-up script's fallback) is found by the person's processes on the same
+display and read, never stopped. Each timeout of every idle process fires
+on its own, so what the page and the record show as in effect is all of
+them together: the earliest lock and screen-off times, locking before
+sleep when any does. A line names the other process and asks the person to
+log out and in to end it, and "in effect" is no for the saved times.
+
+After an update installed under a running session, the daemon and the
+shell UI that run are the older ones until the shell is restarted (the
+update notice) or the person logs out: the idle lock keeps the times the
+session started with, Settings' Screen lock page shows only the restart
+message, and `basalt-shell idle` says the running shell is older. After a
+restart of the shell the new daemon starts the unit with the saved times;
+the older swayidle keeps running beside it, shown as above, until the next
+login.
+
 The computer's policy. An optional file, `/etc/basalt/screen-lock.conf`,
 owned by root, caps the lock time for every person on the computer:
 

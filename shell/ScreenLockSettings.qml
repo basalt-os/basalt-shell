@@ -21,6 +21,9 @@ ColumnLayout {
     property bool statusError: false
     // Which section the status line is shown under: "lock" or "off".
     property string statusAt: ""
+    // Why the state could not be read (an older daemon after an update:
+    // Bus gives its "restart the shell" message).
+    property string loadError: ""
     readonly property bool shown: visible && Ui.settings
     readonly property bool ok: page.st !== null
     readonly property bool policy: page.ok && page.st.policy && page.st.policy.present === true
@@ -28,10 +31,17 @@ ColumnLayout {
     Connections {
         target: Bus
         function onEvent(name, data) { if (name === "idle") page.st = data; }
+        // A restarted daemon (the shell restarted after an update while
+        // this page stayed open): read the state again.
+        function onVersionChanged() { if (page.shown) page.load(); }
+        function onConnectedChanged() { if (page.shown && Bus.connected) page.load(); }
     }
 
     function load() {
-        Bus.call("idle.state", {}, (ok, res) => { if (ok) page.st = res; });
+        Bus.call("idle.state", {}, (ok, res) => {
+            if (ok) { page.st = res; page.loadError = ""; }
+            else page.loadError = String(res);
+        });
     }
     function minutesText(m) {
         return m === 0 ? Tr.t("Never") : Tr.n("%1 minute", "%1 minutes", m);
@@ -41,7 +51,14 @@ ColumnLayout {
         page.statusAt = at;
         Bus.call("idle.set", change, (ok, res) => {
             page.busy = false;
-            if (ok) { page.st = res; page.status = good; page.statusError = false; }
+            // With another idle process still running (started before an
+            // update) the new time is not the whole story: say so.
+            if (ok) {
+                page.st = res;
+                const others = (res && res.others) ? res.others.length : 0;
+                page.status = others > 0 ? Tr.t("Saved. Another idle process also runs until you log out and in: see In effect below.") : good;
+                page.statusError = others > 0;
+            }
             else { page.status = String(res); page.statusError = true; page.load(); }
         });
     }
@@ -64,9 +81,15 @@ ColumnLayout {
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
         text: Tr.t("When the computer is not used for a while, the screen locks and your password is needed to come back.")
     }
+    Txt {
+        visible: page.loadError !== "" && !page.ok
+        objectName: "e2e:screenlock-load-error"
+        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.warning
+        text: page.loadError
+    }
 
     // ---- Lock after ----------------------------------------------------
-    Section { title: Tr.t("Lock the screen after") }
+    Section { title: Tr.t("Lock the screen after"); visible: page.ok }
     NavFlow {
         visible: page.ok
         Layout.fillWidth: true
@@ -99,7 +122,7 @@ ColumnLayout {
     Status { at: "lock" }
 
     // ---- Screen off after ----------------------------------------------
-    Section { title: Tr.t("Turn the screen off after") }
+    Section { title: Tr.t("Turn the screen off after"); visible: page.ok }
     NavFlow {
         visible: page.ok
         Layout.fillWidth: true
@@ -122,6 +145,7 @@ ColumnLayout {
         }
     }
     Txt {
+        visible: page.ok
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "small"; color: Theme.textMuted
         text: Tr.t("Moving the mouse or pressing a key turns it back on.")
     }
@@ -144,7 +168,7 @@ ColumnLayout {
     }
 
     // ---- In effect -----------------------------------------------------
-    Section { title: Tr.t("In effect") }
+    Section { title: Tr.t("In effect"); visible: page.ok }
     Txt {
         visible: page.ok
         objectName: "e2e:screenlock-effective"
@@ -154,9 +178,21 @@ ColumnLayout {
         Accessible.name: text
     }
     Txt {
-        visible: page.ok && page.st.session && page.st.running && !page.st.matches
+        visible: page.ok && page.st.session && page.st.running && !page.st.matches && (page.st.others || []).length === 0
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "small"; color: Theme.warning
         text: Tr.t("The idle lock does not use the saved times yet.")
+    }
+    // The daemon's problems: the idle lock not running, another idle
+    // process outside it, a file it could not read.
+    Repeater {
+        model: page.ok ? (page.st.problems || []) : []
+        delegate: Txt {
+            required property var modelData
+            required property int index
+            objectName: "e2e:screenlock-problem-" + index
+            Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "small"; color: Theme.warning
+            text: String(modelData)
+        }
     }
     Txt {
         visible: page.ok

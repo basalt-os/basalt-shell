@@ -10,10 +10,14 @@
 # daemon reads it, the unit's script applies it), never through
 # Settings: the clicks in Settings are steps for the person (README.md).
 # It needs no input device: idle is real idle, so leave the VM alone while
-# it runs (about eight minutes). Each check prints PASS or FAIL; the
+# it runs (about fifteen minutes; it asks for the person's password three
+# times). Each check prints PASS or FAIL; the
 # machine policy file is removed at the end, the person's times are
 # restored. Nothing is stopped by name: swayidle is stopped by the unit's
 # own main PID.
+# The checks are strings run later by check (eval): what they use is
+# expanded then, so shellcheck sees neither the use nor the call.
+# shellcheck disable=SC2016,SC2034,SC2329
 set -u
 person=${1:-basalt}
 uid=$(id -u "$person") || exit 1
@@ -26,8 +30,8 @@ bad() { echo "FAIL  $1"; fails=$((fails + 1)); }
 check() { if eval "$1"; then ok "$2"; else bad "$2"; fi; }
 # as the person, in the session's environment
 as() {
-  local sock
-  sock=$(ls "$rt"/sway-ipc.*.sock 2>/dev/null | head -1)
+  local sock=""
+  for sock in "$rt"/sway-ipc.*.sock; do break; done
   runuser -u "$person" -- env XDG_RUNTIME_DIR="$rt" WAYLAND_DISPLAY=wayland-1 SWAYSOCK="$sock" \
     DBUS_SESSION_BUS_ADDRESS=unix:path="$rt"/bus "$@"
 }
@@ -41,7 +45,7 @@ set_times() {
 }
 lock_state() { as basalt-shell-ui ipc call lock state 2>/dev/null; }
 
-[ "$(getenforce)" = Enforcing ] && ok "SELinux enforcing" || bad "SELinux is not enforcing"
+if [ "$(getenforce)" = Enforcing ]; then ok "SELinux enforcing"; else bad "SELinux is not enforcing"; fi
 start=$(date '+%Y-%m-%d %H:%M:%S')
 saved=$(cat "$conf" 2>/dev/null)
 rm -f "$policy"
@@ -67,6 +71,43 @@ check '[ "$(lock_state)" = locked ]' "locked after 70 s"
 echo "      (unlock the session with the person's password, then press Return here)"
 read -r _
 check '[ "$(lock_state)" = unlocked ]' "unlocked by the person"
+
+# The unit stopped by hand: the daemon starts it again by itself (it
+# looks every 30 seconds), and the lock still fires. idle.state is not
+# read meanwhile (a read would also repair it).
+back_by_itself() {
+  for _ in $(seq 1 45); do
+    [ "$(as systemctl --user is-active basalt-idle.service)" = active ] && [ "$(as ps -o comm= -p "$(main_pid)")" = swayidle ] && return 0
+    sleep 2
+  done
+  return 1
+}
+locks_after_a_minute() {
+  sleep 45
+  check '[ "$(lock_state)" = unlocked ]' "$1: not locked after 45 s"
+  sleep 25
+  check '[ "$(lock_state)" = locked ]' "$1: locked after 70 s"
+  echo "      (unlock the session with the person's password, then press Return here)"
+  read -r _
+}
+as systemctl --user stop basalt-idle.service
+check '[ "$(as systemctl --user is-active basalt-idle.service)" != active ]' "the unit stopped by systemctl"
+check 'back_by_itself' "the daemon started the stopped unit again by itself"
+check 'grep -q "timeout 60 basalt-lock" <<<"$(args)"' "with the saved time (1 minute)"
+locks_after_a_minute "after a stop"
+
+# The unit failed: swayidle killed (by the unit's main PID) until systemd
+# gives up (StartLimitBurst); the daemon brings it back.
+for _ in $(seq 1 30); do
+  [ "$(as systemctl --user is-failed basalt-idle.service)" = failed ] && break
+  p=$(main_pid)
+  [ "$p" -gt 0 ] && kill "$p"
+  sleep 1.5
+done
+check '[ "$(as systemctl --user is-failed basalt-idle.service)" = failed ]' "the unit is failed (start limit hit)"
+check 'back_by_itself' "the daemon started the failed unit again by itself"
+check 'journalctl _SYSTEMD_USER_UNIT=basalt-shelld.service --since "$start" --no-pager 2>/dev/null | grep -q "has no swayidle; starting it again"' "the daemon logged the outage"
+locks_after_a_minute "after a failure"
 
 # Never: no idle lock, the lock before sleep stays.
 set_times never 1

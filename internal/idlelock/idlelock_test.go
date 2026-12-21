@@ -229,3 +229,18 @@ func TestSaveLoad(t *testing.T) {
 		t.Error("a negative time was saved")
 	}
 }
+
+func TestCombine(t *testing.T) {
+	unit := Running{LockSeconds: 0, ScreenOffSeconds: 120, LockBeforeSleep: true, LockOnRequest: true, WaitsForLock: true}
+	legacy := Running{LockSeconds: 900, LockBeforeSleep: true, LockOnRequest: true, WaitsForLock: true}
+	got := Combine(unit, legacy)
+	if got != (Running{LockSeconds: 900, ScreenOffSeconds: 120, LockBeforeSleep: true, LockOnRequest: true, WaitsForLock: true}) {
+		t.Errorf("never in the unit, 15 min outside: %+v", got)
+	}
+	if got := Combine(Running{LockSeconds: 60}, Running{LockSeconds: 900}); got.LockSeconds != 60 {
+		t.Errorf("the earliest lock wins: %+v", got)
+	}
+	if got := Combine(); got != (Running{}) {
+		t.Errorf("nothing: %+v", got)
+	}
+}

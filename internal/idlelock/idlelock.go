@@ -422,3 +422,25 @@ func ParseCommandLine(args []string) (Running, error) {
 	}
 	return r, nil
 }
+
+// Combine is what several idle processes of one session do together:
+// each timeout fires on its own, so the screen locks (and goes off) at the
+// earliest of their times; before sleep and on request it locks when any
+// of them does.
+func Combine(rs ...Running) Running {
+	var out Running
+	first := func(cur, n int) int {
+		if n > 0 && (cur == 0 || n < cur) {
+			return n
+		}
+		return cur
+	}
+	for _, r := range rs {
+		out.LockSeconds = first(out.LockSeconds, r.LockSeconds)
+		out.ScreenOffSeconds = first(out.ScreenOffSeconds, r.ScreenOffSeconds)
+		out.LockBeforeSleep = out.LockBeforeSleep || r.LockBeforeSleep
+		out.LockOnRequest = out.LockOnRequest || r.LockOnRequest
+		out.WaitsForLock = out.WaitsForLock || r.WaitsForLock
+	}
+	return out
+}

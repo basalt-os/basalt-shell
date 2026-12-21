@@ -667,6 +667,9 @@
  "Animations: auto (off on weak hardware), full, or reduced (no animations).": [
   "Animações: automático (desligadas em hardware fraco), completo ou reduzido (sem animações)."
  ],
+ "Another idle process runs outside Basalt's idle lock (swayidle, process %d), for example one started before an update. The screen locks at the earliest time of the two. Log out and in to end it.": [
+  "Outro processo de inatividade roda fora do bloqueio por inatividade do Basalt (swayidle, processo %d), por exemplo um iniciado antes de uma atualização. A tela é bloqueada no menor dos dois tempos. Saia da sessão e entre de novo para encerrá-lo."
+ ],
  "Another source": [
   "Outra fonte"
  ],
@@ -3621,6 +3624,9 @@
  "Saved. %1 works at once.": [
   "Salvo. %1 já funciona."
  ],
+ "Saved. Another idle process also runs until you log out and in: see In effect below.": [
+  "Salvo. Outro processo de inatividade também roda até você sair da sessão e entrar de novo: veja Em vigor abaixo."
+ ],
  "Saved. It applies to your next request.": [
   "Salvo. Vale a partir do seu próximo pedido."
  ],
@@ -4520,6 +4526,9 @@
  ],
  "The idle lock is not running right now.": [
   "O bloqueio por inatividade não está rodando agora."
+ ],
+ "The idle lock is not running. Basalt is starting it again.": [
+  "O bloqueio por inatividade não está rodando. O Basalt está iniciando-o de novo."
  ],
  "The issue page opened in your browser. The full text is also on your clipboard and saved in %1.": [
   "A página da issue abriu no navegador. O texto completo também está na área de transferência e foi salvo em %1."

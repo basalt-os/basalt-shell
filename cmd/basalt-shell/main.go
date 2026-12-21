@@ -24,6 +24,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -257,6 +258,13 @@ func idleReport(ctx context.Context, asJSON bool) {
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	if err := cl.Call(cctx, "idle.state", nil, &v); err != nil {
+		if strings.HasPrefix(err.Error(), "unknown op") {
+			// The daemon running is older than this command: an update
+			// installed under the running session.
+			fmt.Fprintln(os.Stderr, "basalt-shell idle: the running shell is older than this command (updated under the running session).\n"+
+				"Its idle lock is the one the session started with. Restart the shell (basalt-shell-ui restart) or log out and in.")
+			os.Exit(1)
+		}
 		log.Fatal(err)
 	}
 	if asJSON {

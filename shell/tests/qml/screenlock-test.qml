@@ -116,6 +116,27 @@ ShellRoot {
         }],
         [200, () => {
             check(has("This session has no idle lock"), "a nested session says so");
+            state(0, 0, 0, true);
+            const st = Object.assign({}, page.st);
+            st.others = [{ pid: 777, effective: { lock_seconds: 900, screen_off_seconds: 0, lock_before_sleep: true, lock_on_request: true } }];
+            st.effective = { lock_seconds: 900, screen_off_seconds: 0, lock_before_sleep: true, lock_on_request: true, waits_for_lock: true };
+            st.matches = false;
+            st.problems = ["Another idle process runs outside Basalt's idle lock (swayidle, process 777), for example one started before an update. The screen locks at the earliest time of the two. Log out and in to end it."];
+            page.st = st;
+        }],
+        [200, () => {
+            const p = e2e("screenlock-problem-0");
+            check(p !== null && p.text.indexOf("process 777") > 0, "a process outside the unit: the problem line");
+            check(has("In effect now: the session locks after 15 minutes"), "what the session does, the other process included");
+            check(!has("The idle lock does not use the saved times yet."), "no second warning for the same cause");
+            page.st = null;
+            page.loadError = "Basalt shell was updated. Restart the shell to finish.";
+        }],
+        [200, () => {
+            const e = e2e("screenlock-load-error");
+            check(e !== null && e.text.indexOf("Restart the shell") >= 0 && e2e("screenlock-lock-15") === null, "an older daemon: the restart message, no choices");
+            check(!has("Lock the screen after") && !has("In effect"), "an older daemon: no empty sections");
+            page.loadError = "";
             Bus.uiCatalog = root.pt;
             state(5, 10, 10, true);
         }],

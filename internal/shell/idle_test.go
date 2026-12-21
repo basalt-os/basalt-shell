@@ -22,6 +22,14 @@ type fakeIdle struct {
 	argv     []string
 	fail     bool
 	cfg      string // the core's configuration directory
+	attempts int    // restarts asked for, failed or not
+	// skip: a restart "succeeds" but nothing runs (the unit's start
+	// condition skipped it).
+	skip bool
+	// others: swayidle processes outside the unit, by PID.
+	others map[int][]string
+	// script: the unit's main process is the script, not swayidle yet.
+	script bool
 }
 
 var idleFake = &fakeIdle{}
@@ -32,9 +40,15 @@ func (fakeIdleUnit) Restart(context.Context) error {
 	f := idleFake
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.attempts++
 	if f.fail {
 		return os.ErrPermission
 	}
+	if f.skip {
+		f.pid = 0
+		return nil
+	}
+	f.script = false
 	f.restarts++
 	f.pid = 5000 + f.restarts
 	s, _, _ := idlelock.LoadSettings(idlelock.Path(f.cfg))
@@ -69,7 +83,7 @@ func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 func withFakeIdle(t *testing.T, c *Core, policy string) {
 	t.Helper()
 	c.IdleLock = true
-	oldProc, oldPolicy := idleProcess, idlePolicyPath
+	oldProc, oldPolicy, oldOthers, oldRetry := idleProcess, idlePolicyPath, idleOthers, idleRetryEvery
 	idlePolicyPath = t.TempDir() + "/screen-lock.conf"
 	if policy != "" {
 		if err := os.WriteFile(idlePolicyPath, []byte(policy), 0o644); err != nil {
@@ -79,17 +93,37 @@ func withFakeIdle(t *testing.T, c *Core, policy string) {
 	_ = os.Remove(c.idlePath())
 	idleFake.mu.Lock()
 	idleFake.restarts, idleFake.pid, idleFake.fail, idleFake.cfg = 0, 4000, false, c.ConfigDir
+	idleFake.attempts, idleFake.skip, idleFake.others, idleFake.script = 0, false, map[int][]string{}, false
 	idleFake.argv = scriptArgv(idlelock.Defaults())
 	idleFake.mu.Unlock()
 	idleProcess = func(pid int) (string, []string, error) {
 		idleFake.mu.Lock()
 		defer idleFake.mu.Unlock()
+		if a, ok := idleFake.others[pid]; ok {
+			return "swayidle", append([]string{}, a...), nil
+		}
 		if pid != idleFake.pid {
 			return "", nil, os.ErrNotExist
 		}
+		if idleFake.script {
+			return "basalt-idle", []string{"/bin/bash", "/usr/libexec/basalt-shell/basalt-idle"}, nil
+		}
 		return "swayidle", append([]string{}, idleFake.argv...), nil
 	}
-	t.Cleanup(func() { idleProcess, idlePolicyPath = oldProc, oldPolicy })
+	idleOthers = func(exclude int) []int {
+		idleFake.mu.Lock()
+		defer idleFake.mu.Unlock()
+		var out []int
+		for pid := range idleFake.others {
+			if pid != exclude {
+				out = append(out, pid)
+			}
+		}
+		return out
+	}
+	t.Cleanup(func() {
+		idleProcess, idlePolicyPath, idleOthers, idleRetryEvery = oldProc, oldPolicy, oldOthers, oldRetry
+	})
 }
 
 func idleView(t *testing.T, res any) IdleView {
@@ -316,14 +350,176 @@ func TestIdleReportText(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, txt)
 		}
 	}
-	// Not running.
+	// Not running, and it cannot be started.
 	idleFake.mu.Lock()
-	idleFake.pid = 0
+	idleFake.pid, idleFake.fail = 0, true
 	idleFake.mu.Unlock()
 	txt = IdleReportText(IdleReport(c.IdleState(context.Background()), time.Now()))
-	if !strings.Contains(txt, "Idle process:         not running") || !strings.Contains(txt, "unknown (no idle process)") {
+	if !strings.Contains(txt, "Idle process:         not running") || !strings.Contains(txt, "unknown (no idle process)") ||
+		!strings.Contains(txt, "The idle lock is not running") {
 		t.Errorf("not running:\n%s", txt)
 	}
 }
 
 func ptr(n int) *int { return &n }
+
+// screenLockRecords counts the audit records of the watcher by outcome.
+func screenLockRecords(c *Core) (down, up int) {
+	for _, r := range c.Audit.Tail(200) {
+		if r.Kind != actScreenLock || r.Data["op"] != "idle.repair" {
+			continue
+		}
+		if r.Data["ok"] == true {
+			up++
+		} else {
+			down++
+		}
+	}
+	return
+}
+
+// No swayidle in the unit (stopped by hand): the watcher starts it again
+// and audits the outage once, and its end once.
+func TestIdleWatcherNotRunning(t *testing.T) {
+	c, _, _ := newCore(t)
+	withFakeIdle(t, c, "")
+	idleFake.mu.Lock()
+	idleFake.pid = 0
+	idleFake.mu.Unlock()
+	c.idleCheck(context.Background())
+	if idleFake.restarts != 1 {
+		t.Fatalf("%d restarts", idleFake.restarts)
+	}
+	v := c.IdleState(context.Background())
+	if !v.Running || len(v.Problems) != 0 || !v.Matches {
+		t.Errorf("after the repair: %+v", v)
+	}
+	if down, up := screenLockRecords(c); down != 1 || up != 1 {
+		t.Errorf("audit: %d down, %d up", down, up)
+	}
+	// Running: nothing more to do.
+	c.idleCheck(context.Background())
+	if idleFake.attempts != 1 {
+		t.Errorf("%d restarts with swayidle running", idleFake.attempts)
+	}
+}
+
+// A failed unit (too many restarts, systemd gave up): the outage is shown
+// and audited once, restarts are rate limited, and it comes back.
+func TestIdleWatcherFailedUnit(t *testing.T) {
+	c, _, _ := newCore(t)
+	withFakeIdle(t, c, "")
+	idleRetryEvery = time.Hour
+	idleFake.mu.Lock()
+	idleFake.pid, idleFake.fail = 0, true
+	idleFake.mu.Unlock()
+	for i := 0; i < 3; i++ {
+		c.idleCheck(context.Background())
+	}
+	v := c.IdleState(context.Background())
+	if v.Running || len(v.Problems) == 0 || !strings.Contains(v.Problems[len(v.Problems)-1], "not running") {
+		t.Errorf("down: %+v", v)
+	}
+	if idleFake.attempts != 1 {
+		t.Errorf("%d restart attempts within the retry time", idleFake.attempts)
+	}
+	if down, up := screenLockRecords(c); down != 1 || up != 0 {
+		t.Errorf("audit while down: %d down, %d up", down, up)
+	}
+	r := IdleReport(v, time.Now())
+	if r.IdleProcess != "not running" || r.LockAfterMinutes != nil || len(r.Problems) == 0 {
+		t.Errorf("report while down: %+v", r)
+	}
+	idleRetryEvery = 0
+	idleFake.mu.Lock()
+	idleFake.fail = false
+	idleFake.mu.Unlock()
+	c.idleCheck(context.Background())
+	if v := c.IdleState(context.Background()); !v.Running || !v.Matches {
+		t.Errorf("not back: %+v", v)
+	}
+	if down, up := screenLockRecords(c); down != 1 || up != 1 {
+		t.Errorf("audit after: %d down, %d up", down, up)
+	}
+}
+
+// A unit its start condition skips: restart says yes, nothing runs. The
+// watcher keeps trying, at most once per retry time.
+func TestIdleWatcherRateLimit(t *testing.T) {
+	c, _, _ := newCore(t)
+	withFakeIdle(t, c, "")
+	idleRetryEvery = time.Hour
+	idleFake.mu.Lock()
+	idleFake.pid, idleFake.skip = 0, true
+	idleFake.mu.Unlock()
+	for i := 0; i < 5; i++ {
+		c.idleCheck(context.Background())
+		_ = c.IdleState(context.Background())
+	}
+	if idleFake.attempts != 1 {
+		t.Errorf("%d restarts in an hour", idleFake.attempts)
+	}
+	if down, _ := screenLockRecords(c); down != 1 {
+		t.Errorf("%d outage records", down)
+	}
+	idleRetryEvery = 0
+	c.idleCheck(context.Background())
+	if idleFake.attempts < 2 {
+		t.Errorf("no new attempt after the retry time: %d", idleFake.attempts)
+	}
+}
+
+// The script a moment before it becomes swayidle is given one look.
+func TestIdleWatcherStarting(t *testing.T) {
+	c, _, _ := newCore(t)
+	withFakeIdle(t, c, "")
+	idleFake.mu.Lock()
+	idleFake.script = true
+	idleFake.mu.Unlock()
+	c.idleCheck(context.Background())
+	if idleFake.attempts != 0 {
+		t.Errorf("restarted a unit that was starting")
+	}
+	c.idleCheck(context.Background())
+	if idleFake.attempts != 1 {
+		t.Errorf("a script that never became swayidle was not restarted: %d", idleFake.attempts)
+	}
+}
+
+// A swayidle outside the unit (started before an update): counted in what
+// the session does, never stopped, and the readout says so.
+func TestIdleOtherProcess(t *testing.T) {
+	c, _, _ := newCore(t)
+	withFakeIdle(t, c, "")
+	idleFake.mu.Lock()
+	idleFake.others[777] = []string{"swayidle", "-w", "timeout", "900", "basalt-lock", "before-sleep", "basalt-lock", "lock", "basalt-lock"}
+	idleFake.mu.Unlock()
+	if _, err := c.SetIdle(context.Background(), "ui", IdleChange{LockMinutes: ptr(0), ScreenOffMinutes: ptr(2)}); err != nil {
+		t.Fatal(err)
+	}
+	v := c.IdleState(context.Background())
+	if !v.Running || v.Unit.LockSeconds != 0 || len(v.Others) != 1 || v.Others[0].PID != 777 {
+		t.Fatalf("view: %+v", v)
+	}
+	if v.Effective.LockSeconds != 900 || v.Effective.ScreenOffSeconds != 120 || v.Matches {
+		t.Errorf("effective: %+v, matches %v", v.Effective, v.Matches)
+	}
+	if len(v.Problems) != 1 || !strings.Contains(v.Problems[0], "process 777") || !strings.Contains(v.Problems[0], "Log out and in") {
+		t.Errorf("problems: %v", v.Problems)
+	}
+	restarts := idleFake.restarts
+	for i := 0; i < 3; i++ {
+		_ = c.IdleState(context.Background())
+		c.idleCheck(context.Background())
+	}
+	if idleFake.restarts != restarts {
+		t.Errorf("a process outside the unit made the unit restart (%d)", idleFake.restarts-restarts)
+	}
+	txt := IdleReportText(IdleReport(v, time.Now()))
+	for _, want := range []string{"Lock after idle:      15 min", "Screen off after:     2 min", "Other idle process:   swayidle, pid 777",
+		"lock never, screen off 2 min (in effect: no)"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("missing %q in:\n%s", want, txt)
+		}
+	}
+}
