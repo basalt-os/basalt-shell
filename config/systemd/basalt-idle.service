@@ -1,0 +1,21 @@
+[Unit]
+Description=Basalt screen lock on idle (swayidle)
+Documentation=https://github.com/basalt-os/basalt-shell/blob/main/docs/design.md
+# Started by basalt-session-init in a desktop session (never in a nested
+# or headless one), with the times of Settings, Screen lock; restarted by
+# basalt-shelld after a change. Stopped with the session.
+PartOf=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+Type=simple
+# Only while the session's compositor answers (as basalt-shelld.service):
+# after the session ended or crashed, the unit is skipped instead of
+# restarting against a dead display.
+ExecCondition=/usr/bin/basalt-shelld display-alive
+ExecStart=/usr/libexec/basalt-shell/basalt-idle
+# The screens never stay off after swayidle stops or dies.
+ExecStopPost=/usr/libexec/basalt-shell/basalt-idle screen-on
+Restart=always
+RestartSec=1

@@ -81,6 +81,60 @@ MAC addresses, e-mail addresses, URLs, and strings shaped like secrets
 (service tokens, JSON web tokens, `password=` and similar pairs, long
 hexadecimal or base64 strings).
 
+## When the desktop stops answering
+
+A compositor that stops answering does not crash: there is no core dump
+and nothing to report above. Three logs in the journal describe it
+instead; none needs root for the person's own session.
+
+The compositor's own messages (sway's and wlroots', or niri's), which
+`basalt-session` sends to the journal for a desktop session:
+
+```sh
+journalctl -b -t basalt-compositor
+journalctl -b -1 -t basalt-compositor   # the previous start
+```
+
+sway logs its errors only by default. For more, set
+`BASALT_COMPOSITOR_LOG` in the session's environment, or write one word
+to `~/.config/basalt-shell/compositor-log`, then log out and in again:
+`verbose` (sway `-V`), `debug` (sway `-d`, or `RUST_LOG=debug` for
+niri), `off` (nothing is kept), `default`. Both `verbose` and `debug`
+log each configuration line and IPC command the compositor runs,
+including the command lines of the programs it starts: they are for
+chasing one problem, not for daily use. At the default level sway logs
+only errors (renderer setup, a failed output change). Programs the compositor starts
+itself (its key bindings, such as the terminal) write under the same
+identifier; apps opened from the launcher have units of their own.
+
+The idle lock's screen-off and screen-on, two lines each: the power of
+every output before and after, how long it took, and how many repeated
+"power on" requests were needed:
+
+```sh
+journalctl -b -t basalt-idle
+```
+
+The daemon's record of a compositor that stopped answering, written once
+before the daemon exits (after three failed connections to the
+compositor's socket, 2 seconds apart):
+
+```sh
+journalctl -b --user -u basalt-shelld -g 'hang record'
+```
+
+It says either "compositor process is alive but does not answer" or
+"compositor process is gone", with the compositor's PID (the peer of its
+socket, or the PID in the socket's name), whether the socket file exists
+and the connection error, each thread's state and context switch counts
+read twice 500 ms apart (counts that move: a busy thread; counts that
+stay: a blocked one), each thread's kernel wait channel when the kernel
+shows it (it does not for a compositor with file capabilities, such as
+SwayFX with cap_sys_nice: the record then says so), the idle lock's last
+screen-off or screen-on and the outputs' power then, and the seconds
+since the last unlock. It is read from `/proc` without privileges and
+never signals the compositor.
+
 ## Agents
 
 Agents cannot read reports, list problems, send a report or turn the

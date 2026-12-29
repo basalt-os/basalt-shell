@@ -1,0 +1,179 @@
+#!/bin/bash
+# The session's idle process: swayidle with the screen lock times of
+# Settings, Screen lock. Run by the user unit basalt-idle.service, which
+# basalt-session-init starts in a desktop session (never in a nested or
+# headless one) and basalt-shelld restarts after a change.
+#
+#   basalt-idle             exec swayidle with the effective times
+#   basalt-idle print       print the effective times (lock, screen_off, policy)
+#   basalt-idle screen-off  turn every output off (swayidle's timeout)
+#   basalt-idle screen-on   turn every output on (resume, after sleep, and
+#                           the unit's ExecStopPost: never left dark when
+#                           swayidle stops or dies while they are off)
+#
+# Each screen-off and screen-on writes two lines to the journal (journalctl
+# -t basalt-idle): the outputs' power before, and after with the time it
+# took and how many repeated "power on" requests were needed.
+#
+# The times: the person's ~/.config/basalt/screen-lock.conf (written by
+# the daemon), capped by the machine policy /etc/basalt/screen-lock.conf
+# when there is one. The rules are internal/idlelock's (Clamp), and a Go
+# test runs this script's "print" against them. The lock before sleep and
+# on logind's lock request (loginctl lock-session) are always on.
+set -u
+self=$(readlink -f "$0")
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/basalt/screen-lock.conf
+policy=${BASALT_IDLE_POLICY:-/etc/basalt/screen-lock.conf}
+default_lock=15
+max_minutes=1440
+
+# get FILE KEY: the last value of "KEY = VALUE" in FILE (comments cut).
+get() {
+  [ -r "$1" ] || return 0
+  sed -n -e 's/#.*//' -e "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*\([^[:space:]]*\)[[:space:]]*\$/\1/Ip" "$1" | tail -n 1
+}
+# minutes VALUE DEFAULT: never (0) or 1 to 1440; anything else is DEFAULT.
+minutes() {
+  local v=${1,,}
+  if [ "$v" = never ]; then echo 0; return; fi
+  if [[ $v =~ ^[0-9]+$ ]] && [ "$((10#$v))" -ge 1 ] && [ "$((10#$v))" -le $max_minutes ]; then
+    echo "$((10#$v))"; return
+  fi
+  echo "$2"
+}
+
+effective() {
+  lock=$(minutes "$(get "$conf" lock_minutes)" $default_lock)
+  off=$(minutes "$(get "$conf" screen_off_minutes)" 0)
+  max=0 never=yes pol=none
+  if [ -e "$policy" ]; then
+    pol=present
+    if [ ! -r "$policy" ]; then
+      # Present but unreadable: the strictest reading.
+      max=$default_lock never=no
+    else
+      local m n
+      m=$(get "$policy" max_lock_minutes)
+      if [[ $m =~ ^[0-9]+$ ]] && [ "$((10#$m))" -ge 1 ] && [ "$((10#$m))" -le $max_minutes ]; then
+        max=$((10#$m)); never=no
+      fi
+      n=$(get "$policy" allow_never)
+      case ${n,,} in
+        ''|yes|true|1) ;;
+        *) never=no ;;
+      esac
+    fi
+  fi
+  if [ "$lock" = 0 ] && [ "$never" = no ]; then
+    if [ "$max" -gt 0 ]; then lock=$max; else lock=$default_lock; fi
+  elif [ "$max" -gt 0 ] && [ "$lock" -gt "$max" ]; then
+    lock=$max
+  fi
+}
+
+# trace MESSAGE: one line for the journal (identifier basalt-idle), with
+# the wall clock to the millisecond, so a screen-off or screen-on can be
+# put next to the compositor's and the daemon's lines.
+trace() {
+  local m
+  m="$(date '+%H:%M:%S.%3N') $*"
+  if command -v logger >/dev/null 2>&1; then
+    logger -t basalt-idle -- "$m" 2>/dev/null && return 0
+  fi
+  echo "basalt-idle: $m" >&2
+}
+# now_ms: milliseconds since the epoch.
+now_ms() { local n; n=$(date +%s%N); echo $((n / 1000000)); }
+# output_states: every output's name, power and dpms as sway reports
+# them ("eDP-1 power=on dpms=on, HDMI-A-1 power=off dpms=off"), or why
+# not. Read only; at most 2 s, so a compositor that does not answer
+# cannot hold the trace.
+output_states() {
+  local j
+  if ! j=$(timeout 2 swaymsg -r -t get_outputs 2>&1); then
+    echo "unknown (get_outputs: ${j:-no answer})" | head -c 200
+    return 0
+  fi
+  grep -o '"name": *"[^"]*"\|"power": *[a-z]*\|"dpms": *[a-z]*' <<<"$j" |
+    awk -F': *' '
+      { gsub(/"/, "", $1); gsub(/"/, "", $2) }
+      $1 == "name" { if (n != "") out = out (out == "" ? "" : ", ") n; n = $2; next }
+      $1 == "power" || $1 == "dpms" { n = n " " $1 "=" ($2 == "true" ? "on" : "off") }
+      END { if (n != "") out = out (out == "" ? "" : ", ") n; print (out == "" ? "none" : out) }'
+}
+# record EVENT RESULT OUTPUTS: the last event, for basalt-shelld's record
+# of a compositor that stops answering (in the session's runtime
+# directory; nothing else reads it).
+record() {
+  local d=${XDG_RUNTIME_DIR:-}/basalt-session
+  [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$d" ] || return 0
+  printf 'time=%s\nevent=%s\nresult=%s\noutputs=%s\n' "$(date +%s.%3N)" "$1" "$2" "$3" >"$d/idle-power.tmp" 2>/dev/null &&
+    mv -f "$d/idle-power.tmp" "$d/idle-power" 2>/dev/null
+  return 0
+}
+
+outputs() {
+  # $1: on or off.
+  local t0 before after tries=0 rc=0
+  if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg >/dev/null; then
+    before=$(output_states)
+    trace "screen-$1: start, outputs $before"
+    t0=$(now_ms)
+    if ! swaymsg "output * power $1" >/dev/null; then
+      rc=1
+    elif [ "$1" = on ]; then
+      # The compositor may drop the first "power on" after a "power off"
+      # (seen on virtio-gpu): ask again until no output reports power off.
+      rc=2
+      for _ in 1 2 3 4 5; do
+        swaymsg -t get_outputs 2>/dev/null | grep -q '"power": false' || { rc=0; break; }
+        sleep 0.2
+        tries=$((tries + 1))
+        swaymsg "output * power on" >/dev/null
+      done
+    fi
+    after=$(output_states)
+    local res
+    case $rc in
+      0) if [ "$1" = on ]; then res="$tries retries, $(($(now_ms) - t0)) ms"; else res="$(($(now_ms) - t0)) ms"; fi ;;
+      1) res="the request failed, $(($(now_ms) - t0)) ms" ;;
+      *)
+        if grep -q 'power=off' <<<"$after"; then
+          res="still off after $tries retries, $(($(now_ms) - t0)) ms"
+        else
+          res="$tries retries, $(($(now_ms) - t0)) ms"
+        fi ;;
+    esac
+    trace "screen-$1: done, $res, outputs $after"
+    record "screen-$1" "$res" "$after"
+    [ "$rc" = 1 ] && return 1
+    return 0
+  elif [ -n "${NIRI_SOCKET:-}" ] && command -v niri >/dev/null; then
+    t0=$(now_ms)
+    trace "screen-$1: start (niri)"
+    niri msg action "power-$1-monitors" >/dev/null
+    rc=$?
+    trace "screen-$1: done (niri), exit $rc, $(($(now_ms) - t0)) ms"
+    record "screen-$1" "exit $rc, niri" ""
+    return $rc
+  fi
+}
+
+case ${1:-run} in
+  print)
+    effective
+    echo "lock=$lock screen_off=$off policy=$pol max=$max never=$never" ;;
+  screen-off) outputs off ;;
+  screen-on) outputs on ;;
+  run)
+    effective
+    # Outputs left off by an earlier swayidle come back on first.
+    outputs on
+    args=(-w)
+    [ "$lock" -gt 0 ] && args+=(timeout $((lock * 60)) basalt-lock)
+    [ "$off" -gt 0 ] && args+=(timeout $((off * 60)) "$self screen-off" resume "$self screen-on")
+    args+=(before-sleep basalt-lock after-resume "$self screen-on" lock basalt-lock)
+    echo "basalt-idle: lock=$lock screen_off=$off policy=$pol (minutes, 0 is never)"
+    exec swayidle "${args[@]}" ;;
+  *) echo "usage: basalt-idle [print|screen-off|screen-on]" >&2; exit 2 ;;
+esac

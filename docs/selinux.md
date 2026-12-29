@@ -400,6 +400,23 @@ kernel's virtual Bluetooth controller (`hci_vhci`, BlueZ's `btvirt`)
 under a real bluetoothd, the daemon in `basalt_shell_t`; the AVC denials
 of the run are listed in the pull request.
 
+## Screen lock
+
+Settings, Screen lock adds no domain and no rule. The idle process
+(swayidle, through `libexec/basalt-idle`, `bin_t`) runs in the user unit
+`basalt-idle.service`, in the user manager's domain (the person's own,
+`unconfined_t`), as it ran before from the session's start-up script: it
+reads the person's `~/.config/basalt/screen-lock.conf`
+(`basalt_user_conf_t`) and the machine policy
+`/etc/basalt/screen-lock.conf` (`etc_t`), and runs `basalt-lock` and
+`swaymsg`. The daemon (`basalt_shell_t`, unconfined today) writes the
+person's file, reads the policy, restarts the unit with `systemctl
+--user`, and reads the unit's main process's `/proc/PID/cmdline` for the
+times in effect. `basalt-shell idle` (`basalt_agent_mcp_t`) only asks the
+daemon (`idle.state`); like every command of that client it writes to a
+terminal or a pipe, not to a file in the home folder. A run of
+`lab/lock/idle-vm.sh` in enforcing mode had no AVC denial.
+
 ## Date and time
 
 Settings, Date and time adds one peer on the system bus and no new

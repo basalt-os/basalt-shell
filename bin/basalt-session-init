@@ -42,8 +42,28 @@ elif [ "${BASALT_NESTED:-0}" != 1 ]; then
   case ${SSH_AUTH_SOCK:-} in
     "${XDG_RUNTIME_DIR:-/nonexistent}/gcr/ssh") systemctl --user start gcr-ssh-agent.socket 2>/dev/null ;;
   esac
-  # lock: logind's Lock signal (loginctl lock-session) locks too.
-  swayidle -w timeout 900 basalt-lock before-sleep basalt-lock lock basalt-lock &
+  # The idle lock: swayidle in the user unit basalt-idle.service, with
+  # the times of Settings, Screen lock (and the machine's policy); the
+  # daemon restarts the unit after a change. Before sleep and on logind's
+  # Lock signal (loginctl lock-session) it always locks. Without the unit
+  # (an older user manager, a copy of the files without it) the same
+  # script runs here, or swayidle with the default time. A restart can
+  # succeed without the unit running (its start condition skipped it), so
+  # what counts is that it is active afterwards; the daemon also starts
+  # the unit again whenever no swayidle runs in it.
+  systemctl --user reset-failed basalt-idle.service 2>/dev/null
+  systemctl --user restart basalt-idle.service 2>/dev/null
+  if ! systemctl --user is-active --quiet basalt-idle.service 2>/dev/null; then
+    idle=""
+    for f in /usr/libexec/basalt-shell/basalt-idle /usr/local/libexec/basalt-shell/basalt-idle; do
+      [ -x "$f" ] && { idle=$f; break; }
+    done
+    if [ -n "$idle" ]; then
+      "$idle" &
+    else
+      swayidle -w timeout 900 basalt-lock before-sleep basalt-lock lock basalt-lock &
+    fi
+  fi
 fi
 # Screen sharing on sway asks which output to share (slurp); per-user
 # default, kept if the person changed it.

@@ -417,6 +417,7 @@ fi
 %{_userunitdir}/basalt-headless.service
 %{_userunitdir}/basalt-shelld.service
 %{_userunitdir}/basalt-shell-ui.service
+%{_userunitdir}/basalt-idle.service
 %dir %{_userunitdir}/xdg-desktop-portal-wlr.service.d
 %{_userunitdir}/xdg-desktop-portal-wlr.service.d/basalt-shell.conf
 %{_userunitdir}/basalt-voice.service

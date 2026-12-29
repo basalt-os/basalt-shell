@@ -65,6 +65,7 @@ FloatingWindow {
         { id: "network", label: Tr.t("Network"), icon: "network" },
         { id: "bluetooth", label: Tr.t("Bluetooth"), icon: "bluetooth" },
         { id: "datetime", label: Tr.t("Date and time"), icon: "clock" },
+        { id: "screenlock", label: Tr.t("Screen lock"), icon: "lock" },
         { id: "ai", label: Tr.t("Assistant and AI"), icon: "spark" },
         { id: "voice", label: Tr.t("Voice and assistant"), icon: "mic" },
         { id: "updates", label: Tr.t("Updates and channels"), icon: "download" },
@@ -552,6 +553,13 @@ FloatingWindow {
                 // hand, the hardware clock's mode (shown only).
                 DateTimeSettings {
                     visible: Ui.settingsPage === "datetime" && Ui.settings
+                    Layout.fillWidth: true
+                }
+
+                // Screen lock: the lock and screen-off times on idle, the
+                // lock before sleep (shown only), what runs now.
+                ScreenLockSettings {
+                    visible: Ui.settingsPage === "screenlock" && Ui.settings
                     Layout.fillWidth: true
                 }
 

@@ -248,6 +248,47 @@ if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
   [ "${BASALT_SHELL_APPS:-0}" = 1 ] || export BASALT_SHELL_NO_APPS=1
 fi
 
+# The compositor's own messages (sway's and wlroots', niri's) go to the
+# journal under the identifier basalt-compositor:
+#   journalctl -b -t basalt-compositor
+# greetd keeps no session's output, so without this a compositor that
+# stopped answering left nothing to read. Only for a desktop session: a
+# nested one keeps its terminal, the headless one is a unit with its own
+# journal. systemd-cat runs the compositor itself in its place (same PID),
+# so the session still ends when the compositor ends. Programs the
+# compositor starts directly (its key bindings, such as the terminal)
+# write under the same identifier; apps from the launcher have their own
+# units. How much: BASALT_COMPOSITOR_LOG, else the first word of
+# ~/.config/basalt-shell/compositor-log:
+#   default  sway's errors only (its default); niri's own default
+#   verbose  sway -V: also each configuration line and IPC command sway
+#            runs, with the command lines of the programs it starts
+#   debug    sway -d, or RUST_LOG=debug for niri when RUST_LOG is not set:
+#            much more again
+#   verbose and debug are for chasing one problem, not for daily use.
+#   off      nothing to the journal (the messages are lost, as before)
+# Read at login: log out and in again after changing it.
+complog_level=${BASALT_COMPOSITOR_LOG:-}
+if [ -z "$complog_level" ] && [ -r "$conf/compositor-log" ]; then
+  complog_level=$(sed -e 's/#.*//' "$conf/compositor-log" | awk 'NF { print $1; exit }')
+fi
+case ${complog_level,,} in
+  verbose | debug | off) complog_level=${complog_level,,} ;;
+  *) complog_level=default ;;
+esac
+complog=()
+comp_flags=()
+if [ "${BASALT_NESTED:-0}" != 1 ] && [ "$complog_level" != off ] &&
+  command -v systemd-cat >/dev/null 2>&1 && systemd-cat -t basalt-compositor true 2>/dev/null; then
+  complog=(systemd-cat -t basalt-compositor)
+  case $which:$complog_level in
+    sway:verbose) comp_flags=(-V) ;;
+    sway:debug) comp_flags=(-d) ;;
+    niri:debug) export RUST_LOG=${RUST_LOG:-debug} ;;
+  esac
+  log "compositor messages go to the journal (journalctl -t basalt-compositor), level $complog_level"
+fi
+
 # When the compositor exits, stop the session's user services (portals,
 # autostarted apps) so the next session starts them with its own
 # environment instead of reusing ones bound to a dead display.
@@ -269,7 +310,7 @@ case "$which" in
     export XDG_CURRENT_DESKTOP=sway:Basalt
     export XDG_SESSION_DESKTOP=sway
     # shellcheck disable=SC2086 # empty or one flag
-    sway $sway_flags -c "$share/sway/config" "${@:2}" &
+    "${complog[@]}" sway $sway_flags "${comp_flags[@]}" -c "$share/sway/config" "${@:2}" &
     wait $!
     session_end
     ;;
@@ -296,7 +337,7 @@ case "$which" in
     fi
     export NIRI_CONFIG="$conf/niri/config.kdl" BASALT_NIRI_CONFIG="$conf/niri/config.kdl"
     if [ "${BASALT_NESTED:-0}" = 1 ]; then exec niri "${@:2}"; fi
-    niri --session "${@:2}" &
+    "${complog[@]}" niri --session "${@:2}" &
     wait $!
     session_end
     ;;
