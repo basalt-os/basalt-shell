@@ -844,6 +844,9 @@
  "At most 80 characters.": [
   "No máximo 80 caracteres."
  ],
+ "At the last check, some software sources did not answer: no connection, a server error or a network sign-in page. That is normal for a while; updates are checked again on their own, and this page says more if it lasts.": [
+  "Na última verificação, algumas fontes de software não responderam: sem conexão, erro do servidor ou página de login da rede. Isso é normal por um tempo; as atualizações são verificadas de novo sozinhas, e esta página diz mais se durar."
+ ],
  "At the next start": [
   "Na próxima inicialização"
  ],
@@ -4067,9 +4070,6 @@
  ],
  "Some software sources could not be checked": [
   "Algumas fontes de software não puderam ser verificadas"
- ],
- "Some software sources could not be checked at the last check: no connection, a server error or a network sign-in page. That is normal for a while; updates are checked again on their own, and this page says more if it lasts.": [
-  "Algumas fontes de software não puderam ser verificadas na última verificação: sem conexão, erro do servidor ou página de login da rede. Isso é normal por um tempo; as atualizações são verificadas de novo sozinhas, e esta página diz mais se durar."
  ],
  "Some software sources could not be checked: no connection, a server error or a network sign-in page. Updates are checked again later on their own.": [
   "Algumas fontes de software não puderam ser verificadas: sem conexão, erro do servidor ou página de login da rede. As atualizações são verificadas de novo mais tarde, sozinhas."

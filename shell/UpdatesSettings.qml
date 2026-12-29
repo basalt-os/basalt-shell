@@ -473,7 +473,7 @@ ColumnLayout {
             Txt {
                 visible: up.checkOffline
                 Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
-                text: Tr.t("Some software sources could not be checked at the last check: no connection, a server error or a network sign-in page. That is normal for a while; updates are checked again on their own, and this page says more if it lasts.")
+                text: Tr.t("At the last check, some software sources did not answer: no connection, a server error or a network sign-in page. That is normal for a while; updates are checked again on their own, and this page says more if it lasts.")
             }
             Txt {
                 visible: up.chk.state === "incomplete"
