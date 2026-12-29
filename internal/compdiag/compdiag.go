@@ -127,11 +127,29 @@ func (t Thread) Delta() (vol, invol int64, ok bool) {
 type Process struct {
 	Ident Ident
 	// Alive: the PID exists with the same start time.
-	Alive   bool
-	Reused  bool // the PID exists but is another process
-	Comm    string
-	State   string
-	Threads []Thread
+	Alive  bool
+	Reused bool // the PID exists but is another process
+	// WchanHidden: the kernel does not show this user the wait channels,
+	// because the process is not dumpable (a program with file
+	// capabilities, such as SwayFX's cap_sys_nice: its /proc files then
+	// belong to root and wchan reads "0" for everybody else).
+	WchanHidden bool
+	Comm        string
+	State       string
+	Threads     []Thread
+}
+
+// ownerOf is the owner of a file (replaced in tests).
+var ownerOf = func(path string) (int, bool) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return 0, false
+	}
+	sys, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return 0, false
+	}
+	return int(sys.Uid), true
 }
 
 // pause is the wait between the two reads of the context switch counts
@@ -164,8 +182,15 @@ func Snapshot(id Ident) Process {
 				t.Comm, t.State = ts.Comm, ts.State
 			}
 		}
-		if b, err := os.ReadFile(filepath.Join(d, "wchan")); err == nil {
+		wf := filepath.Join(d, "wchan")
+		if b, err := os.ReadFile(wf); err == nil {
 			t.Wchan = strings.TrimSpace(string(b))
+			// "0" from a file this user does not own is the kernel
+			// hiding the value, not a running thread.
+			if uid, ok := ownerOf(wf); ok && uid != os.Getuid() {
+				t.Wchan = ""
+				p.WchanHidden = true
+			}
 		}
 		if b, err := os.ReadFile(filepath.Join(d, "status")); err == nil {
 			t.Before = ParseStatus(b)
@@ -344,6 +369,9 @@ func (r Record) String() string {
 			if v, n, ok := t.Delta(); ok {
 				fmt.Fprintf(&b, " ctxsw=%d/%d +%d/+%d", t.After.Voluntary, t.After.Involuntary, v, n)
 			}
+		}
+		if p.WchanHidden {
+			b.WriteString("; wait channels not readable (the process is not dumpable)")
 		}
 	}
 	if r.Idle != "" {

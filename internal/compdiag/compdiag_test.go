@@ -200,3 +200,21 @@ func TestReadIdle(t *testing.T) {
 		t.Fatalf("got %q want %q", got, want)
 	}
 }
+
+func TestSnapshotWchanHidden(t *testing.T) {
+	withProc(t, "testdata/proc", nil)
+	old := ownerOf
+	ownerOf = func(string) (int, bool) { return 0, true }
+	t.Cleanup(func() { ownerOf = old })
+	if os.Getuid() == 0 {
+		t.Skip("root owns the files anyway")
+	}
+	p := Snapshot(Ident{PID: 2659, StartTime: 4815162, Source: "peer"})
+	if !p.WchanHidden || p.Threads[0].Wchan != "" {
+		t.Fatalf("a root-owned wchan is hidden: %+v", p)
+	}
+	s := (Record{Known: true, Process: p}).String()
+	if strings.Contains(s, "wchan=") || !strings.Contains(s, "wait channels not readable (the process is not dumpable)") {
+		t.Fatalf("record: %s", s)
+	}
+}

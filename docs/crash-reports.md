@@ -124,9 +124,11 @@ journalctl -b --user -u basalt-shelld -g 'hang record'
 It says either "compositor process is alive but does not answer" or
 "compositor process is gone", with the compositor's PID (the peer of its
 socket, or the PID in the socket's name), whether the socket file exists
-and the connection error, each thread's state, kernel wait channel and
-context switch counts read twice 500 ms apart (counts that move: a busy
-thread; counts that stay: a blocked one), the idle lock's last
+and the connection error, each thread's state and context switch counts
+read twice 500 ms apart (counts that move: a busy thread; counts that
+stay: a blocked one), each thread's kernel wait channel when the kernel
+shows it (it does not for a compositor with file capabilities, such as
+SwayFX with cap_sys_nice: the record then says so), the idle lock's last
 screen-off or screen-on and the outputs' power then, and the seconds
 since the last unlock. It is read from `/proc` without privileges and
 never signals the compositor.
