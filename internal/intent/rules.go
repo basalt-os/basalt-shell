@@ -176,6 +176,19 @@ func systemRequest(t string) []string {
 	if t == "security audit" || t == "auditoria de segurança" || reAuditRun.MatchString(t) {
 		return []string{"security", "audit"}
 	}
+	// Updates: a check, or whether the system is up to date and why
+	// updates do not arrive (before "why UNIT", which would read "why
+	// are updates..." as a unit named "are"). Opening the Updates page
+	// stays a settings request.
+	if !has(t, "settings", "configuraç", "configurac", "preferences", "preferências", "ajustes", "open ", "abr") {
+		if has(t, "check for updates", "check updates", "search for updates", "verificar atualizaç", "verifica atualizaç", "verifique atualizaç",
+			"verificar se há atualizaç", "procurar atualizaç", "procura atualizaç", "buscar atualizaç", "checar atualizaç") {
+			return []string{"updates", "check"}
+		}
+		if has(t, "up to date", "up-to-date", "updates", "update status", "atualizado", "atualizada", "atualizaç", "atualizac") {
+			return []string{"updates"}
+		}
+	}
 	if m := reUnit.FindStringSubmatch(t); m != nil {
 		unit := m[1]
 		if unit != "my" && unit != "the" && unit != "it" {

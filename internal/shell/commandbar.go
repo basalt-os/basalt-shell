@@ -125,6 +125,18 @@ func (c *Core) Ask(ctx context.Context, text string) AskResult {
 			res.Kind, res.Error = "error", i18n.G("The system assistant (basalt) is not installed on this computer.")
 			return res
 		}
+		// Updates: from the report itself, in the desktop's language,
+		// never "up to date" when a repository could not be checked
+		// (updatecheck.go); a check refreshes it first.
+		switch strings.Join(r.System, " ") {
+		case "updates check":
+			return c.appUpdatesCheck(ctx, res)
+		case "updates":
+			if raw, err := c.Assistant.Updates(ctx); err == nil {
+				res.Text = UpdatesAnswer(raw, localTime)
+				return res
+			}
+		}
 		out, err := c.Assistant.Read(ctx, r.System)
 		res.Text = out
 		if err != nil && strings.TrimSpace(out) == "" {

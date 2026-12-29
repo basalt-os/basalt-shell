@@ -54,6 +54,8 @@ ShellRoot {
     readonly property var script: [
         [0, () => {
             check(Object.keys(root.pt).length > 1000, "the pt_BR catalog is loaded");
+            // The notification singleton exists before the daemon's events.
+            check(Notifs.list !== undefined, "the notification list is there");
             Bus.uiCatalog = ({});
             page.upd = failed({ id: "basalt", basalt: true, ok: false, cause: "signature_expired", expired_at: "2026-12-19T19:25:05Z", last_ok: "2026-12-28T10:00:00Z" });
         }],

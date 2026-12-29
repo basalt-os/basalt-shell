@@ -113,6 +113,33 @@ func TestRulesSecurityAudit(t *testing.T) {
 	}
 }
 
+// Questions about updates go to the assistant's updates report (whether
+// the system is up to date, why updates do not arrive) or to a check;
+// opening the Updates page stays a settings request.
+func TestRulesUpdates(t *testing.T) {
+	ctx := Context{Tokens: tokens()}
+	for q, want := range map[string][]string{
+		"is the system up to date?":           {"updates"},
+		"Why are updates not arriving?":       {"updates"},
+		"why don't I get updates":             {"updates"},
+		"O sistema está atualizado?":          {"updates"},
+		"por que as atualizações não chegam?": {"updates"},
+		"check for updates":                   {"updates", "check"},
+		"verificar atualizações":              {"updates", "check"},
+	} {
+		r := Rules(q, ctx)
+		if !reflect.DeepEqual(r.System, want) || len(r.Calls) != 0 {
+			t.Errorf("%q: system %v, calls %+v", q, r.System, r.Calls)
+		}
+	}
+	for _, q := range []string{"open settings updates", "abrir configurações de atualizações"} {
+		r := Rules(q, ctx)
+		if len(r.System) != 0 || len(r.Calls) != 1 || r.Calls[0].Action != "settings.open" || r.Calls[0].Args["page"] != "updates" {
+			t.Errorf("%q: system %v, calls %+v", q, r.System, r.Calls)
+		}
+	}
+}
+
 func TestRulesSpokenAnswers(t *testing.T) {
 	ctx := Context{Tokens: tokens()}
 	for in, want := range map[string]string{
