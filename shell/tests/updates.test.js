@@ -74,3 +74,63 @@ test("an error's first line, cut at a word", () => {
   assert.ok(s.length <= 40 && !s.endsWith(" ") && s.startsWith("word"), s);
   assert.equal(U.firstLine(""), "");
 });
+
+// The check for updates, per repository (assistant 0.14): the page never
+// says "up to date" when a repository could not be checked.
+const repo = (id, extra) => Object.assign({ id, ok: false, basalt: id.indexOf("basalt") === 0 }, extra);
+const report = (check, updates) => ({ checked: "2026-12-28T10:00:00Z", updates: updates || [], check });
+
+test("up to date only when every repository was checked", () => {
+  const ok = U.checkView(report({ state: "ok", at: "2026-12-29T19:30:00Z", repos: [{ id: "basalt", ok: true }], clock: { synced: true } }));
+  assert.equal(ok.state, "ok");
+  assert.equal(ok.upToDate, true);
+  assert.equal(ok.failed.length, 0);
+  const waiting = U.checkView(report({ state: "ok", repos: [] }, [{ name: "x" }]));
+  assert.equal(waiting.upToDate, false);
+  for (const st of ["failed", "offline", "never", "something new"]) {
+    const v = U.checkView(report({ state: st, repos: [repo("basalt", { cause: "signature_expired" }), { id: "fedora", ok: true }] }));
+    assert.equal(v.upToDate, false, st);
+  }
+});
+
+test("failed repositories, the clock and the outage limit", () => {
+  const v = U.checkView(report({ state: "failed", notice: true, at: "2026-12-29T19:30:00Z", offline_limit_hours: 168,
+    clock: { synced: false, suspect: "behind" },
+    repos: [repo("basalt", { cause: "signature_not_yet_valid", clock: "behind" }), { id: "fedora", ok: true }] }));
+  assert.equal(v.state, "failed");
+  assert.equal(v.notice, true);
+  assert.equal(v.clock, "behind");
+  assert.equal(v.offlineDays, 7);
+  assert.deepEqual(v.failed.map(r => r.id), ["basalt"]);
+  assert.equal(v.lastOk, "2026-12-28T10:00:00Z");
+  const off = U.checkView(report({ state: "offline", notice: false, repos: [repo("basalt", { cause: "unreachable" })], clock: {} }));
+  assert.equal(off.state, "offline");
+  assert.equal(off.notice, false);
+  assert.equal(off.clock, "");
+});
+
+test("an older assistant: its errors still mean not checked", () => {
+  assert.equal(U.checkView({ checked: "2026-12-28T10:00:00Z", updates: [], errors: ["dnf makecache: ..."] }).upToDate, false);
+  assert.equal(U.checkView({ checked: "2026-12-28T10:00:00Z", updates: [], errors: ["x"] }).state, "failed");
+  assert.equal(U.checkView({ checked: "2026-12-28T10:00:00Z", updates: [] }).upToDate, true);
+  assert.equal(U.checkView({ updates: [] }).state, "never");
+  assert.equal(U.checkView({ updates: [] }).upToDate, false);
+  assert.equal(U.checkView(null).upToDate, false);
+});
+
+test("each cause has its sentence", () => {
+  const k = (cause, clock) => U.causeKind({ cause, clock });
+  assert.equal(k("signature_expired"), "expired");
+  assert.equal(k("signature_expired", "ahead"), "expired-clock");
+  assert.equal(k("signature_not_yet_valid", "behind"), "behind");
+  assert.equal(k("clock", "behind"), "behind");
+  assert.equal(k("clock", "ahead"), "ahead");
+  assert.equal(k("clock"), "certificate");
+  assert.equal(k("signature_mismatch"), "mismatch");
+  assert.equal(k("unreachable"), "unreachable");
+  assert.equal(k("other"), "other");
+  assert.equal(k(undefined), "other");
+  const now = Date.parse("2027-01-04T12:00:00Z");
+  assert.equal(U.daysSince("2026-12-27T10:00:00Z", now), 8);
+  assert.equal(U.daysSince("", now), 0);
+});

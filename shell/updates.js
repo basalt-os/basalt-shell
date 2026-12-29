@@ -64,3 +64,61 @@ function firstLine(text, max) {
     }
     return s;
 }
+
+// checkView reads how the last check for updates went (the assistant's
+// report, field check: one entry per repository) for the page:
+//   state:    "ok", "offline" (could not reach them for a short while:
+//             normal, said quietly), "failed" (a repository could not be
+//             checked for another reason, or for too long), "never", or
+//             "unknown" (an assistant that does not say)
+//   upToDate: true only when every repository was checked and nothing
+//             is waiting; never when one could not be checked
+//   failed:   the repositories that could not be checked, Basalt's first
+//   clock:    "behind" or "ahead" when the dates say the clock is wrong
+//   lastOk:   the last check in which every repository worked
+//   notice:   worth telling now (the assistant decides)
+function checkView(upd) {
+    const v = { state: "unknown", upToDate: false, failed: [], clock: "", lastOk: "", at: "", notice: false, offlineDays: 7 };
+    if (!upd) return v;
+    const n = upd.updates ? upd.updates.length : 0;
+    const c = upd.check || null;
+    v.lastOk = String(upd.checked || "");
+    if (!c) {
+        // An assistant older than the per repository check: its errors
+        // still mean "not checked".
+        const errs = upd.errors || [];
+        v.state = errs.length > 0 ? "failed" : (v.lastOk ? "unknown" : "never");
+        v.upToDate = n === 0 && errs.length === 0 && v.lastOk !== "";
+        return v;
+    }
+    v.state = ["ok", "offline", "failed", "never"].indexOf(c.state) >= 0 ? c.state : "failed";
+    v.at = String(c.at || "");
+    v.notice = c.notice === true;
+    v.clock = c.clock && (c.clock.suspect === "behind" || c.clock.suspect === "ahead") ? c.clock.suspect : "";
+    if (c.offline_limit_hours > 0) v.offlineDays = Math.round(c.offline_limit_hours / 24);
+    v.failed = (c.repos || []).filter(r => r && r.ok !== true);
+    v.upToDate = v.state === "ok" && n === 0;
+    return v;
+}
+
+// causeKind names the sentence for one repository that could not be
+// checked: expired, expired-clock (it may be the clock), behind, ahead,
+// certificate, mismatch, unreachable, other.
+function causeKind(r) {
+    switch (r && r.cause) {
+    case "signature_expired": return r.clock === "ahead" ? "expired-clock" : "expired";
+    case "signature_not_yet_valid": return "behind";
+    case "clock": return r.clock === "behind" ? "behind" : (r.clock === "ahead" ? "ahead" : "certificate");
+    case "signature_mismatch": return "mismatch";
+    case "unreachable": return "unreachable";
+    }
+    return "other";
+}
+
+// daysSince: whole days from an RFC 3339 time to now (ms), 0 when unknown.
+function daysSince(iso, now) {
+    const t = Date.parse(iso || "");
+    if (isNaN(t)) return 0;
+    return Math.max(0, Math.floor((now - t) / 86400000));
+}
+

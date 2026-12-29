@@ -273,6 +273,10 @@
   "%d segundo",
   "%d segundos"
  ],
+ "%d update is waiting (%d for security). Install it from Settings, Updates.": [
+  "%d atualização está esperando (%d de segurança). Instale em Configurações, Atualizações.",
+  "%d atualizações estão esperando (%d de segurança). Instale em Configurações, Atualizações."
+ ],
  "%q is not a file name I can use.": [
   "%q não é um nome de arquivo que eu possa usar."
  ],
@@ -300,8 +304,14 @@
  "%s cannot be used by the assistant.": [
   "%s não pode ser usado pelo assistente."
  ],
+ "%s could not be checked. %s": [
+  "Não foi possível verificar %s. %s"
+ ],
  "%s does not exist any more": [
   "%s não existe mais"
+ ],
+ "%s has not been reachable for more than a week, so this computer may be missing updates. Open Updates and channels to see more.": [
+  "%s está inacessível há mais de uma semana, então este computador pode estar sem atualizações. Abra Atualizações e canais para ver mais."
  ],
  "%s is already a key of the desktop.": [
   "%s já é uma tecla da área de trabalho."
@@ -1056,6 +1066,9 @@
  ],
  "Check that %1 shows this number, then pair. If the numbers differ, do not pair.": [
   "Confira se %1 mostra este número e então pareie. Se os números forem diferentes, não pareie."
+ ],
+ "Check that the date and time of this computer are right, then try again.": [
+  "Confira se a data e a hora deste computador estão certas e tente de novo."
  ],
  "Check the internet connection, then check again.": [
   "Verifique a conexão com a internet e depois verifique de novo."
@@ -2109,8 +2122,15 @@
  "It cannot start with a dash.": [
   "Não pode começar com hífen."
  ],
+ "It could not be reached.": [
+  "Não foi possível alcançá-lo."
+ ],
  "It happened %d times.": [
   "Aconteceu %d vezes."
+ ],
+ "It has not been reachable for %1 day.": [
+  "Está inacessível há %1 dia.",
+  "Está inacessível há %1 dias."
  ],
  "It is already connecting.": [
   "Ela já está conectando."
@@ -2138,6 +2158,18 @@
  ],
  "It writes the summaries and understands requests in your own words. What you ask stays on this computer. The file is checked before it is used: a damaged or altered download is never installed.": [
   "Ele escreve os resumos e entende pedidos com as suas palavras. O que você pede fica neste computador. O arquivo é conferido antes de ser usado: um download danificado ou alterado nunca é instalado."
+ ],
+ "Its package list does not match the signing key this computer trusts for it, so it was not used.": [
+  "A lista de pacotes não confere com a chave de assinatura que este computador aceita para ela, então não foi usada."
+ ],
+ "Its package list does not match the signing key this computer trusts for it, so it was not used. This can be a damaged download. If it keeps happening, the list may have been changed on its way.": [
+  "A lista de pacotes não confere com a chave de assinatura que este computador aceita para ela, então não foi usada. Pode ser um download danificado. Se continuar acontecendo, a lista pode ter sido alterada no caminho."
+ ],
+ "Its package list was signed after the date this computer shows, so the clock is probably behind. Check the date and time.": [
+  "A lista de pacotes foi assinada depois da data que este computador mostra, então o relógio provavelmente está atrasado. Confira a data e a hora."
+ ],
+ "Its package list was signed on %1, after the date this computer shows. The clock is probably behind.": [
+  "A lista de pacotes foi assinada em %1, depois da data que este computador mostra. O relógio provavelmente está atrasado."
  ],
  "Its reason, in its own words (not checked by Basalt):": [
   "O motivo dele, com as palavras dele (não conferido pelo Basalt):"
@@ -2256,6 +2288,9 @@
  "Last seen %1 day ago: it may no longer apply. Review it before you apply it, or ignore it.": [
   "Visto pela última vez há %1 dia: pode não valer mais. Revise antes de aplicar, ou ignore.",
   "Visto pela última vez há %1 dias: pode não valer mais. Revise antes de aplicar, ou ignore."
+ ],
+ "Last successful check: %1": [
+  "Última verificação bem-sucedida: %1"
  ],
  "Later": [
   "Depois"
@@ -2794,11 +2829,17 @@
  "No speech synthesizer is installed on this computer yet, so answers are shown, not spoken.": [
   "Ainda não há sintetizador de fala neste computador, então as respostas aparecem na tela e não são faladas."
  ],
+ "No successful check on this computer yet.": [
+  "Ainda nenhuma verificação bem-sucedida neste computador."
+ ],
  "No time synchronization service is installed.": [
   "Nenhum serviço de sincronização de hora está instalado."
  ],
  "No time zone matches.": [
   "Nenhum fuso horário corresponde."
+ ],
+ "No updates found": [
+  "Nenhuma atualização encontrada"
  ],
  "No voice %s in the catalog.": [
   "Não há voz %s no catálogo."
@@ -2838,6 +2879,9 @@
  ],
  "Not checked yet on this computer.": [
   "Ainda não houve procura neste computador."
+ ],
+ "Not checked: no connection": [
+  "Não verificado: sem conexão"
  ],
  "Not confirmed in time: nothing was changed.": [
   "Não confirmado a tempo: nada foi alterado."
@@ -2880,6 +2924,12 @@
  ],
  "Not understood: %1": [
   "Não entendi: %1"
+ ],
+ "Not up to date for sure: %s could not be checked. %s": [
+  "Não dá para garantir que está atualizado: não foi possível verificar %s. %s"
+ ],
+ "Not up to date for sure: %s could not be checked. %s Last successful check: %s.": [
+  "Não dá para garantir que está atualizado: não foi possível verificar %s. %s Última verificação bem-sucedida: %s."
  ],
  "Nothing is deleted or replaced. Say \"undo\" afterwards to put the files back.": [
   "Nada é apagado nem substituído. Diga \"desfazer\" depois para devolver os arquivos."
@@ -3017,6 +3067,9 @@
  ],
  "Open Additional drivers": [
   "Abrir Drivers adicionais"
+ ],
+ "Open Date and time": [
+  "Abrir Data e hora"
  ],
  "Open a file": [
   "Abrir um arquivo"
@@ -3972,6 +4025,9 @@
  "Some of these updates replace core parts of the system, so they install while the computer restarts, before the desktop starts. Once they are downloaded, the computer restarts after a 60 second countdown you can cancel. A snapshot is taken before and after, so you can undo it from this page.": [
   "Algumas destas atualizações trocam partes centrais do sistema, então são instaladas enquanto o computador reinicia, antes de a área de trabalho abrir. Depois do download, o computador reinicia após uma contagem de 60 segundos que você pode cancelar. Um snapshot é feito antes e depois, então dá para desfazer por esta página."
  ],
+ "Some software sources could not be checked": [
+  "Algumas fontes de software não puderam ser verificadas"
+ ],
  "Some updates, such as a new kernel, take effect when the computer restarts. Save your work first.": [
   "Algumas atualizações, como um kernel novo, só valem quando o computador reiniciar. Salve seu trabalho antes."
  ],
@@ -4347,8 +4403,14 @@
  "The catalog has no such voice.": [
   "O catálogo não tem essa voz."
  ],
+ "The check did not say why.": [
+  "A verificação não disse por quê."
+ ],
  "The check for updates could not reach every repository: %s": [
   "A verificação de atualizações não alcançou todos os repositórios: %s"
+ ],
+ "The check said: %1": [
+  "A verificação disse: %1"
  ],
  "The chosen display is not connected: the panel shows on every display until it is back.": [
   "A tela escolhida não está conectada: o painel aparece em todas as telas até ela voltar."
@@ -4560,6 +4622,9 @@
  "The last attempt was refused. Check what you type and try again.": [
   "A última tentativa foi recusada. Confira o que digitou e tente de novo."
  ],
+ "The last check could not reach the software sources (no connection?). That is normal for a while; updates are checked again on their own. Last successful check: %s.": [
+  "A última verificação não alcançou as fontes de software (sem conexão?). Isso é normal por um tempo; as atualizações são verificadas de novo sozinhas. Última verificação bem-sucedida: %s."
+ ],
  "The last update can no longer be undone: the snapshot taken before it was deleted.": [
   "A última atualização não pode mais ser desfeita: o snapshot tirado antes dela foi apagado."
  ],
@@ -4702,6 +4767,21 @@
  "The screenshot could not be finished": [
   "Não foi possível concluir a captura de tela"
  ],
+ "The secure connection failed because this computer's clock is probably ahead. Check the date and time.": [
+  "A conexão segura falhou porque o relógio deste computador provavelmente está adiantado. Confira a data e a hora."
+ ],
+ "The secure connection failed because this computer's clock is probably behind. Check the date and time.": [
+  "A conexão segura falhou porque o relógio deste computador provavelmente está atrasado. Confira a data e a hora."
+ ],
+ "The secure connection failed because this computer's date is too early. The clock is probably behind.": [
+  "A conexão segura falhou porque a data deste computador está cedo demais. O relógio provavelmente está atrasado."
+ ],
+ "The secure connection failed because this computer's date is too late. The clock is probably ahead.": [
+  "A conexão segura falhou porque a data deste computador está tarde demais. O relógio provavelmente está adiantado."
+ ],
+ "The secure connection failed on a certificate date.": [
+  "A conexão segura falhou em uma data de certificado."
+ ],
  "The server could not be reached. What was downloaded is kept: Add the voice again to resume.": [
   "Não foi possível alcançar o servidor. O que já foi baixado fica guardado: adicione a voz de novo para continuar."
  ],
@@ -4717,6 +4797,21 @@
  "The shell's daemon restarted. Try again.": [
   "O serviço do shell reiniciou. Tente de novo."
  ],
+ "The signature of its package list expired on %1. Its updates wait until the repository is signed again.": [
+  "A assinatura da lista de pacotes expirou em %1. As atualizações dele esperam até o repositório ser assinado de novo."
+ ],
+ "The signature of its package list has expired. Its updates wait until it is signed again.": [
+  "A assinatura da lista de pacotes expirou. As atualizações dele esperam até ele ser assinado de novo."
+ ],
+ "The signature of its package list has expired. Its updates wait until the repository is signed again.": [
+  "A assinatura da lista de pacotes expirou. As atualizações dele esperam até o repositório ser assinado de novo."
+ ],
+ "The signature of its package list looks expired, but this computer's clock may be ahead. Check the date and time.": [
+  "A assinatura da lista de pacotes parece vencida, mas o relógio deste computador pode estar adiantado. Confira a data e a hora."
+ ],
+ "The signature of its package list looks expired, but this computer's clock may be ahead: it shows %1.": [
+  "A assinatura da lista de pacotes parece vencida, mas o relógio deste computador pode estar adiantado: ele mostra %1."
+ ],
  "The sizes could not be measured: %1": [
   "Não foi possível medir os tamanhos: %1"
  ],
@@ -4728,6 +4823,13 @@
  ],
  "The snapshots were deleted.": [
   "Os snapshots foram apagados."
+ ],
+ "The software sources could not be reached at the last check. That is normal without a connection; updates are checked again on their own, and this page says more if it lasts over %1 day.": [
+  "Não foi possível alcançar as fontes de software na última verificação. Isso é normal sem conexão; as atualizações são verificadas de novo sozinhas, e esta página diz mais se durar mais de %1 dia.",
+  "Não foi possível alcançar as fontes de software na última verificação. Isso é normal sem conexão; as atualizações são verificadas de novo sozinhas, e esta página diz mais se durar mais de %1 dias."
+ ],
+ "The software sources could not be reached, so nothing new was found. Check the internet connection. Updates are checked again later on their own.": [
+  "Não foi possível alcançar as fontes de software, então nada novo foi encontrado. Confira a conexão com a internet. As atualizações são verificadas de novo mais tarde, sozinhas."
  ],
  "The software sources could not be reached. Check the internet connection and try again.": [
   "Não foi possível acessar as fontes de software. Verifique a conexão com a internet e tente de novo."
@@ -4797,6 +4899,9 @@
  ],
  "The system goes back to the snapshot when the computer restarts. Updates wait until then: installed now, they would be lost at the restart.": [
   "O sistema volta ao snapshot quando o computador reiniciar. As atualizações esperam até lá: instaladas agora, elas se perderiam ao reiniciar."
+ ],
+ "The system is up to date. Last checked: %s.": [
+  "O sistema está atualizado. Última verificação: %s."
  ],
  "The system runs from it": [
   "O sistema roda a partir dele"
@@ -4966,6 +5071,12 @@
  ],
  "This computer has nothing to connect to on that device (no audio or input service for it).": [
   "Este computador não tem a que se conectar nesse dispositivo (nenhum serviço de áudio ou de entrada para ele)."
+ ],
+ "This computer may be missing updates from them.": [
+  "Este computador pode estar sem as atualizações delas."
+ ],
+ "This computer may be missing updates from them. Updates from the other sources still arrive.": [
+  "Este computador pode estar sem as atualizações delas. As atualizações das outras fontes continuam chegando."
  ],
  "This computer's policy applies (%1).": [
   "A política deste computador se aplica (%1)."
@@ -5140,6 +5251,9 @@
  ],
  "Try again": [
   "Tentar de novo"
+ ],
+ "Try again later. If it keeps happening, look for news at basalt-os.org.": [
+  "Tente de novo mais tarde. Se continuar acontecendo, procure notícias em basalt-os.org."
  ],
  "Try typing": [
   "Experimente digitar"
@@ -5328,6 +5442,12 @@
  "Updates and channels": [
   "Atualizações e canais"
  ],
+ "Updates could not be checked": [
+  "Não foi possível verificar as atualizações"
+ ],
+ "Updates could not be fully checked": [
+  "Não foi possível verificar todas as atualizações"
+ ],
  "Updates from this page are coming soon": [
   "As atualizações por esta página chegam em breve"
  ],
@@ -5336,6 +5456,9 @@
  ],
  "Updates ready to install": [
   "Atualizações prontas para instalar"
+ ],
+ "Updates were not checked on this computer yet. Check for updates in Settings, Updates.": [
+  "As atualizações ainda não foram verificadas neste computador. Verifique em Configurações, Atualizações."
  ],
  "Updates will also come from this channel. Its packages are signed with the OpenBasalt release key.": [
   "As atualizações também virão deste canal. Os pacotes dele são assinados com a chave de lançamento da OpenBasalt."
@@ -5670,6 +5793,9 @@
  "a service": [
   "um serviço"
  ],
+ "a software source": [
+  "uma fonte de software"
+ ],
  "accent": [
   "destaque"
  ],
@@ -5912,6 +6038,9 @@
  ],
  "network sharing": [
   "compartilhamento de rede"
+ ],
+ "never": [
+  "nunca"
  ],
  "new: %1": [
   "novo: %1"

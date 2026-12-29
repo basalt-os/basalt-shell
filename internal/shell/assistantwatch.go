@@ -114,6 +114,9 @@ func (c *Core) WatchAssistant(ctx context.Context) {
 		}
 		last = string(b)
 		c.Broadcast("assistant-pending", ps)
+		// The check for updates: one notification per report of the
+		// assistant, withdrawn when it is closed (updatecheck.go).
+		c.noteUpdateCheck(ps)
 	}
 	for ctx.Err() == nil {
 		if c.Assistant.Admin {
