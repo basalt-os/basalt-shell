@@ -14,6 +14,9 @@
  "%1 (%2), on this computer": [
   "%1 (%2), neste computador"
  ],
+ "%1 (a source you added)": [
+  "%1 (uma fonte que você adicionou)"
+ ],
  "%1 (main display)": [
   "%1 (tela principal)"
  ],
@@ -145,6 +148,10 @@
   "%1 snapshot",
   "%1 snapshots"
  ],
+ "%1 software source was not checked: its name could be read as an option.": [
+  "%1 fonte de software não foi verificada: o nome dela poderia ser lido como uma opção.",
+  "%1 fontes de software não foram verificadas: os nomes delas poderiam ser lidos como opções."
+ ],
  "%1 step, run in this order once you confirm. It stops at the first step that fails.": [
   "%1 passo, feito nesta ordem quando você confirmar. Para no primeiro passo que falhar.",
   "%1 passos, feitos nesta ordem quando você confirmar. Para no primeiro passo que falhar."
@@ -273,6 +280,10 @@
   "%d segundo",
   "%d segundos"
  ],
+ "%d software source you added": [
+  "%d fonte de software que você adicionou",
+  "%d fontes de software que você adicionou"
+ ],
  "%d update is waiting (%d for security). Install it from Settings, Updates.": [
   "%d atualização está esperando (%d de segurança). Instale em Configurações, Atualizações.",
   "%d atualizações estão esperando (%d de segurança). Instale em Configurações, Atualizações."
@@ -309,6 +320,9 @@
  ],
  "%s does not exist any more": [
   "%s não existe mais"
+ ],
+ "%s has not answered with its package list for more than two days, so this computer may be missing updates. Open Updates and channels to see more.": [
+  "%s não responde com a lista de pacotes há mais de dois dias, então este computador pode estar sem atualizações. Abra Atualizações e canais para ver mais."
  ],
  "%s has not been reachable for more than a week, so this computer may be missing updates. Open Updates and channels to see more.": [
   "%s está inacessível há mais de uma semana, então este computador pode estar sem atualizações. Abra Atualizações e canais para ver mais."
@@ -400,6 +414,9 @@
  ],
  "A change that never finished": [
   "Uma mudança que nunca terminou"
+ ],
+ "A check for updates is running now. Last successful check: %s.": [
+  "Uma verificação de atualizações está em andamento. Última verificação bem-sucedida: %s."
  ],
  "A coming update of Basalt OS installs drivers such as NVIDIA's from this page. Until then the open drivers in use keep your hardware working, and nothing needs to be done.": [
   "Uma próxima atualização do Basalt OS instala drivers como o da NVIDIA por esta página. Até lá, os drivers abertos em uso mantêm o seu hardware funcionando, e não é preciso fazer nada."
@@ -1088,6 +1105,9 @@
  ],
  "Checking for updates": [
   "Procurando atualizações"
+ ],
+ "Checking for updates now": [
+  "Verificando atualizações agora"
  ],
  "Checking that everything is in place": [
   "Verificando se está tudo no lugar"
@@ -2125,8 +2145,18 @@
  "It could not be reached.": [
   "Não foi possível alcançá-lo."
  ],
+ "It did not answer in time.": [
+  "Não respondeu a tempo."
+ ],
+ "It did not answer with its package list: a server error, a network sign-in page or a mirror being updated answered instead.": [
+  "Não respondeu com a lista de pacotes: em vez dela veio um erro do servidor, uma página de login da rede ou um espelho em atualização."
+ ],
  "It happened %d times.": [
   "Aconteceu %d vezes."
+ ],
+ "It has not answered in time for %1 day.": [
+  "Não responde a tempo há %1 dia.",
+  "Não responde a tempo há %1 dias."
  ],
  "It has not been reachable for %1 day.": [
   "Está inacessível há %1 dia.",
@@ -2137,6 +2167,9 @@
  ],
  "It runs on this computer. Ask again: summaries and requests in your own words now use it.": [
   "Ele roda neste computador. Peça de novo: resumos e pedidos com as suas palavras agora usam esse modelo."
+ ],
+ "It stopped before every software source was checked, so nothing counts as checked. Check again.": [
+  "Ela parou antes de verificar todas as fontes de software, então nada conta como verificado. Verifique de novo."
  ],
  "It stops at %1 s at the latest.": [
   "Para no máximo em %1 s."
@@ -2877,11 +2910,15 @@
  "Not available yet: its packages are not published.": [
   "Ainda não disponível: os pacotes dele não foram publicados."
  ],
+ "Not checked for %1 day": [
+  "Não verificado há %1 dia",
+  "Não verificado há %1 dias"
+ ],
+ "Not checked recently: the last successful check was on %s. Check for updates in Settings, Updates.": [
+  "Não verificado recentemente: a última verificação bem-sucedida foi em %s. Verifique em Configurações, Atualizações."
+ ],
  "Not checked yet on this computer.": [
   "Ainda não houve procura neste computador."
- ],
- "Not checked: no connection": [
-  "Não verificado: sem conexão"
  ],
  "Not confirmed in time: nothing was changed.": [
   "Não confirmado a tempo: nada foi alterado."
@@ -2891,6 +2928,9 @@
  ],
  "Not dismissed.": [
   "Não foi dispensado."
+ ],
+ "Not fully checked": [
+  "Não verificado por completo"
  ],
  "Not in the list of this NVIDIA driver version": [
   "Fora da lista desta versão do driver NVIDIA"
@@ -4028,6 +4068,12 @@
  "Some software sources could not be checked": [
   "Algumas fontes de software não puderam ser verificadas"
  ],
+ "Some software sources could not be checked at the last check: no connection, a server error or a network sign-in page. That is normal for a while; updates are checked again on their own, and this page says more if it lasts.": [
+  "Algumas fontes de software não puderam ser verificadas na última verificação: sem conexão, erro do servidor ou página de login da rede. Isso é normal por um tempo; as atualizações são verificadas de novo sozinhas, e esta página diz mais se durar."
+ ],
+ "Some software sources could not be checked: no connection, a server error or a network sign-in page. Updates are checked again later on their own.": [
+  "Algumas fontes de software não puderam ser verificadas: sem conexão, erro do servidor ou página de login da rede. As atualizações são verificadas de novo mais tarde, sozinhas."
+ ],
  "Some updates, such as a new kernel, take effect when the computer restarts. Save your work first.": [
   "Algumas atualizações, como um kernel novo, só valem quando o computador reiniciar. Salve seu trabalho antes."
  ],
@@ -4403,6 +4449,9 @@
  "The catalog has no such voice.": [
   "O catálogo não tem essa voz."
  ],
+ "The check did not finish, so nothing counts as checked. Try again.": [
+  "A verificação não terminou, então nada conta como verificado. Tente de novo."
+ ],
  "The check did not say why.": [
   "A verificação não disse por quê."
  ],
@@ -4622,8 +4671,14 @@
  "The last attempt was refused. Check what you type and try again.": [
   "A última tentativa foi recusada. Confira o que digitou e tente de novo."
  ],
- "The last check could not reach the software sources (no connection?). That is normal for a while; updates are checked again on their own. Last successful check: %s.": [
-  "A última verificação não alcançou as fontes de software (sem conexão?). Isso é normal por um tempo; as atualizações são verificadas de novo sozinhas. Última verificação bem-sucedida: %s."
+ "The last check could not check some software sources: no connection, a server error or a network sign-in page. That is normal for a while; updates are checked again on their own. Last successful check: %s.": [
+  "A última verificação não conseguiu verificar algumas fontes de software: sem conexão, erro do servidor ou página de login da rede. Isso é normal por um tempo; as atualizações são verificadas de novo sozinhas. Última verificação bem-sucedida: %s."
+ ],
+ "The last check did not finish": [
+  "A última verificação não terminou"
+ ],
+ "The last check did not finish, so nothing counts as checked. Check for updates in Settings, Updates. Last successful check: %s.": [
+  "A última verificação não terminou, então nada conta como verificado. Verifique em Configurações, Atualizações. Última verificação bem-sucedida: %s."
  ],
  "The last update can no longer be undone: the snapshot taken before it was deleted.": [
   "A última atualização não pode mais ser desfeita: o snapshot tirado antes dela foi apagado."
@@ -4633,6 +4688,9 @@
  ],
  "The list of snapshots could not be read: %1": [
   "Não foi possível ler a lista de snapshots: %1"
+ ],
+ "The list of software sources could not be read, so they were checked all at once.": [
+  "A lista de fontes de software não pôde ser lida, então elas foram verificadas todas de uma vez."
  ],
  "The local model that fits this computer is %1 (%2). It runs on this computer: what you ask stays here.": [
   "O modelo local que cabe neste computador é o %1 (%2). Ele roda neste computador: o que você pede fica aqui."
@@ -4731,6 +4789,12 @@
  "The publisher says: not for commercial use.": [
   "Quem publicou diz: não é para uso comercial."
  ],
+ "The repository definitions on this computer could not be read, so no software source could be checked.": [
+  "As definições de repositório deste computador não puderam ser lidas, então nenhuma fonte de software pôde ser verificada."
+ ],
+ "The repository definitions on this computer could not be read.": [
+  "As definições de repositório deste computador não puderam ser lidas."
+ ],
  "The request was not approved (%s).": [
   "O pedido não foi aprovado (%s)."
  ],
@@ -4803,6 +4867,9 @@
  "The signature of its package list has expired. Its updates wait until it is signed again.": [
   "A assinatura da lista de pacotes expirou. As atualizações dele esperam até ele ser assinado de novo."
  ],
+ "The signature of its package list has expired. Its updates wait until it is signed again. If this computer's date is wrong, correct it first.": [
+  "A assinatura da lista de pacotes expirou. As atualizações dele esperam até ele ser assinado de novo. Se a data deste computador estiver errada, corrija primeiro."
+ ],
  "The signature of its package list has expired. Its updates wait until the repository is signed again.": [
   "A assinatura da lista de pacotes expirou. As atualizações dele esperam até o repositório ser assinado de novo."
  ],
@@ -4824,12 +4891,8 @@
  "The snapshots were deleted.": [
   "Os snapshots foram apagados."
  ],
- "The software sources could not be reached at the last check. That is normal without a connection; updates are checked again on their own, and this page says more if it lasts over %1 day.": [
-  "Não foi possível alcançar as fontes de software na última verificação. Isso é normal sem conexão; as atualizações são verificadas de novo sozinhas, e esta página diz mais se durar mais de %1 dia.",
-  "Não foi possível alcançar as fontes de software na última verificação. Isso é normal sem conexão; as atualizações são verificadas de novo sozinhas, e esta página diz mais se durar mais de %1 dias."
- ],
- "The software sources could not be reached, so nothing new was found. Check the internet connection. Updates are checked again later on their own.": [
-  "Não foi possível alcançar as fontes de software, então nada novo foi encontrado. Confira a conexão com a internet. As atualizações são verificadas de novo mais tarde, sozinhas."
+ "The software sources": [
+  "As fontes de software"
  ],
  "The software sources could not be reached. Check the internet connection and try again.": [
   "Não foi possível acessar as fontes de software. Verifique a conexão com a internet e tente de novo."
@@ -5077,6 +5140,9 @@
  ],
  "This computer may be missing updates from them. Updates from the other sources still arrive.": [
   "Este computador pode estar sem as atualizações delas. As atualizações das outras fontes continuam chegando."
+ ],
+ "This computer's clock is not set by a time service yet: if its date is wrong, correct it first.": [
+  "O relógio deste computador ainda não é acertado por um serviço de hora: se a data estiver errada, corrija primeiro."
  ],
  "This computer's policy applies (%1).": [
   "A política deste computador se aplica (%1)."
@@ -5441,6 +5507,9 @@
  ],
  "Updates and channels": [
   "Atualizações e canais"
+ ],
+ "Updates are checked once a day while the computer is on and connected. Check now to be sure.": [
+  "As atualizações são verificadas uma vez por dia enquanto o computador está ligado e conectado. Verifique agora para ter certeza."
  ],
  "Updates could not be checked": [
   "Não foi possível verificar as atualizações"
@@ -6189,6 +6258,9 @@
  ],
  "the new %s window of step %s": [
   "a nova janela de %s do passo %s"
+ ],
+ "the software sources": [
+  "as fontes de software"
  ],
  "theme %s": [
   "tema %s"

@@ -255,7 +255,12 @@ func updatesForAgents(v any) any {
 		// repositories that could not be checked with their causes.
 		// Basalt's and Fedora's by name; a source the person added only
 		// as counted.
-		ck := keep(c, "at", "state", "notice", "last_ok", "offline_limit_hours")
+		ck := keep(c, "at", "state", "notice", "last_ok", "offline_limit_hours", "transport_limit_hours", "skipped")
+		// The list of repositories could not be read: said, not dnf's
+		// words (they name another publisher's file).
+		if le, _ := c["list_error"].(string); le != "" {
+			ck["list_unreadable"] = true
+		}
 		if cl, ok := c["clock"].(map[string]any); ok {
 			ck["clock"] = keep(cl, "synced", "suspect")
 		}
@@ -268,8 +273,8 @@ func updatesForAgents(v any) any {
 				continue
 			}
 			id, _ := rm["id"].(string)
-			if rm["basalt"] == true || fedoraRepoID(id) {
-				failed = append(failed, keep(rm, "id", "basalt", "cause", "clock", "expired_at", "valid_from", "signed_at", "last_ok", "failing_since"))
+			if rm["basalt"] == true || rm["fedora"] == true || fedoraRepoID(id) || id == "*" {
+				failed = append(failed, keep(rm, "id", "basalt", "fedora", "cause", "clock", "clock_unsynced", "lasting", "fail_count", "expired_at", "valid_from", "signed_at", "last_ok", "failing_since"))
 			} else {
 				others++
 			}

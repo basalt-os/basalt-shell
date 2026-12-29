@@ -31,6 +31,7 @@ type RepoCheck struct {
 	ID           string `json:"id"`
 	Name         string `json:"name,omitempty"`
 	Basalt       bool   `json:"basalt"`
+	Fedora       bool   `json:"fedora"`
 	OK           bool   `json:"ok"`
 	Cause        string `json:"cause,omitempty"`
 	Clock        string `json:"clock,omitempty"`
@@ -40,12 +41,29 @@ type RepoCheck struct {
 	Detail       string `json:"detail,omitempty"`
 	LastOK       string `json:"last_ok,omitempty"`
 	FailingSince string `json:"failing_since,omitempty"`
+	FailCount    int    `json:"fail_count,omitempty"`
+	Lasting      bool   `json:"lasting,omitempty"`
+	// ClockUnsynced: an expired signature while no time service keeps the
+	// clock yet (the clock only as a second possibility).
+	ClockUnsynced bool `json:"clock_unsynced,omitempty"`
 }
+
+// system: one of the system's own repositories (Basalt's or Fedora's, or
+// "*", every repository), as opposed to a source the person added.
+func (r RepoCheck) system() bool { return r.Basalt || r.Fedora || r.ID == "*" }
+
+// FreshFor: a check older than this no longer counts as "up to date" (the
+// same rule as the Updates page, updates.js freshHours: the daily check,
+// plus one missed day).
+const FreshFor = 48 * time.Hour
+
+// freshNow is the clock the answers use (tests replace it).
+var freshNow = time.Now
 
 // CheckState is the assistant's check outcome.
 type CheckState struct {
 	At     string      `json:"at,omitempty"`
-	State  string      `json:"state"` // ok, offline, failed, never
+	State  string      `json:"state"` // ok, offline, failed, running, incomplete, never
 	Notice bool        `json:"notice"`
 	Repos  []RepoCheck `json:"repos"`
 	Clock  struct {
@@ -130,8 +148,21 @@ func UpdatesReport(raw []byte, now time.Time) UpdatesReadout {
 		r.State = "offline"
 	case c.State == "never":
 		r.State = "never-checked"
+	case c.State == "running":
+		r.State = "checking"
+	case c.State == "incomplete":
+		r.State = "check-did-not-finish"
 	default:
 		r.State = "not-checked"
+	}
+	// An old last good check is never "up to date".
+	if t, err := time.Parse(time.RFC3339, v.Checked); r.State == "up-to-date" && (err != nil || now.Sub(t) > FreshFor) {
+		r.State = "stale"
+	}
+	if r.State == "unknown" {
+		if t, err := time.Parse(time.RFC3339, v.Checked); err == nil && now.Sub(t) > FreshFor {
+			r.State = "stale"
+		}
 	}
 	r.UpToDate = r.State == "up-to-date"
 	if c != nil {
@@ -216,6 +247,9 @@ func checkCauseText(r RepoCheck) string {
 		if r.Clock == "ahead" {
 			return i18n.G("The signature of its package list looks expired, but this computer's clock may be ahead. Check the date and time.")
 		}
+		if r.ClockUnsynced {
+			return i18n.G("The signature of its package list has expired. Its updates wait until it is signed again. If this computer's date is wrong, correct it first.")
+		}
 		return i18n.G("The signature of its package list has expired. Its updates wait until it is signed again.")
 	case "signature_not_yet_valid":
 		return i18n.G("Its package list was signed after the date this computer shows, so the clock is probably behind. Check the date and time.")
@@ -231,14 +265,52 @@ func checkCauseText(r RepoCheck) string {
 		return i18n.G("Its package list does not match the signing key this computer trusts for it, so it was not used.")
 	case "unreachable":
 		return i18n.G("It could not be reached.")
+	case "timeout":
+		return i18n.G("It did not answer in time.")
+	case "transport":
+		return i18n.G("It did not answer with its package list: a server error, a network sign-in page or a mirror being updated answered instead.")
+	case "config":
+		return i18n.G("The repository definitions on this computer could not be read.")
 	}
 	return i18n.G("The check did not say why.")
+}
+
+// failedNames names the repositories that could not be checked: the
+// system's own by id, sources the person added only counted (an answer can
+// reach an app or an agent through the command bar's narrow mode).
+func failedNames(rs []RepoCheck, others int) string {
+	var ids []string
+	for _, x := range rs {
+		switch {
+		case x.ID == "*":
+			ids = append(ids, i18n.G("the software sources"))
+		case x.system():
+			ids = append(ids, x.ID)
+		default:
+			others++
+		}
+	}
+	if others > 0 {
+		ids = append(ids, i18n.N("%d software source you added", "%d software sources you added", others, others))
+	}
+	return strings.Join(ids, ", ")
+}
+
+// firstSystem: the first failed repository of the system's own, else the
+// first one.
+func firstSystem(rs []RepoCheck) RepoCheck {
+	for _, x := range rs {
+		if x.system() {
+			return x
+		}
+	}
+	return rs[0]
 }
 
 // UpdateCheckAnswer is the command bar's answer after "check for
 // updates": raw is `basalt updates --json`.
 func UpdateCheckAnswer(raw []byte) string {
-	r := UpdatesReport(raw, time.Now())
+	r := UpdatesReport(raw, freshNow())
 	switch r.State {
 	case "up-to-date":
 		return i18n.G("Checked: the system is up to date.")
@@ -246,15 +318,12 @@ func UpdateCheckAnswer(raw []byte) string {
 		return i18n.N("Checked: %d update is waiting (%d for security). Install it from Settings, Updates.",
 			"Checked: %d updates are waiting (%d for security). Install them from Settings, Updates.", r.Updates, r.Updates, r.Security)
 	case "offline":
-		return i18n.G("The software sources could not be reached, so nothing new was found. Check the internet connection. Updates are checked again later on their own.")
+		return i18n.G("Some software sources could not be checked: no connection, a server error or a network sign-in page. Updates are checked again later on their own.")
+	case "check-did-not-finish":
+		return i18n.G("The check did not finish, so nothing counts as checked. Try again.")
 	}
 	if len(r.Failed) > 0 {
-		f := r.Failed[0]
-		var ids []string
-		for _, x := range r.Failed {
-			ids = append(ids, x.ID)
-		}
-		return i18n.G("Not up to date for sure: %s could not be checked. %s", strings.Join(ids, ", "), checkCauseText(f))
+		return i18n.G("Not up to date for sure: %s could not be checked. %s", failedNames(r.Failed, r.FailedOther), checkCauseText(firstSystem(r.Failed)))
 	}
 	if len(r.Errors) > 0 {
 		return i18n.G("The check for updates could not reach every repository: %s", strings.Join(r.Errors, "; "))
@@ -270,7 +339,7 @@ func UpdateCheckAnswer(raw []byte) string {
 // and "why do updates not arrive" (the assistant's `basalt updates`): raw
 // is `basalt updates --json`.
 func UpdatesAnswer(raw []byte, when func(string) string) string {
-	r := UpdatesReport(raw, time.Now())
+	r := UpdatesReport(raw, freshNow())
 	last := i18n.G("never")
 	if r.Checked != "" {
 		last = when(r.Checked)
@@ -282,16 +351,18 @@ func UpdatesAnswer(raw []byte, when func(string) string) string {
 		return i18n.N("%d update is waiting (%d for security). Install it from Settings, Updates.",
 			"%d updates are waiting (%d for security). Install them from Settings, Updates.", r.Updates, r.Updates, r.Security)
 	case "offline":
-		return i18n.G("The last check could not reach the software sources (no connection?). That is normal for a while; updates are checked again on their own. Last successful check: %s.", last)
+		return i18n.G("The last check could not check some software sources: no connection, a server error or a network sign-in page. That is normal for a while; updates are checked again on their own. Last successful check: %s.", last)
 	case "never-checked":
 		return i18n.G("Updates were not checked on this computer yet. Check for updates in Settings, Updates.")
+	case "checking":
+		return i18n.G("A check for updates is running now. Last successful check: %s.", last)
+	case "check-did-not-finish":
+		return i18n.G("The last check did not finish, so nothing counts as checked. Check for updates in Settings, Updates. Last successful check: %s.", last)
+	case "stale":
+		return i18n.G("Not checked recently: the last successful check was on %s. Check for updates in Settings, Updates.", last)
 	}
 	if len(r.Failed) > 0 {
-		var ids []string
-		for _, x := range r.Failed {
-			ids = append(ids, x.ID)
-		}
-		return i18n.G("Not up to date for sure: %s could not be checked. %s Last successful check: %s.", strings.Join(ids, ", "), checkCauseText(r.Failed[0]), last)
+		return i18n.G("Not up to date for sure: %s could not be checked. %s Last successful check: %s.", failedNames(r.Failed, r.FailedOther), checkCauseText(firstSystem(r.Failed)), last)
 	}
 	if len(r.Errors) > 0 {
 		return i18n.G("The check for updates could not reach every repository: %s", strings.Join(r.Errors, "; "))
@@ -347,11 +418,17 @@ func UpdateCheckNotice(p *assistant.Proposal) (summary, body string) {
 	r := RepoCheck{ID: evidenceValue(p, "repository"), Cause: evidenceValue(p, "cause"), Clock: evidenceValue(p, "clock")}
 	summary = i18n.G("Updates could not be checked")
 	what := r.ID
-	if what == "" {
+	switch what {
+	case "":
 		what = i18n.G("a software source")
+	case "*":
+		what = i18n.G("the software sources")
 	}
-	if r.Cause == "unreachable" {
+	switch r.Cause {
+	case "unreachable", "timeout":
 		return summary, i18n.G("%s has not been reachable for more than a week, so this computer may be missing updates. Open Updates and channels to see more.", what)
+	case "transport":
+		return summary, i18n.G("%s has not answered with its package list for more than two days, so this computer may be missing updates. Open Updates and channels to see more.", what)
 	}
 	return summary, i18n.G("%s could not be checked. %s", what, checkCauseText(r))
 }

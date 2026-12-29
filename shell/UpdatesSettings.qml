@@ -40,7 +40,7 @@ ColumnLayout {
     readonly property bool rollbackWaits: !!(upd && upd.restart && upd.restart.rollback_pending)
     // How the last check went, per repository (updates.js checkView): the
     // page says "up to date" only when every repository was checked.
-    readonly property var chk: U.checkView(upd)
+    readonly property var chk: U.checkView(upd, Date.now())
     readonly property bool checkFailed: chk.state === "failed"
     readonly property bool checkOffline: chk.state === "offline"
 
@@ -149,14 +149,17 @@ ColumnLayout {
     function repoTitle(r) {
         if (!r) return "";
         if (r.basalt && ["basalt", "basalt-tools", "basalt-testing", "basalt-nonfree", "basalt-nonfree-testing"].indexOf(r.id) >= 0) return chanTitle(r.id);
+        if (r.id === "*") return Tr.t("The software sources");
+        if (!U.systemRepo(r)) return Tr.t("%1 (a source you added)").arg(r.id);
         return r.id;
     }
     // causeText: why one repository could not be checked, in plain words.
     function causeText(r) {
         switch (U.causeKind(r)) {
-        case "expired": return r.expired_at
+        case "expired": return (r.expired_at
                         ? Tr.t("The signature of its package list expired on %1. Its updates wait until the repository is signed again.").arg(when(r.expired_at))
-                        : Tr.t("The signature of its package list has expired. Its updates wait until the repository is signed again.");
+                        : Tr.t("The signature of its package list has expired. Its updates wait until the repository is signed again."))
+                        + (r.clock_unsynced ? " " + Tr.t("This computer's clock is not set by a time service yet: if its date is wrong, correct it first.") : "");
         case "expired-clock": return Tr.t("The signature of its package list looks expired, but this computer's clock may be ahead: it shows %1.").arg(when(up.chk.at));
         case "behind": return r.cause === "clock"
                        ? Tr.t("The secure connection failed because this computer's date is too early. The clock is probably behind.")
@@ -164,7 +167,14 @@ ColumnLayout {
         case "ahead": return Tr.t("The secure connection failed because this computer's date is too late. The clock is probably ahead.");
         case "certificate": return Tr.t("The secure connection failed on a certificate date.");
         case "mismatch": return Tr.t("Its package list does not match the signing key this computer trusts for it, so it was not used. This can be a damaged download. If it keeps happening, the list may have been changed on its way.");
-        case "unreachable": return Tr.n("It has not been reachable for %1 day.", "It has not been reachable for %1 days.", U.daysSince(r.last_ok || r.failing_since, Date.now()));
+        case "unreachable": return U.outageDays(r, Date.now()) > 0
+                            ? Tr.n("It has not been reachable for %1 day.", "It has not been reachable for %1 days.", U.outageDays(r, Date.now()))
+                            : Tr.t("It could not be reached.");
+        case "timeout": return U.outageDays(r, Date.now()) > 0
+                        ? Tr.n("It has not answered in time for %1 day.", "It has not answered in time for %1 days.", U.outageDays(r, Date.now()))
+                        : Tr.t("It did not answer in time.");
+        case "transport": return Tr.t("It did not answer with its package list: a server error, a network sign-in page or a mirror being updated answered instead.");
+        case "config": return Tr.t("The repository definitions on this computer could not be read, so no software source could be checked.");
         }
         return r.detail ? Tr.t("The check said: %1").arg(r.detail) : Tr.t("The check did not say why.");
     }
@@ -446,21 +456,44 @@ ColumnLayout {
                     font.weight: Font.DemiBold
                     text: up.updates.length > 0 ? Tr.n("%1 update is ready", "%1 updates are ready", up.updates.length)
                           : (up.chk.upToDate ? Tr.t("Basalt OS is up to date")
-                          : (up.checkOffline ? Tr.t("Not checked: no connection")
+                          : (up.chk.state === "running" ? Tr.t("Checking for updates now")
+                          : (up.chk.state === "incomplete" ? Tr.t("The last check did not finish")
+                          : (up.checkOffline ? Tr.t("Not fully checked")
                           : (up.checkFailed ? Tr.t("Updates could not be fully checked")
-                          : (up.chk.state === "never" ? Tr.t("Not checked yet on this computer.") : Tr.t("No updates found")))))
+                          : (up.chk.state === "never" ? Tr.t("Not checked yet on this computer.")
+                          : (up.chk.stale ? Tr.n("Not checked for %1 day", "Not checked for %1 days", up.chk.ageDays) : Tr.t("No updates found"))))))))
                 }
             }
             Txt {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
                 text: up.upd && up.upd.checked ? Tr.t("Last checked: %1").arg(up.when(up.upd.checked)) : Tr.t("Not checked yet on this computer.")
             }
-            // A short outage: said quietly, nothing to do.
+            // A passing reason (no connection, a server error, a network
+            // sign-in page): said quietly, nothing to do.
             Txt {
                 visible: up.checkOffline
                 Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
-                text: Tr.n("The software sources could not be reached at the last check. That is normal without a connection; updates are checked again on their own, and this page says more if it lasts over %1 day.",
-                           "The software sources could not be reached at the last check. That is normal without a connection; updates are checked again on their own, and this page says more if it lasts over %1 days.", up.chk.offlineDays)
+                text: Tr.t("Some software sources could not be checked at the last check: no connection, a server error or a network sign-in page. That is normal for a while; updates are checked again on their own, and this page says more if it lasts.")
+            }
+            Txt {
+                visible: up.chk.state === "incomplete"
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: Tr.t("It stopped before every software source was checked, so nothing counts as checked. Check again.")
+            }
+            Txt {
+                visible: up.chk.stale && !up.chk.upToDate && up.updates.length === 0 && up.chk.state !== "running"
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: Tr.t("Updates are checked once a day while the computer is on and connected. Check now to be sure.")
+            }
+            Txt {
+                visible: up.chk.skipped > 0
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: Tr.n("%1 software source was not checked: its name could be read as an option.", "%1 software sources were not checked: their names could be read as options.", up.chk.skipped)
+            }
+            Txt {
+                visible: up.chk.listError
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: Tr.t("The list of software sources could not be read, so they were checked all at once.")
             }
             Txt {
                 visible: up.updates.length > 0

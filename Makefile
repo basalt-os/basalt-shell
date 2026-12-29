@@ -100,6 +100,11 @@ install:
 	# daemon's check for an upgrade under a running session.
 	printf 'var version = "%s";\n' '$(VERSION)' >$(DESTDIR)$(PREFIX)/share/basalt-shell/qml/build.js
 	printf '%s\n' '$(VERSION)' >$(DESTDIR)$(PREFIX)/share/basalt-shell/version
+	# Features the system assistant looks for: update-check = the desktop
+	# shows the assistant's report about the update check as a
+	# notification itself, and withdraws it (basalt-os docs/updates.md).
+	install -d $(DESTDIR)$(PREFIX)/share/basalt-shell/features
+	printf 'shown by Settings, Updates and channels and the notification daemon\n' >$(DESTDIR)$(PREFIX)/share/basalt-shell/features/update-check
 	install -m644 shell/wallpapers/* $(DESTDIR)$(PREFIX)/share/basalt-shell/qml/wallpapers/
 	install -m644 themes/*.json $(DESTDIR)$(PREFIX)/share/basalt-shell/themes/
 	install -d $(DESTDIR)$(PREFIX)/share/basalt-shell/locale

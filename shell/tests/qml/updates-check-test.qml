@@ -42,8 +42,11 @@ ShellRoot {
         UpdatesSettings { id: page; width: 900; visible: true }
     }
 
-    function report(check) {
-        return { checked: "2026-12-28T10:00:00Z", updates: [], counts: {}, restart: { needed: false }, history: [], check: check };
+    // Times relative to the clock the page reads (a check older than 48
+    // hours is never "up to date").
+    function ago(hours) { return new Date(Date.now() - hours * 3600000).toISOString().replace(/\.\d+Z$/, "Z"); }
+    function report(check, checked) {
+        return { checked: checked || ago(1), updates: [], counts: {}, restart: { needed: false }, history: [], check: check };
     }
     readonly property var good: ({ id: "fedora", ok: true, last_ok: "2026-12-29T19:30:00Z" })
     function failed(repo, clock) {
@@ -80,12 +83,34 @@ ShellRoot {
                                 repos: [{ id: "basalt", basalt: true, ok: false, cause: "unreachable", last_ok: "2026-12-28T10:00:00Z" }] });
         }],
         [200, () => {
-            check(has("Not checked: no connection") && has("That is normal without a connection"), "a short outage: said quietly");
+            check(has("Not fully checked") && has("That is normal for a while"), "a short outage: said quietly");
             check(!has("Some software sources could not be checked") && !has("Basalt OS is up to date"), "no alarm, and not \"up to date\"");
             page.upd = report({ at: "2026-12-29T20:00:00Z", state: "ok", notice: false, clock: { synced: true }, repos: [{ id: "basalt", ok: true }, root.good] });
         }],
         [200, () => {
             check(has("Basalt OS is up to date") && !has("Some software sources could not be checked"), "a check that worked: up to date again");
+            page.upd = report({ at: ago(72), state: "ok", notice: false, clock: { synced: true }, repos: [{ id: "basalt", ok: true }] }, ago(72));
+        }],
+        [200, () => {
+            check(!has("Basalt OS is up to date") && has("Not checked for 3 days") && has("Check now to be sure"), "a check three days old: not \"up to date\"");
+            page.upd = report({ at: ago(0.01), state: "running", clock: { synced: true }, repos: [] });
+        }],
+        [200, () => {
+            check(has("Checking for updates now") && !has("Basalt OS is up to date"), "a running check");
+            page.upd = report({ at: ago(1), state: "incomplete", clock: { synced: true }, repos: [] });
+        }],
+        [200, () => {
+            check(has("The last check did not finish") && has("nothing counts as checked") && !has("Basalt OS is up to date"), "a check that did not finish");
+            page.upd = report({ at: ago(1), state: "failed", notice: true, clock: { synced: true }, transport_limit_hours: 48,
+                                repos: [{ id: "basalt", basalt: true, ok: false, cause: "transport", lasting: true, failing_since: ago(60) },
+                                        { id: "vendor", ok: false, cause: "signature_mismatch", lasting: true }, root.good] });
+        }],
+        [200, () => {
+            check(has("network sign-in page") && has("vendor (a source you added)"), "a lasting transport problem, and a source the person added");
+            page.upd = report({ at: ago(0.5), state: "ok", notice: false, clock: { synced: true }, repos: [{ id: "basalt", ok: true }, root.good] }, ago(0.5));
+        }],
+        [200, () => {
+            check(has("Basalt OS is up to date"), "up to date again");
             Bus.uiCatalog = root.pt;
             page.upd = failed({ id: "basalt", basalt: true, ok: false, cause: "clock", clock: "ahead", last_ok: "2026-12-28T10:00:00Z" }, "ahead");
         }],

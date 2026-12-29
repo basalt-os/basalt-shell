@@ -33,15 +33,15 @@ func TestUpdatesReportStates(t *testing.T) {
 		}
 	}
 	cases := map[string]string{
-		`{"checked":"x","updates":[],"counts":{},"check":{"state":"ok","repos":[{"id":"basalt","ok":true}]}}`:                             "up-to-date",
-		`{"checked":"x","updates":[{}],"counts":{"total":1},"check":{"state":"ok","repos":[{"id":"basalt","ok":true}]}}`:                  "updates-waiting",
-		`{"checked":"x","updates":[],"counts":{},"check":{"state":"offline","repos":[{"id":"basalt","ok":false,"cause":"unreachable"}]}}`: "offline",
-		`{"updates":[],"counts":{},"check":{"state":"never","repos":[]}}`:                                                                 "never-checked",
+		`{"checked":"2026-12-29T19:00:00Z","updates":[],"counts":{},"check":{"state":"ok","repos":[{"id":"basalt","ok":true}]}}`:                             "up-to-date",
+		`{"checked":"2026-12-29T19:00:00Z","updates":[{}],"counts":{"total":1},"check":{"state":"ok","repos":[{"id":"basalt","ok":true}]}}`:                  "updates-waiting",
+		`{"checked":"2026-12-29T19:00:00Z","updates":[],"counts":{},"check":{"state":"offline","repos":[{"id":"basalt","ok":false,"cause":"unreachable"}]}}`: "offline",
+		`{"updates":[],"counts":{},"check":{"state":"never","repos":[]}}`:                                                                                    "never-checked",
 		// An assistant before the per repository check.
-		`{"checked":"x","updates":[],"counts":{},"errors":["dnf makecache: ..."]}`: "not-checked",
-		`{"checked":"x","updates":[],"counts":{}}`:                                 "unknown",
-		`{"updates":[],"counts":{}}`:                                               "never-checked",
-		`{"coming_soon":true}`:                                                     "unknown",
+		`{"checked":"2026-12-29T19:00:00Z","updates":[],"counts":{},"errors":["dnf makecache: ..."]}`: "not-checked",
+		`{"checked":"2026-12-29T19:00:00Z","updates":[],"counts":{}}`:                                 "unknown",
+		`{"updates":[],"counts":{}}`: "never-checked",
+		`{"coming_soon":true}`:       "unknown",
 	}
 	for raw, want := range cases {
 		r := UpdatesReport([]byte(raw), now)
@@ -56,6 +56,8 @@ func TestUpdatesReportStates(t *testing.T) {
 
 func TestUpdatesAnswersNeverSayUpToDateWhenNotChecked(t *testing.T) {
 	when := func(s string) string { return s }
+	freshNow = func() time.Time { return time.Date(2026, 12, 29, 20, 0, 0, 0, time.UTC) }
+	defer func() { freshNow = time.Now }()
 	a := UpdatesAnswer([]byte(updatesExpired), when)
 	if strings.Contains(a, "up to date.") || !strings.Contains(a, "basalt") || !strings.Contains(a, "expired") || !strings.Contains(a, "2026-12-28T10:00:00Z") {
 		t.Fatalf("answer: %s", a)
@@ -156,5 +158,59 @@ func TestUpdateCheckNotifiesOnceAndWithdraws(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("%s: %s", cause, body)
 		}
+	}
+}
+
+// A check that is running, did not finish, or is older than FreshFor is
+// never "up to date".
+func TestUpdatesReportRunningIncompleteStale(t *testing.T) {
+	now := time.Date(2026, 12, 29, 20, 0, 0, 0, time.UTC)
+	for raw, want := range map[string]string{
+		`{"checked":"2026-12-29T19:00:00Z","updates":[],"counts":{},"check":{"state":"running","at":"2026-12-29T19:59:00Z","repos":[]}}`:    "checking",
+		`{"checked":"2026-12-29T19:00:00Z","updates":[],"counts":{},"check":{"state":"incomplete","at":"2026-12-29T19:00:00Z","repos":[]}}`: "check-did-not-finish",
+		`{"checked":"2026-12-26T19:00:00Z","updates":[],"counts":{},"check":{"state":"ok","repos":[{"id":"basalt","ok":true}]}}`:            "stale",
+		`{"checked":"2026-12-26T19:00:00Z","updates":[],"counts":{}}`:                                                                       "stale",
+	} {
+		r := UpdatesReport([]byte(raw), now)
+		if r.State != want || r.UpToDate {
+			t.Errorf("%s: %s (up to date %t), want %s", raw, r.State, r.UpToDate, want)
+		}
+	}
+	freshNow = func() time.Time { return now }
+	defer func() { freshNow = time.Now }()
+	stale := `{"checked":"2026-12-26T19:00:00Z","updates":[],"counts":{},"check":{"state":"ok","repos":[{"id":"basalt","ok":true}]}}`
+	if a := UpdatesAnswer([]byte(stale), func(s string) string { return s }); strings.Contains(a, "is up to date") || !strings.Contains(a, "Not checked recently") {
+		t.Fatalf("stale answer: %s", a)
+	}
+	inc := `{"checked":"2026-12-29T19:00:00Z","updates":[],"counts":{},"check":{"state":"incomplete","repos":[]}}`
+	if a := UpdateCheckAnswer([]byte(inc)); !strings.Contains(a, "did not finish") {
+		t.Fatalf("incomplete check answer: %s", a)
+	}
+}
+
+// Answers name a source the person added only as counted; the
+// notification says the passing causes plainly.
+func TestUpdatesAnswersKeepThirdPartyGeneric(t *testing.T) {
+	freshNow = func() time.Time { return time.Date(2026, 12, 29, 20, 0, 0, 0, time.UTC) }
+	defer func() { freshNow = time.Now }()
+	raw := `{"checked":"2026-12-29T19:00:00Z","updates":[],"counts":{},"check":{"state":"failed","repos":[
+	  {"id":"vendor-private","ok":false,"cause":"signature_mismatch","lasting":true},{"id":"fedora","fedora":true,"ok":true}]}}`
+	a := UpdatesAnswer([]byte(raw), func(s string) string { return s })
+	if strings.Contains(a, "vendor-private") || !strings.Contains(a, "1 software source you added") {
+		t.Fatalf("answer: %s", a)
+	}
+	for cause, want := range map[string]string{"transport": "more than two days", "timeout": "more than a week", "config": "definitions"} {
+		_, body := UpdateCheckNotice(&assistant.Proposal{Evidence: []string{"repository: basalt", "cause: " + cause}})
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: %s", cause, body)
+		}
+	}
+	if _, body := UpdateCheckNotice(&assistant.Proposal{Evidence: []string{"repository: *", "cause: config"}}); strings.Contains(body, "*") {
+		t.Fatalf("every repository: %s", body)
+	}
+	v := updatesForAgents(json.RawMessage(`{"check":{"state":"failed","list_error":"Error in configuration file \"/etc/yum.repos.d/vendor.repo\"","repos":[]}}`)).(map[string]any)
+	js, _ := json.Marshal(v)
+	if strings.Contains(string(js), "vendor") || !strings.Contains(string(js), `"list_unreadable":true`) {
+		t.Fatalf("agent view: %s", js)
 	}
 }
