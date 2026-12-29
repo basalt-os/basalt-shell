@@ -1,0 +1,4 @@
+Name:	sway:disk$0
+State:	D (disk sleep)
+voluntary_ctxt_switches:	7
+nonvoluntary_ctxt_switches:	1

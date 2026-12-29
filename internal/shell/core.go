@@ -200,7 +200,10 @@ type Core struct {
 	virt      *wlvirt.Device
 	uiModal   bool
 	uiLocked  bool
-	lastInput time.Time
+	// uiUnlocked: when the UI last reported its lock screen gone (for the
+	// record of a compositor that stops answering, LastUnlock).
+	uiUnlocked time.Time
+	lastInput  time.Time
 	// The shell UI's dialogs as it reports them (agent.go, SetUIState):
 	// uiSplit when it tells the confirmation sheet (uiSheet) from its
 	// other dialogs (uiDialog); uiChanged is closed at each report.

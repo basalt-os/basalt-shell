@@ -417,8 +417,19 @@ func (c *Core) noteFocus(wins []compositor.Window) string {
 // anything (only PAM does, in the UI).
 func (c *Core) SetUILocked(on bool) {
 	c.mu.Lock()
+	if c.uiLocked && !on {
+		c.uiUnlocked = time.Now()
+	}
 	c.uiLocked = on
 	c.mu.Unlock()
+}
+
+// LastUnlock is when the shell UI last reported its lock screen gone
+// (zero: not in this daemon's life). Only for diagnostics.
+func (c *Core) LastUnlock() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.uiUnlocked
 }
 
 // Locked reports a locked screen: the shell's lock screen (as the UI

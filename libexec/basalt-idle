@@ -11,6 +11,10 @@
 #                           the unit's ExecStopPost: never left dark when
 #                           swayidle stops or dies while they are off)
 #
+# Each screen-off and screen-on writes two lines to the journal (journalctl
+# -t basalt-idle): the outputs' power before, and after with the time it
+# took and how many repeated "power on" requests were needed.
+#
 # The times: the person's ~/.config/basalt/screen-lock.conf (written by
 # the daemon), capped by the machine policy /etc/basalt/screen-lock.conf
 # when there is one. The rules are internal/idlelock's (Clamp), and a Go
@@ -67,20 +71,91 @@ effective() {
   fi
 }
 
+# trace MESSAGE: one line for the journal (identifier basalt-idle), with
+# the wall clock to the millisecond, so a screen-off or screen-on can be
+# put next to the compositor's and the daemon's lines.
+trace() {
+  local m
+  m="$(date '+%H:%M:%S.%3N') $*"
+  if command -v logger >/dev/null 2>&1; then
+    logger -t basalt-idle -- "$m" 2>/dev/null && return 0
+  fi
+  echo "basalt-idle: $m" >&2
+}
+# now_ms: milliseconds since the epoch.
+now_ms() { local n; n=$(date +%s%N); echo $((n / 1000000)); }
+# output_states: every output's name, power and dpms as sway reports
+# them ("eDP-1 power=on dpms=on, HDMI-A-1 power=off dpms=off"), or why
+# not. Read only; at most 2 s, so a compositor that does not answer
+# cannot hold the trace.
+output_states() {
+  local j
+  if ! j=$(timeout 2 swaymsg -r -t get_outputs 2>&1); then
+    echo "unknown (get_outputs: ${j:-no answer})" | head -c 200
+    return 0
+  fi
+  grep -o '"name": *"[^"]*"\|"power": *[a-z]*\|"dpms": *[a-z]*' <<<"$j" |
+    awk -F': *' '
+      { gsub(/"/, "", $1); gsub(/"/, "", $2) }
+      $1 == "name" { if (n != "") out = out (out == "" ? "" : ", ") n; n = $2; next }
+      $1 == "power" || $1 == "dpms" { n = n " " $1 "=" ($2 == "true" ? "on" : "off") }
+      END { if (n != "") out = out (out == "" ? "" : ", ") n; print (out == "" ? "none" : out) }'
+}
+# record EVENT RESULT OUTPUTS: the last event, for basalt-shelld's record
+# of a compositor that stops answering (in the session's runtime
+# directory; nothing else reads it).
+record() {
+  local d=${XDG_RUNTIME_DIR:-}/basalt-session
+  [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$d" ] || return 0
+  printf 'time=%s\nevent=%s\nresult=%s\noutputs=%s\n' "$(date +%s.%3N)" "$1" "$2" "$3" >"$d/idle-power.tmp" 2>/dev/null &&
+    mv -f "$d/idle-power.tmp" "$d/idle-power" 2>/dev/null
+  return 0
+}
+
 outputs() {
   # $1: on or off.
+  local t0 before after tries=0 rc=0
   if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg >/dev/null; then
-    swaymsg "output * power $1" >/dev/null || return
-    [ "$1" = on ] || return 0
-    # The compositor may drop the first "power on" after a "power off"
-    # (seen on virtio-gpu): ask again until no output reports power off.
-    for _ in 1 2 3 4 5; do
-      swaymsg -t get_outputs 2>/dev/null | grep -q '"power": false' || return 0
-      sleep 0.2
-      swaymsg "output * power on" >/dev/null
-    done
+    before=$(output_states)
+    trace "screen-$1: start, outputs $before"
+    t0=$(now_ms)
+    if ! swaymsg "output * power $1" >/dev/null; then
+      rc=1
+    elif [ "$1" = on ]; then
+      # The compositor may drop the first "power on" after a "power off"
+      # (seen on virtio-gpu): ask again until no output reports power off.
+      rc=2
+      for _ in 1 2 3 4 5; do
+        swaymsg -t get_outputs 2>/dev/null | grep -q '"power": false' || { rc=0; break; }
+        sleep 0.2
+        tries=$((tries + 1))
+        swaymsg "output * power on" >/dev/null
+      done
+    fi
+    after=$(output_states)
+    local res
+    case $rc in
+      0) if [ "$1" = on ]; then res="$tries retries, $(($(now_ms) - t0)) ms"; else res="$(($(now_ms) - t0)) ms"; fi ;;
+      1) res="the request failed, $(($(now_ms) - t0)) ms" ;;
+      *)
+        if grep -q 'power=off' <<<"$after"; then
+          res="still off after $tries retries, $(($(now_ms) - t0)) ms"
+        else
+          res="$tries retries, $(($(now_ms) - t0)) ms"
+        fi ;;
+    esac
+    trace "screen-$1: done, $res, outputs $after"
+    record "screen-$1" "$res" "$after"
+    [ "$rc" = 1 ] && return 1
+    return 0
   elif [ -n "${NIRI_SOCKET:-}" ] && command -v niri >/dev/null; then
+    t0=$(now_ms)
+    trace "screen-$1: start (niri)"
     niri msg action "power-$1-monitors" >/dev/null
+    rc=$?
+    trace "screen-$1: done (niri), exit $rc, $(($(now_ms) - t0)) ms"
+    record "screen-$1" "exit $rc, niri" ""
+    return $rc
   fi
 }
 

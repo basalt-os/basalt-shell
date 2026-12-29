@@ -22,6 +22,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/agentio"
 	"github.com/basalt-os/basalt-shell/internal/assistant"
 	"github.com/basalt-os/basalt-shell/internal/audit"
+	"github.com/basalt-os/basalt-shell/internal/compdiag"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
 	_ "github.com/basalt-os/basalt-shell/internal/compositor/fake"
 	_ "github.com/basalt-os/basalt-shell/internal/compositor/niri"
@@ -213,7 +214,7 @@ func run(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	go exitWithCompositor(ctx, cancel, comp)
+	go exitWithCompositor(ctx, cancel, comp, core.LastUnlock)
 	srv := &shell.Server{Core: core, Path: shell.DefaultSocket(), UI: ui}
 	// The daemon of a session that just ended may still hold the socket
 	// for a few seconds (it exits when its compositor is gone).
@@ -260,8 +261,10 @@ func displayAlive() int {
 
 // exitWithCompositor stops the daemon when its compositor is gone (a
 // session ended by the greeter does not always signal the processes the
-// compositor started), so the next session gets a fresh daemon.
-func exitWithCompositor(ctx context.Context, cancel context.CancelFunc, comp compositor.Adapter) {
+// compositor started), so the next session gets a fresh daemon. Before it
+// exits it writes one diagnostic record to the journal (hangRecord): a
+// compositor that stopped answering leaves no log of its own.
+func exitWithCompositor(ctx context.Context, cancel context.CancelFunc, comp compositor.Adapter, lastUnlock func() time.Time) {
 	sock := os.Getenv("SWAYSOCK")
 	if sock == "" {
 		sock = os.Getenv("NIRI_SOCKET")
@@ -270,6 +273,11 @@ func exitWithCompositor(ctx context.Context, cancel context.CancelFunc, comp com
 		return
 	}
 	missing := 0
+	// The compositor's process, from the first connection that answers
+	// (the peer of the socket), and the first failed dial of a run.
+	var peer compdiag.Ident
+	var firstFail time.Time
+	var lastErr error
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
 	for {
@@ -281,17 +289,63 @@ func exitWithCompositor(ctx context.Context, cancel context.CancelFunc, comp com
 		// A socket file can outlive a compositor that was killed: try to
 		// connect.
 		if c, err := net.DialTimeout("unix", sock, time.Second); err != nil {
+			if missing == 0 {
+				firstFail = time.Now()
+			}
 			missing++
+			lastErr = err
 		} else {
+			if peer.PID == 0 {
+				if id, ok := compdiag.PeerIdent(c); ok {
+					peer = id
+				}
+			}
 			c.Close()
 			missing = 0
 		}
 		if missing >= 3 {
+			log.Print(hangRecord(sock, peer, lastErr, firstFail, lastUnlock))
 			log.Printf("compositor socket %s is gone: exiting", sock)
 			cancel()
 			return
 		}
 	}
+}
+
+// hangRecord describes the compositor that stopped answering: read only,
+// from /proc and the session's runtime files; it never signals anything.
+func hangRecord(sock string, peer compdiag.Ident, dialErr error, firstFail time.Time, lastUnlock func() time.Time) string {
+	now := time.Now()
+	r := compdiag.Record{Socket: sock, DialErr: dialErr, Idle: compdiag.ReadIdle(compdiag.IdleStatePath(), now)}
+	if _, err := os.Stat(sock); err == nil {
+		r.SocketExists = true
+	}
+	id := peer
+	if id.PID == 0 {
+		var ok bool
+		if id, ok = compdiag.SocketIdent(sock); !ok {
+			// No process of this user with the PID of the socket's name:
+			// gone, as far as that name tells.
+			if pid, named := compdiag.PIDFromSocket(sock, os.Getuid()); named {
+				if _, err := compdiag.ReadStat(pid); err != nil {
+					id = compdiag.Ident{PID: pid, Source: "socket name"}
+				}
+			}
+		}
+	}
+	if id.PID != 0 {
+		r.Known = true
+		r.Process = compdiag.Snapshot(id)
+	}
+	if lastUnlock != nil {
+		if u := lastUnlock(); !u.IsZero() {
+			r.SinceUnlock = now.Sub(u)
+		}
+	}
+	if !firstFail.IsZero() {
+		r.SinceFirstFail = now.Sub(firstFail)
+	}
+	return r.String()
 }
 
 // translate runs the command bar's understanding on each line of stdin
