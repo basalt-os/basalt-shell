@@ -98,10 +98,12 @@ journalctl -b -1 -t basalt-compositor   # the previous start
 sway logs its errors only by default. For more, set
 `BASALT_COMPOSITOR_LOG` in the session's environment, or write one word
 to `~/.config/basalt-shell/compositor-log`, then log out and in again:
-`verbose` (sway `-V`), `debug` (sway `-d`, or `RUST_LOG=debug` for niri;
-this logs every IPC command the compositor gets, including the command
-lines of programs it starts: for chasing one problem, not for daily
-use), `off` (nothing is kept), `default`. Programs the compositor starts
+`verbose` (sway `-V`), `debug` (sway `-d`, or `RUST_LOG=debug` for
+niri), `off` (nothing is kept), `default`. Both `verbose` and `debug`
+log each configuration line and IPC command the compositor runs,
+including the command lines of the programs it starts: they are for
+chasing one problem, not for daily use. At the default level sway logs
+only errors (renderer setup, a failed output change). Programs the compositor starts
 itself (its key bindings, such as the terminal) write under the same
 identifier; apps opened from the launcher have units of their own.
 

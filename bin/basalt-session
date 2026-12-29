@@ -261,10 +261,11 @@ fi
 # units. How much: BASALT_COMPOSITOR_LOG, else the first word of
 # ~/.config/basalt-shell/compositor-log:
 #   default  sway's errors only (its default); niri's own default
-#   verbose  sway -V (information too)
+#   verbose  sway -V: also each configuration line and IPC command sway
+#            runs, with the command lines of the programs it starts
 #   debug    sway -d, or RUST_LOG=debug for niri when RUST_LOG is not set:
-#            every IPC command and input device change, too much for
-#            daily use; for chasing one problem
+#            much more again
+#   verbose and debug are for chasing one problem, not for daily use.
 #   off      nothing to the journal (the messages are lost, as before)
 # Read at login: log out and in again after changing it.
 complog_level=${BASALT_COMPOSITOR_LOG:-}
