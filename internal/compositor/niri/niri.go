@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 func init() {
@@ -69,6 +70,9 @@ func New(path string) *Adapter {
 // request opens a connection per request: niri closes the request side
 // after one reply on some versions, and requests are cheap.
 func (a *Adapter) request(req any, out any) error {
+	if err := host.CheckSocket(a.path); err != nil {
+		return err
+	}
 	c, err := net.DialTimeout("unix", a.path, 2*time.Second)
 	if err != nil {
 		return err
@@ -629,6 +633,9 @@ func (a *Adapter) ApplyStyle(_ context.Context, s compositor.Style) error {
 
 // Subscribe reads niri's event stream.
 func (a *Adapter) Subscribe(ctx context.Context) (<-chan compositor.Event, error) {
+	if err := host.CheckSocket(a.path); err != nil {
+		return nil, err
+	}
 	c, err := net.DialTimeout("unix", a.path, 2*time.Second)
 	if err != nil {
 		return nil, err

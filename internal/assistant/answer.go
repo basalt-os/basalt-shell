@@ -11,6 +11,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Everyday questions (the assistant's docs/assistant.md, "Everyday
@@ -86,7 +88,7 @@ func (b *Bridge) Answer(ctx context.Context, lang, text string) (Answer, error) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, AnswerTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, b.Basalt, args...)
+	cmd := host.CommandContext(ctx, b.Basalt, args...)
 	var out, errOut limitedBuffer
 	out.max, errOut.max = maxAnswerOutput, 4<<10
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = &out, &errOut, nil

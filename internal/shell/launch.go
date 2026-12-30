@@ -5,10 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 var reUnitChar = regexp.MustCompile(`[^A-Za-z0-9_.-]`)
@@ -48,11 +49,11 @@ func (c *Core) launchUnit(ctx context.Context, id string, argv []string) (string
 	if c.launchWith != nil {
 		return c.launchWith(ctx, id, argv) // tests
 	}
-	if sr, err := exec.LookPath("systemd-run"); err == nil && userManager() && os.Getenv("BASALT_SHELL_NO_UNIT") != "1" {
+	if sr, err := host.LookPath("systemd-run"); err == nil && userManager() && os.Getenv("BASALT_SHELL_NO_UNIT") != "1" {
 		cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
 		args := launchArgs(id, randomSuffix(), argv, os.LookupEnv)
-		cmd := exec.CommandContext(cctx, sr, args...)
+		cmd := host.CommandContext(cctx, sr, args...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
 		if err := cmd.Run(); err == nil {
 			for i, a := range args {

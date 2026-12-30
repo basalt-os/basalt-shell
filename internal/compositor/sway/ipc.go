@@ -13,6 +13,8 @@ import (
 	"net"
 	"sync"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Message types (sway-ipc(7)).
@@ -37,6 +39,9 @@ type conn struct {
 }
 
 func dial(path string) (*conn, error) {
+	if err := host.CheckSocket(path); err != nil {
+		return nil, err
+	}
 	c, err := net.DialTimeout("unix", path, 2*time.Second)
 	if err != nil {
 		return nil, err

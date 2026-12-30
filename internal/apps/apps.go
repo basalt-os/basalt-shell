@@ -54,6 +54,10 @@ type Action struct {
 	Exec string `json:"exec"`
 }
 
+// FlatpakSystem is where system-wide Flatpak applications export their
+// entries (tests point it at a directory of their own).
+var FlatpakSystem = "/var/lib/flatpak/exports/share"
+
 // Dirs returns the application directories in priority order.
 func Dirs() []string {
 	home, _ := os.UserHomeDir()
@@ -68,7 +72,7 @@ func Dirs() []string {
 	}
 	extra := []string{
 		filepath.Join(dataHome, "flatpak", "exports", "share"),
-		"/var/lib/flatpak/exports/share",
+		FlatpakSystem,
 	}
 	seen := map[string]bool{}
 	for _, d := range append(strings.Split(sys, ":"), extra...) {

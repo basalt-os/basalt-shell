@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"os/user"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/crashreport"
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 )
 
@@ -292,13 +292,13 @@ func (c *Core) crashAudit(actor, id, decision string) {
 // CopyText puts text on the clipboard (wl-copy keeps serving it after
 // this returns); a variable for tests.
 var CopyText = func(ctx context.Context, text string) error {
-	path, err := exec.LookPath("wl-copy")
+	path, err := host.LookPath("wl-copy")
 	if err != nil {
 		return errors.New("wl-copy is not installed")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "--type", "text/plain;charset=utf-8")
+	cmd := host.CommandContext(ctx, path, "--type", "text/plain;charset=utf-8")
 	cmd.Stdin = strings.NewReader(text)
 	cmd.Stdout, cmd.Stderr = nil, nil
 	return cmd.Run()

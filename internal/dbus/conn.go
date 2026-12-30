@@ -14,6 +14,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Standard names.
@@ -139,6 +141,9 @@ func unescapeAddr(s string) string {
 func Dial(ctx context.Context, addr string) (*Conn, error) {
 	path, err := socketPath(addr)
 	if err != nil {
+		return nil, err
+	}
+	if err := host.CheckSocket(path); err != nil {
 		return nil, err
 	}
 	var d net.Dialer

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 )
 
@@ -151,6 +152,9 @@ func (m *Model) client() (*http.Client, string) {
 	if strings.HasPrefix(m.Endpoint, "unix:") {
 		sock := strings.TrimPrefix(m.Endpoint, "unix:")
 		tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			if err := host.CheckSocket(sock); err != nil {
+				return nil, err
+			}
 			var d net.Dialer
 			return d.DialContext(ctx, "unix", sock)
 		}}

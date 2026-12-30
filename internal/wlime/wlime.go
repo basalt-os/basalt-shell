@@ -27,6 +27,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Content purposes of text-input-v3 (zwp_text_input_v3.content_purpose).
@@ -105,6 +107,9 @@ type global struct {
 
 // Open connects to the Wayland socket and becomes the seat's input method.
 func Open(path string) (*IM, error) {
+	if err := host.CheckSocket(path); err != nil {
+		return nil, err
+	}
 	c, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		return nil, err

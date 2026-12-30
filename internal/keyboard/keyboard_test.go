@@ -46,8 +46,15 @@ func TestRegistryParse(t *testing.T) {
 }
 
 // The registry the system ships, when there is one: the layouts Basalt
-// OS's installer offers are in it.
+// OS's installer offers are in it. It reads the machine's
+// xkeyboard-config, so it runs only in CI (the Fedora container of
+// scripts/ci/check.sh) or when asked (BASALT_TEST_SYSTEM_XKB=1): on a
+// developer's machine the other tests stay independent of what is
+// installed there.
 func TestSystemRegistry(t *testing.T) {
+	if os.Getenv("CI") == "" && os.Getenv("BASALT_TEST_SYSTEM_XKB") != "1" {
+		t.Skip("reads the machine's XKB registry: CI only, or BASALT_TEST_SYSTEM_XKB=1")
+	}
 	r, err := LoadRegistry()
 	if err != nil {
 		t.Skip("no XKB registry on this machine:", err)

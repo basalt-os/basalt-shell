@@ -14,11 +14,12 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Tools found on this system.
@@ -30,8 +31,8 @@ type Tools struct {
 // Find looks the tools up in PATH.
 func Find() Tools {
 	var t Tools
-	t.Grim, _ = exec.LookPath("grim")
-	t.Wtype, _ = exec.LookPath("wtype")
+	t.Grim, _ = host.LookPath("grim")
+	t.Wtype, _ = host.LookPath("wtype")
 	return t
 }
 
@@ -102,7 +103,7 @@ func (t Tools) screenshot(ctx context.Context, s CaptureSpec) (*Capture, error) 
 	args = append(args, "-")
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, t.Grim, args...)
+	cmd := host.CommandContext(ctx, t.Grim, args...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
@@ -197,7 +198,7 @@ func (t Tools) Key(ctx context.Context, combo string) error {
 func (t Tools) run(ctx context.Context, prog string, args ...string) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, prog, args...)
+	cmd := host.CommandContext(ctx, prog, args...)
 	var errb bytes.Buffer
 	cmd.Stderr = &errb
 	if err := cmd.Run(); err != nil {

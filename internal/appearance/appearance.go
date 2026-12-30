@@ -26,12 +26,12 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/theme"
 )
 
@@ -88,10 +88,10 @@ func Apply(ctx context.Context, t, lightT, darkT theme.Tokens, configDir string,
 	} else {
 		sets = append(sets, [2]string{"enable-animations", "true"})
 	}
-	if _, err := exec.LookPath("gsettings"); err == nil {
+	if _, err := host.LookPath("gsettings"); err == nil {
 		for _, kv := range sets {
 			c, cancel := context.WithTimeout(ctx, 3*time.Second)
-			out, err := exec.CommandContext(c, "gsettings", "set", "org.gnome.desktop.interface", kv[0], kv[1]).CombinedOutput()
+			out, err := host.CommandContext(c, "gsettings", "set", "org.gnome.desktop.interface", kv[0], kv[1]).CombinedOutput()
 			cancel()
 			if err != nil {
 				fail("gsettings "+kv[0], fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out))))
@@ -103,7 +103,7 @@ func Apply(ctx context.Context, t, lightT, darkT theme.Tokens, configDir string,
 			// Chromium/Electron headerbars (read through gsettings and the
 			// settings portal).
 			c, cancel := context.WithTimeout(ctx, 3*time.Second)
-			out, err := exec.CommandContext(c, "gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout", opt.ButtonLayout).CombinedOutput()
+			out, err := host.CommandContext(c, "gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout", opt.ButtonLayout).CombinedOutput()
 			cancel()
 			if err != nil {
 				fail("gsettings button-layout", fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out))))

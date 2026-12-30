@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"os/user"
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/gateclient"
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/intent"
 	"github.com/basalt-os/basalt-shell/internal/models"
@@ -153,7 +153,7 @@ func (c *Core) ensureVoice(ctx context.Context) error {
 func startVoiceUnit(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "systemctl", "--user", "start", "basalt-voice.service").CombinedOutput()
+	out, err := host.CommandContext(ctx, "systemctl", "--user", "start", "basalt-voice.service").CombinedOutput()
 	if err != nil {
 		return errors.New(string(out))
 	}

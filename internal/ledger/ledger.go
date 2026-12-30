@@ -18,6 +18,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // DefaultSocket is basalt-ledger's socket.
@@ -75,7 +77,9 @@ func (s *Sink) loop() {
 		for try := 0; try < 2 && !ok; try++ {
 			if c == nil {
 				var err error
-				c, err = net.DialTimeout("unix", s.Socket, 2*time.Second)
+				if err = host.CheckSocket(s.Socket); err == nil {
+					c, err = net.DialTimeout("unix", s.Socket, 2*time.Second)
+				}
 				if err != nil {
 					c = nil
 					break

@@ -17,6 +17,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Request to basalt-voiced.
@@ -124,7 +126,11 @@ func (c *Client) Do(ctx context.Context, req Request) (Reply, error) {
 	defer c.mu.Unlock()
 	for attempt := 0; attempt < 2; attempt++ {
 		if c.conn == nil {
-			conn, err := net.DialTimeout("unix", c.Path, 2*time.Second)
+			err := host.CheckSocket(c.Path)
+			var conn net.Conn
+			if err == nil {
+				conn, err = net.DialTimeout("unix", c.Path, 2*time.Second)
+			}
 			if err != nil {
 				return Reply{}, fmt.Errorf("basalt-voiced: %w", err)
 			}

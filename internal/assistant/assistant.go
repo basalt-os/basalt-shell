@@ -21,10 +21,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Bridge runs the assistant's command line.
@@ -43,10 +44,10 @@ type Bridge struct {
 // Default finds the tools; ok is false when the assistant is not installed.
 func Default() (*Bridge, bool) {
 	b := &Bridge{Helper: "/usr/libexec/basalt-shell/assistant-read"}
-	if p, err := exec.LookPath("basalt"); err == nil {
+	if p, err := host.LookPath("basalt"); err == nil {
 		b.Basalt = p
 	}
-	if p, err := exec.LookPath("pkexec"); err == nil {
+	if p, err := host.LookPath("pkexec"); err == nil {
 		b.Pkexec = p
 	}
 	if v := os.Getenv("BASALT_SHELL_ASSISTANT_HELPER"); v != "" {
@@ -124,7 +125,7 @@ func (b *Bridge) run(ctx context.Context, argv []string) (string, error) {
 func (b *Bridge) runFor(ctx context.Context, limit time.Duration, argv []string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := host.CommandContext(ctx, argv[0], argv[1:]...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	cmd.Stdin = nil
@@ -671,24 +672,28 @@ func (b *Bridge) proposalResult(ctx context.Context, id string) (string, time.Ti
 	return p.Status, p.Result.Time
 }
 
-// systemctlBin replaces systemctl in tests.
-var systemctlBin = ""
+// Systemctl is the systemctl program the assistant's units are started
+// with; empty finds it on PATH. Tests set a fake (internal/host refuses
+// the machine's).
+var Systemctl = ""
 
 func systemctl() string {
-	if systemctlBin != "" {
-		return systemctlBin
+	if Systemctl != "" {
+		return Systemctl
 	}
-	if p, err := exec.LookPath("systemctl"); err == nil {
+	if p, err := host.LookPath("systemctl"); err == nil {
 		return p
 	}
 	return "/usr/bin/systemctl"
 }
 
-// unitDirs is where the assistant's units are installed.
-var unitDirs = []string{"/usr/lib/systemd/system", "/etc/systemd/system"}
+// UnitDirs is where the assistant's units are installed. Tests point it
+// at a directory of their own: the machine's units would make a test
+// answer differently on a computer with Basalt installed.
+var UnitDirs = []string{"/usr/lib/systemd/system", "/etc/systemd/system"}
 
 func unitInstalled(name string) bool {
-	for _, d := range unitDirs {
+	for _, d := range UnitDirs {
 		if _, err := os.Stat(d + "/" + name); err == nil {
 			return true
 		}
@@ -795,7 +800,7 @@ func (b *Bridge) TranslateHelper() func(ctx context.Context, body []byte) ([]byt
 		}
 		ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, b.Pkexec, b.Helper, "translate")
+		cmd := host.CommandContext(ctx, b.Pkexec, b.Helper, "translate")
 		cmd.Stdin = bytes.NewReader(body)
 		var out, errb bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &out, &errb

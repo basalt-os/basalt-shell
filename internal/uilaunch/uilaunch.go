@@ -11,11 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // dropped are variables that make Qt, QML or the loader read code from
@@ -139,10 +140,10 @@ func Quickshell() (string, error) {
 		}
 	}
 	// Development installs (a container, a prefix): from PATH.
-	if p, err := exec.LookPath("quickshell"); err == nil {
+	if p, err := host.LookPath("quickshell"); err == nil {
 		return p, nil
 	}
-	return exec.LookPath("qs")
+	return host.LookPath("qs")
 }
 
 // ErrBusy: another process holds this display's lock.

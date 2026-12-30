@@ -22,6 +22,8 @@ import (
 	"io"
 	"net"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // MaxMessage bounds a message's length; greetd's own messages are small.
@@ -105,6 +107,9 @@ type Client struct {
 
 // Dial connects to greetd's socket (GREETD_SOCK).
 func Dial(path string) (*Client, error) {
+	if err := host.CheckSocket(path); err != nil {
+		return nil, err
+	}
 	c, err := net.DialTimeout("unix", path, 5*time.Second)
 	if err != nil {
 		return nil, err

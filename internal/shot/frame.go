@@ -12,7 +12,6 @@ import (
 	"image/png"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -21,6 +20,7 @@ import (
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Grab captures one output into a file: grim -t ppm -o NAME FILE (a
@@ -42,7 +42,7 @@ func GrimGrab(grim string) Grab {
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 		var errb bytes.Buffer
-		cmd := exec.CommandContext(ctx, grim, "-t", "ppm", "-o", output, path)
+		cmd := host.CommandContext(ctx, grim, "-t", "ppm", "-o", output, path)
 		cmd.Stderr = &errb
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("grim: %v: %s", err, strings.TrimSpace(errb.String()))
@@ -329,7 +329,7 @@ func WlCopy(path string) Copy {
 		}
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, path, "--type", "image/png")
+		cmd := host.CommandContext(ctx, path, "--type", "image/png")
 		cmd.Stdin = bytes.NewReader(data)
 		// wl-copy forks a child that keeps serving the clipboard. Its
 		// output goes nowhere: a pipe for it would stay open in that

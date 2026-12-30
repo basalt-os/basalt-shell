@@ -22,6 +22,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Device is one connection with a virtual keyboard and pointer.
@@ -70,6 +72,9 @@ type global struct {
 
 // Open connects to the Wayland socket at path and creates the devices.
 func Open(path string) (*Device, error) {
+	if err := host.CheckSocket(path); err != nil {
+		return nil, err
+	}
 	c, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		return nil, err

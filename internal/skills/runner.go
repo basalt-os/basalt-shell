@@ -10,11 +10,12 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Runner starts one worker per job, each in a network session of its
@@ -82,6 +83,9 @@ type resolverReq struct {
 }
 
 func (r *Runner) resolver(req resolverReq) (string, error) {
+	if err := host.CheckSocket(r.ResolverSocket); err != nil {
+		return "", fmt.Errorf("basalt-resolver: %w", err)
+	}
 	c, err := net.DialTimeout("unix", r.ResolverSocket, 3*time.Second)
 	if err != nil {
 		return "", fmt.Errorf("basalt-resolver: %w", err)
@@ -153,7 +157,7 @@ func (r *Runner) Run(ctx context.Context, job any, kind string, allow []string, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := host.CommandContext(ctx, argv[0], argv[1:]...)
 	// The pure Go resolver sends DNS to the stub address, which the
 	// session's rules redirect to its own resolver port.
 	cmd.Env = append(os.Environ(), "GODEBUG=netdns=go")

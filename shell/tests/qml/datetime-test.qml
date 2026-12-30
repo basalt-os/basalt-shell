@@ -67,6 +67,8 @@ ShellRoot {
     readonly property var zones: [
         { id: "America/New_York", offset: -300 }, { id: "America/Sao_Paulo", offset: -180 },
         { id: "Asia/Kolkata", offset: 330 }, { id: "Europe/Lisbon", offset: 0 }, { id: "UTC", offset: 0 }]
+    // The clock just before the page filled its fields by hand.
+    property var before: null
     function state(ntp, localRtc) {
         page.st = { available: true, timezone: "America/Sao_Paulo", offset: -180, local_rtc: localRtc, can_ntp: true, ntp: ntp,
                     synchronized: ntp, time_usec: 0 };
@@ -90,13 +92,16 @@ ShellRoot {
                   "the hardware clock's mode, read only, with the note on Windows");
             const t = e2e("datetime-ntp");
             check(t !== null && t.checked === true, "the automatic time switch is on");
+            root.before = new Date();
             state(false, false);
         }],
         [200, () => {
             check(e2e("datetime-set") !== null && e2e("datetime-time") !== null, "automatic time off: the fields by hand");
             const d = e2e("datetime-day"), y = e2e("datetime-year");
-            const now = new Date();
-            check(d !== null && d.text === String(now.getDate()) && y !== null && y.text === String(now.getFullYear()),
+            // The page read the clock between the two readings here: at
+            // midnight (or New Year) they differ, and either is right.
+            const at = [root.before, new Date()];
+            check(d !== null && y !== null && at.some(n => d.text === String(n.getDate()) && y.text === String(n.getFullYear())),
                   "the fields start from the clock now");
             check(has("keeps UTC"), "the hardware clock in UTC");
             check(e2e("datetime-ntp").checked === false, "the automatic time switch is off");
