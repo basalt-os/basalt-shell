@@ -472,6 +472,17 @@ Singleton {
             }
             return out.join("\n");
         }
+        // For the lab: the name each dock shows beside an icon now,
+        // "SCREEN NAME" per dock showing one.
+        function dockTip(): string {
+            const out = [];
+            for (const k of Object.keys(ui.dockWindows).sort()) {
+                const w = ui.dockWindows[k];
+                const t = w && w.visible ? w.tipShown() : "";
+                if (t) out.push(k + " " + t);
+            }
+            return out.join("\n");
+        }
         // For the lab: one line per workspace chip of every shown panel,
         // "SCREEN NUMBER X Y", its center in the global layout.
         function panelChips(): string {

@@ -169,10 +169,11 @@ before, 532 MB after (B, after the other steps).
   same way as Settings.
 - Settings itself builds every page at its start (138 MB in A, 250 MB in
   B while open); loading pages when shown would make it start faster.
-- Quickshell 0.2.1 names every window `org.quickshell`: an application id
-  per program (upstream, or the daemon naming windows by process) would
-  let the dock tell Settings from a future screenshot or app center
-  window.
+- Quickshell 0.2.1 names every window `org.quickshell`. The dock tells
+  Quickshell programs apart by the unit and program of the window's
+  process (design, the dock), and Settings sets `QS_APP_ID` for the
+  Quickshell 0.3 that reads it; a screenshot or app center program
+  should do the same.
 
 ## Bluetooth, the touchpad tile and the dock's sizes (2026-12-04)
 

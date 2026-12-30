@@ -38,10 +38,24 @@ type dockState struct {
 	seq     int64
 	recent  map[string]int64
 	focused string
-	// cgroups caches the systemd unit app id of window processes (pid).
-	cgroups map[int]string
+	// cgroups caches what the dock's matcher reads of window processes
+	// (by pid): the systemd unit's app id and the program.
+	cgroups map[int]procInfo
 	// last is the dock state last sent to the UI.
 	last []byte
+}
+
+// procInfo is what a window's process tells the matcher.
+type procInfo struct{ unit, program string }
+
+// exeOf reads the program a process runs (the target of /proc/PID/exe);
+// tests replace it.
+var exeOf = func(pid int) string {
+	t, err := os.Readlink("/proc/" + strconv.Itoa(pid) + "/exe")
+	if err != nil {
+		return ""
+	}
+	return t
 }
 
 // cgroupOf reads a process's cgroup line ("0::/user.slice/..."); tests
@@ -81,11 +95,13 @@ func (c *Core) dockLoadLocked() {
 }
 
 // dockMatcher matches windows to applications: by the names a window
-// goes by, then by the systemd unit its process runs in.
+// goes by, then by the systemd unit its process runs in and the program
+// it runs (dock.Index). The process is read only when a desktop id does
+// not already name the window.
 func (c *Core) dockMatcher(x *dock.Index, wins []compositor.Window) dock.Matcher {
 	c.dock.mu.Lock()
 	if c.dock.cgroups == nil {
-		c.dock.cgroups = map[int]string{}
+		c.dock.cgroups = map[int]procInfo{}
 	}
 	live := map[int]bool{}
 	for _, w := range wins {
@@ -98,19 +114,32 @@ func (c *Core) dockMatcher(x *dock.Index, wins []compositor.Window) dock.Matcher
 	}
 	c.dock.mu.Unlock()
 	return func(w compositor.Window) string {
-		if id := x.Match(w, ""); id != "" || w.PID <= 0 {
+		if id, sure := x.Certain(w); sure || w.PID <= 0 {
 			return id
 		}
 		c.dock.mu.Lock()
-		unit, ok := c.dock.cgroups[w.PID]
+		p, ok := c.dock.cgroups[w.PID]
 		c.dock.mu.Unlock()
 		if !ok {
-			unit = dock.UnitApp(cgroupOf(w.PID))
+			p = procInfo{unit: dock.UnitApp(cgroupOf(w.PID)), program: dock.ProgramName(exeOf(w.PID))}
 			c.dock.mu.Lock()
-			c.dock.cgroups[w.PID] = unit
+			c.dock.cgroups[w.PID] = p
 			c.dock.mu.Unlock()
 		}
-		return x.Match(w, unit)
+		return x.MatchProc(w, p.unit, p.program)
+	}
+}
+
+// attributeWindows sets each window's App: the dock's matcher, so the
+// panel's window list, the power menu and agents name a window's
+// application as the dock does.
+func (c *Core) attributeWindows(wins []compositor.Window) {
+	if len(wins) == 0 {
+		return
+	}
+	match := c.dockMatcher(dock.NewIndex(c.Apps()), wins)
+	for i := range wins {
+		wins[i].App = match(wins[i])
 	}
 }
 

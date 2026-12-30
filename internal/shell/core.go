@@ -405,6 +405,7 @@ func (c *Core) Refresh(ctx context.Context) Desktop {
 	d := Desktop{Compositor: c.Comp.Name(), Caps: c.Comp.Caps()}
 	d.Version = c.Comp.Version(ctx)
 	d.Windows, _ = c.Comp.Windows(ctx)
+	c.attributeWindows(d.Windows)
 	d.Workspaces, _ = c.Comp.Workspaces(ctx)
 	d.Outputs, _ = c.Comp.Outputs(ctx)
 	display.LabelOutputs(d.Outputs)

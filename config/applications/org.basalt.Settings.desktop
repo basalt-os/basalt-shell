@@ -12,8 +12,12 @@ Keywords[pt_BR]=preferências;configurações;controle;tema;teclado;atualizaçõ
 Icon=preferences-system
 Exec=basalt-settings
 Categories=Settings;
-# Quickshell names its windows org.quickshell, and Settings is the only
-# regular window drawn with it: the dock finds this entry for it.
+# Quickshell 0.2.1 names every program's window org.quickshell. The dock
+# tells Settings from other Quickshell programs (the installer) by the
+# unit and program of the window's process (internal/dock); this line
+# names Settings' window when no unit says more (no user manager, or
+# started from a terminal). A Quickshell that reads QS_APP_ID names it
+# org.basalt.Settings, this entry's id (basalt-settings-launch sets it).
 StartupWMClass=org.quickshell
 SingleMainWindow=true
 OnlyShowIn=Basalt;

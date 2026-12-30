@@ -220,7 +220,7 @@ func schema(params []shell.Param) map[string]any {
 func (s *Server) tools() []tool {
 	ts := []tool{
 		{Name: "desktop_state", Title: "Desktop state", read: "desktop",
-			Description: "Windows (id, app, title, workspace, floating, geometry), workspaces, outputs, the compositor and what it supports.",
+			Description: "Windows (id, app_id, app: the desktop id of its application as the dock shows it, title, workspace, floating, geometry), workspaces, outputs, the compositor and what it supports.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false}},
 		{Name: "theme_get", Title: "Theme and tokens", read: "theme",
 			Description: "Current theme, mode, motion, every resolved token, the token specs (keys, kinds, ranges) and available themes.",
