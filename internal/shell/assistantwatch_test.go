@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -101,5 +102,56 @@ func TestChangesPending(t *testing.T) {
 		if got := changesPending(op); got != want {
 			t.Errorf("%s: %v", op, got)
 		}
+	}
+}
+
+// The published list goes away while it is watched (the assistant's
+// package upgraded, its daemon restarting) and comes back: it is watched
+// again within seconds, without the helper, not after the quarter of an
+// hour of the background poll. Seen in the lab: a report of the check for
+// updates filed right after an upgrade got no notification.
+func TestWatchAssistantRewatchesSoon(t *testing.T) {
+	c, _, dir := newCore(t)
+	count := filepath.Join(dir, "count")
+	fake := filepath.Join(dir, "basalt")
+	_ = os.WriteFile(fake, []byte("#!/bin/sh\necho x >>"+count+"\necho '[]'\n"), 0o755)
+	c.Assistant = &assistant.Bridge{Basalt: fake, Helper: filepath.Join(dir, "no-helper"), Admin: true}
+	oldPub, oldWatch, oldEvery, oldPoll := publishedPending, watchPublished, assistantRewatchEvery, assistantPollEvery
+	defer func() {
+		publishedPending, watchPublished, assistantRewatchEvery, assistantPollEvery = oldPub, oldWatch, oldEvery, oldPoll
+	}()
+	assistantRewatchEvery, assistantPollEvery = 20*time.Millisecond, time.Hour
+	var reads atomic.Int32
+	publishedPending = func() ([]assistant.Proposal, error) {
+		n := reads.Add(1)
+		if n == 2 || n == 3 { // gone for two looks, then back
+			return nil, assistant.ErrNotPublished
+		}
+		return []assistant.Proposal{}, nil
+	}
+	watches := make(chan struct{}, 4)
+	watchPublished = func(ctx context.Context, changed func()) error {
+		watches <- struct{}{}
+		if len(watches) >= 2 {
+			<-ctx.Done()
+		}
+		return nil // the file went away
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() { c.WatchAssistant(ctx); close(stopped) }()
+	// Stop the watcher before the variables are put back (defers run last
+	// in, first out).
+	defer func() { cancel(); <-stopped }()
+	deadline := time.After(3 * time.Second)
+	for len(watches) < 2 {
+		select {
+		case <-deadline:
+			t.Fatalf("not watched again (%d watches, %d reads)", len(watches), reads.Load())
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if b, _ := os.ReadFile(count); strings.Contains(string(b), "x") {
+		t.Fatal("the helper ran while the published list was looked for again")
 	}
 }

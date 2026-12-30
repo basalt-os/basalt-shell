@@ -35,6 +35,18 @@ var (
 	assistantPollEvery = 15 * time.Minute
 	// publishedPending reads the published list (tests replace it).
 	publishedPending = assistant.PublishedPending
+	// watchPublished watches it (tests replace it).
+	watchPublished = func(ctx context.Context, changed func()) error {
+		return watchFile(ctx, filepath.Join(assistant.ReportsDir, assistant.PendingFile), changed)
+	}
+	// A published list that went away while it was watched (the
+	// assistant's package was upgraded, its daemon restarted) is looked
+	// for again every assistantRewatchEvery, assistantRewatchTries times,
+	// before the background poll of assistantPollEvery: a report filed in
+	// those minutes (the check for updates' report, a notification) is
+	// not left for a quarter of an hour.
+	assistantRewatchEvery = 10 * time.Second
+	assistantRewatchTries = 30
 )
 
 // pendingCache is the helper's last answer.
@@ -118,13 +130,26 @@ func (c *Core) WatchAssistant(ctx context.Context) {
 		// assistant, withdrawn when it is closed (updatecheck.go).
 		c.noteUpdateCheck(ps)
 	}
+	rewatch := 0
 	for ctx.Err() == nil {
 		if c.Assistant.Admin {
 			if _, err := publishedPending(); err == nil {
 				// Returns when the file goes away (or inotify fails).
-				err := watchFile(ctx, filepath.Join(assistant.ReportsDir, assistant.PendingFile), send)
+				err := watchPublished(ctx, send)
 				if err != nil && ctx.Err() == nil {
 					log.Printf("assistant: watching the published list: %v", err)
+				}
+				rewatch = assistantRewatchTries
+				continue
+			}
+			if rewatch > 0 {
+				// Only the published file is looked for again (no helper,
+				// no root session every few seconds).
+				rewatch--
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(assistantRewatchEvery):
 				}
 				continue
 			}
