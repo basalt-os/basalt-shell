@@ -1423,7 +1423,9 @@ Settings, Screen lock (pt-BR "Bloqueio de tela"): how long the computer
 waits, unused, before it locks the screen (1, 2, 3, 5, 10, 15 or 30
 minutes, or Never; 15 by default) and before it turns the screens off
 (the same times, or Never, the default). Moving the pointer or pressing a
-key turns the screens back on. The lock before sleep (and on logind's
+key turns the screens back on. Turning the screens off is experimental
+in 0.12.0, and the page says so: a known issue on some laptops with two
+graphics cards is under investigation, and Never stays the default. The lock before sleep (and on logind's
 lock request, `loginctl lock-session`) is always on: the page shows it as
 a line that cannot be changed. Its last section says what the session's
 idle process uses right now, read from the running process, not only

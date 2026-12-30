@@ -122,12 +122,14 @@ ColumnLayout {
     Status { at: "lock" }
 
     // ---- Screen off after ----------------------------------------------
-    Section { title: Tr.t("Turn the screen off after"); visible: page.ok }
+    // Experimental (0.12.0): a known issue on some laptops with two
+    // graphics cards is under investigation; Never stays the default.
+    Section { title: Tr.t("Turn the screen off after (experimental)"); visible: page.ok }
     NavFlow {
         visible: page.ok
         Layout.fillWidth: true
         spacing: Theme.s2
-        Accessible.name: Tr.t("Turn the screen off after")
+        Accessible.name: Tr.t("Turn the screen off after (experimental)")
         Repeater {
             model: page.ok ? page.st.screen_off_choices : []
             delegate: Btn {
@@ -148,6 +150,11 @@ ColumnLayout {
         visible: page.ok
         Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "small"; color: Theme.textMuted
         text: Tr.t("Moving the mouse or pressing a key turns it back on.")
+    }
+    Txt {
+        visible: page.ok
+        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "small"; color: Theme.textMuted
+        text: Tr.t("Known issue, under investigation: on some laptops with two graphics cards this may not work as expected. Never is the default.")
     }
     Status { at: "off" }
 

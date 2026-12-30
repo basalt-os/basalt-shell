@@ -476,6 +476,37 @@ fi
 %{_datadir}/selinux/devel/include/distributed/basalt_shell.if
 
 %changelog
+* Wed Dec 30 2026 Basalt OS developers - 0.12.0-1
+- Settings has a Screen lock page: lock the screen after 1, 2, 3, 5, 10,
+  15 or 30 minutes of idle, or Never (15 by default), and turn the
+  screens off after the same times, or Never (the default). Turning the
+  screens off is experimental: a known issue on some laptops with two
+  graphics cards is under investigation. The lock before sleep stays on.
+  The page shows what the running idle process uses. An administrator may
+  cap the lock time in /etc/basalt/screen-lock.conf. swayidle runs in the
+  user unit basalt-idle.service, which turns every output on when it
+  stops. `basalt-shell idle` prints the times in effect.
+- The session sends the compositor's log to the journal (identifier
+  basalt-compositor), the idle lock writes each screen-off and screen-on
+  with the outputs' power, and the daemon writes one record when the
+  compositor stops answering; docs/crash-reports.md says how to read
+  them.
+- Settings, Updates and channels says the system is up to date only when
+  every software source was checked within 48 hours. A source that could
+  not be checked for a lasting reason is named, with the cause in plain
+  words and what to do; one notification for a lasting problem with
+  Basalt's or Fedora's repositories, withdrawn once it is solved. The
+  command bar answers whether the system is up to date, from the same
+  report. `basalt-shell updates` prints the state for support.
+- The dock shows Basalt's own Quickshell windows (Settings, the installer)
+  under their own icons, and the daemon names each window's application
+  for the panel, the power menu and agents.
+- The dock's highlight and the name beside an icon follow the pointer: a
+  jump of the pointer, or a window opening while it rests on an icon, no
+  longer leaves another icon highlighted.
+- The tests never run the machine's programs or reach its buses and
+  sockets (internal/host).
+
 * Fri Dec 18 2026 Basalt OS developers - 0.11.2-1
 - The panel's clock opens a calendar of the month. Settings has a Date
   and time page: automatic time, the time zone, the date and time by hand
