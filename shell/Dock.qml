@@ -171,10 +171,52 @@ PanelWindow {
         const offset = vertical ? c.y - card.height / 2 : c.x - card.width / 2;
         Ui.openDockMenu(icon.it.id, screen.name, offset, icon.navKey);
     }
-    // The name beside the hovered (or keyboard focused) icon.
+    // The icon under the pointer comes from the dock's one HoverHandler
+    // (hov, on the whole window), not from each icon's own MouseArea: an
+    // icon's containsMouse can stay true while the pointer is elsewhere.
+    // The dock's model changes when a window opens or closes, the
+    // Repeaters make new icons, and the pointer that did not move is
+    // matched against them while they are still being laid out (seen in
+    // the lab: a window opening under the pointer resting on one icon left
+    // another highlighted, with its name shown); a jump of the pointer
+    // moves the one HoverHandler to the new place in one event. pointed
+    // is true for the icon whose box holds the pointer now, re-read when
+    // the pointer, the icon or the strip move.
+    readonly property real layoutKey: card.x + card.y + card.width + card.height + group.x + group.y
+    function pointerOver(item) {
+        if (!hov.hovered || !item || !item.visible) return false;
+        const p = item.mapFromItem(root, hov.point.position.x, hov.point.position.y);
+        return p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height;
+    }
+    // The name beside the icon under the pointer, else beside the one with
+    // the keyboard focus (while the focus ring shows). Derived, not set by
+    // change signals: new icons are all made at the strip's start before
+    // the Grid places them, so a signal per icon would name the last one
+    // made, not the one under the pointer.
     property Item tipFor: null
+    readonly property Item pointedIcon: {
+        const kids = group.children;
+        for (let i = 0; i < kids.length; i++) {
+            const c = kids[i];
+            if (c && c.visible && c.pointed === true) return c;
+        }
+        return null;
+    }
+    readonly property Item tipTarget: pointedIcon !== null ? pointedIcon
+        : (tipFor !== null && tipFor.activeFocus && Ui.focusVisible ? tipFor : null)
     // For the lab: the name shown beside an icon now, "" when none.
     function tipShown() { return tip.visible ? tipText.text : ""; }
+    // For the lab: the icons that show the hover highlight now (their ID,
+    // or the e2e name of the applications button).
+    function hoveredIcons() {
+        const out = [];
+        const kids = group.children;
+        for (let i = 0; i < kids.length; i++) {
+            const c = kids[i];
+            if (c && c.visible && c.navigable === true && c.pointed) out.push(c.it ? c.it.id : c.e2e);
+        }
+        return out;
+    }
 
     Item {
         id: root
@@ -269,13 +311,13 @@ PanelWindow {
                     width: win.f.cell
                     height: win.f.cell
                     radius: Theme.radiusMd
-                    color: Ui.launcher ? Theme.accentSoft : (hovered ? Theme.hover : "transparent")
+                    readonly property bool pointed: { win.layoutKey; x; y; width; height; return win.pointerOver(appsBtn); }
+                    color: Ui.launcher ? Theme.accentSoft : (pointed ? Theme.hover : "transparent")
                     onClicked: {
                         if (Ui.launcher) Ui.closeAll();
                         else if (Ui.dockFocus) { Ui.clickedOn(win.screen.name); Ui.openFrom("launcher", "", "dock", "dock-apps"); }
                         else { Ui.clickedOn(win.screen.name); Ui.open("launcher", ""); }
                     }
-                    onHoveredChanged: win.tipFor = hovered ? appsBtn : (win.tipFor === appsBtn ? null : win.tipFor)
                     onActiveFocusChanged: if (activeFocus) win.tipFor = appsBtn
                     readonly property string tipText: accessibleName
                     Icon { anchors.centerIn: parent; name: "apps"; size: win.f.icon * 0.62; color: Ui.launcher ? Theme.accent : Theme.text }
@@ -286,8 +328,8 @@ PanelWindow {
         // The name of the icon under the pointer (or with the keyboard).
         Rectangle {
             id: tip
-            readonly property Item target: win.tipFor
-            visible: target !== null && !win.hidden && !win.dragging && !win.menuHere && (target.hovered || (target.activeFocus && Ui.focusVisible))
+            readonly property Item target: win.tipTarget
+            visible: target !== null && !win.hidden && !win.dragging && !win.menuHere
             readonly property point at: target ? target.mapToItem(root, target.width / 2, target.height / 2) : Qt.point(0, 0)
             width: tipText.implicitWidth + Theme.s3 * 2
             height: tipText.implicitHeight + Theme.s2 * 2
@@ -319,7 +361,9 @@ PanelWindow {
         width: dock.f.cell
         height: dock.f.cell
         radius: Theme.radiusMd
-        color: it.focused ? Theme.alpha(Theme.text, 0.10) : (hovered ? Theme.hover : "transparent")
+        // Under the pointer now (the dock's HoverHandler, see pointerOver).
+        readonly property bool pointed: { dock.layoutKey; x; y; width; height; return dock.pointerOver(di); }
+        color: it.focused ? Theme.alpha(Theme.text, 0.10) : (pointed ? Theme.hover : "transparent")
         contextMenu: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         accessibleName: nwin === 0 ? it.name : Tr.n("%2, %1 window open", "%2, %1 windows open", nwin).arg(it.name)
@@ -327,7 +371,6 @@ PanelWindow {
         onClicked: Bus.call("dock.activate", { app: di.it.id })
         onMiddleClicked: if (di.it.entry) Bus.call("dock.launch", { app: di.it.id })
         onMenuRequested: di.dock.openMenu(di)
-        onHoveredChanged: di.dock.tipFor = hovered ? di : (di.dock.tipFor === di ? null : di.dock.tipFor)
         onActiveFocusChanged: if (activeFocus) di.dock.tipFor = di
         Behavior on color { ColorAnimation { duration: Theme.fast } }
 

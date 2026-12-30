@@ -28,9 +28,21 @@ if [ -n "${GO_ROOT:-}" ]; then
   gomount=(-v "$(readlink -f "$GO_ROOT"):/opt/go:ro")
   path=/opt/go/bin:$path
 fi
-podman run -d --rm --name "$name" --network none --userns=keep-id --cap-add=SYS_NICE --security-opt label=disable \
-  --shm-size=512m -v "$PWD:/src:ro" -v "$out:/out:rw" "${gomount[@]}" "$img" sleep infinity >/dev/null
+# session NAME: a container with a fresh headless session.
+session() {
+  podman run -d --rm --name "$1" --network none --userns=keep-id --cap-add=SYS_NICE --security-opt label=disable \
+    --shm-size=512m -v "$PWD:/src:ro" -v "$out:/out:rw" "${gomount[@]}" "$img" sleep infinity >/dev/null
+  podman exec -e PATH="$path" -e GOTOOLCHAIN=local -e BASALT_HEADLESS_SIZE=1600x1000 "$1" bash /src/lab/keyboard/session.sh
+}
+session "$name"
 # The JavaScript rules of the dock and the launcher (Node's test runner).
 podman exec "$name" node --test /src/shell/tests/dock.test.js /src/shell/tests/apps.test.js
-podman exec -e PATH="$path" -e GOTOOLCHAIN=local -e BASALT_HEADLESS_SIZE=1600x1000 "$name" bash /src/lab/keyboard/session.sh
-podman exec -e PATH="$path" "$name" bash /src/lab/dock/dock.sh
+st=0
+podman exec -e PATH="$path" "$name" bash /src/lab/dock/dock.sh || st=1
+podman rm -f "$name" >/dev/null 2>&1 || true
+# The hover highlight and the icon names when the pointer jumps, in a
+# session of its own (dock.sh leaves two outputs and its windows).
+name=basalt-dock-hover-$$
+session "$name"
+podman exec -e PATH="$path" -e GOTOOLCHAIN=local "$name" bash /src/lab/dock/hover.sh || st=1
+exit $st

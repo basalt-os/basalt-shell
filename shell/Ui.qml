@@ -483,6 +483,16 @@ Singleton {
             }
             return out.join("\n");
         }
+        // For the lab: the icons showing the hover highlight, "SCREEN ID"
+        // per icon, on every shown dock.
+        function dockHovered(): string {
+            const out = [];
+            for (const k of Object.keys(ui.dockWindows).sort()) {
+                const w = ui.dockWindows[k];
+                if (w && w.visible) for (const id of w.hoveredIcons()) out.push(k + " " + id);
+            }
+            return out.join("\n");
+        }
         // For the lab: one line per workspace chip of every shown panel,
         // "SCREEN NUMBER X Y", its center in the global layout.
         function panelChips(): string {
