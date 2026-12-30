@@ -19,7 +19,6 @@ package shell
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -210,6 +209,16 @@ func (c *Core) AskApp(ctx context.Context, id string) AskResult {
 // proposal it stored, if any (the command bar offers Apply for it).
 func (c *Core) systemAnswer(ctx context.Context, res AskResult, args []string) AskResult {
 	res.Kind = "system"
+	if strings.Join(args, " ") == "updates" {
+		// Whether the system is up to date, from the report itself: in
+		// the desktop's language, and never "up to date" when a
+		// repository could not be checked (updatecheck.go).
+		if raw, err := c.Assistant.Updates(ctx); err == nil {
+			res.Text = UpdatesAnswer(raw, localTime)
+			res.Explain = append(res.Explain, "updates: from basalt updates --json")
+			return res
+		}
+	}
 	out, err := c.Assistant.Read(ctx, args)
 	res.Text = out
 	if err != nil && strings.TrimSpace(out) == "" {
@@ -243,20 +252,6 @@ func (c *Core) appUpdatesCheck(ctx context.Context, res AskResult) AskResult {
 		res.Kind, res.Error = "error", err.Error()
 		return res
 	}
-	var r struct {
-		Counts map[string]int `json:"counts"`
-		Errors []string       `json:"errors"`
-	}
-	_ = json.Unmarshal(raw, &r)
-	n, sec := r.Counts["total"], r.Counts["security"]
-	switch {
-	case len(r.Errors) > 0:
-		res.Text = i18n.G("The check for updates could not reach every repository: %s", strings.Join(r.Errors, "; "))
-	case n == 0:
-		res.Text = i18n.G("Checked: the system is up to date.")
-	default:
-		res.Text = i18n.N("Checked: %d update is waiting (%d for security). Install it from Settings, Updates.",
-			"Checked: %d updates are waiting (%d for security). Install them from Settings, Updates.", n, n, sec)
-	}
+	res.Text = UpdateCheckAnswer(raw)
 	return res
 }

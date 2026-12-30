@@ -13,6 +13,7 @@
 //	basalt-shell choose-output     ask the person which screen to share (portal chooser)
 //	basalt-shell audit verify      check the activity log's hash chain
 //	basalt-shell idle [--json]     the screen lock times in effect (plain text, or JSON)
+//	basalt-shell updates [--json]  the update state and how the last check went, per repository
 //	basalt-shell version
 package main
 
@@ -37,7 +38,7 @@ import (
 var version = "0.2.0-dev"
 
 func usage() {
-	fmt.Fprint(os.Stderr, `usage: basalt-shell mcp | ctl OP [JSON] | propose ACTION [JSON] [--wait N] | screenshot [--window REF|--output NAME] FILE.png | choose-output | audit verify | idle [--json] | version
+	fmt.Fprint(os.Stderr, `usage: basalt-shell mcp | ctl OP [JSON] | propose ACTION [JSON] [--wait N] | screenshot [--window REF|--output NAME] FILE.png | choose-output | audit verify | idle [--json] | updates [--json] | version
 (the daemon is basalt-shelld)
 `)
 	os.Exit(2)
@@ -100,6 +101,8 @@ func main() {
 		auditVerify(ctx)
 	case "idle":
 		idleReport(ctx, len(os.Args) > 2 && os.Args[2] == "--json")
+	case "updates":
+		updatesReport(ctx, len(os.Args) > 2 && os.Args[2] == "--json")
 	case "screenshot":
 		screenshot(ctx, os.Args[2:])
 	case "version":
@@ -248,6 +251,30 @@ func screenshot(ctx context.Context, argv []string) {
 // idleReport prints the screen lock times the session's idle process
 // uses (idle.state), as plain text or JSON: what runs, not only what was
 // saved.
+// updatesReport prints the update state for support: what the last check
+// found, and which repositories it could not check and why
+// (updates.state as an agent reads it: no package or source names).
+func updatesReport(ctx context.Context, asJSON bool) {
+	cl, err := mcp.Dial(shell.DefaultSocket(), shell.RoleAgent, "ctl")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer cl.Close()
+	var raw json.RawMessage
+	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	if err := cl.Call(cctx, "updates.state", nil, &raw); err != nil {
+		log.Fatal(err)
+	}
+	r := shell.UpdatesReport(raw, time.Now())
+	if asJSON {
+		b, _ := json.MarshalIndent(r, "", "  ")
+		fmt.Println(string(b))
+		return
+	}
+	fmt.Print(shell.UpdatesReportText(r))
+}
+
 func idleReport(ctx context.Context, asJSON bool) {
 	cl, err := mcp.Dial(shell.DefaultSocket(), shell.RoleAgent, "ctl")
 	if err != nil {

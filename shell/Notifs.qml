@@ -134,6 +134,13 @@ Singleton {
         n.list = n.list.filter(p => p.key !== key);
         dismissPopup(key);
     }
+    // withdraw removes the daemon's notifications with this tag, from the
+    // popups and from the list.
+    function withdraw(tag) {
+        if (!tag) return;
+        n.list = n.list.filter(e => e.tag !== tag);
+        n.popups = n.popups.filter(e => e.tag !== tag);
+    }
     function clear() {
         for (const k of Object.keys(n._live)) n._dismissLive(k);
         n.list = []; n.popups = []; n.unread = 0;
@@ -190,8 +197,16 @@ Singleton {
             // A problem report: its sheet shows the text before anything
             // is sent (CrashSheet.qml).
             if (d.crash) acts.push({ id: "review", text: Tr.t("Review"), page: "", crash: String(d.crash) });
+            // A tagged notification replaces the one with the same tag
+            // (the check for updates says one thing at a time).
+            if (d.tag) n.withdraw(String(d.tag));
             n._push({ appName: d.app || "Basalt assistant", appIcon: "", image: "", summary: d.summary, body: d.body || "",
-                      urgency: d.urgency || "normal", actions: acts, agent: true, live: false, hasDefault: false });
+                      urgency: d.urgency || "normal", actions: acts, agent: true, live: false, hasDefault: false, tag: String(d.tag || "") });
+        }
+        // The daemon withdraws a notification that no longer holds (the
+        // check for updates worked again).
+        function onEvent(name, data) {
+            if (name === "notify-clear" && data && data.tag) n.withdraw(String(data.tag));
         }
     }
     Connections {

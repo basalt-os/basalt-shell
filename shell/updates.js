@@ -64,3 +64,100 @@ function firstLine(text, max) {
     }
     return s;
 }
+
+// freshHours: a check older than this no longer counts as "up to date".
+// The assistant checks once a day (basalt-updates-check.timer, randomized
+// by up to two hours and caught up after a start), so a computer that is
+// on and connected always has a check younger than about 26 hours; 48
+// hours lets one missed day (the computer was off) pass without a word,
+// and after that the page says how old the last check is instead of "up
+// to date".
+const freshHours = 48;
+
+// checkView reads how the last check for updates went (the assistant's
+// report, field check: one entry per repository) for the page:
+//   state:    "ok", "offline" (some could not be checked for a passing
+//             reason: no connection, a server error, a network sign-in
+//             page; said quietly), "failed" (a lasting reason), "running",
+//             "incomplete" (a check did not finish: nothing counts as
+//             checked), "never", or "unknown" (an assistant that does not
+//             say)
+//   upToDate: true only when every repository was checked by a check
+//             younger than freshHours and nothing is waiting
+//   stale:    the last check that worked is older than freshHours
+//   ageDays:  whole days since the last check that worked
+//   failed:   the repositories that could not be checked, Basalt's first
+//   clock:    "behind" or "ahead" when the dates say the clock is wrong
+//   lastOk:   the last check in which every repository worked
+//   notice:   worth telling now (the assistant decides)
+function checkView(upd, now) {
+    const t = now || Date.now();
+    const v = { state: "unknown", upToDate: false, stale: false, ageDays: 0, failed: [], clock: "", lastOk: "", at: "", notice: false,
+                offlineDays: 7, transportHours: 48, skipped: 0, listError: false };
+    if (!upd) return v;
+    const n = upd.updates ? upd.updates.length : 0;
+    const c = upd.check || null;
+    v.lastOk = String(upd.checked || "");
+    const last = Date.parse(v.lastOk);
+    if (!isNaN(last)) {
+        v.ageDays = Math.max(0, Math.floor((t - last) / 86400000));
+        v.stale = (t - last) > freshHours * 3600000;
+    }
+    if (!c) {
+        // An assistant older than the per repository check: its errors
+        // still mean "not checked".
+        const errs = upd.errors || [];
+        v.state = errs.length > 0 ? "failed" : (v.lastOk ? "unknown" : "never");
+        v.upToDate = n === 0 && errs.length === 0 && v.lastOk !== "" && !v.stale;
+        return v;
+    }
+    const known = ["ok", "offline", "failed", "never", "running", "incomplete"];
+    v.state = known.indexOf(c.state) >= 0 ? c.state : "failed";
+    v.at = String(c.at || "");
+    v.notice = c.notice === true;
+    v.clock = c.clock && (c.clock.suspect === "behind" || c.clock.suspect === "ahead") ? c.clock.suspect : "";
+    if (c.offline_limit_hours > 0) v.offlineDays = Math.round(c.offline_limit_hours / 24);
+    if (c.transport_limit_hours > 0) v.transportHours = c.transport_limit_hours;
+    v.skipped = c.skipped || 0;
+    v.listError = !!c.list_error;
+    v.failed = (c.repos || []).filter(r => r && r.ok !== true);
+    v.upToDate = v.state === "ok" && n === 0 && !v.stale && v.lastOk !== "";
+    return v;
+}
+
+// causeKind names the sentence for one repository that could not be
+// checked: expired, expired-clock (it may be the clock), behind, ahead,
+// certificate, mismatch, unreachable, timeout, transport, config, other.
+function causeKind(r) {
+    switch (r && r.cause) {
+    case "signature_expired": return r.clock === "ahead" ? "expired-clock" : "expired";
+    case "signature_not_yet_valid": return "behind";
+    case "clock": return r.clock === "behind" ? "behind" : (r.clock === "ahead" ? "ahead" : "certificate");
+    case "signature_mismatch": return "mismatch";
+    case "unreachable": return "unreachable";
+    case "timeout": return "timeout";
+    case "transport": return "transport";
+    case "config": return "config";
+    }
+    return "other";
+}
+
+// outageDays: whole days since the first failed check of the current run
+// of failures (never since the repository last worked: a computer that was
+// switched off was not failing).
+function outageDays(r, now) {
+    return daysSince(r ? r.failing_since : "", now);
+}
+
+// systemRepo: one of the system's own repositories (Basalt's or
+// Fedora's), as opposed to a source the person added.
+function systemRepo(r) {
+    return !!r && (r.basalt === true || r.fedora === true || r.id === "*");
+}
+
+// daysSince: whole days from an RFC 3339 time to now (ms), 0 when unknown.
+function daysSince(iso, now) {
+    const t = Date.parse(iso || "");
+    if (isNaN(t)) return 0;
+    return Math.max(0, Math.floor((now - t) / 86400000));
+}

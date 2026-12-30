@@ -38,6 +38,11 @@ ColumnLayout {
     // A snapshot rollback waits for the restart: no update is installed
     // before it (the assistant refuses it too).
     readonly property bool rollbackWaits: !!(upd && upd.restart && upd.restart.rollback_pending)
+    // How the last check went, per repository (updates.js checkView): the
+    // page says "up to date" only when every repository was checked.
+    readonly property var chk: U.checkView(upd, Date.now())
+    readonly property bool checkFailed: chk.state === "failed"
+    readonly property bool checkOffline: chk.state === "offline"
 
     readonly property bool comingSoon: (upd !== null && upd.coming_soon === true) || (chan !== null && chan.coming_soon === true)
     readonly property var updates: upd && upd.updates ? upd.updates : []
@@ -140,6 +145,41 @@ ColumnLayout {
         });
     }
 
+    // repoTitle: a Basalt channel by its name, any other repository by id.
+    function repoTitle(r) {
+        if (!r) return "";
+        if (r.basalt && ["basalt", "basalt-tools", "basalt-testing", "basalt-nonfree", "basalt-nonfree-testing"].indexOf(r.id) >= 0) return chanTitle(r.id);
+        if (r.id === "*") return Tr.t("The software sources");
+        if (!U.systemRepo(r)) return Tr.t("%1 (a source you added)").arg(r.id);
+        return r.id;
+    }
+    // causeText: why one repository could not be checked, in plain words.
+    function causeText(r) {
+        switch (U.causeKind(r)) {
+        case "expired": return (r.expired_at
+                        ? Tr.t("The signature of its package list expired on %1. Its updates wait until the repository is signed again.").arg(when(r.expired_at))
+                        : Tr.t("The signature of its package list has expired. Its updates wait until the repository is signed again."))
+                        + (r.clock_unsynced ? " " + Tr.t("This computer's clock is not set by a time service yet: if its date is wrong, correct it first.") : "");
+        case "expired-clock": return Tr.t("The signature of its package list looks expired, but this computer's clock may be ahead: it shows %1.").arg(when(up.chk.at));
+        case "behind": return r.cause === "clock"
+                       ? Tr.t("The secure connection failed because this computer's date is too early. The clock is probably behind.")
+                       : Tr.t("Its package list was signed on %1, after the date this computer shows. The clock is probably behind.").arg(when(r.signed_at || r.valid_from));
+        case "ahead": return Tr.t("The secure connection failed because this computer's date is too late. The clock is probably ahead.");
+        case "certificate": return Tr.t("The secure connection failed on a certificate date.");
+        case "mismatch": return Tr.t("Its package list does not match the signing key this computer trusts for it, so it was not used. This can be a damaged download. If it keeps happening, the list may have been changed on its way.");
+        case "unreachable": return U.outageDays(r, Date.now()) > 0
+                            ? Tr.n("It has not been reachable for %1 day.", "It has not been reachable for %1 days.", U.outageDays(r, Date.now()))
+                            : Tr.t("It could not be reached.");
+        case "timeout": return U.outageDays(r, Date.now()) > 0
+                        ? Tr.n("It has not answered in time for %1 day.", "It has not answered in time for %1 days.", U.outageDays(r, Date.now()))
+                        : Tr.t("It did not answer in time.");
+        case "transport": return Tr.t("It did not answer with its package list: a server error, a network sign-in page or a mirror being updated answered instead.");
+        case "config": return r.detail
+                       ? Tr.t("The repository definitions on this computer could not be read, so no software source could be checked: %1").arg(r.detail)
+                       : Tr.t("The repository definitions on this computer could not be read, so no software source could be checked.");
+        }
+        return r.detail ? Tr.t("The check said: %1").arg(r.detail) : Tr.t("The check did not say why.");
+    }
     function size(n) {
         if (!n || n <= 0) return Tr.t("%1 kB").arg(0);
         // Decimal separator of the person's locale (688,2 MB in Portuguese).
@@ -409,16 +449,53 @@ ColumnLayout {
             spacing: Theme.s2
             Row {
                 spacing: Theme.s2
-                Icon { name: up.updates.length === 0 ? "check" : "download"; color: up.updates.length === 0 ? Theme.success : Theme.accent; size: Theme.fontSize * 1.4 }
+                Icon {
+                    name: up.updates.length > 0 ? "download" : (up.chk.upToDate ? "check" : "restart")
+                    color: up.updates.length > 0 ? Theme.accent : (up.chk.upToDate ? Theme.success : Theme.textMuted)
+                    size: Theme.fontSize * 1.4
+                }
                 Txt {
                     font.weight: Font.DemiBold
-                    text: up.updates.length === 0 ? Tr.t("Basalt OS is up to date")
-                          : Tr.n("%1 update is ready", "%1 updates are ready", up.updates.length)
+                    text: up.updates.length > 0 ? Tr.n("%1 update is ready", "%1 updates are ready", up.updates.length)
+                          : (up.chk.upToDate ? Tr.t("Basalt OS is up to date")
+                          : (up.chk.state === "running" ? Tr.t("Checking for updates now")
+                          : (up.chk.state === "incomplete" ? Tr.t("The last check did not finish")
+                          : (up.checkOffline ? Tr.t("Not fully checked")
+                          : (up.checkFailed ? Tr.t("Updates could not be fully checked")
+                          : (up.chk.state === "never" ? Tr.t("Not checked yet on this computer.")
+                          : (up.chk.stale ? Tr.n("Not checked for %1 day", "Not checked for %1 days", up.chk.ageDays) : Tr.t("No updates found"))))))))
                 }
             }
             Txt {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
                 text: up.upd && up.upd.checked ? Tr.t("Last checked: %1").arg(up.when(up.upd.checked)) : Tr.t("Not checked yet on this computer.")
+            }
+            // A passing reason (no connection, a server error, a network
+            // sign-in page): said quietly, nothing to do.
+            Txt {
+                visible: up.checkOffline
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: Tr.t("At the last check, some software sources did not answer: no connection, a server error or a network sign-in page. That is normal for a while; updates are checked again on their own, and this page says more if it lasts.")
+            }
+            Txt {
+                visible: up.chk.state === "incomplete"
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: Tr.t("It stopped before every software source was checked, so nothing counts as checked. Check again.")
+            }
+            Txt {
+                visible: up.chk.stale && !up.chk.upToDate && up.updates.length === 0 && up.chk.state !== "running"
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: Tr.t("Updates are checked once a day while the computer is on and connected. Check now to be sure.")
+            }
+            Txt {
+                visible: up.chk.skipped > 0
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: Tr.n("%1 software source was not checked: its name could be read as an option.", "%1 software sources were not checked: their names could be read as options.", up.chk.skipped)
+            }
+            Txt {
+                visible: up.chk.listError
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: Tr.t("The list of software sources could not be read, so they were checked all at once.")
             }
             Txt {
                 visible: up.updates.length > 0
@@ -431,6 +508,65 @@ ColumnLayout {
                 Btn {
                     text: up.checking ? Tr.t("Checking for updates") : Tr.t("Check for updates")
                     icon: "restart"; variant: up.updates.length === 0 ? "primary" : "outline"; focusable: true; e2e: "updates-check"
+                    enabled: !up.checking && !up.busy; opacity: enabled ? 1 : 0.5
+                    onClicked: up.check()
+                }
+            }
+        }
+    }
+
+    // A repository could not be checked: which, why, since when, and what
+    // to do. Shown until a check works again.
+    Card {
+        visible: !up.comingSoon && up.checkFailed && up.running === null && !up.applying
+        accent: Theme.warning
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s2
+            Row {
+                spacing: Theme.s2
+                Icon { name: "shield"; color: Theme.warning; size: Theme.fontSize * 1.4 }
+                Txt { text: Tr.t("Some software sources could not be checked"); font.weight: Font.DemiBold }
+            }
+            Txt {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
+                text: up.chk.failed.length > 0 && up.chk.failed.length < ((up.upd && up.upd.check && up.upd.check.repos) ? up.upd.check.repos.length : 0)
+                      ? Tr.t("This computer may be missing updates from them. Updates from the other sources still arrive.")
+                      : Tr.t("This computer may be missing updates from them.")
+            }
+            Repeater {
+                model: up.chk.failed
+                delegate: ColumnLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Txt { Layout.fillWidth: true; text: up.repoTitle(modelData); font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; text: up.causeText(modelData) }
+                    Txt {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; role: "small"; color: Theme.textMuted
+                        text: modelData.last_ok ? Tr.t("Last successful check: %1").arg(up.when(modelData.last_ok)) : Tr.t("No successful check on this computer yet.")
+                    }
+                }
+            }
+            Txt {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
+                text: up.chk.clock !== ""
+                      ? Tr.t("Check that the date and time of this computer are right, then try again.")
+                      : (up.chk.failed.some(r => r.cause === "config")
+                         ? Tr.t("Correct or remove the repository file named above, then try again.")
+                         : Tr.t("Try again later. If it keeps happening, look for news at basalt-os.org."))
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                Btn {
+                    visible: up.chk.clock !== ""
+                    text: Tr.t("Open Date and time"); icon: "clock"; variant: "primary"; focusable: true; e2e: "updates-open-datetime"
+                    onClicked: Ui.open("settings", "datetime")
+                }
+                Btn {
+                    text: up.checking ? Tr.t("Checking for updates") : Tr.t("Try again")
+                    icon: "restart"; variant: up.chk.clock !== "" ? "outline" : "primary"; focusable: true; e2e: "updates-check-again"
                     enabled: !up.checking && !up.busy; opacity: enabled ? 1 : 0.5
                     onClicked: up.check()
                 }

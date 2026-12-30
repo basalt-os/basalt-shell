@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/assistant"
@@ -249,7 +250,51 @@ func updatesForAgents(v any) any {
 	if p, _ := m["pending"].(string); p != "" {
 		out["pending"] = true
 	}
+	if c, ok := m["check"].(map[string]any); ok {
+		// How the last check went: the state, the clock, and the
+		// repositories that could not be checked with their causes.
+		// Basalt's and Fedora's by name; a source the person added only
+		// as counted.
+		ck := keep(c, "at", "state", "notice", "last_ok", "offline_limit_hours", "transport_limit_hours", "skipped")
+		// The list of repositories could not be read: said, not dnf's
+		// words (they name another publisher's file).
+		if le, _ := c["list_error"].(string); le != "" {
+			ck["list_unreadable"] = true
+		}
+		if cl, ok := c["clock"].(map[string]any); ok {
+			ck["clock"] = keep(cl, "synced", "suspect")
+		}
+		var failed []any
+		others := 0
+		repos, _ := c["repos"].([]any)
+		for _, r := range repos {
+			rm, _ := r.(map[string]any)
+			if rm == nil || rm["ok"] == true {
+				continue
+			}
+			id, _ := rm["id"].(string)
+			if rm["basalt"] == true || rm["fedora"] == true || fedoraRepoID(id) || id == "*" {
+				failed = append(failed, keep(rm, "id", "basalt", "fedora", "cause", "clock", "clock_unsynced", "lasting", "fail_count", "expired_at", "valid_from", "signed_at", "last_ok", "failing_since"))
+			} else {
+				others++
+			}
+		}
+		ck["failed"] = failed
+		ck["failed_other_sources"] = others
+		ck["repositories"] = len(repos)
+		out["check"] = ck
+	}
 	return out
+}
+
+// fedoraRepoID: one of Fedora's repositories (not a source the person
+// added).
+func fedoraRepoID(id string) bool {
+	switch id {
+	case "fedora", "updates", "updates-testing", "fedora-cisco-openh264":
+		return true
+	}
+	return strings.HasPrefix(id, "fedora-") || strings.HasPrefix(id, "updates-")
 }
 
 // channelsForAgents is the channels report as agents read it: Basalt's

@@ -35,6 +35,22 @@ var (
 	assistantPollEvery = 15 * time.Minute
 	// publishedPending reads the published list (tests replace it).
 	publishedPending = assistant.PublishedPending
+	// watchPublished watches it (tests replace it).
+	watchPublished = func(ctx context.Context, changed func()) error {
+		return watchFile(ctx, filepath.Join(assistant.ReportsDir, assistant.PendingFile), changed)
+	}
+	// A published list that went away while it was watched (the
+	// assistant's package was upgraded, its daemon restarted) is looked
+	// for again every assistantRewatchEvery, assistantRewatchTries times,
+	// before the background poll of assistantPollEvery: a report filed in
+	// those minutes (the check for updates' report, a notification) is
+	// not left for a quarter of an hour.
+	assistantRewatchEvery = 10 * time.Second
+	assistantRewatchTries = 30
+	// assistantLookEvery: how often an administrator's shell looks for a
+	// published list that is not there (an assistant that started
+	// publishing it after the shell, by an upgrade under the session).
+	assistantLookEvery = 30 * time.Second
 )
 
 // pendingCache is the helper's last answer.
@@ -114,17 +130,42 @@ func (c *Core) WatchAssistant(ctx context.Context) {
 		}
 		last = string(b)
 		c.Broadcast("assistant-pending", ps)
+		// The check for updates: one notification per report of the
+		// assistant, withdrawn when it is closed (updatecheck.go).
+		c.noteUpdateCheck(ps)
 	}
+	rewatch := 0
+	lastPoll := time.Now()
 	for ctx.Err() == nil {
 		if c.Assistant.Admin {
 			if _, err := publishedPending(); err == nil {
 				// Returns when the file goes away (or inotify fails).
-				err := watchFile(ctx, filepath.Join(assistant.ReportsDir, assistant.PendingFile), send)
+				err := watchPublished(ctx, send)
 				if err != nil && ctx.Err() == nil {
 					log.Printf("assistant: watching the published list: %v", err)
 				}
+				rewatch = assistantRewatchTries
 				continue
 			}
+			// Not published (yet, or for a moment): only the file is
+			// looked for, often (a file read, no helper); the helper is
+			// asked once per assistantPollEvery as before.
+			wait := assistantLookEvery
+			if rewatch > 0 {
+				rewatch--
+				wait = assistantRewatchEvery
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+			if time.Since(lastPoll) >= assistantPollEvery {
+				lastPoll = time.Now()
+				c.forgetPending()
+				send()
+			}
+			continue
 		}
 		select {
 		case <-ctx.Done():

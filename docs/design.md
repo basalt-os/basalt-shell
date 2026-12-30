@@ -624,6 +624,35 @@ staged and the page offers "Restart and update" again. Smaller sets without
 core packages install live. Both take a snapshot before and after and can
 be undone.
 
+When the check could not check a repository. The assistant checks each
+enabled repository on its own and records why one could not be checked
+(field `check` of `basalt updates --json`; the basalt-os repository's
+`docs/updates.md` has the causes and when each is said). The page says
+"Basalt OS is up to date" only when every repository was checked by a
+check younger than 48 hours (updates.js `checkView`: the daily check plus
+one missed day); otherwise it says how old the last check is, that a check
+is running, or that the last one did not finish. A repository that could
+not be checked for a lasting reason gets a card: the repository (a source
+the person added is labelled so), the cause in plain words, its last
+successful check and what to do: "Open Date and time" when the clock looks
+wrong, "Try again", and where to look for news. A passing reason (no
+connection, a server error, a network sign-in page) is one quiet line
+until it lasts; the outage counts from the first failed check. The
+assistant files one report about a lasting problem of Basalt's or
+Fedora's repositories; the daemon shows it once as a notification that
+opens this page (tagged `update-check`, remembered across restarts in the
+state directory) and withdraws it (`notify-clear`) when the assistant
+closes the report. The package installs
+`/usr/share/basalt-shell/features/update-check` so that the assistant
+leaves the notification to the shell (and has basalt-notify show it
+otherwise). The command bar answers "is the system up to date" and "why
+are updates not arriving" from the same report, in the desktop's language,
+naming sources the person added only as counted. `basalt-shell updates`
+prints the state for support (`--json` as JSON): the outcome, the last good
+check, whether NTP keeps the clock, and each repository that could not be
+checked with its cause and dates; agents see the same without the names of
+sources the person added.
+
 - Updates: Check for updates (update.check, the last check's time), the
   updates grouped and explained (security updates highlighted, Basalt OS
   components, apps, system), with sizes and advisories behind "Show the

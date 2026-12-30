@@ -37,6 +37,9 @@ a snapshot first, undoes the last update, and turns Basalt OS's channels
 (testing ones with a clear consent) and other software sources on and
 off, each one through the system assistant's confirmation and with its
 signing key shown ([docs/design.md](docs/design.md#updates-and-channels)).
+It only says the system is up to date when every software source was
+checked; a source that could not be checked is named with the reason and
+what to do, and `basalt-shell updates` prints the same for support.
 
 Settings, Keyboard sets your layouts (search by name, reorder, remove;
 Brazilian ABNT2, US international and every layout of the system's XKB

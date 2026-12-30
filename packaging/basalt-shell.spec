@@ -30,6 +30,10 @@ BuildRequires:  bzip2
 BuildRequires:  appstream
 BuildRequires:  desktop-file-utils
 
+# The desktop shows the system assistant's report about the update check
+# itself (the file /usr/share/basalt-shell/features/update-check says so
+# to the assistant, which otherwise has basalt-notify show it).
+Provides:       basalt-shell(update-check) = 1
 Requires:       quickshell
 Requires:       sway
 # The session's background from sway's first frame (bin/basalt-session).
