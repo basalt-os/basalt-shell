@@ -272,3 +272,69 @@ func TestDockMatchesByUnit(t *testing.T) {
 		t.Fatalf("cgroup read %d times", reads)
 	}
 }
+
+// Settings and the installer are both Quickshell programs: their windows
+// say "org.quickshell", which Settings' entry claims. Each still gets its
+// own dock icon, running indicator and name, and the daemon's window
+// list names the same application for the panel and agents.
+func TestDockTellsQuickshellProgramsApart(t *testing.T) {
+	c, _ := dockCore(t)
+	ctx := context.Background()
+	c.appsCache = append(c.appsCache,
+		apps.App{ID: "basalt-installer", Name: "Install Basalt OS", Icon: "system-software-install", Exec: "quickshell -p /usr/share/basalt-installer/gui"})
+	for i := range c.appsCache {
+		if c.appsCache[i].ID == "org.basalt.Settings" {
+			c.appsCache[i].Exec, c.appsCache[i].WMClass = "basalt-settings", "org.quickshell"
+		}
+	}
+	oldCg, oldExe := cgroupOf, exeOf
+	t.Cleanup(func() { cgroupOf, exeOf = oldCg, oldExe })
+	units := map[int]string{
+		201: "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-basalt-basalt-installer-e4d18585.service",
+		202: "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-basalt-org.basalt.Settings-d18dc48d.service",
+	}
+	cgroupOf = func(pid int) string { return units[pid] }
+	exeOf = func(pid int) string { return "/usr/bin/quickshell" }
+	fk := c.Comp.(*fake.Adapter)
+	fk.Wins = append(fk.Wins,
+		compositor.Window{ID: "61", AppID: "org.quickshell", Title: "Basalt OS installer", PID: 201, Workspace: "10"},
+		compositor.Window{ID: "62", AppID: "org.quickshell", Title: "Settings", PID: 202, Workspace: "10"})
+	c.mu.Lock()
+	c.desktop = Desktop{}
+	c.mu.Unlock()
+	d := c.Refresh(ctx)
+	byApp := map[string]string{}
+	for _, w := range d.Windows {
+		byApp[w.ID] = w.App
+	}
+	if byApp["61"] != "basalt-installer" || byApp["62"] != "org.basalt.Settings" {
+		t.Fatalf("window apps: %v", byApp)
+	}
+	items, _, _ := c.dockItems(d.Windows)
+	got := map[string][]string{}
+	for _, it := range items {
+		for _, w := range it.Windows {
+			got[it.ID] = append(got[it.ID], w.Title)
+		}
+		if it.ID == "basalt-installer" && (!it.Running || it.Name != "Install Basalt OS") {
+			t.Errorf("installer item %+v", it)
+		}
+	}
+	if len(got["basalt-installer"]) != 1 || got["basalt-installer"][0] != "Basalt OS installer" ||
+		len(got["org.basalt.Settings"]) != 1 || got["org.basalt.Settings"][0] != "Settings" {
+		t.Fatalf("dock windows: %v", got)
+	}
+	// A click on the installer's icon focuses its window, not Settings'.
+	if _, err := c.dockOp(ctx, "dock.activate", true, "person", json.RawMessage(`{"app":"basalt-installer"}`)); err != nil {
+		t.Fatal(err)
+	}
+	focused := ""
+	for _, w := range fk.Wins {
+		if w.Focused {
+			focused = w.ID
+		}
+	}
+	if focused != "61" {
+		t.Fatalf("focused %q after the installer's icon (calls %v)", focused, fk.Calls)
+	}
+}

@@ -54,6 +54,14 @@ var dropped = []string{
 // writing one.
 const NoDiskCache = "QML_DISABLE_DISK_CACHE=1"
 
+// SettingsAppID names Settings' window after its desktop entry
+// (org.basalt.Settings.desktop), for a Quickshell that reads QS_APP_ID
+// (0.3 and later). Quickshell 0.2.1 ignores it and names every window
+// org.quickshell; the dock then tells Settings apart by its unit
+// (internal/dock). Clean drops every QS_ variable the launcher inherits,
+// so this is the only one Settings gets.
+const SettingsAppID = "QS_APP_ID=org.basalt.Settings"
+
 // vendorName: the GL vendor libglvnd loads by name (libGLX_NAME.so.0 from
 // the system's library path); a PRIME setup sets it to nvidia. Only a
 // plain name is kept: a name with a slash would be a path.

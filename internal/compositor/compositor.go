@@ -53,6 +53,11 @@ type Window struct {
 	// Decoration is who draws the title bar: "client" (the app's own
 	// headerbar), "server" (the compositor's themed title bar) or "".
 	Decoration string `json:"decoration,omitempty"`
+	// App is the desktop id of the window's application, as the dock's
+	// matcher finds it ("" when no installed entry names it): the same
+	// answer for the dock, the panel's window list and agents. Set by
+	// the daemon, never by a compositor.
+	App string `json:"app,omitempty"`
 }
 
 // Workspace is one workspace. ID is what Switch takes; Index is the

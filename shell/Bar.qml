@@ -287,10 +287,14 @@ PanelWindow {
                                 // Quickshell reads the desktop entries in the
                                 // background: look again when they change, or a
                                 // restart with windows open keeps generic icons.
-                                readonly property var entry: { DesktopEntries.applications.values; return DesktopEntries.heuristicLookup(modelData.app_id || ""); }
-                                // Quickshell names its windows org.quickshell, and
-                                // Settings is the only regular one drawn with it.
-                                readonly property string iconName: modelData.app_id === "org.quickshell" ? "preferences-system" : (entry ? entry.icon : "")
+                                // The daemon names the window's application
+                                // (app, the dock's matcher): Quickshell names
+                                // every window of its programs org.quickshell,
+                                // Settings' and the installer's alike.
+                                readonly property var entry: { DesktopEntries.applications.values; return DesktopEntries.heuristicLookup(modelData.app || modelData.app_id || ""); }
+                                // A Quickshell window no entry claims: the
+                                // shell's own (Settings' icon, as before).
+                                readonly property string iconName: !modelData.app && modelData.app_id === "org.quickshell" ? "preferences-system" : (entry ? entry.icon : "")
                                 accessibleName: (modelData.title || (entry ? entry.name : modelData.app_id)) + (min ? ", " + Tr.t("minimized") : "")
                                 checkable: true
                                 checked: modelData.focused

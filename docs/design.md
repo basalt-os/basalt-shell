@@ -1557,13 +1557,43 @@ shell starts each application in `app-basalt-<id>-<random>.service`,
 Flatpak runs in `app-flatpak-<id>-<n>.scope`, other launchers follow
 `app-<launcher>-<id>`. A terminal's unit never claims a window, since
 programs started from a terminal run in it. Windows no entry names get
-an icon of their own while they run and cannot be pinned. Cases that
-stay wrong: two entries with the same StartupWMClass or program
-(both match the first by name); an X11 application whose class matches
-nothing and that was started outside the shell; Chromium and Electron
-web apps that share the browser's app id; and games or wrappers whose
-window belongs to a child process with another name (Steam games show as
-their own item).
+an icon of their own while they run and cannot be pinned.
+
+Everything after the desktop id is a name another program's window may
+go by too: every Quickshell program's window is `org.quickshell`, which
+Settings' entry gives as its StartupWMClass, so the installer's window
+(Quickshell too) showed as Settings. Two rules let the window's process
+speak instead (`dock.Index.MatchProc`), never against a desktop id:
+
+- a StartupWMClass several entries give names none of them: the
+  window's unit picks the one it names, else the first by name;
+- a match by name gives way to the window's unit when the unit belongs
+  to another entry and that entry runs the window's own program (the
+  file name of `/proc/PID/exe` against the program of the entry's
+  Exec): the installer's window runs quickshell, which its entry
+  `basalt-installer` (`Exec=quickshell -p /usr/share/basalt-installer/gui`)
+  runs and Settings' (`Exec=basalt-settings`) does not. An application
+  started by another one runs in that one's unit (an image editor opened
+  from the file manager) and is not the program the unit's entry runs,
+  so it keeps its own match.
+
+The daemon puts the answer on each window it lists (`app`, the desktop
+id): the dock, the panel's window list, the power menu's list of open
+apps and agents (`desktop_state`) name a window's application the same
+way. Basalt's own programs set an app id equal to their desktop id where
+the toolkit lets them: Security and Activity (Qt, `setDesktopFileName`),
+and Settings through `QS_APP_ID`, which Quickshell reads from 0.3 on
+(0.2.1, the version Fedora ships, ignores it); with that app id the
+desktop id tier names them and the rules above are not needed.
+
+Cases that stay wrong: two entries with the same program and no
+StartupWMClass or unit to tell them apart (the first by name);
+Quickshell programs started without a user manager (no unit: all of
+them show as Settings, the entry that claims their class); an X11
+application whose class matches nothing and that was started outside
+the shell; Chromium and Electron web apps that share the browser's app
+id; and games or wrappers whose window belongs to a child process with
+another name (Steam games show as their own item).
 
 State: `~/.config/basalt/dock.json` keeps the placement, the pins (null
 until the person changes them) and launch counts for the launcher's
@@ -2095,7 +2125,7 @@ How it fits:
 | Part | Where |
 |---|---|
 | Program | `basalt-settings [PAGE]` (bin/), which runs `basalt-settings-launch` (libexec/basalt-shell): the only entry point of the SELinux domain `basalt_settings_t`. Like the UI's launcher it pins Quickshell from the system, the QML installed next to it, and an environment without plugin, import or preload paths (internal/uilaunch); it sets `BASALT_APP=settings`, which the QML reads (App.qml) |
-| Window | a normal toplevel; Quickshell names every window `org.quickshell` (0.2.1 has no per program application id), and Settings is its only regular window, so the desktop entry `org.basalt.Settings` keeps `StartupWMClass=org.quickshell` for the dock. The entry's id stays the same, so dock pins and the input guard's list keep working |
+| Window | a normal toplevel; Quickshell 0.2.1 names every program's window `org.quickshell`, so the desktop entry `org.basalt.Settings` gives `StartupWMClass=org.quickshell`, and the dock tells Settings from the installer (Quickshell too) by the unit and program of the window's process (the dock's matching rules). The launcher sets `QS_APP_ID=org.basalt.Settings`, the window's app id from Quickshell 0.3 on. The entry's id stays the same, so dock pins and the input guard's list keep working |
 | One per display | the launcher takes `$XDG_RUNTIME_DIR/basalt-settings.DISPLAY.lock` and writes its pid there; a second launch on the same display sends `settings open PAGE` to the running one over Quickshell's IPC and ends. The daemon brokers the shell's own requests: `settings.launch` goes to the running program (event `settings-page`, and the daemon focuses its window by pid) or starts it |
 | Started by | the daemon, as a transient service of the user manager (`app-basalt-org.basalt.Settings-*.service`, launch.go), never as a child of the daemon or the shell UI: a restart of the shell does not close Settings |
 | Entry points | the panel's and quick settings' buttons, Super+comma (a toggle: the daemon closes the program), the launcher and the dock (the desktop entry, `Exec=basalt-settings`), notifications that open a page, `basalt-shell-ui ipc call shell settingsPage PAGE`, the update notice, and the typed action `settings.open` (an agent's, after the person confirms): all reach `settings.launch` or the program directly |

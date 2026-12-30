@@ -173,6 +173,8 @@ PanelWindow {
     }
     // The name beside the hovered (or keyboard focused) icon.
     property Item tipFor: null
+    // For the lab: the name shown beside an icon now, "" when none.
+    function tipShown() { return tip.visible ? tipText.text : ""; }
 
     Item {
         id: root
