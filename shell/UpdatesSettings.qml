@@ -174,7 +174,9 @@ ColumnLayout {
                         ? Tr.n("It has not answered in time for %1 day.", "It has not answered in time for %1 days.", U.outageDays(r, Date.now()))
                         : Tr.t("It did not answer in time.");
         case "transport": return Tr.t("It did not answer with its package list: a server error, a network sign-in page or a mirror being updated answered instead.");
-        case "config": return Tr.t("The repository definitions on this computer could not be read, so no software source could be checked.");
+        case "config": return r.detail
+                       ? Tr.t("The repository definitions on this computer could not be read, so no software source could be checked: %1").arg(r.detail)
+                       : Tr.t("The repository definitions on this computer could not be read, so no software source could be checked.");
         }
         return r.detail ? Tr.t("The check said: %1").arg(r.detail) : Tr.t("The check did not say why.");
     }
@@ -550,7 +552,9 @@ ColumnLayout {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.textMuted
                 text: up.chk.clock !== ""
                       ? Tr.t("Check that the date and time of this computer are right, then try again.")
-                      : Tr.t("Try again later. If it keeps happening, look for news at basalt-os.org.")
+                      : (up.chk.failed.some(r => r.cause === "config")
+                         ? Tr.t("Correct or remove the repository file named above, then try again.")
+                         : Tr.t("Try again later. If it keeps happening, look for news at basalt-os.org."))
             }
             Flow {
                 Layout.fillWidth: true

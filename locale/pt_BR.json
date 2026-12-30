@@ -1323,6 +1323,9 @@
  "Corner roundness": [
   "Arredondamento"
  ],
+ "Correct or remove the repository file named above, then try again.": [
+  "Corrija ou remova o arquivo de repositório indicado acima e tente de novo."
+ ],
  "Could not change airplane mode: %s": [
   "Não foi possível mudar o modo avião: %s"
  ],
@@ -4791,6 +4794,9 @@
  ],
  "The repository definitions on this computer could not be read, so no software source could be checked.": [
   "As definições de repositório deste computador não puderam ser lidas, então nenhuma fonte de software pôde ser verificada."
+ ],
+ "The repository definitions on this computer could not be read, so no software source could be checked: %1": [
+  "As definições de repositório deste computador não puderam ser lidas, então nenhuma fonte de software pôde ser verificada: %1"
  ],
  "The repository definitions on this computer could not be read.": [
   "As definições de repositório deste computador não puderam ser lidas."

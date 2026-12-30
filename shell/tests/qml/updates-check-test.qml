@@ -107,6 +107,11 @@ ShellRoot {
         }],
         [200, () => {
             check(has("network sign-in page") && has("vendor (a source you added)"), "a lasting transport problem, and a source the person added");
+            page.upd = report({ at: ago(1), state: "failed", notice: false, clock: { synced: true },
+                                repos: [{ id: "*", ok: false, cause: "config", detail: "Error in configuration file \"/etc/yum.repos.d/broken.repo\"" }] });
+        }],
+        [200, () => {
+            check(has("could not be read") && has("broken.repo") && has("Correct or remove the repository file") && !has("look for news"), "a repository file that cannot be read: what to do");
             page.upd = report({ at: ago(0.5), state: "ok", notice: false, clock: { synced: true }, repos: [{ id: "basalt", ok: true }, root.good] }, ago(0.5));
         }],
         [200, () => {
