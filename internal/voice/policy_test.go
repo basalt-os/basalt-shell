@@ -133,9 +133,21 @@ func TestPersonalVoices(t *testing.T) {
 	write(mine, "en_US-ljspeech-medium.onnx") // the same name as the system's: the system's wins
 	write(mine, "en_US-ljspeech-medium.onnx.json")
 	write(mine, "ggml-base.bin") // never a speech model from a person's directory
-	env := map[string]string{"BASALT_VOICE_TTS_MODEL": filepath.Join(sysDir, "en_US-ljspeech-medium.onnx")}
+	// Every model path in the test's directory: the defaults name the
+	// machine's /var/lib/basalt-voice/models, whose installed voices
+	// would join the list on a computer with Basalt.
+	env := map[string]string{
+		"BASALT_VOICE_TTS_MODEL": filepath.Join(sysDir, "en_US-ljspeech-medium.onnx"),
+		"BASALT_VOICE_STT_MODEL": filepath.Join(sysDir, "ggml-base.en.bin"),
+		"BASALT_VOICE_VAD_MODEL": filepath.Join(sysDir, "ggml-silero-v5.1.2.bin"),
+	}
 	s := SystemFromEnv(func(k string) string { return env[k] })
 	s.PersonalDir = mine
+	for _, d := range s.ModelDirs {
+		if d != sysDir {
+			t.Fatalf("a model directory outside the test: %s", d)
+		}
+	}
 	if !s.PersonalVoices {
 		t.Fatal("personal voices are on by default")
 	}

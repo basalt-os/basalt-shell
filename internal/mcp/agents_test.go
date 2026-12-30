@@ -11,8 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/basalt-os/basalt-shell/internal/apps"
 	"github.com/basalt-os/basalt-shell/internal/audit"
 	"github.com/basalt-os/basalt-shell/internal/compositor/fake"
+	"github.com/basalt-os/basalt-shell/internal/display"
 	"github.com/basalt-os/basalt-shell/internal/hw"
 	"github.com/basalt-os/basalt-shell/internal/shell"
 	"github.com/basalt-os/basalt-shell/internal/theme"
@@ -29,7 +31,35 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	os.Exit(isolated(m))
+}
+
+// isolated runs the tests away from the machine's session and state: the
+// shell core these tests start reads the desktop entries, the displays
+// and the home directory, which differ on a developer's desktop.
+func isolated(m *testing.M) int {
+	root, err := os.MkdirTemp("", "basalt-mcp-test-")
+	if err != nil {
+		return 1
+	}
+	defer os.RemoveAll(root)
+	sub := func(name string) string {
+		p := filepath.Join(root, name)
+		_ = os.MkdirAll(p, 0o700)
+		return p
+	}
+	_ = os.Setenv("HOME", sub("home"))
+	_ = os.Setenv("XDG_CONFIG_HOME", sub("home/.config"))
+	_ = os.Setenv("XDG_RUNTIME_DIR", sub("run"))
+	_ = os.Setenv("XDG_DATA_DIRS", sub("share"))
+	_ = os.Unsetenv("XDG_DATA_HOME")
+	for _, k := range []string{"SWAYSOCK", "NIRI_SOCKET", "WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS",
+		"DBUS_SYSTEM_BUS_ADDRESS", "BASALT_SHELL_SOCKET", "BASALT_GATE_SOCKET"} {
+		_ = os.Unsetenv(k)
+	}
+	apps.FlatpakSystem = sub("flatpak")
+	display.DRMDir = sub("drm")
+	return m.Run()
 }
 
 // mcpProc is one MCP server process driven over its stdio.

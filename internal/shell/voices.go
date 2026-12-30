@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/gateclient"
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/models"
 	"github.com/basalt-os/basalt-shell/internal/voice"
@@ -84,7 +84,7 @@ func (c *Core) ensureVoicesDir() error {
 	if n, err := syscall.Getxattr(dir, "security.selinux", buf); err == nil && n > 0 &&
 		!strings.Contains(string(buf[:n]), "basalt_user_voice_t") {
 		if _, err := os.Stat("/sys/fs/selinux/enforce"); err == nil {
-			_ = exec.Command(Restorecon, "-R", dir).Run()
+			_ = host.Command(Restorecon, "-R", dir).Run()
 		}
 	}
 	return nil

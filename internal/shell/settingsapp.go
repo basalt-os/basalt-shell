@@ -18,12 +18,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"sort"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 )
 
@@ -311,7 +311,7 @@ func (c *Core) OpenSettings(ctx context.Context, page string) error {
 	if page != "" {
 		argv = append(argv, page)
 	}
-	if _, err := exec.LookPath(SettingsProgram); err != nil {
+	if _, err := host.LookPath(SettingsProgram); err != nil {
 		return errors.New(i18n.G("Settings (basalt-settings) is not installed"))
 	}
 	// Its window maps in a moment and takes the keyboard: agent input

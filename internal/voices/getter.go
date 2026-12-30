@@ -9,6 +9,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Job states (the same words as the system's model downloads).
@@ -253,7 +255,7 @@ func (d *Downloads) waitOnline(ctx context.Context, every time.Duration) bool {
 func (d *Downloads) once(ctx context.Context, key string) (int, string) {
 	mk := d.Command
 	if mk == nil {
-		mk = exec.CommandContext
+		mk = host.CommandContext
 	}
 	args := []string{"get", "--dir", d.Dir}
 	if d.Catalog != "" {

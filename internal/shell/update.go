@@ -84,8 +84,12 @@ func versionFiles() []string {
 		p = strings.TrimSuffix(p, " (deleted)")
 		out = append(out, filepath.Join(filepath.Dir(p), "..", "share", "basalt-shell", "version"))
 	}
-	return append(out, "/usr/share/basalt-shell/version", "/usr/local/share/basalt-shell/version")
+	return append(out, systemVersionFiles...)
 }
+
+// systemVersionFiles are the usual prefixes' version files (tests point
+// them at a directory of their own).
+var systemVersionFiles = []string{"/usr/share/basalt-shell/version", "/usr/local/share/basalt-shell/version"}
 
 // installedVersion reads the installed shell's version ("" if unknown).
 func installedVersion() string {

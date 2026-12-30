@@ -3,9 +3,10 @@ package fakebluez
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // ErrNoDaemon: dbus-daemon is not installed (tests skip).
@@ -15,7 +16,7 @@ var ErrNoDaemon = errors.New("dbus-daemon is not installed")
 // but "anyone may talk to anyone": the sender checks under test are the
 // shell's own. It returns the bus address and a function that stops it.
 func StartBus(dir string) (addr string, stop func(), err error) {
-	bin, err := exec.LookPath("dbus-daemon")
+	bin, err := host.LookPath("dbus-daemon")
 	if err != nil {
 		return "", nil, ErrNoDaemon
 	}
@@ -37,7 +38,7 @@ func StartBus(dir string) (addr string, stop func(), err error) {
 	if err := os.WriteFile(conf, []byte(body), 0o600); err != nil {
 		return "", nil, err
 	}
-	cmd := exec.Command(bin, "--config-file="+conf, "--nofork", "--nopidfile")
+	cmd := host.Command(bin, "--config-file="+conf, "--nofork", "--nopidfile")
 	if err := cmd.Start(); err != nil {
 		return "", nil, err
 	}

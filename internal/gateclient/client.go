@@ -11,6 +11,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Socket returns $BASALT_GATE_SOCKET or the default socket.
@@ -40,6 +42,9 @@ type Client struct {
 func Detect(socket, client, role string) (*Client, error) {
 	if socket == "" {
 		socket = Socket()
+	}
+	if err := host.CheckSocket(socket); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrAbsent, err)
 	}
 	if _, err := os.Stat(socket); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrAbsent, err)

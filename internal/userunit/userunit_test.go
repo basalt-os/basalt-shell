@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 func TestArgv(t *testing.T) {
@@ -82,7 +84,9 @@ func TestCommandStopsUnitOnCancel(t *testing.T) {
 	}
 	// Stand in for systemd-run: a program whose child keeps the output
 	// pipe open after it is killed (as the unit's program would).
-	cmd.Path, cmd.Args = "/bin/sh", []string{"/bin/sh", "-c", "sleep 30 & sleep 30"}
+	// (internal/host refused the machine's systemd-run: Err is cleared
+	// for the stand-in.)
+	cmd.Path, cmd.Args, cmd.Err = "/bin/sh", []string{"/bin/sh", "-c", "sleep 30 & sleep 30"}, nil
 	var out strings.Builder
 	cmd.Stdout = &out
 	if err := cmd.Start(); err != nil {
@@ -112,6 +116,7 @@ func TestLiveSystemdRun(t *testing.T) {
 	if os.Getenv("BASALT_LIVE_SYSTEMD_RUN") != "1" {
 		t.Skip("set BASALT_LIVE_SYSTEMD_RUN=1 in a session with a systemd user manager")
 	}
+	host.Live(t)
 	if !Available() {
 		t.Fatal("no systemd user manager")
 	}

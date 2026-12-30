@@ -180,17 +180,17 @@ func fakeUnits(t *testing.T, dir string) {
 	}
 	sc := filepath.Join(dir, "systemctl")
 	_ = os.WriteFile(sc, []byte("#!/bin/sh\necho \"$*\" >>"+filepath.Join(dir, "systemctl.log")+"\necho inactive\n"), 0o755)
-	oldDirs, oldBin, oldGrace := unitDirs, systemctlBin, unitGrace
-	unitDirs, systemctlBin, unitGrace = []string{units}, sc, 0
-	t.Cleanup(func() { unitDirs, systemctlBin, unitGrace = oldDirs, oldBin, oldGrace })
+	oldDirs, oldBin, oldGrace := UnitDirs, Systemctl, unitGrace
+	UnitDirs, Systemctl, unitGrace = []string{units}, sc, 0
+	t.Cleanup(func() { UnitDirs, Systemctl, unitGrace = oldDirs, oldBin, oldGrace })
 }
 
 // Without the refresh unit (an assistant older than 0.12.1) the page says
 // that driver installation is coming soon.
 func TestDriversWithoutRefreshUnit(t *testing.T) {
-	old := unitDirs
-	unitDirs = []string{t.TempDir()}
-	defer func() { unitDirs = old }()
+	old := UnitDirs
+	UnitDirs = []string{t.TempDir()}
+	defer func() { UnitDirs = old }()
 	b := &Bridge{Basalt: "/bin/true"}
 	if _, err := b.Drivers(context.Background()); !errors.Is(err, ErrDriversUnsupported) {
 		t.Fatal(err)

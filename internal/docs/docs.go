@@ -24,7 +24,6 @@ import (
 	"io/fs"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -33,6 +32,7 @@ import (
 	"unicode"
 
 	"github.com/basalt-os/basalt-shell/internal/guard"
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Doc is one indexed file.
@@ -118,10 +118,10 @@ func Build(ctx context.Context, o Options) (*Index, error) {
 		o.MaxText = 20000
 	}
 	if o.PDFToText == "" {
-		o.PDFToText, _ = exec.LookPath("pdftotext")
+		o.PDFToText, _ = host.LookPath("pdftotext")
 	}
 	if o.PDFInfo == "" {
-		o.PDFInfo, _ = exec.LookPath("pdfinfo")
+		o.PDFInfo, _ = host.LookPath("pdfinfo")
 	}
 	start := time.Now()
 	ix := &Index{Version: 1, Built: time.Now().UTC(), Roots: o.Roots}
@@ -261,7 +261,7 @@ var rePDFField = regexp.MustCompile(`(?m)^(Title|Author|CreationDate|Producer|Cr
 func pdfText(ctx context.Context, d *Doc, o Options) (string, string) {
 	if o.PDFInfo != "" {
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		out, err := exec.CommandContext(cctx, o.PDFInfo, "-isodates", d.Path).Output()
+		out, err := host.CommandContext(cctx, o.PDFInfo, "-isodates", d.Path).Output()
 		cancel()
 		if err == nil {
 			for _, m := range rePDFField.FindAllStringSubmatch(string(out), -1) {
@@ -288,7 +288,7 @@ func pdfText(ctx context.Context, d *Doc, o Options) (string, string) {
 	}
 	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, o.PDFToText, "-l", "20", "-enc", "UTF-8", d.Path, "-").Output()
+	out, err := host.CommandContext(cctx, o.PDFToText, "-l", "20", "-enc", "UTF-8", d.Path, "-").Output()
 	if err != nil {
 		return "", ""
 	}

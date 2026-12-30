@@ -18,6 +18,7 @@ import (
 	"github.com/basalt-os/basalt-shell/internal/apps"
 	"github.com/basalt-os/basalt-shell/internal/audit"
 	"github.com/basalt-os/basalt-shell/internal/dbus"
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/netman"
 	"github.com/basalt-os/basalt-shell/internal/userunit"
@@ -68,14 +69,22 @@ type netPrompt struct {
 	ch chan netman.Answer
 }
 
+// rfkillDevPath and rfkillSysDir are the kernel's radio switches (tests
+// point them at a directory of their own: a test must never turn the
+// machine's Wi-Fi off).
+var (
+	rfkillDevPath = "/dev/rfkill"
+	rfkillSysDir  = "/sys/class/rfkill"
+)
+
 func (c *Core) netInit() *netState {
 	c.net.once.Do(func() {
 		c.net.mon = netman.NewMonitor()
 		c.net.prompts = map[string]*netPrompt{}
 		c.net.newWifi = map[string]time.Time{}
 		c.net.keyring = &netman.SecretService{}
-		c.net.rfkillDev = "/dev/rfkill"
-		c.net.rfkillDir = "/sys/class/rfkill"
+		c.net.rfkillDev = rfkillDevPath
+		c.net.rfkillDir = rfkillSysDir
 	})
 	return &c.net
 }
@@ -541,11 +550,11 @@ func (c *Core) networkEditor(uuid string) (kind string, argv []string) {
 	}
 	// Its desktop entry can be hidden from menus (NoDisplay): the
 	// program itself is enough.
-	if p, err := exec.LookPath("nm-connection-editor"); err == nil {
+	if p, err := host.LookPath("nm-connection-editor"); err == nil {
 		return "nm-connection-editor", edit([]string{p})
 	}
-	if _, err := exec.LookPath("nmtui"); err == nil {
-		if t, err := exec.LookPath("foot"); err == nil {
+	if _, err := host.LookPath("nmtui"); err == nil {
+		if t, err := host.LookPath("foot"); err == nil {
 			return "nmtui", []string{t, "--title", "Network", "nmtui"}
 		}
 	}

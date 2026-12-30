@@ -37,9 +37,11 @@ build:
 		$(GO) build $(GOFLAGS) -ldflags "-X main.program=$$p" -o $(BUILD)/$$p ./cmd/basalt-skill || exit 1; \
 	done
 
+# The Go tests in an environment without the session's sockets and with a
+# fake HOME (scripts/test-env.sh; CONTRIBUTING.md, Tests).
 test:
 	$(GO) vet ./...
-	$(GO) test ./...
+	GO=$(GO) scripts/test-env.sh $(GO) test ./...
 	@if command -v node >/dev/null 2>&1; then $(MAKE) test-js; else echo "node not found: JavaScript tests skipped (make test-js)"; fi
 
 # The JavaScript logic with Node's test runner: the greeter's

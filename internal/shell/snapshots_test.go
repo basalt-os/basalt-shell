@@ -150,6 +150,26 @@ func TestKeepBootedSnapshot(t *testing.T) {
 	if _, err := c.settingsConfirm(context.Background(), "snapshot-keep", "8", ""); err == nil {
 		t.Error("the sheet was asked for another snapshot")
 	}
+	// With the unit installed, the keep starts it through systemctl: a
+	// fake here, never the machine's (TestMain points the unit
+	// directories at an empty one; internal/host refuses the real
+	// systemctl).
+	units := filepath.Join(dir, "units")
+	_ = os.MkdirAll(units, 0o755)
+	_ = os.WriteFile(filepath.Join(units, "basalt-snapshot-keep.service"), nil, 0o644)
+	sc := filepath.Join(dir, "systemctl")
+	scLog := filepath.Join(dir, "systemctl.log")
+	_ = os.WriteFile(sc, []byte("#!/bin/sh\necho \"$*\" >>"+scLog+"\n"), 0o755)
+	oldDirs, oldSC := assistant.UnitDirs, assistant.Systemctl
+	assistant.UnitDirs, assistant.Systemctl = []string{units}, sc
+	defer func() { assistant.UnitDirs, assistant.Systemctl = oldDirs, oldSC }()
+	res, err = c.snapshotsOp(context.Background(), ui, "snapshots.keep", json.RawMessage(`{"snapshot":7}`))
+	if err != nil || !strings.Contains(fmtJSON(res), `"ok":true`) {
+		t.Errorf("kept with the unit: %v %s", err, fmtJSON(res))
+	}
+	if b, _ := os.ReadFile(scLog); strings.TrimSpace(string(b)) != "start basalt-snapshot-keep.service" {
+		t.Errorf("systemctl was asked %q", b)
+	}
 }
 
 // Declined on the shell's sheet: the stored proposal is closed through the

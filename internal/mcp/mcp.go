@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/shell"
 )
 
@@ -38,6 +39,9 @@ type Client struct {
 
 // Dial connects and says hello.
 func Dial(path, role, client string) (*Client, error) {
+	if err := host.CheckSocket(path); err != nil {
+		return nil, fmt.Errorf("basalt-shell daemon not reachable at %s: %v", path, err)
+	}
 	c, err := net.DialTimeout("unix", path, 3*time.Second)
 	if err != nil {
 		return nil, fmt.Errorf("basalt-shell daemon not reachable at %s: %v", path, err)

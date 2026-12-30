@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -16,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/idlelock"
 	"github.com/basalt-os/basalt-shell/internal/userunit"
@@ -65,7 +65,7 @@ func (systemctlIdle) run(ctx context.Context, args ...string) (string, error) {
 	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	var out, errb bytes.Buffer
-	cmd := exec.CommandContext(rctx, userunit.Systemctl, append([]string{"--user"}, args...)...)
+	cmd := host.CommandContext(rctx, userunit.Systemctl, append([]string{"--user"}, args...)...)
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
 		if s := strings.TrimSpace(errb.String()); s != "" {

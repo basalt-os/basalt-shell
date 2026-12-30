@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Env is what the report says about the computer: versions and driver
@@ -49,12 +50,22 @@ func PackagesFor(g *Group) []string {
 	}
 }
 
+// The machine's files and the rpm program a report reads (tests point
+// them at their own).
+var (
+	RPM           = "rpm"
+	DRMClass      = "/sys/class/drm"
+	ModuleDir     = "/sys/module"
+	NvidiaVersion = "/proc/driver/nvidia/version"
+	KernelRelease = "/proc/sys/kernel/osrelease"
+)
+
 // RPMVersions asks rpm for the installed versions ("name version-release";
 // packages that are not installed are left out).
 func RPMVersions(ctx context.Context, names []string) []string {
 	var out []string
 	for _, n := range names {
-		b, err := exec.CommandContext(ctx, "rpm", "-q", "--qf", "%{NAME} %{VERSION}-%{RELEASE}\n", n).Output()
+		b, err := host.CommandContext(ctx, RPM, "-q", "--qf", "%{NAME} %{VERSION}-%{RELEASE}\n", n).Output()
 		if err != nil {
 			continue
 		}
@@ -67,7 +78,7 @@ func RPMVersions(ctx context.Context, names []string) []string {
 
 // Kernel is the running kernel's release.
 func Kernel() string {
-	b, _ := os.ReadFile("/proc/sys/kernel/osrelease")
+	b, _ := os.ReadFile(KernelRelease)
 	return strings.TrimSpace(string(b))
 }
 
@@ -77,7 +88,7 @@ func Kernel() string {
 func GPUDrivers() []string {
 	seen := map[string]bool{}
 	var out []string
-	cards, _ := filepath.Glob("/sys/class/drm/card[0-9]*")
+	cards, _ := filepath.Glob(filepath.Join(DRMClass, "card[0-9]*"))
 	for _, c := range cards {
 		if strings.Contains(filepath.Base(c), "-") {
 			continue // a connector, not a device
@@ -92,11 +103,11 @@ func GPUDrivers() []string {
 		}
 		seen[name] = true
 		d := name
-		if v, err := os.ReadFile(filepath.Join("/sys/module", name, "version")); err == nil {
+		if v, err := os.ReadFile(filepath.Join(ModuleDir, name, "version")); err == nil {
 			d += " " + strings.TrimSpace(string(v))
 		}
 		if name == "nvidia" {
-			if b, err := os.ReadFile("/proc/driver/nvidia/version"); err == nil && strings.Contains(string(b), "Open Kernel Module") {
+			if b, err := os.ReadFile(NvidiaVersion); err == nil && strings.Contains(string(b), "Open Kernel Module") {
 				d += " (open kernel module)"
 			}
 		}

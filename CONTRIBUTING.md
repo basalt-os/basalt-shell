@@ -46,6 +46,46 @@ and to capture the screenshots in `media/`. They run on a lab host you
 configure in a `.env` file (`lab/env.example`); nothing in them points at a
 particular machine.
 
+## Tests
+
+Tests never touch the machine they run on. A developer's desktop often
+runs this very shell, and a test that reached the real `systemctl`
+started a real unit (and raised a password prompt); one that read the
+installed voices or units passed in CI and failed on a computer with
+Basalt installed. So:
+
+- The code runs programs and finds them only through `internal/host`
+  (`host.Command`, `host.CommandContext`, `host.LookPath`), and calls
+  `host.CheckSocket` before dialing a Unix socket. Outside tests these are
+  os/exec's functions. In a test binary a program runs only from the
+  temporary directory (where a test writes its fakes, `t.TempDir`) or when
+  it is a harmless tool (`sh`, `true`, `sleep`, `cat` and the like);
+  anything else never starts (its error is `host.ErrRefused`, and a line
+  on standard error names it), `LookPath` finds only fakes, and sockets
+  outside the temporary directory (the system and session buses, sway,
+  niri, the approval gate, greetd) are refused. `TestNoDirectExec` fails
+  when code calls os/exec's `Command`, `CommandContext` or `LookPath`
+  directly.
+- A path of the machine the code reads (`/etc/basalt/...`, unit
+  directories, `/sys`, `/proc/net/route`, `/usr/share/...`) is a package
+  variable, and the tests point it at their own directory. The packages
+  with many such reads do it once in `TestMain` (`internal/shell`,
+  `internal/assistant`, `internal/mcp`); the session's sockets and
+  `HOME` are replaced there too.
+- A fake goes where the code looks for the real thing: a script in
+  `t.TempDir()` named by the package's variable (`assistant.Systemctl`,
+  `crashreport.RPM`), or on `PATH` (`t.Setenv("PATH", dir+":"+...)`).
+- Times: compare with the clock read around the action (before and
+  after), never with a second reading that may fall on the other side of
+  midnight; set `TZ` and `LANG` in a test that depends on them.
+- A test that runs against a real session on purpose is skipped unless
+  asked (`BASALT_LIVE_SYSTEMD_RUN=1` in the lab VM) and calls
+  `host.Live(t)`. `TestSystemRegistry` reads the machine's XKB registry
+  only in CI or with `BASALT_TEST_SYSTEM_XKB=1`.
+
+`make test` runs the suite with a fake `HOME`, no D-Bus session and no
+session sockets, the way CI does.
+
 ## Pull requests
 
 - Keep them focused; one topic per pull request.

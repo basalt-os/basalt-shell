@@ -7,13 +7,13 @@ import (
 	"errors"
 	"log"
 	"os"
-	"os/exec"
 	"os/user"
 	"strings"
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/compositor"
 	"github.com/basalt-os/basalt-shell/internal/display"
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // The login screen's copy of the layout (internal/display/system.go):
@@ -32,7 +32,7 @@ var (
 	greeterHelper = "/usr/libexec/basalt-shell/basalt-greeter-displays"
 	greeterCopy   = display.SystemPath
 	greeterRun    = func(ctx context.Context, req []byte) error {
-		cmd := exec.CommandContext(ctx, "pkexec", greeterHelper)
+		cmd := host.CommandContext(ctx, "pkexec", greeterHelper)
 		cmd.Stdin = bytes.NewReader(req)
 		out, err := cmd.CombinedOutput()
 		if err != nil {

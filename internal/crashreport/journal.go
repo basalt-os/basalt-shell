@@ -5,11 +5,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Message IDs of the journal entries read here.
@@ -58,7 +59,7 @@ type Journal struct {
 // NewJournal reads the real journal.
 func NewJournal(who Who) *Journal {
 	return &Journal{Who: who, Run: func(ctx context.Context, args ...string) ([]byte, error) {
-		cmd := exec.CommandContext(ctx, "journalctl", args...)
+		cmd := host.CommandContext(ctx, "journalctl", args...)
 		var out bytes.Buffer
 		cmd.Stdout = &out
 		err := cmd.Run()

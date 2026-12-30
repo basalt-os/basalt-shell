@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Job states.
@@ -233,7 +235,7 @@ func New() *Manager {
 	m := &Manager{Exec: run, Online: HasRoute, LoadPolicy: func() Policy { return LoadPolicy(PolicyPath) }, IsAdmin: InGroup,
 		ServiceRunning: serviceRunning, ReadProgress: readProgress, Poll: 500 * time.Millisecond, RetryEvery: 15 * time.Second,
 		Stale: 2 * time.Minute, MaxAttempts: 40, Now: time.Now}
-	if p, err := exec.LookPath("pkexec"); err == nil {
+	if p, err := host.LookPath("pkexec"); err == nil {
 		m.Pkexec = p
 	}
 	return m
@@ -773,7 +775,7 @@ func (m *Manager) List(ctx context.Context) Catalog {
 // ------------------------------------------------------------ Basalt OS
 
 func run(ctx context.Context, argv []string) ([]byte, int, error) {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := host.CommandContext(ctx, argv[0], argv[1:]...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
@@ -812,10 +814,14 @@ func serviceRunning(id string) bool {
 	return false
 }
 
+// RouteFiles are the kernel's IPv4 and IPv6 routing tables (tests point
+// them at files of their own: the machine's routes differ from CI's).
+var RouteFiles = [2]string{"/proc/net/route", "/proc/net/ipv6_route"}
+
 // HasRoute reports whether the computer has a default route (IPv4 or
 // IPv6): enough to try the download again.
 func HasRoute() bool {
-	if f, err := os.Open("/proc/net/route"); err == nil {
+	if f, err := os.Open(RouteFiles[0]); err == nil {
 		defer f.Close()
 		sc := bufio.NewScanner(f)
 		for sc.Scan() {
@@ -828,7 +834,7 @@ func HasRoute() bool {
 			}
 		}
 	}
-	if b, err := os.ReadFile("/proc/net/ipv6_route"); err == nil {
+	if b, err := os.ReadFile(RouteFiles[1]); err == nil {
 		for _, l := range strings.Split(string(b), "\n") {
 			fs := strings.Fields(l)
 			// A default route (::/0) that is not the loopback's.

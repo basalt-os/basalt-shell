@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -27,6 +26,7 @@ import (
 	"time"
 
 	"github.com/basalt-os/basalt-shell/internal/guard"
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // Options for one page read.
@@ -155,7 +155,7 @@ func Program() string {
 		}
 	}
 	for _, p := range []string{"chromium-browser", "chromium", "headless_shell"} {
-		if x, err := exec.LookPath(p); err == nil {
+		if x, err := host.LookPath(p); err == nil {
 			return x
 		}
 	}
@@ -216,7 +216,7 @@ func Read(ctx context.Context, o Options) (*Page, error) {
 		args = append(args, "--proxy-server="+o.Proxy, "--proxy-bypass-list=<-loopback>")
 	}
 	args = append(args, "about:blank")
-	cmd := exec.Command(o.Chromium, args...)
+	cmd := host.Command(o.Chromium, args...)
 	cmd.ExtraFiles = []*os.File{cmdR, outW}
 	cmd.Env = append(os.Environ(), "HOME="+o.Profile, "XDG_CONFIG_HOME="+filepath.Join(o.Profile, "config"), "XDG_CACHE_HOME="+filepath.Join(o.Profile, "cache"))
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}

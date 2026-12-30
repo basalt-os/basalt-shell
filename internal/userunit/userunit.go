@@ -23,6 +23,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/basalt-os/basalt-shell/internal/host"
 )
 
 // SystemdRun is the systemd-run program.
@@ -134,12 +136,12 @@ const stopWait = 5 * time.Second
 func Command(ctx context.Context, asUnit bool, s Spec, argv []string) *exec.Cmd {
 	if !asUnit {
 		log.Printf("userunit: no systemd user manager: running %s as a child of the daemon (%s)", argv[0], s.Name)
-		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+		cmd := host.CommandContext(ctx, argv[0], argv[1:]...)
 		cmd.WaitDelay = stopWait
 		return cmd
 	}
 	unit, full := build(s, argv)
-	cmd := exec.CommandContext(ctx, full[0], full[1:]...)
+	cmd := host.CommandContext(ctx, full[0], full[1:]...)
 	cmd.Cancel = func() error {
 		stopUnit(unit)
 		return cmd.Process.Kill()
@@ -152,7 +154,7 @@ func Command(ctx context.Context, asUnit bool, s Spec, argv []string) *exec.Cmd 
 var stopUnit = func(unit string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := exec.CommandContext(ctx, Systemctl, "--user", "stop", "--no-block", unit).Run(); err != nil {
+	if err := host.CommandContext(ctx, Systemctl, "--user", "stop", "--no-block", unit).Run(); err != nil {
 		log.Printf("userunit: stopping %s: %v", unit, err)
 	}
 }

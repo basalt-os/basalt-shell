@@ -80,6 +80,7 @@ import (
 	"unsafe"
 
 	"github.com/basalt-os/basalt-shell/internal/harden"
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/voice"
 	"github.com/basalt-os/basalt-shell/internal/voices"
 )
@@ -377,7 +378,7 @@ func (s *service) listen() error {
 	}
 	// A raw 16 kHz mono stream from the default source, named so the
 	// panel's privacy indicator says who records.
-	cmd := exec.Command(s.cfg.pwRecord, "--raw", "--rate", strconv.Itoa(s.cfg.rate), "--channels", "1", "--format", "s16",
+	cmd := host.Command(s.cfg.pwRecord, "--raw", "--rate", strconv.Itoa(s.cfg.rate), "--channels", "1", "--format", "s16",
 		"--media-category", "Capture", "--media-role", "Communication",
 		"-P", `{ application.name = "Basalt voice" media.name = "Push to talk" node.description = "Basalt push to talk" }`, "-")
 	out, err := cmd.StdoutPipe()
@@ -681,7 +682,7 @@ func (s *service) transcribeWith(ctx context.Context, pcm []byte, extra string, 
 	// the utterance; a window fitted to the recording (plus a margin)
 	// halved the CPU time in the lab at the same error rate.
 	args := whisperArgs(model, name, lang, s.cfg.threads, s.cfg.vadModel, base+" "+extra, audioCtx(len(pcm)/2/s.cfg.rate))
-	cmd := exec.CommandContext(ctx, s.cfg.sttBin, args...)
+	cmd := host.CommandContext(ctx, s.cfg.sttBin, args...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
@@ -728,7 +729,7 @@ func (s *service) ttsProc(model string) (*tts, error) {
 		s.tts = nil
 	}
 	args := append([]string{"--model", model, "--json-input", "--output_dir", s.cfg.runDir, "--quiet"}, s.cfg.ttsArgs...)
-	cmd := exec.Command(s.cfg.ttsBin, args...)
+	cmd := host.Command(s.cfg.ttsBin, args...)
 	cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+filepath.Dir(s.cfg.ttsBin))
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -825,7 +826,7 @@ func (s *service) speak(ctx context.Context, text, voiceName string) (*voice.Spo
 				os.Remove(f)
 				continue
 			}
-			p := exec.Command(s.cfg.pwPlay, "--media-role", "Assistant", "-P", `{ application.name = "Basalt voice" }`, f)
+			p := host.Command(s.cfg.pwPlay, "--media-role", "Assistant", "-P", `{ application.name = "Basalt voice" }`, f)
 			p.Stderr = io.Discard
 			if err := p.Start(); err != nil {
 				s.mu.Unlock()

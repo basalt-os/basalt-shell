@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/basalt-os/basalt-shell/internal/agentio"
 	"github.com/basalt-os/basalt-shell/internal/compositor"
+	"github.com/basalt-os/basalt-shell/internal/host"
 	"github.com/basalt-os/basalt-shell/internal/i18n"
 	"github.com/basalt-os/basalt-shell/internal/shortcuts"
 	"github.com/basalt-os/basalt-shell/internal/shot"
@@ -283,7 +283,7 @@ func (c *Core) ShotDone(ctx context.Context, r ShotFinish) (map[string]any, erro
 	if r.Copy {
 		cp := c.shot.Copy
 		if cp == nil {
-			wl, _ := exec.LookPath("wl-copy")
+			wl, _ := host.LookPath("wl-copy")
 			cp = shot.WlCopy(wl)
 		}
 		if err := cp(ctx, data); err != nil {
