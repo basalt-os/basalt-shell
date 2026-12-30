@@ -2303,6 +2303,9 @@
  "Keys (F1)": [
   "Teclas (F1)"
  ],
+ "Known issue, under investigation: on some laptops with two graphics cards this may not work as expected. Never is the default.": [
+  "Problema conhecido, em investigação: em alguns notebooks com duas placas de vídeo, isso pode não funcionar como esperado. Nunca é o padrão."
+ ],
  "Landscape": [
   "Paisagem"
  ],
@@ -5363,8 +5366,8 @@
  "Turn the person's spoken answers on or off (answers are always shown). Only from the person's own request.": [
   "Liga ou desliga as respostas faladas da pessoa (as respostas sempre aparecem na tela). Só a pedido da própria pessoa."
  ],
- "Turn the screen off after": [
-  "Desligar a tela após"
+ "Turn the screen off after (experimental)": [
+  "Desligar a tela após (experimental)"
  ],
  "Turn the touchpad off while a mouse is connected": [
   "Desligar o touchpad enquanto um mouse estiver conectado"
