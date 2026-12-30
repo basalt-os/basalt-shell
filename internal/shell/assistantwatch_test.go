@@ -155,3 +155,50 @@ func TestWatchAssistantRewatchesSoon(t *testing.T) {
 		t.Fatal("the helper ran while the published list was looked for again")
 	}
 }
+
+// The assistant did not publish its list when the shell started (an
+// older assistant, upgraded under the session): the file is looked for
+// every assistantLookEvery and watched as soon as it is there, without the
+// helper. Seen in the lab: a new assistant under a shell that started with
+// the old one got its report noticed only by the quarter hour poll.
+func TestWatchAssistantFindsALaterPublishedList(t *testing.T) {
+	c, _, dir := newCore(t)
+	count := filepath.Join(dir, "count")
+	fake := filepath.Join(dir, "basalt")
+	_ = os.WriteFile(fake, []byte("#!/bin/sh\necho x >>"+count+"\necho '[]'\n"), 0o755)
+	c.Assistant = &assistant.Bridge{Basalt: fake, Helper: filepath.Join(dir, "no-helper"), Admin: true}
+	oldPub, oldWatch, oldLook, oldPoll := publishedPending, watchPublished, assistantLookEvery, assistantPollEvery
+	assistantLookEvery, assistantPollEvery = 20*time.Millisecond, time.Hour
+	var reads atomic.Int32
+	publishedPending = func() ([]assistant.Proposal, error) {
+		if reads.Add(1) < 4 { // not there for three looks
+			return nil, assistant.ErrNotPublished
+		}
+		return []assistant.Proposal{}, nil
+	}
+	watched := make(chan struct{}, 1)
+	watchPublished = func(ctx context.Context, changed func()) error {
+		select {
+		case watched <- struct{}{}:
+		default:
+		}
+		<-ctx.Done()
+		return nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() { c.WatchAssistant(ctx); close(stopped) }()
+	defer func() {
+		cancel()
+		<-stopped
+		publishedPending, watchPublished, assistantLookEvery, assistantPollEvery = oldPub, oldWatch, oldLook, oldPoll
+	}()
+	select {
+	case <-watched:
+	case <-time.After(3 * time.Second):
+		t.Fatalf("a list published later was not watched (%d looks)", reads.Load())
+	}
+	if b, _ := os.ReadFile(count); strings.Contains(string(b), "x") {
+		t.Fatal("the helper ran while looking for the published list")
+	}
+}

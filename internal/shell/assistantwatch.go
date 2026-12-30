@@ -47,6 +47,10 @@ var (
 	// not left for a quarter of an hour.
 	assistantRewatchEvery = 10 * time.Second
 	assistantRewatchTries = 30
+	// assistantLookEvery: how often an administrator's shell looks for a
+	// published list that is not there (an assistant that started
+	// publishing it after the shell, by an upgrade under the session).
+	assistantLookEvery = 30 * time.Second
 )
 
 // pendingCache is the helper's last answer.
@@ -131,6 +135,7 @@ func (c *Core) WatchAssistant(ctx context.Context) {
 		c.noteUpdateCheck(ps)
 	}
 	rewatch := 0
+	lastPoll := time.Now()
 	for ctx.Err() == nil {
 		if c.Assistant.Admin {
 			if _, err := publishedPending(); err == nil {
@@ -142,17 +147,25 @@ func (c *Core) WatchAssistant(ctx context.Context) {
 				rewatch = assistantRewatchTries
 				continue
 			}
+			// Not published (yet, or for a moment): only the file is
+			// looked for, often (a file read, no helper); the helper is
+			// asked once per assistantPollEvery as before.
+			wait := assistantLookEvery
 			if rewatch > 0 {
-				// Only the published file is looked for again (no helper,
-				// no root session every few seconds).
 				rewatch--
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(assistantRewatchEvery):
-				}
-				continue
+				wait = assistantRewatchEvery
 			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+			if time.Since(lastPoll) >= assistantPollEvery {
+				lastPoll = time.Now()
+				c.forgetPending()
+				send()
+			}
+			continue
 		}
 		select {
 		case <-ctx.Done():
